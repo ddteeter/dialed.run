@@ -6,6 +6,11 @@ export {
   type MatchDeps,
   type SaveKey,
 } from "./decide";
-export { cleanName, isListedProductName } from "./names";
+export {
+  cleanName,
+  identityName,
+  isListedProductName,
+  ofGender,
+} from "./names";
 export { takeBrandName } from "./rename";
 export { matchPage } from "./page";

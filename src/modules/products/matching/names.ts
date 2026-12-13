@@ -1,12 +1,21 @@
+import { eq, isNull, type SQL } from "drizzle-orm";
+
+import { products } from "../../../db/schema-core";
+import {
+  genderOfName,
+  type ProductGender,
+} from "../../../lib/contracts/product-genders";
 import { isListedName } from "../../../lib/contracts/profanity";
+import { normalizeIdentity } from "../../../lib/normalize";
 
 /**
  * A product name as its brand would write it (design 364 §6): the shop's
  * trailing segment ("Rover Tee | Janji", "Rover Tee – Shop Name") and a
  * leading brand ("Janji Rover Tee") are a page's title, not the product's
- * name. Gender and category words stay: "Men's" and "Women's" are often
- * different products, and telling a retailer's long name from the brand's
- * short one is the match decision's job, not this one's.
+ * name. Gender and category words stay in the name as written: the
+ * gender is read out of it into the identity (`identityName`, design
+ * 369), and telling a retailer's long name from the brand's short one is
+ * the match decision's job, not this one's.
  *
  * Only what is plainly a title's frame goes, and never the whole name: a
  * name that is nothing but its brand, or nothing but one segment, stays
@@ -108,4 +117,24 @@ export function isListedProductName(
   return (
     isListedName(productName) || isListedName(cleanName(productName, brandName))
   );
+}
+
+/**
+ * A product's identity key from a name as cleaned (`cleanName`): the name
+ * without its gender word, normalized (design 369 §1). "Women's Clifton
+ * 11" and "Clifton 11" are one key; the gender is the identity's other
+ * half.
+ */
+export function identityName(cleaned: string): string {
+  return normalizeIdentity(genderOfName(cleaned).name);
+}
+
+/**
+ * The products of one gender, none with none (design 369 §3): a product
+ * with a gender is only ever that gender's, and one with none only none's.
+ */
+export function ofGender(gender: ProductGender | undefined): SQL {
+  return gender === undefined
+    ? isNull(products.gender)
+    : eq(products.gender, gender);
 }

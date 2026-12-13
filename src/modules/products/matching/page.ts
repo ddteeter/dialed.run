@@ -1,9 +1,11 @@
 import type { PrimaryCoreDb } from "../../../env";
 import type { ExtractedProduct } from "../../../lib/contracts";
+import { readGender } from "../../../lib/contracts/product-genders";
 import { domainOf } from "../../../lib/domain";
 import { brandOfDomain } from "../links";
 import { brandNamed } from "./brands";
 import { matchProduct, type MatchDeps } from "./decide";
+import { cleanName } from "./names";
 
 /**
  * A pasted link's read, after the ladder: the page it landed on, what the
@@ -48,6 +50,10 @@ const READ_MATCH: MatchDeps = {
  *
  * **A domain on a brand's list makes the brand**, whatever the page's
  * `brand` says, and only then are its style numbers trusted.
+ *
+ * **Its gender is the read's** (design 369 §2): the name's word, the
+ * page's data and a gendered path segment, none when two disagree. It
+ * matches only a product of that gender, and none only none.
  */
 export async function matchPage(
   db: PrimaryCoreDb,
@@ -64,18 +70,25 @@ export async function matchPage(
       ? undefined
       : await brandNamed(db, extracted.brand));
   if (brand === undefined) return;
+  const name = extracted.name ?? "";
   const { product } = await matchProduct(
     db,
     {
       brandId: brand.id,
       brandName: brand.name,
-      name: extracted.name ?? "",
+      name,
       domain,
       isBrandPage: listed !== undefined,
       categoryHint: extracted.categoryHint,
       type: extracted.type,
       composition: extracted.fabricComposition?.verbatim,
       codes: extracted.codes ?? [],
+      // The name's word, the page's data and its address (design 369 §2).
+      gender: readGender({
+        name: cleanName(name, brand.name),
+        data: extracted.gender,
+        landed: page.landed,
+      }),
     },
     { ...deps, decisionId: page.decisionId },
   );

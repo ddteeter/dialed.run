@@ -24,11 +24,16 @@ import type { PrimaryCoreDb } from "../../env";
 
 import {
   brands,
+  productMatchDecisions,
   products,
   productSnapshots,
   wardrobeItems,
 } from "../../db/schema-core";
 import { fabricPartsSchema, type FabricPart } from "../../lib/contracts";
+import {
+  genderOfName,
+  type ProductGender,
+} from "../../lib/contracts/product-genders";
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
@@ -37,7 +42,9 @@ import { addProductLink } from "./links";
 import {
   brandNamed,
   cleanName,
+  identityName,
   matchProduct,
+  ofGender,
   saveDecisionId,
   type MatchDeps,
   type SaveKey,
@@ -65,10 +72,23 @@ const AUTOCOMPLETE_LIMIT = 8;
  */
 // Stryker disable next-line ObjectLiteral
 const BRAND_IDENTITY_CONFLICT = { target: brands.normalized };
-// Stryker disable next-line ObjectLiteral
-const PRODUCT_IDENTITY_CONFLICT = {
-  target: [products.brandId, products.normalizedName],
-};
+/**
+ * The product identity's conflict target (design 369 §6): the unique
+ * index `products_brand_name_gender`, never `products_brand_name`, so a
+ * Worker rolled back to this code still works once the contract step has
+ * dropped the old one. The gender's expression is written with the bare
+ * column name, as the index's is, or SQLite does not take it for the
+ * index's. Built on use, not at module scope (the client bundle).
+ */
+function productIdentityConflict() {
+  return {
+    target: [
+      products.brandId,
+      products.normalizedName,
+      sql`coalesce(${sql.identifier(products.gender.name)}, '')`,
+    ],
+  };
+}
 
 /**
  * Above every code point a key can hold. SQLite's default BINARY collation
@@ -180,14 +200,37 @@ export async function searchBrands(
 
 export interface CreateProductInput {
   brandId: string;
+  /**
+   * The display name: the cleaned name as the brand or runner wrote it,
+   * its gender word included. The identity is read from it without the
+   * word (`identityName`).
+   */
   name: string;
+  /**
+The product's gender (design 369): none is undefined.
+*/
+  gender?: ProductGender | undefined;
   sourceUrl?: string | undefined;
   createdBy: string;
+  /**
+   * The save's match decision id, which a `gender_held` fallback logs
+   * under (with a prefix), so a save repeated logs it once. Undefined logs
+   * each call's own.
+   */
+  decisionId?: string | undefined;
 }
 
 /**
- * Create-if-missing on UNIQUE(brand_id, normalized_name) (D-30), and the
- * caller's link tied to the product, new or found (design 364 §2).
+ * Create-if-missing on UNIQUE(brand_id, normalized_name, gender) (D-30,
+ * design 369), and the caller's link tied to the product, new or found
+ * (design 364 §2).
+ *
+ * **While the old identity index stands** (design 369 §6), a second cut
+ * of a name ("Rover Tee" when a women's "Rover Tee" exists) is refused by
+ * `products_brand_name`, which the insert does not target, so the insert
+ * throws. The save then falls back to the product the old index refuses
+ * for, today's product, and logs it `gender_held`, so nothing fails. Any
+ * other failure is thrown.
  *
  * **Every link is kept, and `source_url` is the `reads` pick.** It used to
  * be the first link ever pasted (`coalesce`), often a retailer's, and the
@@ -200,38 +243,38 @@ export async function createOrGetProduct(
   db: PrimaryCoreDb,
   input: CreateProductInput,
 ): Promise<ProductRow> {
-  const normalizedName = normalizeIdentity(input.name);
+  const normalizedName = identityName(input.name);
   if (normalizedName === "") {
     throw new Error("Product name must contain at least one letter or digit.");
   }
+  const named = and(
+    eq(products.brandId, input.brandId),
+    eq(products.normalizedName, normalizedName),
+  );
+  // The product's own cut, or the one the old index held it to.
+  let which = ofGender(input.gender);
   const row = await insertThenRead(
-    () =>
-      // batch-unguarded -- `insertThenRead` awaits it alone, then reads the
-      // product whichever caller made it
-      db
-        .insert(products)
-        .values({
-          id: newUlid(),
-          brandId: input.brandId,
-          name: input.name.trim(),
-          normalizedName,
-          extractionStatus: "none",
-          status: "active",
-          createdBy: input.createdBy,
-          createdAt: nowSeconds(),
-        })
-        .onConflictDoNothing(PRODUCT_IDENTITY_CONFLICT),
-    () =>
-      db
-        .select()
-        .from(products)
-        .where(
-          and(
-            eq(products.brandId, input.brandId),
-            eq(products.normalizedName, normalizedName),
-          ),
-        )
-        .limit(1),
+    async () => {
+      try {
+        await db
+          .insert(products)
+          .values({
+            id: newUlid(),
+            brandId: input.brandId,
+            name: input.name.trim(),
+            normalizedName,
+            gender: input.gender,
+            extractionStatus: "none",
+            status: "active",
+            createdBy: input.createdBy,
+            createdAt: nowSeconds(),
+          })
+          .onConflictDoNothing(productIdentityConflict());
+      } catch (error) {
+        which = eq(products.id, await heldForGender(db, named, input, error));
+      }
+    },
+    () => db.select().from(products).where(and(named, which)).limit(1),
   );
   if (input.sourceUrl === undefined) return row;
   // Null only where the row had none either: a link not kept (not https)
@@ -240,9 +283,53 @@ export async function createOrGetProduct(
   return { ...row, sourceUrl: sourceUrl ?? row.sourceUrl };
 }
 
+/**
+ * A refused insert, while the old identity index stands (design 369 §6):
+ * when the brand has a product of the name, of another cut, the refusal
+ * was the old index's, and the save takes that product, logged
+ * `gender_held`; its id is the answer. Otherwise the failure is not that
+ * one, and is thrown.
+ */
+async function heldForGender(
+  db: PrimaryCoreDb,
+  named: SQL | undefined,
+  input: CreateProductInput,
+  error: unknown,
+): Promise<string> {
+  const [held] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(named)
+    .limit(1);
+  if (held === undefined) throw error;
+  await db
+    .insert(productMatchDecisions)
+    .values({
+      id:
+        input.decisionId === undefined
+          ? newUlid()
+          : `gender_held:${input.decisionId}`,
+      createdAt: nowSeconds(),
+      brandId: input.brandId,
+      path: "save",
+      facts: JSON.stringify({ name: input.name, gender: input.gender }),
+      candidates: "[]",
+      rule: "gender_held",
+      productId: held.id,
+    })
+    // A repeated save's fallback is logged already.
+    .onConflictDoNothing();
+  return held.id;
+}
+
 export interface ResolveProductInput {
   brandName: string;
   productName: string;
+  /**
+   * The runner's choice on F (design 369 §4), undefined for none: a typed
+   * name's gender word stands in for none.
+   */
+  gender?: ProductGender | undefined;
   sourceUrl?: string | undefined;
   createdBy: string;
   /**
@@ -305,10 +392,13 @@ function wornBeyondItsMaker(): SQL {
  * runs it in its last batch.
  */
 export function forgetMaker(db: Db, userId: string) {
-  return db
-    .update(products)
-    .set({ createdBy: sql`'deleted:' || ${products.id}` })
-    .where(eq(products.createdBy, userId));
+  return (
+    db
+      .update(products)
+      // fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape
+      .set({ createdBy: sql`'deleted:' || ${products.id}` })
+      .where(eq(products.createdBy, userId))
+  );
 }
 
 /**
@@ -320,12 +410,15 @@ export function forgetMaker(db: Db, userId: string) {
  * **The model as the save would look it up** (design 364 §6): its cleaned
  * name (`cleanName`), under which `resolveProduct` matches and makes, so
  * "Janji Rover Tee" costs nothing where "Rover Tee" exists; and the name
- * as given, which a product made before the cleaning still holds.
+ * as given, which a product made before the cleaning still holds. Each
+ * without its gender word, and of the save's gender (design 369 §4): a
+ * second cut of a name is a new row.
  */
 export async function newRowsFor(
   db: Db,
   brandName: string,
   productName?: string,
+  gender?: ProductGender,
 ): Promise<number> {
   const brand = await firstRowWhere(
     db,
@@ -335,16 +428,16 @@ export async function newRowsFor(
   const productRow = productName === undefined ? 0 : 1;
   if (brand === undefined) return 1 + productRow;
   if (productName === undefined) return 0;
-  const names = [
-    normalizeIdentity(cleanName(productName, brand.name)),
-    normalizeIdentity(productName),
-  ] as const;
+  const cleaned = cleanName(productName, brand.name);
+  const names = [identityName(cleaned), identityName(productName)] as const;
+  const ofTheSave = ofGender(saveGender(cleaned, gender));
   const product = await firstRowWhere(
     db,
     products,
     and(
       eq(products.brandId, brand.id),
       inArray(products.normalizedName, names),
+      ofTheSave,
     ),
   );
   return product === undefined ? 1 : 0;
@@ -376,6 +469,8 @@ export async function resolveProduct(
           ...match,
           decisionId: await saveDecisionId(input.createdBy, input.save),
         };
+  const name = cleanName(input.productName, brand.name);
+  const gender = saveGender(name, input.gender);
   const { product: matched } = await matchProduct(
     db,
     {
@@ -386,6 +481,7 @@ export async function resolveProduct(
       // A save carries no page's codes, so which site it is trusts nothing.
       isBrandPage: false,
       codes: [],
+      gender,
     },
     deps,
   );
@@ -393,12 +489,25 @@ export async function resolveProduct(
     matched === undefined
       ? await createOrGetProduct(db, {
           brandId: brand.id,
-          name: cleanName(input.productName, brand.name),
+          name,
+          gender,
           sourceUrl: input.sourceUrl,
           createdBy: input.createdBy,
+          decisionId: deps.decisionId,
         })
       : await withSavedLink(db, matched, input.sourceUrl);
   return { brand, product };
+}
+
+/**
+ * A save's gender (design 369 §4): the runner's choice, or, left at none,
+ * the cleaned name's gender word.
+ */
+function saveGender(
+  cleaned: string,
+  chosen: ProductGender | undefined,
+): ProductGender | undefined {
+  return chosen ?? genderOfName(cleaned).gender;
 }
 
 /**

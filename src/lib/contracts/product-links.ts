@@ -27,9 +27,11 @@ export const PRODUCT_CODE_SOURCES = ["brand", "other"] as const;
 export type ProductCodeSource = (typeof PRODUCT_CODE_SOURCES)[number];
 
 /**
-Where a match was asked: a pasted link's read, or a save that would create.
-*/
-export const MATCH_PATHS = ["read", "save"] as const;
+ * Where a match was asked: a pasted link's read, or a save that would
+ * create; or the gender backfill (design 369 §5), which logs only the
+ * products it leaves.
+ */
+export const MATCH_PATHS = ["read", "save", "backfill"] as const;
 export type MatchPath = (typeof MATCH_PATHS)[number];
 
 /**
@@ -38,7 +40,11 @@ export type MatchPath = (typeof MATCH_PATHS)[number];
  * or the model's fallback to a new product. And two outcomes that are not
  * a match (§3): a brand's page named a product as another of the brand is
  * already named, kept for the merging #392 will do; and a brand's page
- * renamed a product, with its old name and its new.
+ * renamed a product, with its old name and its new. And `gender_held`
+ * (design 369 §6): a save that would make a second cut of a name while
+ * the old identity index (brand and name, no gender) still stands, which
+ * falls back to the product it refuses for, and a backfill that would
+ * make two products one identity, which leaves the second as it was.
  */
 export const MATCH_RULES = [
   "code",
@@ -48,5 +54,6 @@ export const MATCH_RULES = [
   "fallback",
   "name_taken",
   "renamed",
+  "gender_held",
 ] as const;
 export type MatchRule = (typeof MATCH_RULES)[number];
