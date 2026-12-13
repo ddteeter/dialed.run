@@ -79,12 +79,18 @@ const KIT: PublicKit = {
   gain: { value: "210", unit: "ft" },
   pieces: [
     {
+      garmentId: "01J00000000000000000000TEE",
       name: "Tracksmith Brighton Base Layer",
       model: "Brighton Base Layer",
       kind: "L/S crew",
       url: "https://tracksmith.com/brighton",
     },
-    { name: "Old black beanie", model: "Old black beanie", kind: "Headwear" },
+    {
+      garmentId: "01J000000000000000000HAT00",
+      name: "Old black beanie",
+      model: "Old black beanie",
+      kind: "Headwear",
+    },
   ],
 };
 
@@ -276,7 +282,8 @@ describe("the public kit, signed out", () => {
     expect(kit).toBeVisible();
     expect(drawnText(kit)).toBe("The kit · 2");
     const linked = link("Tracksmith Brighton Base Layer");
-    expect(linked).toHaveAttribute("href", "https://tracksmith.com/brighton");
+    // Through /out, which opens the piece's stored link (#1680).
+    expect(linked).toHaveAttribute("href", "/out/g_01J00000000000000000000TEE");
     expect(linked).not.toHaveAttribute("target");
     expect(linked).toHaveAttribute("rel", "ugc nofollow");
     expect(screen.getByText("tracksmith.com")).toBeVisible();
@@ -317,6 +324,7 @@ describe("the public kit, signed out", () => {
 
   it("lists every piece of a long kit, folding none (only the rotation folds)", async () => {
     const pieces = Array.from({ length: 7 }, (_, index) => ({
+      garmentId: `01J00000000000000000000P0${String(index + 1)}`,
       name: `Piece ${String(index + 1)}`,
       model: `Piece ${String(index + 1)}`,
       kind: "Top",
@@ -342,8 +350,18 @@ describe("the public kit, signed out", () => {
 
   it("lists two pieces of the same name as two pieces", async () => {
     const errors = vi.spyOn(console, "error");
-    const twin = { name: "Grey tee", model: "Grey tee", kind: "Top" };
-    await show(kitPage({ ...BARE, pieces: [twin, twin] }));
+    const twin = {
+      garmentId: "01J00000000000000000GREY01",
+      name: "Grey tee",
+      model: "Grey tee",
+      kind: "Top",
+    };
+    await show(
+      kitPage({
+        ...BARE,
+        pieces: [twin, { ...twin, garmentId: "01J00000000000000000GREY02" }],
+      }),
+    );
 
     expect(screen.getAllByText("Grey tee")).toHaveLength(2);
     // React says so when two rows share a key.

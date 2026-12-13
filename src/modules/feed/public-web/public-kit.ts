@@ -229,6 +229,7 @@ async function piecesOf(
   return rows.map((row) => {
     const url = links.get(row.id);
     return {
+      garmentId: row.id,
       name: row.brand === null ? row.name : `${row.brand} ${row.name}`,
       model: row.name,
       kind: typeWordOf(row.category, row.type),

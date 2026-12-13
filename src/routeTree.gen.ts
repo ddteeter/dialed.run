@@ -59,6 +59,7 @@ import { Route as OnboardingDoneRouteImport } from './routes/onboarding/done'
 import { Route as OnboardingHandleRouteImport } from './routes/onboarding/handle'
 import { Route as OnboardingNameRouteImport } from './routes/onboarding/name'
 import { Route as OnboardingTaplistRouteImport } from './routes/onboarding/taplist'
+import { Route as OutRefRouteImport } from './routes/out/$ref'
 import { Route as RunsIndexRouteImport } from './routes/runs/index'
 import { Route as RunsRunIdRouteImport } from './routes/runs/$runId'
 import { Route as RunsBacklogRouteImport } from './routes/runs/backlog'
@@ -340,6 +341,11 @@ const OnboardingTaplistRoute = OnboardingTaplistRouteImport.update({
   path: '/onboarding/taplist',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OutRefRoute = OutRefRouteImport.update({
+  id: '/out/$ref',
+  path: '/out/$ref',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RunsIndexRoute = RunsIndexRouteImport.update({
   id: '/runs/',
   path: '/runs/',
@@ -538,6 +544,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/handle': typeof OnboardingHandleRoute
   '/onboarding/name': typeof OnboardingNameRoute
   '/onboarding/taplist': typeof OnboardingTaplistRoute
+  '/out/$ref': typeof OutRefRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/backlog': typeof RunsBacklogRoute
   '/runs/manual': typeof RunsManualRoute
@@ -619,6 +626,7 @@ export interface FileRoutesByTo {
   '/onboarding/handle': typeof OnboardingHandleRoute
   '/onboarding/name': typeof OnboardingNameRoute
   '/onboarding/taplist': typeof OnboardingTaplistRoute
+  '/out/$ref': typeof OutRefRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/backlog': typeof RunsBacklogRoute
   '/runs/manual': typeof RunsManualRoute
@@ -702,6 +710,7 @@ export interface FileRoutesById {
   '/onboarding/handle': typeof OnboardingHandleRoute
   '/onboarding/name': typeof OnboardingNameRoute
   '/onboarding/taplist': typeof OnboardingTaplistRoute
+  '/out/$ref': typeof OutRefRoute
   '/runs/$runId': typeof RunsRunIdRoute
   '/runs/backlog': typeof RunsBacklogRoute
   '/runs/manual': typeof RunsManualRoute
@@ -786,6 +795,7 @@ export interface FileRouteTypes {
     | '/onboarding/handle'
     | '/onboarding/name'
     | '/onboarding/taplist'
+    | '/out/$ref'
     | '/runs/$runId'
     | '/runs/backlog'
     | '/runs/manual'
@@ -867,6 +877,7 @@ export interface FileRouteTypes {
     | '/onboarding/handle'
     | '/onboarding/name'
     | '/onboarding/taplist'
+    | '/out/$ref'
     | '/runs/$runId'
     | '/runs/backlog'
     | '/runs/manual'
@@ -949,6 +960,7 @@ export interface FileRouteTypes {
     | '/onboarding/handle'
     | '/onboarding/name'
     | '/onboarding/taplist'
+    | '/out/$ref'
     | '/runs/$runId'
     | '/runs/backlog'
     | '/runs/manual'
@@ -1025,6 +1037,7 @@ export interface RootRouteChildren {
   OnboardingHandleRoute: typeof OnboardingHandleRoute
   OnboardingNameRoute: typeof OnboardingNameRoute
   OnboardingTaplistRoute: typeof OnboardingTaplistRoute
+  OutRefRoute: typeof OutRefRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
   RunsBacklogRoute: typeof RunsBacklogRoute
   RunsManualRoute: typeof RunsManualRoute
@@ -1411,6 +1424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingTaplistRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/out/$ref': {
+      id: '/out/$ref'
+      path: '/out/$ref'
+      fullPath: '/out/$ref'
+      preLoaderRoute: typeof OutRefRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/runs/': {
       id: '/runs/'
       path: '/runs'
@@ -1693,6 +1713,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingHandleRoute: OnboardingHandleRoute,
   OnboardingNameRoute: OnboardingNameRoute,
   OnboardingTaplistRoute: OnboardingTaplistRoute,
+  OutRefRoute: OutRefRoute,
   RunsRunIdRoute: RunsRunIdRoute,
   RunsBacklogRoute: RunsBacklogRoute,
   RunsManualRoute: RunsManualRoute,

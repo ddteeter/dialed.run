@@ -47,6 +47,10 @@ export interface PublicPace extends PublicStat {
  * allows.
  */
 export interface PublicPiece {
+  /**
+  The garment, which `/out` opens the link of (design 364, #1680).
+  */
+  readonly garmentId: string;
   readonly name: string;
   readonly model: string;
   readonly kind: string;

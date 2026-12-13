@@ -212,7 +212,11 @@ function Pieces({ pieces }: Readonly<{ pieces: readonly PublicPiece[] }>) {
             <span className="min-w-0 font-semibold text-ink">{piece.name}</span>
           ) : (
             <span className="min-w-0 font-semibold">
-              <ProductLink url={piece.url} label={piece.name} />
+              <ProductLink
+                url={piece.url}
+                garmentId={piece.garmentId}
+                label={piece.name}
+              />
             </span>
           )}
           <Mono step="xs" className="shrink-0 text-muted">

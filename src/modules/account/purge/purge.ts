@@ -62,6 +62,7 @@ import {
   follows,
   followNotices,
   heldTakeDowns,
+  productLinkClicks,
   idempotencyKeys,
   imports,
   inviteCodes,
@@ -896,6 +897,10 @@ async function deleteAccountRows(
     // batch-unguarded -- most runners have no take-down a hold kept; the purge
     // waits out every live hold, so whatever is here is theirs to go
     db.delete(heldTakeDowns).where(eq(heldTakeDowns.ownerId, userId)),
+    // How often their garments' product links were opened (design 364,
+    // #1680): counted for them, so they go with them. The runner leads
+    // the key, so this is one seek.
+    db.delete(productLinkClicks).where(eq(productLinkClicks.ownerId, userId)),
     ...addresses.flatMap((address) => forgetAddress(db, address)),
     // What sign-up refuses for 3 years, in place of the addresses: kept
     // only if the account is closed as this batch runs. Before the

@@ -28,6 +28,7 @@ import {
   follows,
   followNotices,
   heldTakeDowns,
+  productLinkClicks,
   productCorrections,
   idempotencyKeys,
   imports,
@@ -815,6 +816,10 @@ async function footprint(seeded: Seeded) {
       .select()
       .from(heldTakeDowns)
       .where(eq(heldTakeDowns.ownerId, userId)),
+    linkOpens: await core
+      .select()
+      .from(productLinkClicks)
+      .where(eq(productLinkClicks.ownerId, userId)),
     notifications: await core
       .select()
       .from(notifications)
@@ -939,6 +944,7 @@ const GONE = {
   rings: [],
   corrections: [],
   heldTakeDowns: [],
+  linkOpens: [],
   notifications: [],
   preferences: [],
   verifications: [],
@@ -1092,6 +1098,12 @@ describe("purgeDueAccounts — a full purge", () => {
         ownerId: other.userId,
         createdAt: NOW,
       }),
+      core.insert(productLinkClicks).values({
+        ownerId: other.userId,
+        productId: newUlid(),
+        day: "2026-12-12",
+        count: 3,
+      }),
       core
         .insert(reactions)
         .values({ entryId: other.entryId, userId: third, createdAt: NOW }),
@@ -1153,6 +1165,13 @@ describe("purgeDueAccounts — a full purge", () => {
         entryId: runner.entryId,
         ownerId: runner.userId,
         createdAt: NOW,
+      }),
+      // How often their product links were opened (#1680).
+      core.insert(productLinkClicks).values({
+        ownerId: runner.userId,
+        productId: newUlid(),
+        day: "2026-12-12",
+        count: 2,
       }),
       core.insert(reports).values([
         {

@@ -1,0 +1,406 @@
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  blocks,
+  domainDenylist,
+  productLinkClicks,
+  wardrobeItems,
+} from "../../src/db/schema-core";
+import { env, waitUntil } from "../../src/env";
+import type { Audience } from "../../src/lib/contracts";
+import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
+import {
+  linkOutResponse,
+  workerLinkOut,
+  type LinkOutDeps,
+} from "../../src/modules/closet/out";
+import { captureException } from "../../src/modules/ops/sentry";
+
+import {
+  makeEntry,
+  makeItem,
+  makeRun,
+  makeUser,
+  NOW,
+  resetTables,
+} from "../feed/helpers";
+
+/**
+ * `/out` (design 364, #1680): what a ref opens, for whom, and what is
+ * counted. Through `linkOutResponse` on a real D1, the deps handed in so
+ * the count's background work is caught and awaited.
+ */
+function core() {
+  return drizzle(env.DIALED_CORE);
+}
+
+const LINK = "https://janji.com/p/rover-half-zip?colour=grey";
+const BROWSER =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
+
+/**
+ * Deps whose background work is kept, so a test can await it, and whose
+ * reports are a spy. The clock is fixed at `NOW`.
+ */
+function watched(now: () => number = () => NOW) {
+  const kept: Promise<unknown>[] = [];
+  const report = vi.fn();
+  const deps: LinkOutDeps = {
+    keepAlive: (work) => {
+      kept.push(work);
+    },
+    report,
+    now,
+  };
+  return { deps, kept, report, settled: () => Promise.all(kept) };
+}
+
+function open(
+  ref: string,
+  init: Readonly<{ method?: string; headers?: Record<string, string> }> = {},
+): Request {
+  return new Request(`https://dialed.run/out/${ref}`, {
+    method: init.method ?? "GET",
+    headers: init.headers ?? { "user-agent": BROWSER },
+  });
+}
+
+/**
+ * A runner's garment with `LINK` and a product, on a kit of the given
+ * audience, or on no kit.
+ */
+async function garmentOnKit(
+  audience: Audience | undefined,
+  stored: Readonly<{ link?: string; isProduct?: boolean }> = {},
+) {
+  const owner = await makeUser();
+  const garment = await makeItem({ userId: owner, name: "Rover Half-Zip" });
+  const productId = newUlid();
+  await core()
+    .update(wardrobeItems)
+    .set({
+      ...(stored.link !== "" && { productUrl: stored.link ?? LINK }),
+      ...(stored.isProduct !== false && { productId }),
+    })
+    .where(eq(wardrobeItems.id, garment));
+  if (audience !== undefined) {
+    const runId = await makeRun({ userId: owner });
+    await makeEntry({ userId: owner, runId, audience, itemIds: [garment] });
+  }
+  return { owner, garment, productId };
+}
+
+async function counts() {
+  return core().select().from(productLinkClicks);
+}
+
+beforeEach(async () => {
+  await resetTables();
+  await core().delete(productLinkClicks);
+  await core().delete(domainDenylist);
+  await core().delete(blocks);
+});
+
+describe("/out: what a ref opens", () => {
+  it("redirects to the garment's own stored link, never cached or indexed", async () => {
+    const { owner, garment } = await garmentOnKit(undefined);
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(LINK);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+  });
+
+  it("follows no URL in the request, only the garment's", async () => {
+    const { owner, garment } = await garmentOnKit(undefined);
+    const request = new Request(
+      `https://dialed.run/out/g_${garment}?url=https://evil.example/`,
+      { headers: { "user-agent": BROWSER } },
+    );
+
+    const response = await linkOutResponse(
+      request,
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.headers.get("location")).toBe(LINK);
+  });
+
+  it.each([
+    ["no prefix", "GARMENT"],
+    ["a product's ref, reserved", `p_${newUlid()}`],
+    ["a prefix and no id", "g_"],
+    ["an id that is not one", "g_not-an-id"],
+    ["a garment that does not exist", `g_${newUlid()}`],
+  ])("answers 404 for %s", async (_case, ref) => {
+    const viewer = await makeUser();
+
+    const response = await linkOutResponse(
+      open(ref),
+      ref,
+      viewer,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("location")).toBeNull();
+  });
+});
+
+describe("/out: a ref names a garment", () => {
+  it.each(["p_", "x_", ""])(
+    "answers 404 for the runner's own garment's id behind %j",
+    async (prefix) => {
+      const { owner, garment } = await garmentOnKit(undefined);
+
+      const response = await linkOutResponse(
+        open(`${prefix}${garment}`),
+        `${prefix}${garment}`,
+        owner,
+        watched().deps,
+      );
+
+      expect(response.status).toBe(404);
+    },
+  );
+});
+
+describe("/out: the Worker's own deps", () => {
+  it("keeps the count alive past the response, reports to Sentry, and reads the wall clock", () => {
+    expect(workerLinkOut).toStrictEqual({
+      keepAlive: waitUntil,
+      report: captureException,
+      now: nowSeconds,
+    });
+  });
+});
+
+describe("/out: who may open it", () => {
+  it.each<[string, Audience, "in" | "out", 302 | 404]>([
+    ["a PUBLIC kit, signed out", "world", "out", 302],
+    ["a SHARED kit, signed in", "runners", "in", 302],
+    ["a SHARED kit, signed out", "runners", "out", 404],
+    ["a PRIVATE kit, signed in", "private", "in", 404],
+  ])("a stranger's garment on %s: %s", async (_case, audience, who, status) => {
+    const { garment } = await garmentOnKit(audience);
+    const stranger = who === "in" ? await makeUser() : undefined;
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      stranger,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(status);
+  });
+
+  it("opens a runner's own garment, on no kit", async () => {
+    const { owner, garment } = await garmentOnKit(undefined);
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(302);
+  });
+
+  it("refuses a garment on no kit to anyone else, signed in or out", async () => {
+    const { garment } = await garmentOnKit(undefined);
+    const stranger = await makeUser();
+
+    const signedIn = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      stranger,
+      watched().deps,
+    );
+    const signedOut = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      undefined,
+      watched().deps,
+    );
+
+    expect([signedIn.status, signedOut.status]).toStrictEqual([404, 404]);
+  });
+
+  it("refuses a viewer the runner blocked, as the kit does", async () => {
+    const { owner, garment } = await garmentOnKit("runners");
+    const blocked = await makeUser();
+    await core()
+      .insert(blocks)
+      .values({ blockerId: owner, blockedId: blocked, createdAt: NOW });
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      blocked,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("/out: a link not served", () => {
+  it.each([
+    ["one whose domain is denied", LINK],
+    ["one that is not https", ["http", "://janji.com/p/x"].join("")],
+    ["one that does not parse", "not a url"],
+    ["the app's own", "https://dialed.run/feed"],
+  ])("answers the same 404 for %s", async (_case, link) => {
+    const { owner, garment } = await garmentOnKit(undefined);
+    await core()
+      .update(wardrobeItems)
+      .set({ productUrl: link })
+      .where(eq(wardrobeItems.id, garment));
+    await core()
+      .insert(domainDenylist)
+      .values({ domain: "janji.com", addedBy: "op", createdAt: NOW });
+    const missing = `g_${newUlid()}`;
+
+    const refused = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+    const absent = await linkOutResponse(
+      open(missing),
+      missing,
+      owner,
+      watched().deps,
+    );
+
+    expect(refused.status).toBe(404);
+    expect(await refused.text()).toBe(await absent.text());
+    expect([...refused.headers]).toStrictEqual([...absent.headers]);
+  });
+
+  it("answers 404 for a garment with no link", async () => {
+    // The empty string stands for none: the column is left unset.
+    const { owner, garment } = await garmentOnKit(undefined, { link: "" });
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("/out: the count", () => {
+  it("adds one per open for the runner, product and day, after the response", async () => {
+    const { garment, owner, productId } = await garmentOnKit("world");
+    const { deps, settled } = watched();
+
+    await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+    await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+    await settled();
+
+    expect(await counts()).toStrictEqual([
+      {
+        ownerId: owner,
+        productId,
+        day: new Date(NOW * 1000).toISOString().slice(0, 10),
+        count: 2,
+      },
+    ]);
+  });
+
+  it.each<[string, { method?: string; headers?: Record<string, string> }]>([
+    ["a HEAD", { method: "HEAD" }],
+    [
+      "a prefetch",
+      { headers: { "user-agent": BROWSER, "sec-purpose": "prefetch" } },
+    ],
+    [
+      "an old-style prefetch",
+      { headers: { "user-agent": BROWSER, purpose: "prefetch" } },
+    ],
+    ["no user agent", { headers: {} }],
+    [
+      "an unfurler",
+      { headers: { "user-agent": "Slackbot-LinkExpanding 1.0" } },
+    ],
+  ])("redirects %s without counting it", async (_case, init) => {
+    const { garment } = await garmentOnKit("world");
+    const { deps, kept } = watched();
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`, init),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+
+    expect(response.status).toBe(302);
+    expect(kept).toHaveLength(0);
+  });
+
+  it("redirects a garment with no product without counting it", async () => {
+    const { garment } = await garmentOnKit("world", { isProduct: false });
+    const { deps, kept } = watched();
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+
+    expect(response.status).toBe(302);
+    expect(kept).toHaveLength(0);
+  });
+
+  it("still redirects when the count fails, and reports it", async () => {
+    const { garment, productId } = await garmentOnKit("world");
+    // A clock that names no day: the count throws inside its own work.
+    const { deps, report, settled } = watched(() => NaN);
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+    await settled();
+
+    expect(response.status).toBe(302);
+    expect(await counts()).toStrictEqual([]);
+    expect(report).toHaveBeenCalledWith(expect.any(RangeError), {
+      surface: "link-out",
+      productId,
+    });
+  });
+});

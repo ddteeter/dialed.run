@@ -433,7 +433,11 @@ function Kit({
                 (`garmentLabel`: brand and name, unless there is no brand). */}
             {item.brand === undefined ? (
               <span className="flex min-w-0 items-baseline gap-2">
-                <ProductLink url={item.url} label={item.name} />
+                <ProductLink
+                  url={item.url}
+                  garmentId={item.itemId}
+                  label={item.name}
+                />
                 <Bracketed step="xs" className="text-label">
                   Generic
                 </Bracketed>
@@ -442,6 +446,7 @@ function Kit({
               <span className="min-w-0">
                 <ProductLink
                   url={item.url}
+                  garmentId={item.itemId}
                   label={`${item.brand} ${item.name}`}
                 />
               </span>

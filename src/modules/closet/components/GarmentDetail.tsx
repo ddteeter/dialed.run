@@ -253,7 +253,7 @@ function ShopPage({
     outcome === undefined ? undefined : outcomeParts(outcome, hasLentWords);
   return (
     <div data-part="shop-page" className="flex flex-col gap-1">
-      <ProductLink url={link} label="Shop page" />
+      <ProductLink url={link} garmentId={detail.item.id} label="Shop page" />
       {parts === undefined ? undefined : (
         <p className="m-0 text-quiet">
           <Bracketed step="xs">{parts.statement}</Bracketed>
