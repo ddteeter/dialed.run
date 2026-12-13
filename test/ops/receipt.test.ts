@@ -299,6 +299,13 @@ describe("spendReceipt", () => {
     }).toThrow(new TypeError("A handle-runner count spent twice"));
   });
 
+  it("refuses a look-alike of an uncounted call, which its type admits", () => {
+    const lookAlike: Receipt<"handle-runner"> = { reason: "cron" };
+    expect(() => {
+      spendReceipt(lookAlike, "handle-runner");
+    }).toThrow(new TypeError("Not a receipt"));
+  });
+
   it("lets an uncounted call through each time", () => {
     const receipt: Receipt<"handle-runner"> = new Uncounted("cron");
     spendReceipt(receipt, "handle-runner");

@@ -373,12 +373,15 @@ export function checkReceipt(receipt: unknown): void {
 }
 
 /**
-Spend a receipt on one call of `kind`, as the sink makes it.
-*/
+ * Spend a receipt on one call of `kind`, as the sink makes it. A
+ * look-alike is refused first: `Uncounted` has only its reason to show,
+ * so a written-out `{ reason: "cron" }` has its type.
+ */
 export function spendReceipt<K extends RateLimitKind>(
   receipt: Receipt<K>,
   kind: K,
 ): void {
+  checkReceipt(receipt);
   if (receipt instanceof Counted) receipt.spend(kind);
 }
 

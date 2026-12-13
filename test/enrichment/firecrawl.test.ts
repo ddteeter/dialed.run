@@ -101,6 +101,19 @@ describe("scrapeThroughProxy", () => {
     expect(again).not.toHaveBeenCalled();
   });
 
+  it("refuses a look-alike of an owner's call before asking", async () => {
+    const fetchImpl = answers(envelope("<html>tee</html>"));
+    await expect(
+      scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        { reason: "owner only" },
+        fetchImpl,
+      ),
+    ).rejects.toThrow("Not a receipt");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("posts the URL to the scrape endpoint with the key, asking for raw HTML on auto proxy", async () => {
     const fetchImpl = answers(envelope("<html>tee</html>"));
     await scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), fetchImpl);
