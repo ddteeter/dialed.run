@@ -28,7 +28,7 @@
     "src/modules/auth/access-hook.ts": 62,
     "src/modules/auth/breached-password.ts": 29,
     "src/modules/auth/create-auth.ts": 127,
-    "src/modules/auth/sign-in-limit.ts": 23,
+    "src/modules/auth/sign-in-limit.ts": 22,
     "src/modules/call/replay/case.ts": 26,
     "src/modules/call/replay/synthetic.ts": 88,
     "src/modules/closet/components/ClosetFilters.tsx": 24,

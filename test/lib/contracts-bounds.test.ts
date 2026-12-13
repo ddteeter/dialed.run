@@ -245,6 +245,15 @@ describe("a speed metric", () => {
       }),
     ).toBe(false);
   });
+
+  it("refuses a part past its own metric's largest, under the longest of any", () => {
+    const INP_MAX = VITAL_METRICS.INP.max;
+    expect(INP_MAX).toBeLessThan(VITAL_METRICS.LCP.max);
+    const parts = [1, 1, INP_MAX + 1];
+    expect(
+      refusals(vitalMetricSchema, { name: "INP", value: 1, parts }),
+    ).toStrictEqual(["parts do not match the metric"]);
+  });
 });
 
 describe("mail's recipient", () => {
