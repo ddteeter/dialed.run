@@ -80,6 +80,7 @@ model {
     }
     closet = module 'closet' {
       drafts = module 'closet/drafts'
+      out = module 'closet/out'
       pieces = module 'closet/pieces'
     }
     dispatch = module 'dispatch'
@@ -285,6 +286,9 @@ model {
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
+  cf.app.closet.out -[imports]-> cf.app.ops.sentry
+  cf.app.closet.out -[imports]-> cf.app.products.links
+  cf.app.closet.out -[imports]-> cf.app.safety.rules
   cf.app.closet.pieces -[imports]-> cf.app.products
   cf.app.dispatch -[imports]-> cf.app.account.access
   cf.app.dispatch -[imports]-> cf.app.account.exportBuild

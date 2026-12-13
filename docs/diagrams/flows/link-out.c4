@@ -1,0 +1,61 @@
+views {
+  dynamic view linkOutStory {
+    title 'A product link opens through /out, and the open is counted'
+
+    include
+      runner with {
+        description 'Opens a product link: a runner, or anyone on a PUBLIC kit'
+      }
+    include
+      cf.coreDb with {
+        description 'The garment, its kits, the denylist and the counts'
+      }
+
+    // source: src/ui/ProductLink.tsx ProductLink; src/routes/out/$ref.ts Route; src/modules/closet/out/out.ts linkOutResponse, garmentIdOf, GARMENT_REF
+    runner -> cf.app.closet.out.open 'opens a product link: /out/g_<garment>' {
+      notes '''
+        **Guard: no URL is taken from the request.** The ref names a garment, and what opens is that garment\'s own stored link. A ref that is not a garment\'s is refused before anything is read.
+      '''
+    }
+    // source: src/modules/closet/out/out.ts garmentFor, onAnOpenKitOf, kitOpenTo; src/modules/safety/rules/visibility.ts entryVisibleTo, worldVisibleEntry; src/db/schema-core.ts outfitEntryItems (entry_items_item)
+    cf.app.closet.out.open -> cf.coreDb 'reads the garment, if the viewer may see it' {
+      notes '''
+        **Guard: the kit\'s own rule.** The garment is read only when it is the viewer\'s, or on a kit they may open: signed out, a PUBLIC kit; signed in, one shared with them, under the same block, report and ban clauses as the kit page.
+      '''
+    }
+    // source: src/modules/closet/out/out.ts linkOutResponse; src/modules/closet/garment-link.ts allowedLinksOf; src/modules/safety/rules/denylist.ts deniedLinksOf; src/lib/domain.ts linkDomainOf
+    cf.app.closet.out.open -> cf.coreDb 'reads the denylist for the stored link' {
+      notes '''
+        **Guard: the read every page asks.** A link that does not parse, is not https, is the app\'s own, or is denied as typed or as landed, is not served. So the route opens only a link a page printed, and the printed domain is where it goes.
+      '''
+    }
+    // source: src/modules/closet/out/out.ts linkOutResponse, notFound
+    runner <- cf.app.closet.out.open 'answers 302 to the stored link, or 404' {
+      notes '''
+        **Timing boundary: the request ends here.** Never cached and never indexed. Every refusal, from a ref that is not one to a link not served, is the same 404.
+      '''
+    }
+    // source: src/modules/closet/out/out.ts linkOutResponse, countLater, workerLinkOut; src/modules/products/links/clicks.ts isCountedOpen, READER_AGENT
+    cf.app.closet.out.open -[async]-> cf.app.products.links.countOpen 'counts a person\'s open of a garment with a product' {
+      notes '''
+        **Timing boundary: the redirect has answered.** The count goes on under waitUntil.
+
+        A HEAD, a prefetch, a request with no user agent and a known crawler or unfurler are not counted, and nor is a garment with no product.
+
+        **Degrade, don\'t fail.** A failed count is reported to Sentry and never reaches the viewer. **If it is lost**, that open is not counted, and nothing counts it again.
+      '''
+    }
+    // source: src/modules/products/links/clicks.ts countLinkOpen, openDayOf; src/db/schema-core.ts productLinkClicks
+    cf.app.products.links.countOpen -> cf.coreDb 'adds one to the day\'s count: runner, product, day' {
+      notes '''
+        **Guard: one upsert.** The runner, the product and the UTC day are the key, so two opens at once both count. Nothing about who opened it is kept. The rows leave with the runner\'s account.
+      '''
+    }
+    // source: src/modules/closet/out/out.ts linkOutResponse
+    runner -> shop 'follows the redirect to the shop\'s page' {
+      notes '''
+        The browser goes on to the page itself. The app is not in the request.
+      '''
+    }
+  }
+}

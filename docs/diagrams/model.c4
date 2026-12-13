@@ -182,6 +182,19 @@ model {
   }
 
   // The outbox: a debt to another system, written with its change.
+  // A product link opened through /out (design 364, #1680).
+  extend cf.app.closet.out {
+    open = inRequest 'GET /out/$ref' {
+      technology 'in the request: one attempt, the viewer is waiting'
+      description 'Redirects to a garment\'s stored link, for a viewer who may see it'
+    }
+  }
+  extend cf.app.products.links {
+    countOpen = module 'countLinkOpen' {
+      description 'Adds one to a link\'s opens for its runner, product and day'
+    }
+  }
+
   extend cf.app.closet {
     removePhoto = inRequest 'removePhotoFn' {
       technology 'in the request: one attempt, the runner is waiting'
