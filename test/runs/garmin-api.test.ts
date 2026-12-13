@@ -86,14 +86,17 @@ describe("recentRuns", () => {
     });
     const api = createGarminApi("the-key", ORIGIN, fetchImpl);
 
-    expect(await api.recentRuns(10)).toEqual([
-      {
-        activityId: "20123456789",
-        startedAt: Date.UTC(2026, 9, 23, 12, 34, 56) / 1000,
-        distanceM: 7012.5,
-        durationS: 2400,
-      },
-    ]);
+    expect(await api.recentRuns(10)).toEqual({
+      runs: [
+        {
+          activityId: "20123456789",
+          startedAt: Date.UTC(2026, 9, 23, 12, 34, 56) / 1000,
+          distanceM: 7012.5,
+          durationS: 2400,
+        },
+      ],
+      dropped: 0,
+    });
 
     expect(calls[0]).toMatchObject({
       url: `${ORIGIN}/personalapitoken-service/personal-api/personal-api-key/token`,
@@ -310,7 +313,7 @@ describe("how much of an answer is read", () => {
     const { fetchImpl } = stubFetch(listOf(padded(LIST_MAX_BYTES)));
     expect(
       await createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10),
-    ).toStrictEqual([]);
+    ).toStrictEqual({ runs: [], dropped: 0 });
 
     const over = stubFetch(listOf(padded(LIST_MAX_BYTES + 1)));
     const failure = await unavailable(
@@ -349,13 +352,16 @@ describe("what a run in the list may be", () => {
           duration: RUN_SECONDS_MAX,
         }),
       ]),
-    ).toMatchObject([
-      {
-        activityId: String(PROVIDER_ID_MAX),
-        distanceM: RUN_METERS_MAX,
-        durationS: RUN_SECONDS_MAX,
-      },
-    ]);
+    ).toMatchObject({
+      runs: [
+        {
+          activityId: String(PROVIDER_ID_MAX),
+          distanceM: RUN_METERS_MAX,
+          durationS: RUN_SECONDS_MAX,
+        },
+      ],
+      dropped: 0,
+    });
   });
 
   it.each([
@@ -367,8 +373,30 @@ describe("what a run in the list may be", () => {
     expect(failure.reason).toBe("list: unexpected shape");
   });
 
+  it.each([
+    ["an id", { activityId: PROVIDER_ID_MAX + 1 }],
+    ["a distance", { distance: RUN_METERS_MAX + 0.5 }],
+    ["a duration", { duration: RUN_SECONDS_MAX + 0.5 }],
+    ["a start time", { startTimeGMT: "2026-10-23T12:34:56Z" }],
+  ])(
+    "leaves out a run whose %s is not one of ours, lists the rest and counts it",
+    async (_, overrides) => {
+      const listed = await read([
+        summary({ activityId: 1 }),
+        summary(overrides),
+        summary({ activityId: 2 }),
+      ]);
+      expect(listed.runs.map((run) => run.activityId)).toStrictEqual([
+        "1",
+        "2",
+      ]);
+      expect(listed.dropped).toBe(1);
+    },
+  );
+
   it("takes as many runs as its limit, and no more", async () => {
-    expect(await read(runs(ACTIVITIES_MAX))).toHaveLength(ACTIVITIES_MAX);
+    const longest = await read(runs(ACTIVITIES_MAX));
+    expect(longest.runs).toHaveLength(ACTIVITIES_MAX);
     const failure = await unavailable(read(runs(ACTIVITIES_MAX + 1)));
     expect(failure.reason).toBe("list: unexpected shape");
   });

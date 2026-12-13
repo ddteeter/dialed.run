@@ -99,7 +99,12 @@ const activitySchema = z.object({
   distance: z.number().nonnegative().lte(RUN_METERS_MAX),
   duration: z.number().positive().lte(RUN_SECONDS_MAX),
 });
-const activityListSchema = listUpTo(activitySchema, ACTIVITIES_MAX);
+// Each summary on its own: one that is not a run of ours is left out of
+// the list (undefined here), and the rest are still listed.
+const activityListSchema = listUpTo(
+  activitySchema.optional().catch(undefined),
+  ACTIVITIES_MAX,
+);
 
 // Opaque to us. It is checked only against what can follow "Bearer " in
 // a header (RFC 6750's b64token), so an HTML error page or a sentence
@@ -117,11 +122,21 @@ function activityFrom(summary: z.infer<typeof activitySchema>): GarminActivity {
   };
 }
 
+/**
+The runs a list held, and how many of its summaries were left out.
+*/
+export interface RecentRuns {
+  runs: GarminActivity[];
+  dropped: number;
+}
+
 export interface GarminApi {
   /**
-  The runner's most recent runs, newest first.
+  The runner's most recent runs, newest first. A summary that is not a
+  run of ours is left out and counted; a list of nothing but those is
+  unavailable.
   */
-  recentRuns(limit: number): Promise<GarminActivity[]>;
+  recentRuns(limit: number): Promise<RecentRuns>;
   /**
   One run's original `.FIT`, out of the zip it comes in.
   */
@@ -197,7 +212,14 @@ export function createGarminApi(
           cause: parsed.error,
         });
       }
-      return parsed.data.map((summary) => activityFrom(summary));
+      const summaries = parsed.data.filter((summary) => summary !== undefined);
+      if (summaries.length === 0 && parsed.data.length > 0) {
+        throw new GarminUnavailable("list: unexpected shape");
+      }
+      return {
+        runs: summaries.map((summary) => activityFrom(summary)),
+        dropped: parsed.data.length - summaries.length,
+      };
     },
 
     async fitFile(activityId) {
