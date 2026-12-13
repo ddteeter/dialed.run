@@ -342,7 +342,11 @@ async function putBack(db: DrizzleD1Database, row: Row): Promise<void> {
 
 /**
  * The work a claimed row stands for, with the row put back when it
- * throws, or when it answers that it did nothing (`undefined`).
+ * throws, or when it answers that it did nothing (`undefined`). An
+ * isolate cancelled between the claim and the put-back (the request
+ * dropped mid-work) runs neither, and the row is lost: the failure is no
+ * longer listed, though nothing was retried. The paid work is why the
+ * claim comes first; a lost row is the cheaper of the two misses.
  */
 async function workingClaim<T>(
   db: DrizzleD1Database,

@@ -525,9 +525,8 @@ function removalShown() {
  * Block and decline all (design 137): the request whose requester it is,
  * and what the page showed when it asked (`BlockShown`): whether the
  * request was confirmed, and its requester's open set. The count's cap
- * only bounds the parse: nothing limits how many requests one requester
- * holds pending (a held request waits for a person, however long), so
- * it is one no flood reaches.
+ * only bounds the parse; it is far past any set filing's limits can
+ * build.
  */
 export function blockRequesterInput() {
   return removalRequestRef().extend({
