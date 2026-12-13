@@ -254,8 +254,18 @@ export const IS_PARITY_COMPLETE = false;
  */
 export type Mirror =
   | { readonly mirrors: readonly [string, ...string[]] }
-  | { readonly nativeOnly: string };
+  | { readonly mirrorsNone: string };
+
+/**
+ * A personal token's reads are a runner's own data for their own tools:
+ * they take a `drn_` token, never the app's session, so they bring no
+ * server function to the app.
+ */
+const TOKEN_READ =
+  "a personal token's read, which the app's session never reaches";
 
 export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
-  meta: { nativeOnly: "the API's own version, which the web has no use for" },
+  meta: { mirrorsNone: "the API's own version, which the web has no use for" },
+  pieces: { mirrorsNone: TOKEN_READ },
+  piece: { mirrorsNone: TOKEN_READ },
 };

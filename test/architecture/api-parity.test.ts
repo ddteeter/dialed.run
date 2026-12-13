@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { OPERATIONS } from "../../src/modules/api/operations";
+import { operations } from "../../src/modules/api/operations";
 import {
   IS_PARITY_COMPLETE,
   OPERATION_MIRRORS,
@@ -177,14 +177,14 @@ describe("every server function has a place against the app's API (#1797)", () =
 
   it("finds the functions and operations it checks", () => {
     expect(functions.length).toBeGreaterThan(100);
-    expect(OPERATIONS.length).toBeGreaterThan(0);
+    expect(operations().length).toBeGreaterThan(0);
   });
 
   it("finds the tree and the table in agreement", () => {
     expect(
       parityFailures({
         functions,
-        operationIds: OPERATIONS.map(({ id }) => id),
+        operationIds: operations().map(({ id }) => id),
         places: PLACES,
         pendingPin: PENDING_PIN,
         isComplete: IS_PARITY_COMPLETE,
@@ -239,7 +239,7 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
     isComplete: false,
     mirrors: {
       list: { mirrors: [LIST] },
-      meta: { nativeOnly: "the API's own version" },
+      meta: { mirrorsNone: "the API's own version" },
     },
   };
 

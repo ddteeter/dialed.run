@@ -71,7 +71,9 @@ The rules:
 2. A row, or a `mirrors` member, that names no function fails.
 3. A `desk` row on a function the Desk's gate does not guard fails.
 4. Every operation has a row in `OPERATION_MIRRORS`, and a row names an
-   operation that exists. A row with no mirrors says why (`nativeOnly`).
+   operation that exists. A row with no mirrors says why (`mirrorsNone`):
+   `meta`, and a personal token's reads, which the app's session never
+   reaches.
 5. The `pending` rows only shrink: one that has an operation fails (rule
    1), their count is pinned, and there are none once
    `IS_PARITY_COMPLETE` is true.
