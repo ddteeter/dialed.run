@@ -91,6 +91,6 @@ export async function clearSignInTries(
   ctx: HookContext,
 ): Promise<void> {
   const body = signInBodyOf(ctx);
-  if (body?.success !== true || !ctx.context.newSession) return;
+  if (!body?.success || !ctx.context.newSession) return;
   await forgetSignInTries(db, body.data.email);
 }

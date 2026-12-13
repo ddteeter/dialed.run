@@ -318,17 +318,21 @@ export async function admitSignUp(
 }
 
 /**
-What the create hook reads back out of Google's state.
+What the create hook reads back out of Google's state, built on each
+read: only Google's callback reads it.
 */
-const oauthStateSchema = z.object({
-  serverContext: z.object({
-    inviteCode: textUpTo(INVITE_TYPED_MAX).optional(),
-    ageChecked: z.literal(true).optional(),
-  }),
-});
+function oauthStateSchema() {
+  return z.object({
+    serverContext: z.object({
+      inviteCode: textUpTo(INVITE_TYPED_MAX).optional(),
+      ageChecked: z.literal(true).optional(),
+    }),
+  });
+}
 
 async function serverContext() {
-  return oauthStateSchema.safeParse(await getOAuthState()).data?.serverContext;
+  return oauthStateSchema().safeParse(await getOAuthState()).data
+    ?.serverContext;
 }
 
 /**
