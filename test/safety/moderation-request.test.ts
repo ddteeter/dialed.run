@@ -269,18 +269,33 @@ describe("the size of the answer", () => {
     });
   });
 
-  it("refuses an answer with anything but a score under a key", async () => {
+  it("refuses an answer whose scores sit a level down, naming all six", async () => {
     vi.stubGlobal(
       "fetch",
       respondWith({
         results: [
           {
             flagged: true,
-            category_scores: {
-              ...ZERO,
-              image: { sexual: 0.9, violence: 0.9 },
-            },
+            category_scores: { image: { sexual: 0.9, violence: 0.9 } },
           },
+        ],
+      }),
+    );
+
+    const refused = classifyJpeg();
+    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toHaveProperty(
+      "message",
+      "moderation answer lacks: sexual, violence, violence/graphic, self-harm, self-harm/intent, self-harm/instructions",
+    );
+  });
+
+  it("refuses an image category scored as anything but a number", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respondWith({
+        results: [
+          { flagged: true, category_scores: { ...ZERO, sexual: "0.9" } },
         ],
       }),
     );
@@ -288,6 +303,22 @@ describe("the size of the answer", () => {
     await expect(classifyJpeg()).rejects.toHaveProperty(
       "issues.0.code",
       "invalid_type",
+    );
+  });
+
+  it("refuses a score below zero", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respondWith({
+        results: [
+          { flagged: false, category_scores: { ...ZERO, violence: -0.01 } },
+        ],
+      }),
+    );
+
+    await expect(classifyJpeg()).rejects.toHaveProperty(
+      "issues.0.code",
+      "too_small",
     );
   });
 
