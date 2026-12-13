@@ -37,9 +37,8 @@ table reaches `env`, so only workerd can load it: the drift test
 (`test/api/openapi-drift.test.ts`) holds the file with
 `toMatchFileSnapshot`, and `npm run openapi` is that one test with
 `--update`. No script file. The file is generated, so `.prettierignore`
-names `openapi/`. Main's rows do not expose their schemas yet, so the
-assembler is built now against rows the tests make, and the drift test,
-the script and the file land when PR 4's rows are on main.
+names `openapi/`. The assembler's own tests use rows they make; the
+drift test reads the table's rows as PR 4 (#1872) shapes them.
 
 **B2. Three overrides, for a generated client.** A discriminated union is
 `oneOf` over `$ref` components with a `discriminator`. A response-side

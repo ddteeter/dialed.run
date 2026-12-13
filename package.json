@@ -7,6 +7,7 @@
     "generate-routes": "tsr generate",
     "stage:mediapipe": "tsx scripts/stage-mediapipe.ts",
     "generate:open-source": "tsx scripts/open-source-list.ts",
+    "openapi": "vitest run --project worker test/api/openapi-drift.test.ts --update",
     "pins:claude-code": "tsx scripts/claude-code-pin.ts --write",
     "pins:claude-code:check": "tsx scripts/claude-code-pin.ts --check",
     "prebuild": "npm run stage:mediapipe",
