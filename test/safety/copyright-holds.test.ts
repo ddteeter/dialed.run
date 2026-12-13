@@ -2184,6 +2184,20 @@ async function recorded() {
   return { actions: actions.length, holds: holds.length };
 }
 
+/**
+ * A press that another takedown beat to its subject, answered
+ * already removed with no record of its own.
+ */
+async function beaten() {
+  const { author, photoId } = await posted();
+  const key = newUlid();
+  const raced = racedBy(async () => {
+    expect(await press(core(), newUlid(), photoId)).toBe("removed");
+  });
+  expect(await press(raced, key, photoId)).toBe("already_removed");
+  return { author, photoId, key };
+}
+
 describe("a takedown's press names the action it records (law 8b)", () => {
   it("records the takedown under the key its press drew", async () => {
     const { photoId } = await posted();
@@ -2323,6 +2337,46 @@ describe("a takedown's press names the action it records (law 8b)", () => {
 
     expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
     expect(await screenOf(photoId)).toBe("pass");
+  });
+
+  it("answers a copy of a press another takedown beat as already removed once that case is restored, and opens no case", async () => {
+    const { author, photoId, key } = await beaten();
+    const { id } = await inCourt(photoId);
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await press(core(), key, photoId)).toBe("already_removed");
+
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(await holdStatusesOf(photoId)).toStrictEqual(["restored"]);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown"]);
+    expect(await strikesWithOneMore(author)).toBe(1);
+  });
+
+  it("refuses the key of a press another takedown beat on another subject", async () => {
+    const { key } = await beaten();
+    const other = await posted();
+
+    const copy = press(core(), key, other.photoId);
+
+    expect(await refusalOf(copy)).toBe("This changed since the page loaded.");
+
+    expect(await screenOf(other.photoId)).toBe("pass");
+  });
+
+  it("keeps the key of a press on a subject already taken down and gone", async () => {
+    const { photoId } = await posted();
+    const other = await posted();
+    expect(await takeDown("photo", photoId, "intimate")).toBe("removed");
+    const key = newUlid();
+    expect(await press(core(), key, photoId, { reason: "intimate" })).toBe(
+      "already_removed",
+    );
+
+    const copy = press(core(), key, other.photoId);
+
+    expect(await refusalOf(copy)).toBe("This changed since the page loaded.");
+
+    expect(await screenOf(other.photoId)).toBe("pass");
   });
 });
 
