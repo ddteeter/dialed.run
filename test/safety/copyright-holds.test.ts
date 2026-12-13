@@ -615,6 +615,87 @@ describe("a restore gives back only the holds it restored itself", () => {
     expect(await holdStatus(late.photoId)).toBe("restored");
     expect(await screenOf(late.photoId)).toBe("pending");
   });
+
+  it("leaves a kit taken down again alone when two sweeps overlap", async () => {
+    const { entryId } = await posted();
+    await takeDown("entry", entryId);
+    const { restoreAt } = await counterNotice(await holdIdOf(entryId));
+
+    await restoreDueHolds(
+      racedBy(async () => {
+        await restoreDueHolds(core(), restoreAt);
+        await takeDown("entry", entryId);
+      }),
+      restoreAt,
+    );
+
+    expect(await entryStatus(entryId)).toBe("removed");
+    expect(await holdStatusesOf(entryId)).toStrictEqual(["hidden", "restored"]);
+  });
+
+  it("leaves a photo taken down again alone when two sweeps overlap", async () => {
+    const { photoId } = await posted();
+    await takeDown("photo", photoId);
+    const { restoreAt } = await counterNotice(await holdIdOf(photoId));
+
+    await restoreDueHolds(
+      racedBy(async () => {
+        await restoreDueHolds(core(), restoreAt);
+        await takeDown("photo", photoId);
+      }),
+      restoreAt,
+    );
+
+    expect(await screenOf(photoId)).toBe("removed");
+    expect(await holdStatusesOf(photoId)).toStrictEqual(["hidden", "restored"]);
+  });
+});
+
+describe("Case over: restore, twice at once", () => {
+  it("answers gone to the second, which gives back nothing removed since", async () => {
+    const { entryId } = await posted();
+    await takeDown("entry", entryId);
+    const { id } = await inCourt(entryId);
+    const overlapping = racedBy(async () => {
+      await restoreAfterCase(core(), "op", id, 5000);
+      await core()
+        .update(outfitEntries)
+        .set({ moderationStatus: "removed" })
+        .where(eq(outfitEntries.id, entryId));
+    });
+
+    expect(await restoreAfterCase(overlapping, "op", id, 5000)).toStrictEqual({
+      outcome: "gone",
+    });
+
+    expect(await entryStatus(entryId)).toBe("removed");
+    expect(await holdOf(entryId)).toMatchObject({
+      status: "restored",
+      settledAt: 5000,
+    });
+  });
+
+  it("tells the author once: the second leaves a notice they read as read", async () => {
+    const { author, photoId } = await posted();
+    await takeDown("photo", photoId);
+    const { id } = await inCourt(photoId);
+    await reported("photo", photoId);
+    const overlapping = racedBy(async () => {
+      await restoreAfterCase(core(), "op", id, 5000);
+      await core().update(notifications).set({ read: true });
+    });
+
+    expect(await restoreAfterCase(overlapping, "op", id, 5000)).toStrictEqual({
+      outcome: "gone",
+    });
+
+    expect(await screenOf(photoId)).toBe("hidden_pending_review");
+    const hidden = await core()
+      .select({ userId: notifications.userId, read: notifications.read })
+      .from(notifications)
+      .where(eq(notifications.kind, "content_hidden"));
+    expect(hidden).toStrictEqual([{ userId: author, read: true }]);
+  });
 });
 
 describe("the daily sweep's purge", () => {

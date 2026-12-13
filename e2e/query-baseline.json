@@ -2898,8 +2898,8 @@
     "serverFn:safety/caseOverRestoreAction": {
       "count": 1,
       "statements": {
-        "p50": 14,
-        "max": 14
+        "p50": 15,
+        "max": 15
       },
       "roundTrips": {
         "p50": 5,

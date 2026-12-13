@@ -55,7 +55,7 @@ import {
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
-import { guarded } from "../../../lib/sql/batch-guard";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { qualified } from "../../../lib/sql/qualified";
 import { rowWhere } from "../../../lib/sql/row-where";
 
@@ -635,7 +635,20 @@ async function restoreBatch(
   where: SQL | undefined,
   settle: Settle,
 ): Promise<readonly { readonly id: string }[]> {
-  const due = await db
+  const due = await holdsDue(db, where);
+  return readInChunks(due, async (holds) =>
+    restoreChunk(db, { where, holds, settle }),
+  );
+}
+
+/**
+The holds `where` names, with what a restore of each needs.
+*/
+async function holdsDue(
+  db: PrimaryCoreDb,
+  where: SQL | undefined,
+): Promise<readonly HoldDue[]> {
+  return db
     .select({
       id: copyrightHolds.id,
       subjectType: copyrightHolds.subjectType,
@@ -644,35 +657,36 @@ async function restoreBatch(
     })
     .from(copyrightHolds)
     .where(where);
-  return readInChunks(due, async (holds) =>
-    restoreChunk(db, { where, holds, settle }),
-  );
 }
 
 /**
-One batch of a restore: the claim of these holds, their give-backs and notices.
-*/
-async function restoreChunk(
-  db: PrimaryCoreDb,
-  restore: {
-    readonly where: SQL | undefined;
-    readonly holds: readonly HoldDue[];
-    readonly settle: Settle;
-  },
-) {
+ * One batch of the sweep's restore: the claim of these holds, their
+ * give-backs and notices. A hold another pass settled first is not
+ * claimed, and the rest go on without it.
+ */
+async function restoreChunk(db: PrimaryCoreDb, restore: Restore) {
+  const { claim, after } = restoreStatements(db, restore);
+  const [claimed] = await db.batch([claim, ...after]);
+  return claimed;
+}
+
+/**
+ * A restore's statements: the claim of the holds, then the give-backs
+ * and notices, which find their subjects through that claim
+ * (`restoredNow`), and each notice asks `restoredHere`.
+ */
+function restoreStatements(db: Db, restore: Restore) {
   const { where, holds, settle } = restore;
   const ids = holds.map((hold) => hold.id);
-  const claim = and(where, inArray(copyrightHolds.id, ids));
-  const [claimed] = await db.batch([
-    // batch-unguarded -- the claim: a hold not due, or settled by another pass
-    // first, is not restored; the give-backs after it find their subjects
-    // through this very claim (`restoredNow`), each notice asks
-    // `restoredHere`, and the callers work only the rows that come back
-    db
-      .update(copyrightHolds)
-      .set({ status: "restored", ...settle })
-      .where(claim)
-      .returning({ id: copyrightHolds.id }),
+  // batch-unguarded -- the claim: a hold not due, or settled by another pass
+  // first, is not restored; the sweep goes on with the rest, and a case's
+  // restore guards it where it batches it (`restoreAfterCase`)
+  const claim = db
+    .update(copyrightHolds)
+    .set({ status: "restored", ...settle })
+    .where(and(where, inArray(copyrightHolds.id, ids)))
+    .returning({ id: copyrightHolds.id });
+  const after: BatchItem<"sqlite">[] = [
     ...giveBacks(db, restoredNow(ids, settle.settledAt)),
     ...holds.map((hold) =>
       hiddenNoticeTo(
@@ -682,8 +696,17 @@ async function restoreChunk(
         sql`${restoredHere(restoredNow([hold.id], settle.settledAt))} and ${inReview[hold.subjectType](hold.subjectId)}`,
       ),
     ),
-  ]);
-  return claimed;
+  ];
+  return { claim, after };
+}
+
+/**
+What one batch of a restore works: the holds its read named, and how they settle.
+*/
+interface Restore {
+  readonly where: SQL | undefined;
+  readonly holds: readonly HoldDue[];
+  readonly settle: Settle;
 }
 
 /**
@@ -726,12 +749,12 @@ function giveBacks(db: Db, claim: SQL) {
   const entriesBack = and(
     eq(outfitEntries.moderationStatus, "removed"),
     inArray(outfitEntries.id, restoredBy(db, "entry", claim)),
-    notUnderLiveHold(db, qualified(outfitEntries, outfitEntries.id)),
+    notUnderLiveHold(db, "entry", qualified(outfitEntries, outfitEntries.id)),
   );
   const photosBack = and(
     eq(entryPhotos.screenStatus, heldPhotoStatus),
     inArray(entryPhotos.id, restoredBy(db, "photo", claim)),
-    notUnderLiveHold(db, qualified(entryPhotos, entryPhotos.id)),
+    notUnderLiveHold(db, "photo", qualified(entryPhotos, entryPhotos.id)),
   );
   const entryHeld = stillHeld(
     "entry",
@@ -769,11 +792,17 @@ function giveBacks(db: Db, claim: SQL) {
 
 /**
  * No live copyright hold names the subject: a subject a takedown has hidden
- * again since is that hold's to give back, not this restore's. Subject ids
- * are ULIDs, unique across kits and photos, so the id alone names it.
+ * again since is that hold's to give back, not this restore's. Asked by
+ * type and id, as `copyright_holds_live_subject` keys a live hold, so the
+ * lookup seeks on that index.
  */
-function notUnderLiveHold(db: Db, subjectId: SQL): SQL {
+function notUnderLiveHold(
+  db: Db,
+  subjectType: HeldSubjectType,
+  subjectId: SQL,
+): SQL {
   const live = and(
+    eq(copyrightHolds.subjectType, subjectType),
     eq(copyrightHolds.subjectId, subjectId),
     inArray(copyrightHolds.status, [...LIVE_HOLD]),
   );
@@ -867,7 +896,10 @@ async function whyNotHeld(db: Db, holdId: string): Promise<NotHeld> {
  * The Desk's "Case over: restore" (D-146): the court found for the
  * runner, so the material comes back at once, as the sweep's restore
  * would have — claim and give-back in one batch. A restored hold is not
- * a strike. Once only: a second click claims nothing and answers `gone`.
+ * a strike. Once only: the claim is guarded, so a request whose claim
+ * misses (another restore settled the hold first, a second click among
+ * them) writes nothing, gives nothing back, tells nobody, and answers
+ * `gone`.
  */
 export async function restoreAfterCase(
   db: PrimaryCoreDb,
@@ -875,11 +907,19 @@ export async function restoreAfterCase(
   holdId: string,
   now = nowSeconds(),
 ): Promise<CaseOverOutcome> {
-  const claimed = await restoreBatch(db, heldForCase(holdId), {
-    settledAt: now,
-    caseClosedBy: actorId,
+  const where = heldForCase(holdId);
+  const [hold] = await holdsDue(db, where);
+  if (hold === undefined) return whyNotHeld(db, holdId);
+  const { claim, after } = restoreStatements(db, {
+    where,
+    holds: [hold],
+    settle: { settledAt: now, caseClosedBy: actorId },
   });
-  return claimed.length > 0
+  const restored = await runGuarded(db, [
+    ...guarded(db, claim, "case-restore"),
+    ...after,
+  ]);
+  return restored.ok
     ? { outcome: "recorded", isWaiting: false }
     : whyNotHeld(db, holdId);
 }
