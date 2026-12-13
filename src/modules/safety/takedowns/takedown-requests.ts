@@ -779,7 +779,9 @@ export function requestDecidedWrite(
     .update(takedownRequests)
     .set({
       status: decision.outcome,
-      declineReason: decision.reason,
+      // None for a removal, over a lapse's that its claim takes
+      // (`lapsedBySweep`).
+      declineReason: decision.reason ?? sql`null`,
       resolvedAt: decision.now,
       resolvedBy: decision.actorId,
     })
@@ -1310,6 +1312,15 @@ export async function pendingTakedownCount(db: Db): Promise<number> {
       .from(takedownRequests)
       .where(eq(takedownRequests.status, "pending")),
   );
+}
+
+/**
+ * A request the lapse sweep declined (`declineLapsedRequests`): for its
+ * lapsed confirm, by no operator. A removal whose own takedown landed
+ * before the sweep still claims it, so the requester is told.
+ */
+export function lapsedBySweep(): SQL {
+  return sql`(${takedownRequests.status} = 'declined' and ${takedownRequests.declineReason} = ${LAPSED_REASON} and ${takedownRequests.resolvedBy} is null)`;
 }
 
 /**

@@ -25,7 +25,7 @@
  * on what is there now.
  */
 import type { PrimaryCoreDb } from "../../../env";
-import { and, eq, like, notExists, sql, type SQL } from "drizzle-orm";
+import { and, eq, like, notExists, or, sql, type SQL } from "drizzle-orm";
 
 import { moderationActions, takedownRequests } from "../../../db/schema-core";
 import {
@@ -39,6 +39,7 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { emailDebt } from "../../email";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
 import {
+  lapsedBySweep,
   releaseHoldWrites,
   requestDecidedWrite,
   requestSubjectOf,
@@ -112,11 +113,13 @@ export async function decideRemovalRequest(
   const named = takedownSubjectNamed(request, subject);
   // Once this press's own takedown is on record, the request was as the
   // page showed it when it landed: what moved since is no reason to leave
-  // the decision untold.
+  // the decision untold, the lapse sweep's decline included.
+  const isOwnTakedown = tookDown === "here";
+  const pending = eq(takedownRequests.status, "pending");
   const claimable = and(
     eq(takedownRequests.id, request.id),
-    eq(takedownRequests.status, "pending"),
-    tookDown === "here" ? undefined : asShown,
+    isOwnTakedown ? or(pending, lapsedBySweep()) : pending,
+    isOwnTakedown ? undefined : asShown,
     named !== undefined && decision.outcome === "declined"
       ? notExists(takenDownFor(db, request.id, named))
       : undefined,

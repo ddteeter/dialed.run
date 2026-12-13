@@ -1264,6 +1264,107 @@ describe("a removal's own takedown", () => {
   });
 });
 
+/**
+A request waiting on its confirm, and the page that showed it.
+*/
+async function unconfirmed() {
+  const entryId = await sharedEntry();
+  const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+  await moveRequest(id, { holdState: "confirm" });
+  return { entryId, id, shown: await shownRequestOf(id) };
+}
+
+describe("a removal's own takedown, then the lapse sweep", () => {
+  const pastDue = NOW + 172_801;
+
+  /**
+  The request as a removal by op-one leaves it, with its email owed once.
+  */
+  async function expectRemovedAndTold(id: string, entryId: string) {
+    expect(await requestRow(id)).toMatchObject({
+      status: "removed",
+      declineReason: NOT_SET,
+      resolvedAt: pastDue,
+      resolvedBy: "op-one",
+    });
+    expect(await entryStatus(entryId)).toBeUndefined();
+    expect(await emailsToSam()).toHaveLength(1);
+  }
+
+  it("decides the request and tells the requester when the sweep declined it between the takedown and the decision", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    const lapsedBetween = landingSecond(() =>
+      declineLapsedRequests(core(), pastDue),
+    );
+
+    expect(
+      await decideRemovalRequest(
+        lapsedBetween,
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        pastDue,
+      ),
+    ).toBe("decided");
+    await expectRemovedAndTold(id, entryId);
+  });
+
+  it("decides the request on a repeat of the press whose takedown landed before the sweep declined it", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    const idempotencyKey = newUlid();
+    await moderateContent(core(), {
+      actorId: "op-one",
+      action: "takedown",
+      subjectType: "entry",
+      subjectId: entryId,
+      reason: "intimate",
+      notice: removalRequestNotice(id),
+      actionId: idempotencyKey,
+    });
+    await declineLapsedRequests(core(), pastDue);
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey },
+        pastDue,
+      ),
+    ).toBe("decided");
+    await expectRemovedAndTold(id, entryId);
+  });
+
+  it("leaves a request the sweep declined alone when another press took the subject down", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    await moderateContent(core(), {
+      actorId: "op-two",
+      action: "takedown",
+      subjectType: "entry",
+      subjectId: entryId,
+      reason: "intimate",
+      notice: removalRequestNotice(id),
+      actionId: newUlid(),
+    });
+    await declineLapsedRequests(core(), pastDue);
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        pastDue,
+      ),
+    ).toBe("already_decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "declined",
+      resolvedBy: NOT_SET,
+    });
+    expect(await emailsToSam()).toStrictEqual([]);
+  });
+});
+
 describe("a Decline the lapse got to first, in the same second", () => {
   it("owes the requester nothing of the operator's reason", async () => {
     const entryId = await sharedEntry();
