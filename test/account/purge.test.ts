@@ -1373,6 +1373,35 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(others.handleLimits).toHaveLength(1);
   });
 
+  it("forgets an operator's busy-hour alert count", async () => {
+    const operator = await seedAccount();
+    const other = await seedAccount();
+    await core
+      .insert(rateLimits)
+      .values([
+        countRow("takedown-valve", operator.userId, 1, NOW - 1),
+        countRow("takedown-valve", other.userId, 1, NOW - 1),
+      ]);
+    await claim(operator.userId, NOW - 1);
+    const valveCounts = (userId: string) =>
+      core
+        .select({ subject: rateLimits.subject })
+        .from(rateLimits)
+        .where(
+          and(
+            eq(rateLimits.kind, "takedown-valve"),
+            eq(rateLimits.subject, userId),
+          ),
+        );
+
+    await purge([], depsAt(NOW).deps);
+
+    expect(await valveCounts(operator.userId)).toStrictEqual([]);
+    expect(await valveCounts(other.userId)).toStrictEqual([
+      { subject: other.userId },
+    ]);
+  });
+
   it("writes no retired handle for a runner who never chose one", async () => {
     const runner = await seedAccount();
     await core
