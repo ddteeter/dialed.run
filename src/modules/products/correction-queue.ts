@@ -31,12 +31,12 @@ import {
   type DeclineReason,
 } from "../../lib/contracts/product-corrections";
 import { NotFoundError } from "../../lib/errors";
-import { normalizeIdentity } from "../../lib/normalize";
 import { nowSeconds } from "../../lib/now";
 import { inJsonList, jsonEach } from "../../lib/sql/json-list";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { notificationInsertWhere } from "../notifications";
 import { pinLinkWhere } from "./links";
+import { identityName } from "./matching";
 import {
   brandNameColumn,
   currentValues,
@@ -377,7 +377,9 @@ export async function applyCorrection({
     (await isNameTaken(
       key.productId,
       product.brandId,
-      normalizeIdentity(key.value),
+      // The identity the patch writes: the name without its gender
+      // word (design 369).
+      identityName(key.value),
     ));
   if (isTaken) return { outcome: "name_taken" };
   // A name the Desk applied is locked on the product (design 364 §3): a

@@ -1154,6 +1154,21 @@ describe("Apply (R48·130)", () => {
     expect(await bellOf(ada.userId)).toHaveLength(0);
   });
 
+  it("refuses a name another product has once its gender word is off (design 369)", async () => {
+    const { productId } = await product();
+    await product("Rover Half-Zip");
+    const ada = await owner(productId);
+    await file(ada, productId, "name", "Women's Rover Half-Zip");
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "name", value: "Women's Rover Half-Zip" },
+      }),
+    ).toStrictEqual({ outcome: "name_taken" });
+    const kept = await productRow(productId);
+    expect(kept.name).toBe("AFO Middle Layer");
+  });
+
   it("answers changed, before asking whether the name is taken, for a name no runner is waiting on", async () => {
     const { productId } = await product();
     await product("Rover Half-Zip");

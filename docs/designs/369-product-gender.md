@@ -159,3 +159,95 @@ Numbers come at the build's GO (law 11).
 ## Open questions
 
 - None for the owner. Design: the form's gender choice (the Design ask).
+
+## Built: PR 3, where it diverged from the plan
+
+**A read's gender (§2).**
+
+- **The word parser is in `src/lib/contracts/product-genders.ts`**, not in
+  `products/matching`. The closet form needs it too, and a component may
+  not reach a module's server code. `genderOfName` takes a gender word
+  that leads a name ("Women's Day Tee") or ends it after a separator
+  ("Rover Tee | Men's"). A name that is only a gender word keeps it as its
+  name.
+- **The model is never asked a page's gender.** `askedSchema` and the
+  eval's `evalProductSchema` leave the field out. A page's data gives its
+  gender through the JSON-LD and Shopify rungs only.
+- **JSON-LD:** an `audience` is kids when its `audienceType` is a kids word
+  or its `suggestedMinAge` is under 13, and kids wins over
+  `suggestedGender`. `audienceType` counts only for kids.
+- **Shopify:** a tag counts when it is a gender word, and `product_type`
+  when a gender word leads or ends it. Tags and type that name different
+  genders give none.
+
+**Matching (§3).**
+
+- **The lookup by the name as given is of the read's gender too**
+  (`productNamed`). So before the backfill, a gendered read does not find
+  a gender-less product.
+- **`pageAgreement` takes the page's gender.** A page that states no gender
+  agrees. A page that states a gender other than the product's disagrees,
+  including against a product with none.
+- **Renames and Desk name corrections** normalize the name without its
+  gender word (`identityName`), and the Desk's taken-name check reads the
+  same identity. `nameTakenBy` and `isNameTaken` still look across genders
+  while the old index stands, since that index refuses a name of another
+  cut. The contract PR should scope them to the gender.
+
+**A typed save (§4).**
+
+- **The save's gender** is the runner's choice, else the cleaned name's
+  word (`saveGender`). `newRowsFor` and `claimSharedRows` take it, so a
+  second cut of a known name counts as a new shared row.
+- **`gender_held`**, while the old index stands: the insert that index
+  refuses falls back to the product already of the name. Its decision id
+  is `gender_held:<the save's decision id>`, so a repeated save logs once.
+  A save with no decision id gets a fresh one. The path is `save`, and the
+  facts hold the name and the gender. The garment keeps the runner's
+  choice, even when the product it gets is of another cut.
+- **F's choice.** It is a select after the model name: "None", "Men's",
+  "Women's", "Unisex", "Kids'" (placeholder, Design ask #1868). Left at
+  none, it shows the typed name's word, which is also what the save
+  stores (`chosenGender`). So "None" cannot be kept against a name that
+  carries a word. A pasted link's read does not fill the choice; on a
+  match, the product carries the read's gender.
+
+**Existing rows (§5).**
+
+- **A cutoff.** The expand migration writes a `cron_checkpoints` row,
+  `product-gender-backfill`, holding the time it ran. Only products and
+  garments made at or before it are filled, so a row saved since with none
+  keeps none. With the row missing, nothing is filled.
+- **A product with no gender word** gets `men` and keeps its normalized
+  name.
+- **A product left** because another holds its new identity is logged once.
+  The decision id is `gender-backfill:<product id>`, with rule
+  `gender_held` and the new path `backfill` (`MATCH_PATHS`). Later runs
+  pass over it, so it and its garments keep no gender until #392 merges
+  the two.
+- **It runs as a step of the daily firing's upkeep**, not as an `Upkeep`
+  field, and fills everything in pages of 50 in one run.
+- **Two sub-modules**, `products/genders` and `closet/genders`, hold the
+  two halves. Adding names to either parent door would pass its pin in
+  `module-shape.json`.
+
+**Migrations (§6).**
+
+- **drizzle-kit wrote the expression index wrongly**, splitting
+  `coalesce("gender", '')` across two backticked columns. The SQL is
+  corrected by hand, and `product-gender-contract.test.ts` runs the new
+  index alone, with the old one dropped. The contract migration is not
+  written here.
+
+**Eval and docs.**
+
+- **The eval's loader changed with `cases.json`:** `entrySchema` accepts
+  `gender`, and the collapse keys on name and gender. The two cuts of one
+  name stay apart, and colourways and editions still collapse. The rules
+  and model arms do not yet take the read's gender. The re-run before any
+  switch-on needs that.
+- **`flows/enrichment.c4`'s save step** changed as well as `link-read.c4`.
+
+**Not built here.** The closet journey's gender save (§ Test plan) is
+not written: this build ran no e2e. `safety/review/duplicates.ts` is
+unchanged.
