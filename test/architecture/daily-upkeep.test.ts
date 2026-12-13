@@ -60,15 +60,18 @@ describe("the firings and the queue get their jobs from the dispatch", () => {
     );
   });
 
-  it("has the Worker entry hand in the speed checks and nothing else", () => {
+  it("has the Worker entry hand in the speed checks and the link opens' rollup, and nothing else", () => {
     const code = withoutComments(serverSource);
     // The speed checks (design 165): `ops`'s own, handed in because they
-    // judge only the route names this tree has (SA-M34).
+    // judge only the route names this tree has (SA-M34). The link opens'
+    // rollup (design 364) is the dispatch's own job, handed in from here
+    // so that a test of a firing never calls the SQL API: it asks it
+    // three questions on every daily firing, whatever the tables hold.
     expect(code).toMatch(
       /import \{[^}]*\bdailySpeed,\s*hourlySpeed,[^}]*\} from "\.\/modules\/ops\/speed";/u,
     );
     expect(code).toMatch(
-      /handleScheduled\(controller, \{\s*upkeep: \{\s*speed: \(today, anomalies\) =>\s*dailySpeed\(today, anomalies, speedDigestDepsFromEnv\(isKnownRoute\)\),\s*speedHourly: \(now, report\) =>\s*hourlySpeed\(now, report, hourlySpeedDepsFromEnv\(isKnownRoute\)\),\s*\},\s*\}\)/u,
+      /handleScheduled\(controller, \{\s*upkeep: \{\s*rollupLinkOpens: liveLinkOpensRollup,\s*speed: \(today, anomalies\) =>\s*dailySpeed\(today, anomalies, speedDigestDepsFromEnv\(isKnownRoute\)\),\s*speedHourly: \(now, report\) =>\s*hourlySpeed\(now, report, hourlySpeedDepsFromEnv\(isKnownRoute\)\),\s*\},\s*\}\)/u,
     );
     expect(code).toContain(
       "const isKnownRoute = knownRoutes(() => createRouter({ routeTree }));",

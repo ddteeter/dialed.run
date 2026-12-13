@@ -91,7 +91,7 @@ describe("GarmentDetail's first paint, against a real stored row", () => {
     const markup = await renderedMarkup();
 
     // Through /out, which opens this garment's stored link (#1680).
-    expect(markup).toMatch(/href="\/out\/g_[0-9A-Z]{26}"/u);
+    expect(markup).toMatch(/href="\/out\/g_[0-9A-Z]{26}\?d=janji\.com"/u);
     expect(markup).toContain("janji.com");
     expect(markup).toContain('rel="ugc nofollow"');
     expect(markup).toContain("Shop page");
