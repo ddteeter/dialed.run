@@ -149,6 +149,16 @@ report's pairs.
   visibility read. A `p_` click will open `linkRoles(...).shows`, chosen
   in this one place. The page prints the domain of the same pick, so a
   link never prints one place and opens another.
+- **Before `p_` ships (a requirement, #1869).** A `p_` ref is held to
+  every rule a `g_` ref is, and to the pick's own:
+  - only from our own pages (`Sec-Fetch-Site` `same-origin` or absent),
+    and only for the domain the page printed (`d`), as `g_`;
+  - only a link some page shows the viewer: a product page's own rule for
+    who may see it decides, as the kit's rule decides for `g_`;
+  - `shows` picks only a link read OK, judges a brand link by where its
+    read landed, and opens only a link that passes `deniedLinksOf`, typed
+    and landed, at click time;
+  - its count names no viewer, as a `g_` open's does.
 - **At click:** `safety.deniedLinksOf` (typed and landed domains, design
   171). If the link is denied, hidden, missing or not visible, the route
   answers 404, with no difference between those cases. Otherwise it
