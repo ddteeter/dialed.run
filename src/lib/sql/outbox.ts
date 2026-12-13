@@ -20,17 +20,16 @@ import {
 } from "../contracts/email";
 import { rowIdSchema } from "../ids";
 import { importFilePrefix } from "../import-file-key";
-import { LAST_SECOND, listUpTo, textUpTo } from "../sized";
+import { LAST_SECOND, listUpTo, OBJECT_KEY_MAX, textUpTo } from "../sized";
 import type { PrimaryCoreDb } from "./d1-session";
 
 /**
  * The most a payload's text holds, each past what a writer makes: an
- * object's key (R2 takes no longer one), a calendar day, and a writer's
- * name for "the same email". That name is the writer's own words around
- * one object's key or one recipient's id, so it is held to the longest
- * id a deploy could have named and as much again as a key.
+ * object's key (`OBJECT_KEY_MAX`), a calendar day, and a writer's name
+ * for "the same email". That name is the writer's own words around one
+ * object's key or one recipient's id, so it is held to the longest id a
+ * deploy could have named and as much again as a key.
  */
-const OBJECT_KEY_MAX = 1024;
 const DAY_MAX = 32;
 export const DEDUPE_KEY_MAX = RECIPIENT_ID_MAX + OBJECT_KEY_MAX;
 

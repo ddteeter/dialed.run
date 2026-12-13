@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { textUpTo } from "../../lib/sized";
 import { MAX_BYTES, PageFetchError, readCapped } from "./bounds";
 import { parseJson } from "./html";
 
@@ -68,15 +69,23 @@ function excerpt(error: string): string {
  * the only one a decision turns on. `url` is where the bytes came from after
  * the proxy followed redirects — the field the direct path derives by hand.
  */
+// No text in the envelope is longer than the envelope, which is read no
+// further than `ENVELOPE_LIMIT`; a status is three digits.
 const metadataSchema = z.object({
-  statusCode: z.number(),
-  url: z.string().optional(),
+  statusCode: z.number().lte(999),
+  url: textUpTo(ENVELOPE_LIMIT).optional(),
 });
 const scrapedSchema = z.object({
   success: z.literal(true),
-  data: z.object({ rawHtml: z.string(), metadata: metadataSchema }),
+  data: z.object({
+    rawHtml: textUpTo(ENVELOPE_LIMIT),
+    metadata: metadataSchema,
+  }),
 });
-const failedSchema = z.object({ success: z.literal(false), error: z.string() });
+const failedSchema = z.object({
+  success: z.literal(false),
+  error: textUpTo(ENVELOPE_LIMIT),
+});
 /**
  * A plain union rather than `discriminatedUnion("success", …)`, and the
  * reason is the gate, not the parse: the two are equivalent on every input,

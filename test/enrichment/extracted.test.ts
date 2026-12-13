@@ -17,7 +17,6 @@ describe("someExtracted", () => {
       windResistant: true,
       waterResistant: true,
       fabricComposition: { verbatim: "100% merino" },
-      extras: { sku: "RHZ-1" },
     } as const;
 
     expect(someExtracted(all)).toStrictEqual(all);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { newUlid } from "../../src/lib/ids";
+import { LAST_SECOND } from "../../src/lib/sized";
 import {
   importJob,
   importsQueueMessageSchema,
@@ -18,6 +19,42 @@ import { importMessageFor } from "../queue-fakes";
  */
 
 describe("importsQueueMessageSchema", () => {
+  it("parses the longest message of each kind an earlier deploy could send", () => {
+    // An earlier webhook put `String()` of any number in a message: the
+    // longest such text is 24 characters.
+    const longestNumber = String(-Number.MAX_VALUE);
+    expect(longestNumber).toHaveLength(24);
+    const messages = [
+      { type: "import", importId: newUlid(), claimId: newUlid() },
+      {
+        type: "strava_reminder",
+        athleteId: longestNumber,
+        objectId: longestNumber,
+        aspectType: "create",
+        eventTime: LAST_SECOND,
+      },
+      { type: "strava_revoke", revocationId: newUlid() },
+      {
+        type: "strava_deauthorize",
+        athleteId: longestNumber,
+        eventTime: LAST_SECOND,
+      },
+    ];
+    for (const message of messages) {
+      expect(importsQueueMessageSchema.parse(message)).toStrictEqual(message);
+    }
+  });
+
+  it("refuses an event time past the last second a Date holds", () => {
+    expect(
+      importsQueueMessageSchema.safeParse({
+        type: "strava_deauthorize",
+        athleteId: "1",
+        eventTime: LAST_SECOND + 1,
+      }).success,
+    ).toBe(false);
+  });
+
   it("parses an import job sent before messages carried a claim id", () => {
     // #841 added `claimId`. A message already in the queue at that deploy
     // has none, and must parse as it always did.

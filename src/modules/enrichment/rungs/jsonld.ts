@@ -5,6 +5,8 @@ import {
   genderOfWord,
   type ProductGender,
 } from "../../../lib/contracts/product-genders";
+import { textUpTo } from "../../../lib/sized";
+import { MAX_BYTES } from "../bounds";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage } from "../html";
 import { jsonLdAvailability, jsonLdCodes } from "./codes";
@@ -30,13 +32,13 @@ const LD_TYPE = "application/ld+json";
  * carrying `name`/`url`, or a list of either. Each reduces to one string.
  */
 const NAMED = z.union([
-  z.string(),
-  z.object({ name: z.string() }).transform((value) => value.name),
+  textUpTo(MAX_BYTES),
+  z.object({ name: textUpTo(MAX_BYTES) }).transform((value) => value.name),
 ]);
 
 const LINKED = z.union([
-  z.string(),
-  z.object({ url: z.string() }).transform((value) => value.url),
+  textUpTo(MAX_BYTES),
+  z.object({ url: textUpTo(MAX_BYTES) }).transform((value) => value.url),
 ]);
 
 /**

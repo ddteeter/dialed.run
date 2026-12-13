@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { products } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
-import type { ExtractedProduct } from "../../src/lib/contracts";
+import {
+  EXTRACTED_TEXT_MAX,
+  type ExtractedProduct,
+} from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import {
   applyExtraction,
@@ -375,6 +378,29 @@ describe("hasWrittenSpecs: specs found, or a page with nothing (round 43 #94)", 
     // row must not be what stops the screen rendering.
     expect(hasWrittenSpecs("{not json")).toBe(false);
     expect(hasWrittenSpecs(JSON.stringify({ written: { fabric: 1 } }))).toBe(
+      false,
+    );
+  });
+});
+
+describe("a ledger an earlier deploy wrote", () => {
+  it("reads, leaving a column no longer written and an extra finding unread", () => {
+    expect(hasWrittenSpecs(ledger({ retired: "x" }))).toBe(false);
+    expect(hasWrittenSpecs(ledger({ retired: "x", fabric: "merino" }))).toBe(
+      true,
+    );
+    const withExtras = JSON.stringify({
+      rung: "jsonld",
+      found: { name: "Rover", extras: { sku: "RHZ-1" } },
+      written: { fabric: "merino" },
+    });
+    expect(hasWrittenSpecs(withExtras)).toBe(true);
+  });
+
+  it("reads a cell as long as an extraction's text, and no longer", () => {
+    const longest = "a".repeat(EXTRACTED_TEXT_MAX);
+    expect(hasWrittenSpecs(ledger({ fabricComposition: longest }))).toBe(true);
+    expect(hasWrittenSpecs(ledger({ fabricComposition: `${longest}a` }))).toBe(
       false,
     );
   });

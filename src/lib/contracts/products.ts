@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 
+import { listUpTo, textUpTo } from "../sized";
 import {
   httpsUrlSchema,
   MAX_PRODUCT_LINK_LENGTH,
@@ -36,19 +37,29 @@ export const productDraftSchema = z.object({
 export type ProductDraft = z.infer<typeof productDraftSchema>;
 
 /**
+ * The longest text an extraction holds in any field, and the most entries
+ * in any of its lists: well past what any field is stored at (a
+ * composition's 500 characters, `COMPOSITION_LIMITS` below), so a row an
+ * earlier deploy wrote reads back, while a page's read still states a
+ * size.
+ */
+export const EXTRACTED_TEXT_MAX = 8192;
+export const EXTRACTED_LIST_MAX = 100;
+
+/**
 Multi-part by design (D-34): `verbatim` is kept exactly as published.
 */
 const fabricMaterialSchema = z.object({
-  material: z.string(),
+  material: textUpTo(EXTRACTED_TEXT_MAX),
   pct: z.number().min(0).max(100).optional(),
 });
 export const fabricPartSchema = z.object({
-  part: z.string().optional(),
-  materials: z.array(fabricMaterialSchema).min(1),
+  part: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  materials: listUpTo(fabricMaterialSchema, EXTRACTED_LIST_MAX).min(1),
 });
 export const fabricCompositionSchema = z.object({
-  verbatim: z.string(),
-  parts: z.array(fabricPartSchema).optional(),
+  verbatim: textUpTo(EXTRACTED_TEXT_MAX),
+  parts: listUpTo(fabricPartSchema, EXTRACTED_LIST_MAX).optional(),
 });
 export type FabricComposition = z.infer<typeof fabricCompositionSchema>;
 
@@ -60,7 +71,7 @@ export type FabricComposition = z.infer<typeof fabricCompositionSchema>;
  * against the local D1, is `unknown` until this says otherwise.
  * `JSON.parse(x) as FabricPart[]` is the violation CLAUDE.md names.
  */
-export const fabricPartsSchema = z.array(fabricPartSchema);
+export const fabricPartsSchema = listUpTo(fabricPartSchema, EXTRACTED_LIST_MAX);
 export type FabricPart = z.infer<typeof fabricPartSchema>;
 
 /**
@@ -88,9 +99,9 @@ export const MAX_PRODUCT_CODES = 100;
  * is asked where the garment borrows it.
  */
 export const extractedProductSchema = z.object({
-  name: z.string().optional(),
-  brand: z.string().optional(),
-  categoryHint: z.string().optional(),
+  name: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  brand: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  categoryHint: textUpTo(EXTRACTED_TEXT_MAX).optional(),
   type: z.enum(allGarmentTypes).optional(),
   fabricComposition: fabricCompositionSchema.optional(),
   ...layeredAttributes,
@@ -110,7 +121,6 @@ export const extractedProductSchema = z.object({
    * words and the address; it is never written to a product.
    */
   gender: z.enum(PRODUCT_GENDERS).optional(),
-  extras: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;
 

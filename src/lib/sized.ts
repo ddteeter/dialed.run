@@ -45,6 +45,12 @@ export function amountUpTo(max: number, error?: string) {
 export const LAST_SECOND = 8_640_000_000_000;
 
 /**
+ * The last millisecond a JavaScript `Date` holds: `LAST_SECOND`, in
+ * milliseconds, for a time kept as epoch ms.
+ */
+export const LAST_MILLISECOND = 8_640_000_000_000_000;
+
+/**
  * The most a count is taken to be, a billion: more rows than a database
  * of ours holds, so more than anything counted from one.
  */
@@ -56,6 +62,12 @@ export const COUNT_MAX = 1_000_000_000;
  * admits reads back as the digits that were sent.
  */
 export const PROVIDER_ID_MAX = 1_000_000_000_000_000;
+
+/**
+ * The longest key an object in storage has: R2 takes none longer than
+ * 1,024 bytes, so no key written holds more characters.
+ */
+export const OBJECT_KEY_MAX = 1024;
 
 /**
  * The longest address any field takes: 254 characters, the most a mail
