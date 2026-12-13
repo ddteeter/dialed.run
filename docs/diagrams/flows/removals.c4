@@ -161,7 +161,7 @@ views {
     // source: src/modules/feed/functions.ts takedownAction; src/modules/safety/inputs.ts takedownPress; src/modules/feed/moderation/moderation.ts moderateContent, wasAnswered; src/modules/safety/rules/moderation-actions.ts isRecordedAs; src/modules/safety/rules/contracts.ts isCopyrightTakedown
     operator -> cf.app.feed.copyrightTakedown 'takes a kit or a photo down on a copyright notice, with an idempotency key' {
       notes '''
-        **Guard: the idempotency key.** The form\'s key is the id of the action the takedown records. A repeat finds that record and answers already removed, whatever has happened to the case since, and writes nothing. A key that recorded something else is refused.
+        **Guard: the idempotency key.** The form\'s key is the id of the action the takedown records. A repeat finds that record and answers already removed, whatever has happened to the case since, and writes nothing; it runs the purge of the kit\'s pages again first, in case the first press ended before its own. A key that recorded something else is refused.
       '''
     }
     // source: src/modules/safety/takedowns/copyright-holds.ts copyrightHoldWrites, hideWriters, failsWhileHeld, COPYRIGHT_HOLD_SECONDS; src/modules/feed/moderation/moderation.ts landTakeDown; src/modules/feed/entries/retract.ts commit, batchUnlessHeld; src/modules/account/purge/purge.ts liveHold

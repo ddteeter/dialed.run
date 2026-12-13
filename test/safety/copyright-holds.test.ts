@@ -18,6 +18,7 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import { kitCacheTags } from "../../src/lib/cache-tags";
 import { isoDayOf } from "../../src/lib/contracts/age";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
@@ -56,7 +57,7 @@ import {
 } from "../../src/modules/safety/takedowns/copyright-holds";
 import { removalsOnRun } from "../../src/modules/safety/takedowns/run-removals";
 
-import { noPurge } from "../purge-spy";
+import { noPurge, purgeSpy } from "../purge-spy";
 import {
   firstBatchAfter,
   makeEntry,
@@ -2227,6 +2228,34 @@ describe("a takedown's press names the action it records (law 8b)", () => {
       expect(await strikesWithOneMore(author)).toBe(1);
     },
   );
+
+  it("purges the kit's pages again on a copy of a press that died before its purge", async () => {
+    const { author, entryId, photoId } = await posted();
+    const key = newUlid();
+    const takedown = {
+      actorId: "desk",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: photoId,
+      reason: "copyright",
+      notice: "Acme Photo Co, ref 7",
+      actionId: key,
+    } as const;
+    // Its batch lands, and the Worker goes before the purge runs.
+    await expect(
+      moderateContent(core(), takedown, quiet, () => {
+        throw new Error("the Worker went");
+      }),
+    ).rejects.toThrow("the Worker went");
+    const spy = purgeSpy();
+
+    expect(await moderateContent(core(), takedown, quiet, spy.purge)).toBe(
+      "already_removed",
+    );
+
+    expect(spy.calls).toStrictEqual([kitCacheTags(author, entryId)]);
+    expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+  });
 
   it("takes it down again on a press of its own, after the restore", async () => {
     const { photoId } = await posted();

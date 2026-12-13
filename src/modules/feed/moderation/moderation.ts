@@ -506,8 +506,14 @@ export async function moderateContent(
   report: Report = captureException,
   purge: PurgeTags = purgePublicPages,
 ): Promise<ModerateOutcome> {
-  if (await wasAnswered(db, input)) return "already_removed";
+  const isRepeat = await wasAnswered(db, input);
   const target = await targetOf(db, input.subjectType, input.subjectId);
+  if (isRepeat) {
+    // The first press may have died between its batch and its purge: the
+    // purge is idempotent, so a copy runs it again before its answer.
+    if (target !== undefined) purgeTakenDown(target, purge);
+    return "already_removed";
+  }
   if (target === undefined) {
     return (await wasModerated(db, input.subjectType, input.subjectId))
       ? "already_removed"
