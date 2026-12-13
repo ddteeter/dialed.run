@@ -50,11 +50,13 @@ export interface Place {
   lng: number;
 }
 
-const place = z.object({ lat: latitudeSchema(), lng: longitudeSchema() });
-
 /**
 The runner's home place, or none: no profile row, or a place not set whole.
+Its schema is built on call, so the coordinate bounds are not static
+mutants of `lib/contracts/garments` (design 283).
 */
 export function placeFrom(row: RunnerRow | undefined): Place | undefined {
-  return place.safeParse(row).data;
+  return z
+    .object({ lat: latitudeSchema(), lng: longitudeSchema() })
+    .safeParse(row).data;
 }
