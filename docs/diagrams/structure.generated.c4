@@ -421,7 +421,6 @@ model {
   cf.app.ops.daily -[imports]-> cf.app.safety.rules
   cf.app.ops.desk -[imports]-> cf.app.email
   cf.app.ops.desk -[imports]-> cf.app.enrichment
-  cf.app.ops.desk -[imports]-> cf.app.ops.gaveUp
   cf.app.ops.desk -[imports]-> cf.app.ops.outbox
   cf.app.ops.desk -[imports]-> cf.app.ops.sentry
   cf.app.ops.desk -[imports]-> cf.app.products

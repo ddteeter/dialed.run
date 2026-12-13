@@ -763,6 +763,14 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
         "test/ops/gave-up.test.ts",
         "refuses a retry of a job that gave up again since the page showed it, and sends nothing",
       ],
+      [
+        "test/ops/gave-up.test.ts",
+        "keeps a failure recorded between a reminder's send and its clear",
+      ],
+      [
+        "test/ops/gave-up.test.ts",
+        "runs extraction once for two presses that read the row together",
+      ],
     ],
   },
   "ops/functions.ts dropGaveUpAction": {

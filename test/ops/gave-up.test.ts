@@ -31,6 +31,7 @@ import { createOrGetProduct } from "../../src/modules/products/service";
 import { reminderSubject } from "../../src/modules/runs/queue-messages";
 import { gaveUpRow } from "../gave-up-rows";
 import { importMessageFor } from "../queue-fakes";
+import { beforeNextWriteBatch } from "../before-write-batch";
 
 /**
  * The Desk's Gave up (Operator Screens D6, a section of Today; R-119):
@@ -663,6 +664,133 @@ describe("retryGaveUp", () => {
     );
 
     expect(enrichmentQueue.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+The same job failing once more, as its dead letter records it.
+*/
+async function failsAgain(kind: GaveUpKind, subjectId: string) {
+  await gaveUpUpsert(db(), {
+    kind,
+    subjectId,
+    reason: "Stopped again.",
+    tries: 1,
+  });
+}
+
+describe("a retry held to the failure it read", () => {
+  it("keeps a failure recorded between a reminder's send and its clear", async () => {
+    const subject = reminderSubject(REMINDER);
+    const id = await gaveUpFor("reminder", subject);
+    const { deps } = depsWith({
+      importsQueue: {
+        send: async () => {
+          await failsAgain("reminder", subject);
+        },
+      },
+    });
+
+    expect(await retryGaveUp({ id, step: "again", tries: 3 }, deps)).toBe(
+      "retried",
+    );
+
+    expect(await gaveUpRow("reminder", subject)).toMatchObject({
+      id,
+      tries: 4,
+      reason: "Stopped again.",
+    });
+  });
+
+  it("keeps a failure recorded between an import's read and its batch", async () => {
+    const { id: importId } = await failedImport(await runner());
+    const id = await gaveUpFor("import", importId);
+    beforeNextWriteBatch(() => failsAgain("import", importId));
+
+    await retryGaveUp({ id, step: "again", tries: 3 }, depsWith().deps);
+
+    expect(await gaveUpRow("import", importId)).toMatchObject({
+      id,
+      tries: 4,
+      reason: "Stopped again.",
+    });
+  });
+
+  it("keeps a failure recorded between a run's read and its weather's batch", async () => {
+    const runId = await failedRun(await runner());
+    const id = await gaveUpFor("weather", runId);
+    beforeNextWriteBatch(() => failsAgain("weather", runId));
+
+    await retryGaveUp({ id, step: "again", tries: 3 }, depsWith().deps);
+
+    expect(await gaveUpRow("weather", runId)).toMatchObject({
+      id,
+      tries: 4,
+      reason: "Stopped again.",
+    });
+  });
+
+  it("runs extraction once for two presses that read the row together", async () => {
+    const shoe = await product();
+    const id = await gaveUpFor("enrichment", shoe.id);
+    const { deps, reextract } = depsWith();
+
+    const answers = await Promise.all([
+      retryGaveUp({ id, step: "extract", tries: 3 }, deps),
+      retryGaveUp({ id, step: "extract", tries: 3 }, deps),
+    ]);
+
+    expect(answers.toSorted((a, b) => a.localeCompare(b))).toStrictEqual([
+      "gone",
+      "retried",
+    ]);
+    expect(reextract).toHaveBeenCalledTimes(1);
+    expect(await gaveUpRow("enrichment", shoe.id)).toBeUndefined();
+  });
+
+  it("sends a re-fetch once for two presses that read the row together", async () => {
+    const shoe = await product();
+    const id = await gaveUpFor("enrichment", shoe.id);
+    const { deps, enrichmentQueue } = depsWith();
+
+    const answers = await Promise.all([
+      retryGaveUp({ id, step: "again", tries: 3 }, deps),
+      retryGaveUp({ id, step: "again", tries: 3 }, deps),
+    ]);
+
+    expect(answers.toSorted((a, b) => a.localeCompare(b))).toStrictEqual([
+      "gone",
+      "retried",
+    ]);
+    expect(enrichmentQueue.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the row back as it was when extraction throws", async () => {
+    const shoe = await product();
+    const id = await gaveUpFor("enrichment", shoe.id);
+    const before = await gaveUpRow("enrichment", shoe.id);
+    const { deps } = depsWith({
+      reextract: () => Promise.reject(new Error("model down")),
+    });
+
+    await expect(
+      retryGaveUp({ id, step: "extract", tries: 3 }, deps),
+    ).rejects.toThrow("model down");
+
+    expect(await gaveUpRow("enrichment", shoe.id)).toStrictEqual(before);
+  });
+
+  it("puts the row back as it was when there is no stored page", async () => {
+    const shoe = await product();
+    const id = await gaveUpFor("enrichment", shoe.id);
+    const before = await gaveUpRow("enrichment", shoe.id);
+    const { deps } = depsWith({ reextract: () => Promise.resolve(undefined) });
+
+    expect(await retryGaveUp({ id, step: "extract", tries: 3 }, deps)).toBe(
+      "no-page",
+    );
+
+    expect(await gaveUpRow("enrichment", shoe.id)).toStrictEqual(before);
   });
 });
 
