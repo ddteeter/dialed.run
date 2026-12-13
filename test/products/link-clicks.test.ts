@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   isCountedOpen,
-  openDayOf,
+  linkOpenPoint,
 } from "../../src/modules/products/links/clicks";
 
 /**
- * Which opens of a product link count (design 364, #1680), and the day a
- * count falls on. The count itself is observed through `/out`
- * (`test/closet/link-out.test.ts`).
+ * Which opens of a product link count (design 364, #1680), and the point
+ * one writes. That `/out` writes it is observed through `/out`
+ * (`test/closet/link-out.test.ts`); the rollup that counts the points, in
+ * `test/products/opens-rollup.test.ts`.
  */
 const BROWSER =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 Safari/605.1.15";
@@ -66,13 +67,14 @@ describe("isCountedOpen", () => {
   });
 });
 
-describe("openDayOf", () => {
-  it("is the UTC day, whatever the hour", () => {
-    expect(openDayOf(Date.UTC(2026, 11, 12, 23, 59, 59) / 1000)).toBe(
-      "2026-12-12",
-    );
-    expect(openDayOf(Date.UTC(2026, 11, 13, 0, 0, 0) / 1000)).toBe(
-      "2026-12-13",
-    );
+describe("linkOpenPoint", () => {
+  it("holds the garment and the product, and nothing about who opened it", () => {
+    // Exactly these keys: no viewer, address, browser, referrer or URL.
+    expect(
+      linkOpenPoint({ garmentId: "01GARMENT", productId: "01PRODUCT" }),
+    ).toStrictEqual({
+      indexes: ["01PRODUCT"],
+      blobs: ["01GARMENT", "01PRODUCT"],
+    });
   });
 });

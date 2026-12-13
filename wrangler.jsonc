@@ -228,8 +228,12 @@
   // The speed beacon's dataset (design 165, part 1; owner-approved
   // 2026-10-31). Written by POST /api/vitals through src/modules/ops and
   // read back over the SQL API; the dataset is created on first write.
+  // LINK_OPENS (design 364, #1680; owner-approved 2026-12-13): a point per
+  // product link opened through /out, the garment and product only, rolled
+  // up daily into product_link_clicks over the same SQL API token.
   "analytics_engine_datasets": [
     { "binding": "VITALS", "dataset": "dialed_vitals" },
+    { "binding": "LINK_OPENS", "dataset": "dialed_link_opens" },
   ],
   // The running deploy's version id, stamped on each beacon so a
   // regression can be pinned to the deploy that caused it (design 165).

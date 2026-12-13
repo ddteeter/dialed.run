@@ -8,7 +8,6 @@ import {
   domainDenylist,
   linkLandings,
   outfitEntries,
-  productLinkClicks,
   reports,
   userProfiles,
   wardrobeItems,
@@ -16,7 +15,6 @@ import {
 import { env, waitUntil } from "../../src/env";
 import type { Audience } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
-import { nowSeconds } from "../../src/lib/now";
 import { linkOutResponse, workerLinkOut } from "../../src/modules/closet/out";
 import type { LinkOutDeps } from "../../src/modules/closet/out/out";
 import { captureException } from "../../src/modules/ops/sentry";
@@ -44,20 +42,32 @@ const BROWSER =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
 
 /**
- * Deps whose background work is kept, so a test can await it, and whose
- * reports are a spy. The clock is fixed at `NOW`.
+ * Deps whose background work is kept, so a test can await it, whose
+ * points are collected, and whose reports are a spy. `write` stands in
+ * for the dataset's own, to make one fail.
  */
-function watched(now: () => number = () => NOW) {
+function watched(write?: (point: AnalyticsEngineDataPoint) => void): Readonly<{
+  deps: LinkOutDeps;
+  kept: Promise<unknown>[];
+  points: AnalyticsEngineDataPoint[];
+  report: ReturnType<typeof vi.fn>;
+  settled: () => Promise<unknown>;
+}> {
   const kept: Promise<unknown>[] = [];
+  const points: AnalyticsEngineDataPoint[] = [];
   const report = vi.fn();
   const deps: LinkOutDeps = {
     keepAlive: (work) => {
       kept.push(work);
     },
     report,
-    now,
+    write:
+      write ??
+      ((point) => {
+        points.push(point);
+      }),
   };
-  return { deps, kept, report, settled: () => Promise.all(kept) };
+  return { deps, kept, points, report, settled: () => Promise.all(kept) };
 }
 
 /**
@@ -111,13 +121,8 @@ async function garmentOnKit(
   return { owner, garment, productId, entryId: String(entryId) };
 }
 
-async function counts() {
-  return core().select().from(productLinkClicks);
-}
-
 beforeEach(async () => {
   await resetTables();
-  await core().delete(productLinkClicks);
   await core().delete(domainDenylist);
   await core().delete(blocks);
   await core().delete(linkLandings);
@@ -200,12 +205,25 @@ describe("/out: a ref names a garment", () => {
 });
 
 describe("/out: the Worker's own deps", () => {
-  it("keeps the count alive past the response, reports to Sentry, and reads the wall clock", () => {
-    expect(workerLinkOut).toStrictEqual({
-      keepAlive: waitUntil,
-      report: captureException,
-      now: nowSeconds,
-    });
+  it("keeps the count alive past the response and reports to Sentry", () => {
+    expect(workerLinkOut.keepAlive).toBe(waitUntil);
+    expect(workerLinkOut.report).toBe(captureException);
+  });
+
+  it("writes an open's point to the link-opens dataset", () => {
+    const written = vi
+      .spyOn(env.LINK_OPENS, "writeDataPoint")
+      .mockImplementation(() => {
+        /*
+        nothing is sent from a test
+        */
+      });
+    const point = { indexes: ["01P"], blobs: ["01G", "01P"] };
+
+    workerLinkOut.write(point);
+
+    expect(written).toHaveBeenCalledWith(point);
+    written.mockRestore();
   });
 });
 
@@ -510,9 +528,9 @@ describe("/out: what it inherits from the kit and the link", () => {
 });
 
 describe("/out: the count", () => {
-  it("adds one per open for the runner, product and day, after the response", async () => {
-    const { garment, owner, productId } = await garmentOnKit("world");
-    const { deps, settled } = watched();
+  it("writes one point per open, the garment and its product, in the work kept past the response", async () => {
+    const { garment, productId } = await garmentOnKit("world");
+    const { deps, points, settled } = watched();
 
     await linkOutResponse(
       open(`g_${garment}`),
@@ -528,14 +546,8 @@ describe("/out: the count", () => {
     );
     await settled();
 
-    expect(await counts()).toStrictEqual([
-      {
-        ownerId: owner,
-        productId,
-        day: new Date(NOW * 1000).toISOString().slice(0, 10),
-        count: 2,
-      },
-    ]);
+    const point = { indexes: [productId], blobs: [garment, productId] };
+    expect(points).toStrictEqual([point, point]);
   });
 
   it.each<[string, { method?: string; headers?: Record<string, string> }]>([
@@ -583,10 +595,12 @@ describe("/out: the count", () => {
     expect(kept).toHaveLength(0);
   });
 
-  it("still redirects when the count fails, and reports it", async () => {
+  it("still redirects when the write fails, and reports it", async () => {
     const { garment, productId } = await garmentOnKit("world");
-    // A clock that names no day: the count throws inside its own work.
-    const { deps, report, settled } = watched(() => NaN);
+    const failure = new Error("the dataset refused the point");
+    const { deps, report, settled } = watched(() => {
+      throw failure;
+    });
 
     const response = await linkOutResponse(
       open(`g_${garment}`),
@@ -597,8 +611,7 @@ describe("/out: the count", () => {
     await settled();
 
     expect(response.status).toBe(302);
-    expect(await counts()).toStrictEqual([]);
-    expect(report).toHaveBeenCalledWith(expect.any(RangeError), {
+    expect(report).toHaveBeenCalledWith(failure, {
       surface: "link-out",
       productId,
     });

@@ -1,57 +1,38 @@
 /**
- * Product link opens, counted (design 364, #1680): what `/out` adds to,
- * and which requests it leaves out.
+ * Product link opens, counted (design 364, #1680): the point `/out`
+ * writes for one, and which requests it leaves out.
  *
- * The count names the runner whose garment it is, the product and the UTC
- * day, and nothing about who opened it (privacy policy, "Your closet").
+ * A point names the garment whose link was opened and its product, and
+ * Analytics Engine stamps it with the time. Nothing about who opened it:
+ * no viewer, address, browser, referrer or URL (privacy policy, "Your
+ * closet"). The daily rollup (`opens-rollup.ts`) turns a day's points
+ * into `product_link_clicks`, by the runner whose garment it still is.
  */
-import { sql } from "drizzle-orm";
-
-import type { PrimaryCoreDb } from "../../../env";
-import { productLinkClicks } from "../../../db/schema-core";
 
 /**
- * One open of a garment's link: the runner whose garment it is, its
- * product, and when, in unix seconds.
+ * The dataset's name in `wrangler.jsonc`, which is its table's name in
+ * the SQL API. `bindings-conformance` pins the binding to it.
+ */
+export const LINK_OPENS_DATASET = "dialed_link_opens";
+
+/**
+ * One open of a garment's link: the garment, and its product.
  */
 export type LinkOpen = Readonly<{
-  ownerId: string;
+  garmentId: string;
   productId: string;
-  at: number;
 }>;
 
 /**
- * The UTC day a time falls on, as `YYYY-MM-DD`: a count's day is the
- * same for every viewer, wherever they are.
+ * The point for one open: the garment and the product as blobs, which the
+ * rollup reads back as `blob1` and `blob2`, and the product as the index
+ * Analytics Engine samples by.
  */
-export function openDayOf(at: number): string {
-  return new Date(at * 1000).toISOString().slice(0, 10);
-}
-
-/**
- * Adds one to the open's count for its runner, product and day, starting
- * it at one. One statement, so two opens at once both count.
- */
-export async function countLinkOpen(
-  db: Pick<PrimaryCoreDb, "insert">,
-  open: LinkOpen,
-): Promise<void> {
-  await db
-    .insert(productLinkClicks)
-    .values({
-      ownerId: open.ownerId,
-      productId: open.productId,
-      day: openDayOf(open.at),
-      count: 1,
-    })
-    .onConflictDoUpdate({
-      target: [
-        productLinkClicks.ownerId,
-        productLinkClicks.productId,
-        productLinkClicks.day,
-      ],
-      set: { count: sql`${productLinkClicks.count} + 1` },
-    });
+export function linkOpenPoint(open: LinkOpen): AnalyticsEngineDataPoint {
+  return {
+    indexes: [open.productId],
+    blobs: [open.garmentId, open.productId],
+  };
 }
 
 /**

@@ -27,7 +27,7 @@
  */
 import { and, eq, exists, or, sql } from "drizzle-orm";
 
-import { coreDb, primaryCoreDb, waitUntil } from "../../../env";
+import { coreDb, env, waitUntil } from "../../../env";
 import {
   outfitEntries,
   outfitEntryItems,
@@ -36,11 +36,10 @@ import {
 import { linkDomainOf } from "../../../lib/domain";
 import { isSameOriginRequest } from "../../../lib/fetch-site";
 import { ulidSchema } from "../../../lib/ids";
-import { nowSeconds } from "../../../lib/now";
 import { captureException, type KeepAlive } from "../../ops/sentry";
 import {
-  countLinkOpen,
   isCountedOpen,
+  linkOpenPoint,
   type LinkOpen,
 } from "../../products/links";
 import { entryVisibleTo, worldVisibleEntry } from "../../safety/rules";
@@ -49,22 +48,24 @@ import { allowedLinksOf } from "../garment-link";
 /**
  * What the route needs from the platform, handed in so a test can watch
  * the count: the work kept alive past the response, where a failed count
- * is reported, and the clock.
+ * is reported, and where an open's point is written.
  */
 export interface LinkOutDeps {
   readonly keepAlive: KeepAlive;
   readonly report: (error: unknown, context: Record<string, string>) => void;
-  readonly now: () => number;
+  readonly write: (point: AnalyticsEngineDataPoint) => void;
 }
 
 /**
- * The Worker's own: `waitUntil`, Sentry, the wall clock. References only,
- * so nothing is built when this module loads.
+ * The Worker's own: `waitUntil`, Sentry, and the link-opens dataset
+ * (design 364). Nothing is built when this module loads.
  */
 export const workerLinkOut: LinkOutDeps = {
   keepAlive: waitUntil,
   report: captureException,
-  now: nowSeconds,
+  write: (point) => {
+    env.LINK_OPENS.writeDataPoint(point);
+  },
 };
 
 const GARMENT_REF = "g_";
@@ -122,7 +123,6 @@ async function garmentFor(garmentId: string, viewerId: string | undefined) {
   const [garment] = await db
     .select({
       id: wardrobeItems.id,
-      userId: wardrobeItems.userId,
       productId: wardrobeItems.productId,
       productUrl: wardrobeItems.productUrl,
     })
@@ -133,17 +133,17 @@ async function garmentFor(garmentId: string, viewerId: string | undefined) {
 }
 
 /**
- * Counts the open after the response, and reports a failed count rather
- * than letting it reach anyone: the redirect has already gone.
+ * Writes the open's one point after the response, and reports a failed
+ * write rather than letting it reach anyone: the redirect has already
+ * gone. The daily rollup counts it (`products/links/opens-rollup.ts`).
  */
-async function countLater(
-  open: LinkOpen,
-  report: LinkOutDeps["report"],
-): Promise<void> {
+async function countLater(open: LinkOpen, deps: LinkOutDeps): Promise<void> {
+  // Yield first, so the write runs once the response has been handed back.
+  await Promise.resolve();
   try {
-    await countLinkOpen(primaryCoreDb(), open);
+    deps.write(linkOpenPoint(open));
   } catch (error: unknown) {
-    report(error, { surface: "link-out", productId: open.productId });
+    deps.report(error, { surface: "link-out", productId: open.productId });
   }
 }
 
@@ -187,14 +187,7 @@ export async function linkOutResponse(
   }
   if (garment.productId !== null && isCountedOpen(request)) {
     deps.keepAlive(
-      countLater(
-        {
-          ownerId: garment.userId,
-          productId: garment.productId,
-          at: deps.now(),
-        },
-        deps.report,
-      ),
+      countLater({ garmentId: garment.id, productId: garment.productId }, deps),
     );
   }
   return new Response(undefined, {

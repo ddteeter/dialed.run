@@ -12,6 +12,7 @@ interface __BaseEnv_Env {
 	DIALED_OPS: D1Database;
 	EMAIL: SendEmail;
 	VITALS: AnalyticsEngineDataset;
+	LINK_OPENS: AnalyticsEngineDataset;
 	IMPORTS_QUEUE: Queue;
 	ENRICHMENT_QUEUE: Queue;
 	EXPORTS_QUEUE: Queue;

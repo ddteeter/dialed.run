@@ -5,16 +5,18 @@ import { perfDaily } from "../../src/db/schema-ops";
 import { opsDb } from "../../src/env";
 import {
   BadDayError,
+  daysBefore,
+  nextDay,
+} from "../../src/lib/sql/analytics-days";
+import {
   dailyRollupQuery,
   knownRouteClause,
   versionQuery,
   windowQuery,
   MAX_ROLLUP_ROWS,
-  nextDay,
   VITALS_DATASET,
 } from "../../src/modules/ops/speed/vitals-queries";
 import {
-  daysBefore,
   ROLLUP_DAYS,
   rollupDepsFromEnv,
   rollupVitals,

@@ -20,6 +20,7 @@ import { sweepRateLimits } from "../ops/limits";
 import { sweepCopyrightHolds } from "../feed/moderation";
 import { fillMissingTimeZones } from "../onboarding";
 import { forgetMaker } from "../products";
+import { rollupLinkOpens } from "../products/links";
 import { pruneStravaIds } from "../runs";
 import { redispatchStalledImports } from "../runs/imports";
 import { redispatchStrandedRevocations } from "../runs/strava";
@@ -45,7 +46,7 @@ import {
   workerPublicPhotos,
   type PublicPhotoDeps,
 } from "../ops/public-web";
-import type { SpeedFinding } from "../ops/speed";
+import { analyticsSqlQuery, type SpeedFinding } from "../ops/speed";
 import {
   captureException,
   sentryCronReporter,
@@ -159,8 +160,8 @@ export async function handleScheduled(
  * `handleScheduled` spreads what it is handed (`DailyUpkeep`, every field
  * optional) over it, so a test replaces one job. The six jobs `liveUpkeep`
  * sets are required here, so none can be handed in as `undefined`; the
- * product link, the digest's mail and the speed checks can, and a firing
- * without one goes on without it.
+ * product link, the digest's mail, the speed checks and the link opens'
+ * rollup can, and a firing without one goes on without it.
  *
  * **Account deletion's purge** (task 126, ACC-9, `account/purge`) reports
  * what it could not finish into the digest's `account-deletion` lines
@@ -203,6 +204,12 @@ export async function handleScheduled(
  * day, rolls up the days before it into the ops database and judges
  * yesterday (`speed-digest.ts`); the hourly checks ride the `:30` firing,
  * each finding its own event (`speedReport`).
+ *
+ * **The link opens' rollup** (design 364, `products/links`): the last
+ * days of `/out`'s points into `product_link_clicks`, over the speed
+ * rollup's SQL API token. Handed in by the Worker entry like the speed
+ * digest (`liveLinkOpensRollup`), so a test fakes the SQL API rather than
+ * reach it, and a firing without it goes on without it.
  */
 interface Upkeep {
   readonly purgeAccounts: (anomalies: string[]) => Promise<void>;
@@ -213,6 +220,8 @@ interface Upkeep {
   readonly sweepAuthRows: () => Promise<void>;
   readonly forgetAnsweredRequests: () => Promise<void>;
   readonly sweepCopyrightHolds: () => Promise<void>;
+  readonly rollupLinkOpens?:
+    ((anomalies: string[]) => Promise<void>) | undefined;
   readonly speed?:
     ((today: string, anomalies: string[]) => Promise<void>) | undefined;
   readonly speedHourly?:
@@ -240,6 +249,17 @@ const liveUpkeep: Upkeep = {
   forgetAnsweredRequests,
   sweepCopyrightHolds,
 };
+
+/**
+ * The link opens' rollup over the real SQL API and core database, as the
+ * Worker entry hands it in (design 364).
+ */
+export function liveLinkOpensRollup(anomalies: string[]): Promise<void> {
+  return rollupLinkOpens(utcDay(), anomalies, {
+    query: analyticsSqlQuery(),
+    db: primaryCoreDb(),
+  });
+}
 
 /**
 The outbox's handlers, with the product link bound to the one handed in.
@@ -744,6 +764,7 @@ export const digestKinds = [
   "export-too-large",
   "account-deletion",
   "speed",
+  "link-opens",
   "media-backup",
   "config",
 ] as const;
@@ -815,6 +836,9 @@ async function runDailyDigest(
     },
     speed: async (anomalies) => {
       await upkeep.speed?.(utcDay(), anomalies);
+    },
+    "link-opens": async (anomalies) => {
+      await upkeep.rollupLinkOpens?.(anomalies);
     },
     // The photo backup (D-172, design 186): daily. A photo the purge
     // deletes is set aside by the next day's backup.

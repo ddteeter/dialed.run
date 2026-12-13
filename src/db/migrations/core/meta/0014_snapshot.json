@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b2332b08-1f91-407d-9a2a-0b19007466e2",
+  "id": "4b899ed3-fd53-4a1f-84ae-a6bb7a979bba",
   "prevId": "eec4ff28-2019-40df-aab2-dac93457e54c",
   "tables": {
     "access_asks": {
@@ -2751,7 +2751,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "product_link_clicks_day": {
+          "name": "product_link_clicks_day",
+          "columns": [
+            "day"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "product_link_clicks_owner_id_product_id_day_pk": {

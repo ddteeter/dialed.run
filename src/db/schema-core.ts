@@ -978,10 +978,12 @@ export const productMatchDecisions = /*#__PURE__*/ sqliteTable(
 
 /**
  * How often a garment's product link is opened (design 364, #1680): one
- * row per runner whose garment it is, product and UTC day, counted by
- * `/out`. Nothing about who opened it: no viewer, address or browser
- * (privacy policy, "Your closet"). The runner leads the key, so the
- * account purge deletes their rows with one seek. Additive.
+ * row per runner whose garment it is, product and UTC day, rolled up
+ * daily from the opens `/out` records in Analytics Engine
+ * (`products/links/opens-rollup.ts`). Nothing about who opened it: no
+ * viewer, address or browser (privacy policy, "Your closet"). The runner
+ * leads the key, so the account purge deletes their rows with one seek;
+ * `product_link_clicks_day` lets the rollup replace one day. Additive.
  */
 export const productLinkClicks = /*#__PURE__*/ sqliteTable(
   "product_link_clicks",
@@ -991,7 +993,10 @@ export const productLinkClicks = /*#__PURE__*/ sqliteTable(
     day: text("day").notNull(),
     count: integer("count").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.ownerId, t.productId, t.day] })],
+  (t) => [
+    primaryKey({ columns: [t.ownerId, t.productId, t.day] }),
+    index("product_link_clicks_day").on(t.day),
+  ],
 );
 
 /**

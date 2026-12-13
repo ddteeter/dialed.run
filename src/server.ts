@@ -11,7 +11,11 @@ import {
 
 import { env } from "./env";
 import { apiDeps, dispatchOf, serveApi } from "./modules/api";
-import { handleQueueBatch, handleScheduled } from "./modules/dispatch";
+import {
+  handleQueueBatch,
+  handleScheduled,
+  liveLinkOpensRollup,
+} from "./modules/dispatch";
 import {
   captureException,
   captureRequestException,
@@ -151,9 +155,11 @@ export default {
       // The other modules' jobs are the dispatch's own imports (design
       // 253). The speed checks are handed in because they read the route
       // names this tree could have written, and only this file builds the
-      // router (design 165).
+      // router (design 165). The link opens' rollup is handed in beside
+      // them, so a test of the firing never reaches the SQL API (design 364).
       await handleScheduled(controller, {
         upkeep: {
+          rollupLinkOpens: liveLinkOpensRollup,
           speed: (today, anomalies) =>
             dailySpeed(today, anomalies, speedDigestDepsFromEnv(isKnownRoute)),
           speedHourly: (now, report) =>

@@ -1,2 +1,2 @@
 export { handleQueueBatch } from "./queues";
-export { handleScheduled } from "./scheduled";
+export { handleScheduled, liveLinkOpensRollup } from "./scheduled";
