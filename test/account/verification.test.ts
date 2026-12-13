@@ -1347,7 +1347,15 @@ describe("authMail", () => {
 
   it("stops filling an inbox: the registered-address email and the reset are limited too", async () => {
     const mail = fakeMail();
-    const hooks = authMail(db, () => mail, quiet, NO_TOKENS);
+    const reports: Record<string, string>[] = [];
+    const hooks = authMail(
+      db,
+      () => mail,
+      (_error, context) => {
+        reports.push(context);
+      },
+      NO_TOKENS,
+    );
     const { userId, email } = await seedUser();
     for (let n = 0; n < 7; n += 1) {
       await hooks.existingAccount({ id: userId, email });
@@ -1360,6 +1368,8 @@ describe("authMail", () => {
     expect(
       subjects.filter((subject) => subject.startsWith("Set a new")),
     ).toHaveLength(5);
+    // A refused send is not a failed one: it sends nothing and reports nothing.
+    expect(reports).toStrictEqual([]);
   });
 });
 

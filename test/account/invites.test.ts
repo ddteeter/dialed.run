@@ -1418,6 +1418,8 @@ describe("requestAccess (Au5)", () => {
       );
     }
     await asking.settled();
+    // The ask past the address's links sends nothing, so nothing fails.
+    expect(asking.reports).toStrictEqual([]);
     // Each retry's token is spent: Turnstile would refuse any that got to it.
     const { seen, verify } = verifyAs(false);
     const retry = (key: string) =>
@@ -1437,6 +1439,8 @@ describe("requestAccess (Au5)", () => {
     expect(marker?.confirmedAt).toBeNull();
     expect(marker?.createdAt).toBe(1000);
     expect(isHash(marker?.tokenHash ?? "")).toBe(false);
+    // Unique by the ask's id, as the column requires.
+    expect(marker?.tokenHash).toBe(`unsent:${marker?.id ?? ""}`);
   });
 
   it("confirms a marker by no token, and lists and sweeps past it", async () => {

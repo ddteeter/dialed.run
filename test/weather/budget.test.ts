@@ -17,9 +17,13 @@ import { climateNormalsFor } from "../../src/modules/weather/normals";
 import { timeZoneAtFor } from "../../src/modules/weather/zone";
 import { forecastFor } from "../../src/modules/weather";
 import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
+import {
+  visualCrossingSummerStatsFixture,
+  visualCrossingWinterStatsFixture,
+} from "./fixtures/visual-crossing-stats";
 import { weatherProvider } from "../../src/modules/weather/provider";
 import { Uncounted } from "../../src/modules/ops/limits";
-import { Counted } from "../../src/modules/ops/limits/rate-limit";
+import { Counted, spendReceipt } from "../../src/modules/ops/limits/rate-limit";
 import { countRow } from "../rate-limit-rows";
 
 /**
@@ -131,6 +135,33 @@ describe("the provider's door", () => {
       weatherProvider().climateNormals([receipt], place),
     ).rejects.toThrow(new TypeError("Normals make 2 requests, paid for 1"));
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("spends each of the receipts normals are paid with", async () => {
+    // Winter probe first, then summer: the order the adapter asks in.
+    const bodies = [
+      visualCrossingWinterStatsFixture,
+      visualCrossingSummerStatsFixture,
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json(bodies.shift()))),
+    );
+    const place = { kind: "coordinates", lat: 44.98, lng: -93.27 } as const;
+    const userId = newUlid();
+    const receipts = [
+      await runnerWeatherBudget(userId)(),
+      await runnerWeatherBudget(userId)(),
+    ];
+
+    expect(
+      await weatherProvider().climateNormals(receipts, place),
+    ).toStrictEqual({ winterLowC: -12.1, summerHighC: 28.7 });
+    for (const receipt of receipts) {
+      expect(() => {
+        spendReceipt(receipt, "weather-runner");
+      }).toThrow("A weather-runner count spent twice");
+    }
   });
 });
 
