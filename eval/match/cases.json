@@ -11,48 +11,56 @@
       {
         "key": "vc-singlet-m",
         "name": "Van Cortlandt Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
         "note": "men's"
       },
       {
         "key": "vc-singlet-w",
         "name": "Van Cortlandt Singlet",
+        "gender": "women",
         "url": "https://www.tracksmith.com/products/w-van-cortlandt-singlet",
         "note": "women's"
       },
       {
         "key": "vc-tee-m",
         "name": "Van Cortlandt Tee",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
         "note": "men's"
       },
       {
         "key": "vc-long-sleeve-m",
         "name": "Van Cortlandt Long Sleeve",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-long-sleeve",
         "note": "men's"
       },
       {
         "key": "vc-shorts-m",
         "name": "Van Cortlandt Shorts",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
         "note": "men's, 4\" inseam"
       },
       {
         "key": "twilight-tank-m",
         "name": "Twilight Tank",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-twilight-tank",
         "note": "men's"
       },
       {
         "key": "strata-singlet-m",
         "name": "Strata Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-strata-singlet",
         "note": "men's"
       },
       {
         "key": "sydney-singlet-m",
         "name": "Sydney Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-sydney-singlet",
         "note": "men's, limited edition (2025 Sydney Marathon)"
       }
@@ -255,48 +263,56 @@
       {
         "key": "vc-singlet-m",
         "name": "Van Cortlandt Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
         "note": "men's"
       },
       {
         "key": "vc-tee-m",
         "name": "Van Cortlandt Tee",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
         "note": "men's"
       },
       {
         "key": "vc-long-sleeve-m",
         "name": "Van Cortlandt Long Sleeve",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-long-sleeve",
         "note": "men's"
       },
       {
         "key": "strata-singlet-m",
         "name": "Strata Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-strata-singlet",
         "note": "men's"
       },
       {
         "key": "sydney-singlet-m",
         "name": "Sydney Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-sydney-singlet",
         "note": "men's, limited edition (2025 Sydney Marathon)"
       },
       {
         "key": "twilight-crop-tank-w",
         "name": "Twilight Crop Tank",
+        "gender": "women",
         "url": "https://www.tracksmith.com/products/w-twilight-crop-tank",
         "note": "women's"
       },
       {
         "key": "bell-lap-top-w",
         "name": "Bell Lap Top",
+        "gender": "women",
         "url": "https://www.tracksmith.com/products/w-bell-lap-top",
         "note": "women's"
       },
       {
         "key": "race-brief-w",
         "name": "Race Brief",
+        "gender": "women",
         "url": "https://www.tracksmith.com/products/w-race-brief",
         "note": "women's"
       }
@@ -316,48 +332,56 @@
       {
         "key": "w-multi-5",
         "name": "W's 5\" Multi Short",
+        "gender": "women",
         "url": "https://janji.com/products/ws-5-multi-short",
         "note": "women's"
       },
       {
         "key": "m-multi-7-2in1",
         "name": "M's 7\" Multi Short 2-in-1",
+        "gender": "men",
         "url": "https://janji.com/products/ms-7-multi-short-2-in-1",
         "note": "men's, 7\" with compression liner"
       },
       {
         "key": "m-traverse-7-2in1",
         "name": "M's 7\" Traverse Short 2-in-1",
+        "gender": "men",
         "url": "https://janji.com/products/ms-7-traverse-short-2-in-1",
         "note": "men's"
       },
       {
         "key": "m-afo-middle-5-ultra-2in1",
         "name": "M's 5\" AFO Middle Short Ultra 2-in-1",
+        "gender": "men",
         "url": "https://janji.com/products/ms-5-afo-middle-short-ultra-2-in-1",
         "note": "men's"
       },
       {
         "key": "m-transit-tech-7",
         "name": "M's 7\" Transit Tech Short",
+        "gender": "men",
         "url": "https://janji.com/products/ms-7-transit-tech-short",
         "note": "men's"
       },
       {
         "key": "w-transit-tech-4",
         "name": "W's 4\" Transit Tech Short",
+        "gender": "women",
         "url": "https://janji.com/products/ws-4-transit-tech-short-1",
         "note": "women's"
       },
       {
         "key": "w-omni-4",
         "name": "W's 4\" Omni Short",
+        "gender": "women",
         "url": "https://janji.com/products/ws-4-omni-short",
         "note": "women's"
       },
       {
         "key": "m-ttech-pant",
         "name": "M's TTech Pant",
+        "gender": "men",
         "url": "https://janji.com/products/ms-transit-tech-pant",
         "note": "men's"
       }
@@ -719,42 +743,49 @@
       {
         "key": "vc-tee-m",
         "name": "Van Cortlandt Tee",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-tee",
         "note": "men's, short sleeve"
       },
       {
         "key": "vc-singlet-m",
         "name": "Van Cortlandt Singlet",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-singlet",
         "note": "men's"
       },
       {
         "key": "vc-singlet-w",
         "name": "Van Cortlandt Singlet",
+        "gender": "women",
         "url": "https://www.tracksmith.com/products/w-van-cortlandt-singlet",
         "note": "women's"
       },
       {
         "key": "vc-shorts-m",
         "name": "Van Cortlandt Shorts",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-shorts",
         "note": "men's, 4\""
       },
       {
         "key": "vc-grand-shorts-m",
         "name": "Van Cortlandt Grand Shorts",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-van-cortlandt-grand-shorts",
         "note": "men's, 4\", roomier rise"
       },
       {
         "key": "twilight-tee-m",
         "name": "Twilight Tee",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-twilight-tee",
         "note": "men's"
       },
       {
         "key": "twilight-tank-m",
         "name": "Twilight Tank",
+        "gender": "men",
         "url": "https://www.tracksmith.com/products/m-twilight-tank",
         "note": "men's"
       }
@@ -1603,6 +1634,7 @@
       {
         "key": "vaporair-4-0-8",
         "name": "VaporAir 4.0 8 Liter Unisex Hydration Pack",
+        "gender": "unisex",
         "url": "https://nathansports.com/products/vaporair-4-0-8-liter-unisex-hydration-pack"
       },
       {
@@ -1613,6 +1645,7 @@
       {
         "key": "vaporairess-4-0-8-w",
         "name": "VaporAiress 4.0 8 Liter Women's Hydration Pack",
+        "gender": "women",
         "url": "https://nathansports.com/products/vaporairess-4-0-8-liter-womens-hydration-pack",
         "note": "women's; different model (4.0, 8 L)"
       },
@@ -1624,6 +1657,7 @@
       {
         "key": "pinnacle-4-w",
         "name": "Pinnacle 4 Liter Women's Hydration Race Vest",
+        "gender": "women",
         "url": "https://nathansports.com/products/pinnacle-4-liter-womens-hydration-race-vest",
         "note": "women's"
       },
@@ -1708,54 +1742,63 @@
       {
         "key": "kinvara-16-m",
         "name": "Kinvara 16",
+        "gender": "men",
         "url": "https://www.saucony.com/en/kinvara-16/60309M.html",
         "note": "men's, style 60309M"
       },
       {
         "key": "kinvara-16-w",
         "name": "Kinvara 16",
+        "gender": "women",
         "url": "https://www.saucony.com/en/kinvara-16/60310W.html",
         "note": "women's, style 60310W"
       },
       {
         "key": "endorphin-speed-6-m",
         "name": "Endorphin Speed 6",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
         "note": "men's"
       },
       {
         "key": "ride-19-m",
         "name": "Ride 19",
+        "gender": "men",
         "url": "https://www.saucony.com/en/ride-19/60823M.html",
         "note": "men's"
       },
       {
         "key": "guide-19-m",
         "name": "Guide 19",
+        "gender": "men",
         "url": "https://www.saucony.com/en/guide-19/60838M.html",
         "note": "men's"
       },
       {
         "key": "triumph-24-m",
         "name": "Triumph 24",
+        "gender": "men",
         "url": "https://www.saucony.com/en/triumph-24/61229M.html",
         "note": "men's"
       },
       {
         "key": "endorphin-pro-5-m",
         "name": "Endorphin Pro 5",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
         "note": "men's"
       },
       {
         "key": "outpace-5-short-m",
         "name": "Outpace 5\" Short",
+        "gender": "men",
         "url": "https://www.saucony.com/en/outpace-5-inch-short/54315M.html",
         "note": "men's, 5\" inseam"
       },
       {
         "key": "hurricane-tight-m",
         "name": "Hurricane Tight",
+        "gender": "men",
         "url": "https://www.saucony.com/en/hurricane-tight/58004M.html",
         "note": "men's"
       }
@@ -1836,48 +1879,56 @@
       {
         "key": "endorphin-speed-6-m",
         "name": "Endorphin Speed 6",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-speed-6/61331M.html",
         "note": "men's, style 61331M, colour codes S101825-*"
       },
       {
         "key": "endorphin-speed-6-wide-m",
         "name": "Endorphin Speed 6 Wide",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-speed-6-wide/61333M.html",
         "note": "men's, wide"
       },
       {
         "key": "endorphin-speed-5-m",
         "name": "Endorphin Speed 5",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-speed-5/60307M.html",
         "note": "men's"
       },
       {
         "key": "endorphin-pro-5-m",
         "name": "Endorphin Pro 5",
+        "gender": "men",
         "url": "https://www.saucony.com/en/endorphin-pro-5/60803M.html",
         "note": "men's"
       },
       {
         "key": "endorphin-pro-5-w",
         "name": "Endorphin Pro 5",
+        "gender": "women",
         "url": "https://www.saucony.com/en/endorphin-pro-5/60804W.html",
         "note": "women's"
       },
       {
         "key": "kinvara-16-w",
         "name": "Kinvara 16",
+        "gender": "women",
         "url": "https://www.saucony.com/en/kinvara-16/60310W.html",
         "note": "women's"
       },
       {
         "key": "endorphin-elite-3",
         "name": "Endorphin Elite 3",
+        "gender": "unisex",
         "url": "https://www.saucony.com/en/endorphin-elite-3/61243U.html",
         "note": "unisex"
       },
       {
         "key": "ride-19-m",
         "name": "Ride 19",
+        "gender": "men",
         "url": "https://www.saucony.com/en/ride-19/60823M.html",
         "note": "men's"
       }
@@ -1952,48 +2003,56 @@
       {
         "key": "mach-7-m",
         "name": "Mach 7",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
         "note": "men's, item 1171904"
       },
       {
         "key": "mach-7-w",
         "name": "Mach 7",
+        "gender": "women",
         "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
         "note": "women's, item 1171938"
       },
       {
         "key": "mach-6-m",
         "name": "Mach 6",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
         "note": "men's, item 1147790"
       },
       {
         "key": "mach-x-3-m",
         "name": "Mach X 3",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/mach-x-3/1168720.html",
         "note": "men's, item 1168720"
       },
       {
         "key": "clifton-10-m",
         "name": "Clifton 10",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
         "note": "men's"
       },
       {
         "key": "bondi-9-m",
         "name": "Bondi 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
         "note": "men's"
       },
       {
         "key": "glide-7-short-2in1-m",
         "name": "Glide 7'' Short 2in1",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
         "note": "men's, 7\" inseam"
       },
       {
         "key": "airolite-ss-2-m",
         "name": "Airolite Short Sleeve 2.0",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
         "note": "men's"
       }
@@ -2013,48 +2072,56 @@
       {
         "key": "bondi-9-m",
         "name": "Bondi 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
         "note": "men's, item 1162011"
       },
       {
         "key": "clifton-10-m",
         "name": "Clifton 10",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
         "note": "men's"
       },
       {
         "key": "clifton-11-m",
         "name": "Clifton 11",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
         "note": "men's"
       },
       {
         "key": "mach-7-m",
         "name": "Mach 7",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
         "note": "men's"
       },
       {
         "key": "mach-7-w",
         "name": "Mach 7",
+        "gender": "women",
         "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
         "note": "women's"
       },
       {
         "key": "mach-x-3-m",
         "name": "Mach X 3",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/mach-x-3/1168720.html",
         "note": "men's"
       },
       {
         "key": "glide-7-short-2in1-m",
         "name": "Glide 7'' Short 2in1",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
         "note": "men's, 7\" inseam"
       },
       {
         "key": "airolite-ss-2-m",
         "name": "Airolite Short Sleeve 2.0",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
         "note": "men's"
       }
@@ -2074,48 +2141,56 @@
       {
         "key": "clifton-10-m",
         "name": "Clifton 10",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
         "note": "men's, item 1162030"
       },
       {
         "key": "clifton-9-m",
         "name": "Clifton 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/clifton-9/1127895.html",
         "note": "men's, item 1127895"
       },
       {
         "key": "bondi-9-m",
         "name": "Bondi 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
         "note": "men's"
       },
       {
         "key": "mach-6-m",
         "name": "Mach 6",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
         "note": "men's"
       },
       {
         "key": "mach-7-m",
         "name": "Mach 7",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
         "note": "men's"
       },
       {
         "key": "mach-7-w",
         "name": "Mach 7",
+        "gender": "women",
         "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
         "note": "women's"
       },
       {
         "key": "glide-7-short-2in1-m",
         "name": "Glide 7'' Short 2in1",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
         "note": "men's, 7\" inseam"
       },
       {
         "key": "airolite-ss-2-m",
         "name": "Airolite Short Sleeve 2.0",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
         "note": "men's"
       }
@@ -2135,42 +2210,49 @@
       {
         "key": "clifton-11-m",
         "name": "Clifton 11",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
         "note": "men's, item 1176572"
       },
       {
         "key": "clifton-11-gtx-m",
         "name": "Clifton 11 GTX",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11-gtx/1176574.html",
         "note": "men's, waterproof, item 1176574"
       },
       {
         "key": "clifton-10-m",
         "name": "Clifton 10",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-10/1162030.html",
         "note": "men's"
       },
       {
         "key": "clifton-9-m",
         "name": "Clifton 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/clifton-9/1127895.html",
         "note": "men's"
       },
       {
         "key": "bondi-9-m",
         "name": "Bondi 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
         "note": "men's"
       },
       {
         "key": "mach-7-m",
         "name": "Mach 7",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
         "note": "men's"
       },
       {
         "key": "mach-7-w",
         "name": "Mach 7",
+        "gender": "women",
         "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
         "note": "women's"
       }
@@ -2190,42 +2272,49 @@
       {
         "key": "mach-7-m",
         "name": "Mach 7",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-road/mach-7/1171904.html",
         "note": "men's, item 1171904"
       },
       {
         "key": "mach-6-m",
         "name": "Mach 6",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/mach-6/1147790.html",
         "note": "men's, item 1147790"
       },
       {
         "key": "mach-7-w",
         "name": "Mach 7",
+        "gender": "women",
         "url": "https://www.hoka.com/en/us/womens-road/mach-7/1171938.html",
         "note": "women's"
       },
       {
         "key": "clifton-11-m",
         "name": "Clifton 11",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-gear/clifton-11/1176572.html",
         "note": "men's"
       },
       {
         "key": "bondi-9-m",
         "name": "Bondi 9",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-everyday-running-shoes/bondi-9/1162011.html",
         "note": "men's"
       },
       {
         "key": "glide-7-short-2in1-m",
         "name": "Glide 7'' Short 2in1",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-shorts/glide-7''-short-2in1/1176972.html",
         "note": "men's, 7\" inseam"
       },
       {
         "key": "airolite-ss-2-m",
         "name": "Airolite Short Sleeve 2.0",
+        "gender": "men",
         "url": "https://www.hoka.com/en/us/mens-tops/airolite-short-sleeve-2.0/198605330612.html",
         "note": "men's"
       }
@@ -2416,54 +2505,63 @@
       {
         "key": "rebel-v5-m",
         "name": "FuelCell Rebel v5",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/MFCXV5-50690-AUG0.html",
         "note": "men's (MFCX style prefix)"
       },
       {
         "key": "rebel-v5-w",
         "name": "FuelCell Rebel v5",
+        "gender": "women",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/WFCXV5-50688-PURPLE.html",
         "note": "women's (WFCX style prefix)"
       },
       {
         "key": "rebel-v4-m",
         "name": "FuelCell Rebel v4",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/MFCXV4-45792.html",
         "note": "men's"
       },
       {
         "key": "rebel-v4-w",
         "name": "FuelCell Rebel v4",
+        "gender": "women",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/WFCXV4-45791.html",
         "note": "women's"
       },
       {
         "key": "rebel-tr-m",
         "name": "FuelCell Rebel TR",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-tr/MRBLTV1-44543.html",
         "note": "men's trail variant"
       },
       {
         "key": "1080v15-m",
         "name": "1080v15",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/1080v15/M1080V15_RU-FTW-851438.html",
         "note": "men's"
       },
       {
         "key": "sc-elite-v5-m",
         "name": "FuelCell SuperComp Elite v5",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-supercomp-elite-v5/MRCELV5-50683-PR.html",
         "note": "men's"
       },
       {
         "key": "rc-short-5-m",
         "name": "RC Short 5\"",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/rc-short-5/MS41286.html",
         "note": "men's, 5\" inseam"
       },
       {
         "key": "rc-essential-tee-m",
         "name": "RC Essential T-Shirt",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/athletics-t-shirt/MT41253.html",
         "note": "men's"
       }
@@ -2483,48 +2581,56 @@
       {
         "key": "rebel-v5-m",
         "name": "FuelCell Rebel v5",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/MFCXV5-50690-AUG0.html",
         "note": "men's"
       },
       {
         "key": "rebel-v5-w",
         "name": "FuelCell Rebel v5",
+        "gender": "women",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v5/WFCXV5-50688-PURPLE.html",
         "note": "women's"
       },
       {
         "key": "rebel-v4-m",
         "name": "FuelCell Rebel v4",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-v4/MFCXV4-45792.html",
         "note": "men's"
       },
       {
         "key": "rebel-tr-m",
         "name": "FuelCell Rebel TR",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-rebel-tr/MRBLTV1-44543.html",
         "note": "men's trail variant"
       },
       {
         "key": "1080v15-m",
         "name": "1080v15",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/1080v15/M1080V15_RU-FTW-851438.html",
         "note": "men's"
       },
       {
         "key": "sc-elite-v5-m",
         "name": "FuelCell SuperComp Elite v5",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-supercomp-elite-v5/MRCELV5-50683-PR.html",
         "note": "men's"
       },
       {
         "key": "sc-trainer-v3-m",
         "name": "FuelCell SuperComp Trainer v3",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/fuelcell-supercomp-trainer-v3/MRCXLG3-D-14.html",
         "note": "men's"
       },
       {
         "key": "rc-short-5-m",
         "name": "RC Short 5\"",
+        "gender": "men",
         "url": "https://www.newbalance.com/pd/rc-short-5/MS41286.html",
         "note": "men's, 5\" inseam"
       }
@@ -2776,42 +2882,49 @@
       {
         "key": "torin-9-m",
         "name": "Men's Torin 9",
+        "gender": "men",
         "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-al0a85tn",
         "note": "men's; style AL0A85TN"
       },
       {
         "key": "torin-9-gtx-m",
         "name": "Men's Torin 9 GTX",
+        "gender": "men",
         "url": "https://www.altrarunning.com/en-us/products/mens-torin-9-gtx-al0a85uq",
         "note": "men's; Gore-Tex; style AL0A85UQ"
       },
       {
         "key": "torin-8-m",
         "name": "Men's Torin 8",
+        "gender": "men",
         "url": "https://www.altrarunning.com/en-us/products/mens-torin-8-al0a85qe",
         "note": "men's; style AL0A85QE"
       },
       {
         "key": "torin-8-w",
         "name": "Women's Torin 8",
+        "gender": "women",
         "url": "https://www.altrarunning.com/en-us/products/womens-torin-8-al0a85qf",
         "note": "women's; style AL0A85QF"
       },
       {
         "key": "torin-st-m",
         "name": "Men's Torin ST",
+        "gender": "men",
         "url": "https://www.altrarunning.com/en-us/products/mens-torin-st-al0a85uv",
         "note": "men's; style AL0A85UV"
       },
       {
         "key": "exp-flow-3-w",
         "name": "Women's Experience Flow 3",
+        "gender": "women",
         "url": "https://www.altrarunning.com/en-us/products/womens-experience-flow-3-al0a85u7",
         "note": "women's"
       },
       {
         "key": "paradigm-8-m",
         "name": "Men's Paradigm 8",
+        "gender": "men",
         "url": "https://www.altrarunning.com/en-us/products/mens-paradigm-8-al0a85rm",
         "note": "men's"
       }
@@ -3045,30 +3158,35 @@
       {
         "key": "speedcross-6-m",
         "name": "Speedcross 6",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9212",
         "note": "men's; product group LG9212"
       },
       {
         "key": "speedcross-6-w",
         "name": "Speedcross 6",
+        "gender": "women",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9213",
         "note": "women's; product group LG9213"
       },
       {
         "key": "speedcross-6-gtx-m",
         "name": "Speedcross 6 GORE-TEX",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-gore-tex-lg9214",
         "note": "men's; LG9214"
       },
       {
         "key": "speedcross-6-forces",
         "name": "Speedcross 6 Forces",
+        "gender": "unisex",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-forces-li4275",
         "note": "unisex tactical version; LI4275"
       },
       {
         "key": "speedcross-5-m",
         "name": "Speedcross 5",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/shop/product/speedcross-5.html",
         "note": "men's; previous version (old URL scheme)"
       },
@@ -3081,6 +3199,7 @@
       {
         "key": "genesis-m",
         "name": "Genesis",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/genesis-li5372",
         "note": "men's"
       }
@@ -3100,30 +3219,35 @@
       {
         "key": "speedcross-6-m",
         "name": "Speedcross 6",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9212",
         "note": "men's; product group LG9212"
       },
       {
         "key": "speedcross-6-w",
         "name": "Speedcross 6",
+        "gender": "women",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-lg9213",
         "note": "women's; product group LG9213"
       },
       {
         "key": "speedcross-6-gtx-m",
         "name": "Speedcross 6 GORE-TEX",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-gore-tex-lg9214",
         "note": "men's; LG9214"
       },
       {
         "key": "speedcross-6-forces",
         "name": "Speedcross 6 Forces",
+        "gender": "unisex",
         "url": "https://www.salomon.com/en-us/product/speedcross-6-forces-li4275",
         "note": "unisex tactical version; LI4275"
       },
       {
         "key": "speedcross-5-m",
         "name": "Speedcross 5",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/shop/product/speedcross-5.html",
         "note": "men's; previous version (old URL scheme)"
       },
@@ -3136,6 +3260,7 @@
       {
         "key": "genesis-m",
         "name": "Genesis",
+        "gender": "men",
         "url": "https://www.salomon.com/en-us/product/genesis-li5372",
         "note": "men's"
       }
@@ -3363,36 +3488,42 @@
       {
         "key": "strider-pro-5-m",
         "name": "Men's Strider Pro Shorts - 5\"",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-5-inch/24634.html",
         "note": "men's, 5\" inseam, style 24634"
       },
       {
         "key": "strider-pro-7-m",
         "name": "Men's Strider Pro Shorts - 7\"",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-strider-pro-running-shorts-7-inch/24667.html",
         "note": "men's, 7\" inseam"
       },
       {
         "key": "cap-cool-daily-m",
         "name": "Men's Capilene Cool Daily Shirt",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt/45216.html",
         "note": "men's, short sleeve, style 45216"
       },
       {
         "key": "cap-cool-daily-cloud-crag-m",
         "name": "Men's Capilene Cool Daily Shirt - Cloud Crag",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-shirt-cloud-crag/45477.html",
         "note": "men's, print sold as its own style 45477"
       },
       {
         "key": "cap-cool-daily-hoody-m",
         "name": "Men's Capilene Cool Daily Hoody - Strataspire Stripe",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-capilene-cool-daily-hoody-strataspire-stripe/45468.html",
         "note": "men's, hooded"
       },
       {
         "key": "houdini-m",
         "name": "Men's Houdini Jacket",
+        "gender": "men",
         "url": "https://www.patagonia.com/product/mens-houdini-windbreaker-jacket/24142.html",
         "note": "men's, style 24142"
       }
@@ -3620,36 +3751,42 @@
       {
         "key": "norvan-ld4-m",
         "name": "Norvan LD 4 Shoe Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-shoe-0398",
         "note": "men's, model X000010398"
       },
       {
         "key": "norvan-ld4-gtx-m",
         "name": "Norvan LD 4 GTX Shoe Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/norvan-ld-4-gtx-shoe-0397",
         "note": "men's, GORE-TEX"
       },
       {
         "key": "norvan-4-nivalis-gtx-m",
         "name": "Norvan 4 Nivalis GTX Shoe Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/norvan-4-nivalis-shoe-9835",
         "note": "men's"
       },
       {
         "key": "sylan-2-m",
         "name": "Sylan 2 Shoe Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/sylan-2-shoe-0155",
         "note": "men's, model X000010155"
       },
       {
         "key": "vertex-speed-m",
         "name": "Vertex Speed Shoe Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/vertex-speed-shoe-9613",
         "note": "men's"
       },
       {
         "key": "norvan-jacket-m",
         "name": "Norvan Jacket Men's",
+        "gender": "men",
         "url": "https://arcteryx.com/us/en/shop/mens/norvan-jacket-9571",
         "note": "men's, formerly Norvan Shell Jacket"
       }
@@ -4286,48 +4423,56 @@
       {
         "key": "run-tall-4-m",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
         "note": "men's, version 4.0"
       },
       {
         "key": "run-tall-4-w",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "women",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
         "note": "women's, version 4.0"
       },
       {
         "key": "core-run-tall-5-m",
         "name": "Core Run Tall Compression Socks 5.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-tall-compression-socks-5-0-men",
         "note": "men's, version 5.0"
       },
       {
         "key": "core-run-ul-tall-m",
         "name": "Core Run Ultralight Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "pro-run-refl-tall-m",
         "name": "Pro Run Reflective Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "core-run-elliptic-tall-m",
         "name": "Core Run Elliptic Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
         "note": "men's, limited-edition design"
       },
       {
         "key": "no-show-3-m",
         "name": "No Show Compression Socks 3.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/mens-no-show-socks-3-0",
         "note": "men's, version 3.0"
       },
       {
         "key": "allday-tall-m",
         "name": "Allday Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
         "note": "men's, 20-22 mmHg"
       }
@@ -4347,42 +4492,49 @@
       {
         "key": "run-tall-4-m",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
         "note": "men's, version 4.0"
       },
       {
         "key": "run-tall-4-w",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "women",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
         "note": "women's, version 4.0"
       },
       {
         "key": "core-run-ul-tall-m",
         "name": "Core Run Ultralight Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "pro-run-refl-tall-m",
         "name": "Pro Run Reflective Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "core-run-elliptic-tall-m",
         "name": "Core Run Elliptic Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
         "note": "men's, limited-edition design"
       },
       {
         "key": "no-show-3-m",
         "name": "No Show Compression Socks 3.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/mens-no-show-socks-3-0",
         "note": "men's, version 3.0"
       },
       {
         "key": "allday-tall-m",
         "name": "Allday Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
         "note": "men's, 20-22 mmHg"
       }
@@ -4402,42 +4554,49 @@
       {
         "key": "run-tall-4-w",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "women",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-women",
         "note": "women's, version 4.0"
       },
       {
         "key": "run-tall-4-m",
         "name": "The Run Compression Tall Socks 4.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/cep-the-run-compression-tall-socks-4-men",
         "note": "men's, version 4.0"
       },
       {
         "key": "core-run-tall-5-m",
         "name": "Core Run Tall Compression Socks 5.0",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-tall-compression-socks-5-0-men",
         "note": "men's, version 5.0"
       },
       {
         "key": "core-run-ul-tall-m",
         "name": "Core Run Ultralight Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-ultralight-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "pro-run-refl-tall-m",
         "name": "Pro Run Reflective Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/pro-run-reflective-tall-compression-socks-men",
         "note": "men's"
       },
       {
         "key": "core-run-elliptic-tall-m",
         "name": "Core Run Elliptic Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/core-run-elliptic-tall-compression-socks-men",
         "note": "men's, limited-edition design"
       },
       {
         "key": "allday-tall-m",
         "name": "Allday Tall Compression Socks",
+        "gender": "men",
         "url": "https://ceprunning.com/products/allday-tall-compression-socks-men",
         "note": "men's, 20-22 mmHg"
       }
@@ -4457,12 +4616,14 @@
       {
         "key": "run-lw-ns",
         "name": "Run Lightweight No-Show",
+        "gender": "unisex",
         "url": "https://www.injinji.com/run-lightweight-no-show.html",
         "note": "unisex"
       },
       {
         "key": "spectrum-run-lw-ns",
         "name": "Spectrum Run Lightweight No-Show",
+        "gender": "unisex",
         "url": "https://www.injinji.com/spectrum-run-lightweight-no-show.html",
         "note": "unisex, Spectrum colourway product"
       },
@@ -4500,6 +4661,7 @@
       {
         "key": "artist-ns-m",
         "name": "Artist Designed Men's No-Show",
+        "gender": "men",
         "url": "https://www.injinji.com/artist-designed-mens-no-show.html"
       }
     ],
@@ -4518,48 +4680,56 @@
       {
         "key": "run-qtr-nc-m",
         "name": "Men's Run Quarter No Cushion Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-run-quarter-no-cushion-ultra-lightweight-running-socks",
         "note": "style 1034, no cushion"
       },
       {
         "key": "run-qtr-c-m",
         "name": "Men's Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-run-quarter-cushioned-ultra-lightweight-running-socks",
         "note": "style 1040, cushioned"
       },
       {
         "key": "coolmax-run-qtr-c-m",
         "name": "Men's Coolmax Run Quarter Cushioned Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-coolmax-run-quarter-cushioned-ultra-lightweight-running-socks",
         "note": "Coolmax, not merino"
       },
       {
         "key": "run-nst-nc-m",
         "name": "Men's Run No Show Tab No Cushion Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-no-cushion-ultra-lightweight-running-socks",
         "note": "style 1033"
       },
       {
         "key": "run-nst-m",
         "name": "Men's Run No Show Tab Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-run-no-show-tab-ultra-lightweight-running-socks",
         "note": "style 1039"
       },
       {
         "key": "run-micro-nc-m",
         "name": "Men's Run Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-run-micro-crew-no-cushion-ultra-lightweight-running-socks",
         "note": "style 1035"
       },
       {
         "key": "ridge-runner-micro-m",
         "name": "Men's Ridge Runner Micro Crew No Cushion Ultra-Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-ridge-runner-micro-crew-no-cushion-ultra-lightweight-running-socks",
         "note": "style 1056"
       },
       {
         "key": "element-qtr-m",
         "name": "Men's Element Quarter Lightweight Running Sock",
+        "gender": "men",
         "url": "https://darntough.com/products/mens-merino-wool-element-quarter-lightweight-running-socks",
         "note": "style 1117"
       }
