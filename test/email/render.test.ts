@@ -931,16 +931,19 @@ describe("emailContent", () => {
   });
 });
 
-describe("renderEmail", () => {
-  const reminder = renderEmail(
+// Rendered when a test runs, not while the file is collected (#1844).
+function reminder() {
+  return renderEmail(
     { kind: "run_reminder", landedAt: "6:58 AM", runs: 1 },
     { origin: ORIGIN, unsubscribe: UNSUBSCRIBE },
   );
+}
 
+describe("renderEmail", () => {
   it("renders the subject and a plain-text body that says what the HTML says", () => {
-    expect(reminder.subject).toBe("New run on Strava. Add it here.");
+    expect(reminder().subject).toBe("New run on Strava. Add it here.");
     // The inbox preview is not repeated in the text body.
-    expect(reminder.text).toBe(
+    expect(reminder().text).toBe(
       [
         "[ dialed.run ]",
         "",
@@ -966,9 +969,9 @@ describe("renderEmail", () => {
 
   it("is a whole HTML document, with the body as the inbox preview", () => {
     expect(
-      reminder.html.startsWith('<!DOCTYPE html><html dir="ltr" lang="en">'),
+      reminder().html.startsWith('<!DOCTYPE html><html dir="ltr" lang="en">'),
     ).toBe(true);
-    expect(reminder.html).toContain('data-skip-in-text="true">A run landed');
+    expect(reminder().html).toContain('data-skip-in-text="true">A run landed');
   });
 
   it("paints with the pinned palette, inline, where a client can read it", () => {
@@ -984,7 +987,7 @@ describe("renderEmail", () => {
       "font-size:12px;line-height:18px;color:#6e6e64;margin:0",
       'style="color:#4e4e44;text-decoration-line:none;text-decoration:underline"',
     ]) {
-      expect(reminder.html, style).toContain(style);
+      expect(reminder().html, style).toContain(style);
     }
   });
 
@@ -1097,7 +1100,7 @@ describe("renderEmail", () => {
       "font-size:12px;line-height:18px;color:#6e6e64;margin:0";
     expect(verify.html.split(footerStyle).length - 1, verify.html).toBe(1);
     // The reminder genuinely has a reason, so it carries two.
-    expect(reminder.html.split(footerStyle).length - 1).toBe(2);
+    expect(reminder().html.split(footerStyle).length - 1).toBe(2);
   });
 
   it("sets no appeal deadline and promises no second moderator (round 27)", () => {
@@ -1126,6 +1129,6 @@ describe("renderEmail", () => {
     );
     expect(closed.html).not.toContain("background-color:#ff2d8a");
     expect(closed.text).not.toContain(`${ORIGIN}/auth/login`);
-    expect(reminder.html).toContain("background-color:#ff2d8a");
+    expect(reminder().html).toContain("background-color:#ff2d8a");
   });
 });

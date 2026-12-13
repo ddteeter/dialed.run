@@ -20,7 +20,12 @@ const thresholds: CategoryScores = {
   "self-harm/intent": 0.5,
   "self-harm/instructions": 0.5,
 };
-const reviewFloors = reviewFloorsOf(thresholds);
+/**
+ * Derived when a test asks, not while the file is collected (#1844).
+ */
+function reviewFloors() {
+  return reviewFloorsOf(thresholds);
+}
 
 function decide(scores: CategoryScores) {
   return decideAgainst(scores, thresholds);
@@ -96,20 +101,20 @@ describe("the review band", () => {
     // The band has a bottom. Without one, every photo with any non-zero
     // score would land in front of an operator, which is the same as
     // having no queue at all.
+    const floors = reviewFloors();
     for (const category of imageCategories) {
-      expect(
-        decide(clean({ [category]: reviewFloors[category] - 0.0001 })),
-      ).toBe("pass");
+      expect(decide(clean({ [category]: floors[category] - 0.0001 }))).toBe(
+        "pass",
+      );
     }
   });
 
   it("reviews a photo that reaches a floor exactly", () => {
     // `>=` on this boundary too, and for the same reason the block line
     // uses it: the floor is "this much is worth a look".
+    const floors = reviewFloors();
     for (const category of imageCategories) {
-      expect(decide(clean({ [category]: reviewFloors[category] }))).toBe(
-        "review",
-      );
+      expect(decide(clean({ [category]: floors[category] }))).toBe("review");
     }
   });
 
@@ -127,8 +132,8 @@ describe("the review band", () => {
     // block decision entirely. Derived from the holds, so this pins the
     // derivation rather than a pair of hand-written numbers.
     for (const category of imageCategories) {
-      expect(reviewFloors[category]).toBeGreaterThan(0);
-      expect(reviewFloors[category]).toBeLessThan(thresholds[category]);
+      expect(reviewFloors()[category]).toBeGreaterThan(0);
+      expect(reviewFloors()[category]).toBeLessThan(thresholds[category]);
     }
   });
 });
@@ -136,7 +141,7 @@ describe("the review band", () => {
 describe("the categories", () => {
   it("halves each category's own hold for its floor", () => {
     for (const category of imageCategories) {
-      expect(reviewFloors[category]).toBe(thresholds[category] / 2);
+      expect(reviewFloors()[category]).toBe(thresholds[category] / 2);
     }
   });
 

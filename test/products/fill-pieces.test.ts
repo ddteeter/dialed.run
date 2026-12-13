@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { products, wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -20,7 +20,11 @@ function db() {
   return primaryCoreDb();
 }
 
-const SINCE = nowSeconds() - 60;
+// Read when the tests run, not while the file is collected (#1844).
+const clock = { since: 0 };
+beforeAll(() => {
+  clock.since = nowSeconds() - 60;
+});
 
 async function aProduct(
   values: Partial<typeof products.$inferInsert> = {},
@@ -55,7 +59,7 @@ async function aPiece(
       name: "Shell",
       productId,
       origin: "manual",
-      createdAt: SINCE + 10,
+      createdAt: clock.since + 10,
       ...values,
     });
   return id;
@@ -75,7 +79,7 @@ describe("fillPiecesSavedSince", () => {
     const productId = await aProduct({ type: "jacket", layer: "outer" });
     const piece = await aPiece(productId);
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
 
     expect(await pieceOf(piece)).toMatchObject({
       type: "jacket",
@@ -87,17 +91,17 @@ describe("fillPiecesSavedSince", () => {
     const productId = await aProduct({ type: "jacket", layer: "outer" });
     const piece = await aPiece(productId, { type: "vest", layer: "mid" });
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
 
     expect(await pieceOf(piece)).toMatchObject({ type: "vest", layer: "mid" });
   });
 
   it("leaves a piece saved before the read began, and fills one saved as it began", async () => {
     const productId = await aProduct({ type: "jacket", layer: "outer" });
-    const before = await aPiece(productId, { createdAt: SINCE - 1 });
-    const atClaim = await aPiece(productId, { createdAt: SINCE });
+    const before = await aPiece(productId, { createdAt: clock.since - 1 });
+    const atClaim = await aPiece(productId, { createdAt: clock.since });
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
 
     const row = await pieceOf(before);
     expect(row.type).toBeNull();
@@ -113,7 +117,7 @@ describe("fillPiecesSavedSince", () => {
     const socks = await aPiece(productId, { category: "socks" });
     const bottom = await aPiece(productId, { category: "bottom" });
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
 
     const sock = await pieceOf(socks);
     expect(sock.type).toBeNull();
@@ -127,7 +131,7 @@ describe("fillPiecesSavedSince", () => {
     const productId = await aProduct({ type: "jacket", layer: "outer" });
     const other = await aPiece(await aProduct());
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
 
     const row = await pieceOf(other);
     expect(row.type).toBeNull();
@@ -138,8 +142,8 @@ describe("fillPiecesSavedSince", () => {
     const productId = await aProduct();
     const piece = await aPiece(productId);
 
-    await fillPiecesSavedSince(db(), productId, SINCE);
-    await fillPiecesSavedSince(db(), newUlid(), SINCE);
+    await fillPiecesSavedSince(db(), productId, clock.since);
+    await fillPiecesSavedSince(db(), newUlid(), clock.since);
 
     const row = await pieceOf(piece);
     expect(row.type).toBeNull();

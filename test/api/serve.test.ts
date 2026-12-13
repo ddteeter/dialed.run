@@ -37,101 +37,104 @@ const ORIGIN = "https://api.dialed.run";
 const NEVER_STORED = "private, no-store";
 
 /**
-Rows for the cases the real table has no row for yet.
+Rows for the cases the real table has no row for yet. Built when a test
+runs, not while the file is collected (#1844).
 */
-const ROWS: readonly Operation[] = [
-  ...operations(),
-  operation({
-    id: "things",
-    path: "/v1/things/:thingId",
-    params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
-    query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
-    response: ANY_BODY,
-    run: ({ params, query }) => ({ params, query }),
-  }),
-  operation({
-    id: "range",
-    path: "/v1/range",
-    params: z.strictObject({}),
-    // A rule over the whole query (a range's ends) raises an issue with no
-    // path, before the one naming a parameter.
-    query: z.strictObject({ to: z.string().optional() }).check((context) => {
-      context.issues.push(
-        { code: "custom", message: "ends", input: context.value, path: [] },
-        { code: "custom", message: "to", input: context.value, path: ["to"] },
-      );
+function rows(): readonly Operation[] {
+  return [
+    ...operations(),
+    operation({
+      id: "things",
+      path: "/v1/things/:thingId",
+      params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
+      query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+      response: ANY_BODY,
+      run: ({ params, query }) => ({ params, query }),
     }),
-    response: ANY_BODY,
-    run: () => "ran",
-  }),
-  operation({
-    id: "many",
-    path: "/v1/many",
-    params: z.strictObject({}),
-    // One issue past what a 400 lists, each naming its own parameter.
-    query: z.strictObject({}).check((context) => {
-      for (let index = 0; index <= ISSUES_MAX; index += 1) {
-        context.issues.push({
-          code: "custom",
-          message: "many",
-          input: context.value,
-          path: [`p${String(index)}`],
-        });
-      }
+    operation({
+      id: "range",
+      path: "/v1/range",
+      params: z.strictObject({}),
+      // A rule over the whole query (a range's ends) raises an issue with no
+      // path, before the one naming a parameter.
+      query: z.strictObject({ to: z.string().optional() }).check((context) => {
+        context.issues.push(
+          { code: "custom", message: "ends", input: context.value, path: [] },
+          { code: "custom", message: "to", input: context.value, path: ["to"] },
+        );
+      }),
+      response: ANY_BODY,
+      run: () => "ran",
     }),
-    response: ANY_BODY,
-    run: () => "ran",
-  }),
-  operation({
-    id: "scoped",
-    path: "/v1/scoped",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: () => {
-      // A request cache holds only inside a D1 scope.
-      const held = requestCache<{ value: string }>();
-      held.set("k", { value: "v" });
-      return { inScope: held.get("k") !== undefined };
-    },
-  }),
-  tokenOperation({
-    id: "mine",
-    path: "/v1/mine/:thingId",
-    params: z.strictObject({ thingId: ulidSchema }),
-    query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
-    response: ANY_SCOPED,
-    run: ({ params, query, holder }) => ({ params, query, holder }),
-  }),
-  tokenOperation({
-    id: "hidden",
-    path: "/v1/hidden",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_SCOPED,
-    run: () => NOT_FOUND,
-  }),
-  tokenOperation({
-    id: "token-boom",
-    path: "/v1/token-boom",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_SCOPED,
-    run: () => {
-      throw new Error("the operation's own secret detail");
-    },
-  }),
-  operation({
-    id: "boom",
-    path: "/v1/boom",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: () => {
-      throw new Error("the operation's own secret detail");
-    },
-  }),
-];
+    operation({
+      id: "many",
+      path: "/v1/many",
+      params: z.strictObject({}),
+      // One issue past what a 400 lists, each naming its own parameter.
+      query: z.strictObject({}).check((context) => {
+        for (let index = 0; index <= ISSUES_MAX; index += 1) {
+          context.issues.push({
+            code: "custom",
+            message: "many",
+            input: context.value,
+            path: [`p${String(index)}`],
+          });
+        }
+      }),
+      response: ANY_BODY,
+      run: () => "ran",
+    }),
+    operation({
+      id: "scoped",
+      path: "/v1/scoped",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => {
+        // A request cache holds only inside a D1 scope.
+        const held = requestCache<{ value: string }>();
+        held.set("k", { value: "v" });
+        return { inScope: held.get("k") !== undefined };
+      },
+    }),
+    tokenOperation({
+      id: "mine",
+      path: "/v1/mine/:thingId",
+      params: z.strictObject({ thingId: ulidSchema }),
+      query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
+      response: ANY_SCOPED,
+      run: ({ params, query, holder }) => ({ params, query, holder }),
+    }),
+    tokenOperation({
+      id: "hidden",
+      path: "/v1/hidden",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_SCOPED,
+      run: () => NOT_FOUND,
+    }),
+    tokenOperation({
+      id: "token-boom",
+      path: "/v1/token-boom",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_SCOPED,
+      run: () => {
+        throw new Error("the operation's own secret detail");
+      },
+    }),
+    operation({
+      id: "boom",
+      path: "/v1/boom",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => {
+        throw new Error("the operation's own secret detail");
+      },
+    }),
+  ];
+}
 
 const HOLDER: TokenHolder = {
   userId: "u1",
@@ -155,7 +158,7 @@ function depsWith(
 ): ApiDeps & { kept: Promise<unknown>[] } {
   const kept: Promise<unknown>[] = [];
   return {
-    operations: ROWS,
+    operations: rows(),
     report: vi.fn(),
     gate: vi.fn(() => Promise.resolve({ held: true as const, holder: HOLDER })),
     withinLimit: vi.fn(() => Promise.resolve(true)),
@@ -408,7 +411,7 @@ describe("serveApi", () => {
 
 describe("an apiToken row", () => {
   it("refuses every token row of the table with no Authorization: a bare challenge, its handler never called", async () => {
-    const tokenRows = [...operations(), ...ROWS].filter(
+    const tokenRows = [...operations(), ...rows()].filter(
       (row): row is TokenOperation => row.scheme === "apiToken",
     );
     expect(tokenRows.length).toBeGreaterThan(0);
@@ -503,7 +506,7 @@ describe("an apiToken row", () => {
 
   it("refuses a token past its limit with a 429 and Retry-After, its handler never called", async () => {
     const handle = vi.fn();
-    const row = ROWS.find(({ id }) => id === "mine");
+    const row = rows().find(({ id }) => id === "mine");
     expect(row).toBeDefined();
     const deps = depsWith({
       operations: row === undefined ? [] : [{ ...row, handle }],

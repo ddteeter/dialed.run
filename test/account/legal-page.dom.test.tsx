@@ -26,33 +26,38 @@ async function renderWithRouter(element: ReactElement) {
   return render(<RouterProvider router={router} />);
 }
 
-const DOC = parseLegalDoc(
-  [
-    "# Privacy policy",
-    "",
-    "Before any section.",
-    "",
-    "## Who we are",
-    "",
-    "We are **dialed.run**, reached at `hello@dialed.run`.",
-    "",
-    "### Contact",
-    "",
-    "- Write to [us](mailto:hello@dialed.run).",
-    "- Or read [your choices](#your-choices).",
-    "",
-    "## Your choices",
-    "",
-    "> A note.",
-    "",
-    "2. Second step.",
-    "3. Third step.",
-    "",
-    "| What | How long |",
-    "| ---- | -------- |",
-    "| Runs | Kept     |",
-  ].join("\n"),
-);
+/**
+ * Parsed when a test renders it, not while the file is collected (#1844).
+ */
+function privacyDoc() {
+  return parseLegalDoc(
+    [
+      "# Privacy policy",
+      "",
+      "Before any section.",
+      "",
+      "## Who we are",
+      "",
+      "We are **dialed.run**, reached at `hello@dialed.run`.",
+      "",
+      "### Contact",
+      "",
+      "- Write to [us](mailto:hello@dialed.run).",
+      "- Or read [your choices](#your-choices).",
+      "",
+      "## Your choices",
+      "",
+      "> A note.",
+      "",
+      "2. Second step.",
+      "3. Third step.",
+      "",
+      "| What | How long |",
+      "| ---- | -------- |",
+      "| Runs | Kept     |",
+    ].join("\n"),
+  );
+}
 
 function bell({
   unreadCount,
@@ -66,7 +71,12 @@ function bell({
 describe("LegalPage", () => {
   it("reads in the signed-out shell for a signed-out reader", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     expect(document.querySelector("[data-slot='landing-bar']")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
@@ -80,7 +90,7 @@ describe("LegalPage", () => {
     await renderWithRouter(
       <LegalPage
         slug="privacy"
-        doc={DOC}
+        doc={privacyDoc()}
         bellState={{ unreadCount: 3, verdictsWaiting: 2 }}
         bell={bell}
       />,
@@ -108,7 +118,12 @@ describe("LegalPage", () => {
 
   it("titles the page and lists every H2 in the contents, linked to its id", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy policy" }),
@@ -135,7 +150,12 @@ describe("LegalPage", () => {
 
   it("gives every H2 its id and closes its section with Back to contents", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     const heading = screen.getByRole("heading", {
       level: 2,
@@ -160,7 +180,12 @@ describe("LegalPage", () => {
 
   it("keeps what comes before the first H2 out of any section", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     const before = screen.getByText("Before any section.");
     expect(before.tagName).toBe("P");
@@ -170,7 +195,12 @@ describe("LegalPage", () => {
 
   it("puts each H2's blocks in its own section, and no other", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     const sectionOf = (name: string) =>
       screen.getByRole("heading", { level: 2, name }).closest("section");
@@ -187,7 +217,12 @@ describe("LegalPage", () => {
 
   it("renders bold, code, links, the H3, lists, quotes and tables", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     expect(screen.getByText("dialed.run", { selector: "strong" }).tagName).toBe(
       "STRONG",
@@ -241,36 +276,38 @@ describe("LegalPage", () => {
  * before the title, the bracketed name, owner's notes, bare addresses, a
  * list with bold lead-ins and a table of more than two columns.
  */
-const DRAFT = parseLegalDoc(
-  [
-    "> **DRAFT: not reviewed by a lawyer.** Written from the code on `main`,",
-    "> for the owner to edit.",
-    "",
-    "# [dialed.run] privacy policy",
-    "",
-    "Effective: [OWNER: the day the first invite is sent]",
-    "",
-    "> A quote that is not the banner.",
-    "",
-    "## Who can use [dialed.run]",
-    "",
-    "[dialed.run] is run by us. Write to hello@dialed.run, or (desk@dialed.run).",
-    "Also a@x.run; b@x.run: c@x.run. Not @x.run, d@.run or e@run.",
-    "Plain **bold** in a paragraph.",
-    "",
-    "- **Account email.** Sent from [us](mailto:hello@dialed.run), not a@b.",
-    "- Plain item.",
-    "- Then **bold** inside.",
-    "",
-    "### Processors",
-    "",
-    "| Service | Company | Role |",
-    "| ------- | ------- | ---- |",
-    "| Sentry  | Functional Software | Processor |",
-    "| OpenAI  | OpenAI OpCo | Processor |",
-    "| Short   | Only |",
-  ].join("\n"),
-);
+function draftDoc() {
+  return parseLegalDoc(
+    [
+      "> **DRAFT: not reviewed by a lawyer.** Written from the code on `main`,",
+      "> for the owner to edit.",
+      "",
+      "# [dialed.run] privacy policy",
+      "",
+      "Effective: [OWNER: the day the first invite is sent]",
+      "",
+      "> A quote that is not the banner.",
+      "",
+      "## Who can use [dialed.run]",
+      "",
+      "[dialed.run] is run by us. Write to hello@dialed.run, or (desk@dialed.run).",
+      "Also a@x.run; b@x.run: c@x.run. Not @x.run, d@.run or e@run.",
+      "Plain **bold** in a paragraph.",
+      "",
+      "- **Account email.** Sent from [us](mailto:hello@dialed.run), not a@b.",
+      "- Plain item.",
+      "- Then **bold** inside.",
+      "",
+      "### Processors",
+      "",
+      "| Service | Company | Role |",
+      "| ------- | ------- | ---- |",
+      "| Sentry  | Functional Software | Processor |",
+      "| OpenAI  | OpenAI OpCo | Processor |",
+      "| Short   | Only |",
+    ].join("\n"),
+  );
+}
 
 /**
  * The page's first row: a legal text has no kicker, so it is the title's,
@@ -285,7 +322,12 @@ function firstRow(): Element {
 
 async function renderDraft(slug: "privacy" | "terms" | "copyright") {
   return renderWithRouter(
-    <LegalPage slug={slug} doc={DRAFT} bellState={undefined} bell={bell} />,
+    <LegalPage
+      slug={slug}
+      doc={draftDoc()}
+      bellState={undefined}
+      bell={bell}
+    />,
   );
 }
 
@@ -396,7 +438,12 @@ describe("LegalPage, drawing the owner's text (R55 · 220–224)", () => {
 
   it("draws no notice for a text without the banner", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     expect(firstRow().nextElementSibling).toBeNull();
   });
@@ -573,7 +620,12 @@ describe("LegalPage, drawing the owner's text (R55 · 220–224)", () => {
 
   it("keeps a two-column table a table at every width", async () => {
     await renderWithRouter(
-      <LegalPage slug="privacy" doc={DOC} bellState={undefined} bell={bell} />,
+      <LegalPage
+        slug="privacy"
+        doc={privacyDoc()}
+        bellState={undefined}
+        bell={bell}
+      />,
     );
     const table = screen.getByRole("table");
     const wrapper = table.parentElement;

@@ -29,6 +29,10 @@ export function pointConditions(
     condition: params.condition ?? "clear",
     windKph: params.windKph ?? 5,
     source: "visualcrossing",
-    span: pointSpan(params.tempC, params.feelsLikeC),
+    // A getter, so the span is built when a test reads it, not when a file
+    // builds its conditions while it is collected (#1844).
+    get span() {
+      return pointSpan(params.tempC, params.feelsLikeC);
+    },
   };
 }

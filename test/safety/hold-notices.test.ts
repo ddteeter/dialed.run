@@ -29,7 +29,8 @@ import { reviewFloorsOf } from "../../src/modules/safety/screening/classifier/mo
 
 /**
  * The test config's invented hold scores (design 183), read back as the
- * Worker reads them, never production's.
+ * Worker reads them, never production's. Read when a test runs, not
+ * while the file is collected (#1844).
  */
 function configuredHolds() {
   const holds = photoThresholds(moderationThresholds());
@@ -37,8 +38,6 @@ function configuredHolds() {
     throw new Error("the test config sets no thresholds");
   return holds;
 }
-const thresholds = configuredHolds();
-const reviewFloors = reviewFloorsOf(thresholds);
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 
@@ -54,17 +53,19 @@ function core() {
   return drizzle(env.DIALED_CORE);
 }
 
-function answering(overrides: Partial<CategoryScores>): Classify {
+function answering(overrides: () => Partial<CategoryScores>): Classify {
   const scores = Object.fromEntries(
     imageCategories.map((category) => [category, 0]),
   ) as CategoryScores;
   return () =>
-    Promise.resolve({ flagged: false, scores: { ...scores, ...overrides } });
+    Promise.resolve({ flagged: false, scores: { ...scores, ...overrides() } });
 }
 
-const flagging = answering({ sexual: thresholds.sexual });
-const borderline = answering({ sexual: reviewFloors.sexual });
-const passing = answering({});
+const flagging = answering(() => ({ sexual: configuredHolds().sexual }));
+const borderline = answering(() => ({
+  sexual: reviewFloorsOf(configuredHolds()).sexual,
+}));
+const passing = answering(() => ({}));
 
 async function kitPhoto(
   screenStatus: "pending" | "hidden_pending_review" = "pending",

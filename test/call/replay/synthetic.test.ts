@@ -389,13 +389,20 @@ describe("syntheticCloset", () => {
   });
 });
 
-describe("dressFor", () => {
-  const closet = syntheticCloset();
-  const ids = (feelC: number, from: readonly ClosetPiece[] = closet) =>
-    dressFor(from, feelC).map((w) => w.pieceId);
+/**
+ * The ids `dressFor` wears at `feelC`. The closet is built when a test runs,
+ * not while the file is collected (#1844): a default is read at each call.
+ */
+function ids(
+  feelC: number,
+  from: readonly ClosetPiece[] = syntheticCloset(),
+): string[] {
+  return dressFor(from, feelC).map((w) => w.pieceId);
+}
 
+describe("dressFor", () => {
   it("wears the lightest piece in each group whose range holds the feel", () => {
-    expect(dressFor(closet, 3)).toEqual([
+    expect(dressFor(syntheticCloset(), 3)).toEqual([
       { pieceId: "base-layer", group: "tops" },
       { pieceId: "tights", group: "bottoms" },
       { pieceId: "shell", group: "outer" },

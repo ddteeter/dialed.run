@@ -177,7 +177,9 @@ describe("filing a report", () => {
 });
 
 describe("blocking", () => {
-  const idempotencyKey = newUlid();
+  // A fixed, well-formed id, so no production call runs while the file is
+  // collected (#1844).
+  const idempotencyKey = "01JB0CKKEY00000000000000AA";
 
   it("takes a user id and the press's key", () => {
     expect(blockRunnerInput().parse({ userId: "u-1", idempotencyKey })).toEqual(
@@ -501,7 +503,7 @@ describe("a /takedown request on the wire (design 136)", () => {
     location: "https://dialed.run/feed/entry/x",
     description: "",
     isAttested: true,
-    idempotencyKey: newUlid(),
+    idempotencyKey: "01JTAKEDWNKEY0000000000000",
   };
 
   it("carries the form and Turnstile's answer, up to its length", () => {
@@ -532,7 +534,7 @@ describe("a /takedown request on the wire (design 136)", () => {
 });
 
 describe("an operator's decision on a request (design 136)", () => {
-  const requestId = newUlid();
+  const requestId = "01JREQVEST0000000000000000";
 
   it("takes a removal with no reason, and keeps none it is sent", () => {
     expect(
@@ -637,7 +639,7 @@ describe("Keep account (D-161 1)", () => {
 });
 
 describe("the NCMEC report a quarantine records (C12)", () => {
-  const recordId = newUlid();
+  const recordId = "01JRECRD000000000000000000";
   // Not yet reported, as Review showed it.
   const shown = { recordId, seenReportedAt: NOT_YET, seenReportId: NOT_YET };
 
@@ -704,16 +706,24 @@ describe("the NCMEC report a quarantine records (C12)", () => {
   });
 });
 
+// Read when a test runs, not while the file is collected (#1844).
+function today(): string {
+  return isoDayOf(nowSeconds());
+}
+
+function tomorrow(): string {
+  return isoDayOf(nowSeconds() + 24 * 60 * 60);
+}
+
 describe("RECEIVED ON (round 39 #73)", () => {
-  const holdId = newUlid();
-  const today = isoDayOf(nowSeconds());
-  const tomorrow = isoDayOf(nowSeconds() + 24 * 60 * 60);
+  const holdId = "01JH0D00000000000000000000";
 
   it("takes today, and refuses a later day or none, asking for a day", () => {
+    const receivedToday = today();
     expect(
-      counterNoticeInput().parse({ holdId, receivedOn: today }),
-    ).toStrictEqual({ holdId, receivedOn: today });
-    for (const receivedOn of [tomorrow, "", "2026-13-40"]) {
+      counterNoticeInput().parse({ holdId, receivedOn: receivedToday }),
+    ).toStrictEqual({ holdId, receivedOn: receivedToday });
+    for (const receivedOn of [tomorrow(), "", "2026-13-40"]) {
       expect(
         counterNoticeInput().safeParse({ holdId, receivedOn }).error?.issues[0]
           ?.message,
@@ -738,9 +748,9 @@ describe("RECEIVED ON (round 39 #73)", () => {
 });
 
 describe("garmentMatchActionInput (design 159)", () => {
-  const itemId = newUlid();
+  const itemId = "01JGARMENT0000000000000000";
 
-  const photoKey = `items/u/${itemId}/${newUlid()}`;
+  const photoKey = `items/u/${itemId}/01JPH0T0000000000000000000`;
 
   it("takes a garment's Remove or quarantine with its reason and the photo it was made on", () => {
     for (const action of ["remove", "quarantine"] as const) {

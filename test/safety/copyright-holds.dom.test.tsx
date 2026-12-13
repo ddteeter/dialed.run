@@ -659,15 +659,19 @@ describe("CopyrightHolds", () => {
     ).toBeVisible();
   });
 
+  // "tomorrow" is read when the test runs, not while the file is collected
+  // (#1844).
   it.each([
     ["2026-10-22", "Pick a date on or after it was hidden."],
-    [isoDayOf(nowSeconds() + 24 * 60 * 60), "Pick today or an earlier day."],
+    ["tomorrow", "Pick today or an earlier day."],
   ])("refuses RECEIVED ON %s, sending nothing", async (day, sentence) => {
     const counterNotice = vi.fn<CounterFn>();
     renderHolds(held(), { counterNotice });
 
     fireEvent.change(screen.getByLabelText("Received on"), {
-      target: { value: day },
+      target: {
+        value: day === "tomorrow" ? isoDayOf(nowSeconds() + 24 * 60 * 60) : day,
+      },
     });
     await userEvent
       .setup()

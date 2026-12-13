@@ -7,11 +7,6 @@ import { settleOutbox } from "../../src/modules/ops/outbox/outbox";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 
-/**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
-
 export const ORIGIN = "https://dialed.test";
 /**
 Not a secret: signs unsubscribe links in a throwaway isolate.
@@ -149,7 +144,12 @@ export function owedTo(mail: ReturnType<typeof fakeMail>): {
   const work: Promise<unknown>[] = [];
   const { promise: gate, resolve: release } =
     Promise.withResolvers<undefined>();
-  const handlers = { ...outboxHandlers, email: emailHandler(() => mail) };
+  // The drains' registry, as production assembles it (no linker), built
+  // when a test runs, not while the file is collected (#1844).
+  const handlers = {
+    ...registryWith(undefined),
+    email: emailHandler(() => mail),
+  };
   return {
     owed: {
       keepAlive: (promise) => {

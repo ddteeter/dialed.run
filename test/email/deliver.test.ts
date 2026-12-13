@@ -62,9 +62,12 @@ import {
 } from "./helpers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 /**
  * The one sender (ACC-2), on real D1: who it writes to, what it will not
@@ -362,8 +365,6 @@ describe("preferences", () => {
   });
 
   describe("held to the revision a screen saw (design 321, #1403)", () => {
-    const CHANGED = changedSinceLoaded().message;
-
     afterEach(() => {
       vi.restoreAllMocks();
     });
@@ -376,7 +377,7 @@ describe("preferences", () => {
       await setEmailPreference(db, userId, "run_reminder", false);
       await expect(
         setEmailPreference(db, userId, "run_reminder", true, lateOn),
-      ).rejects.toThrow(CHANGED);
+      ).rejects.toThrow(changedSinceLoaded().message);
       expect(await emailSwitchOf(db, userId, "run_reminder")).toStrictEqual({
         email: false,
         revision: 2,
@@ -417,7 +418,7 @@ describe("preferences", () => {
       await setEmailPreference(db, userId, "run_reminder", false);
       await expect(
         setEmailPreference(db, userId, "run_reminder", true, 0),
-      ).rejects.toThrow(CHANGED);
+      ).rejects.toThrow(changedSinceLoaded().message);
       expect(await isEmailWanted(db, userId, "run_reminder")).toBe(false);
     });
 
@@ -425,7 +426,7 @@ describe("preferences", () => {
       const { userId } = await seedUser();
       await expect(
         setEmailPreference(db, userId, "run_reminder", false, 4),
-      ).rejects.toThrow(CHANGED);
+      ).rejects.toThrow(changedSinceLoaded().message);
       expect(
         await db
           .select()
@@ -768,7 +769,7 @@ describe("the email outbox kind", () => {
     await outboxInsert(db, debt, NOW);
     const anomalies: string[] = [];
     await drainOutbox(db, anomalies, {
-      handlers: outboxHandlers,
+      handlers: outboxHandlers(),
       now: NOW + OUTBOX_FAST_PATH_GRACE_S,
       kinds: ["email"],
     });
@@ -800,7 +801,7 @@ function quiet(): void {
 The real handlers, with the email one sending through `mail`.
 */
 function handlersSendingTo(mail: ReturnType<typeof fakeMail>): OutboxHandlers {
-  return { ...outboxHandlers, email: emailHandler(() => mail) };
+  return { ...outboxHandlers(), email: emailHandler(() => mail) };
 }
 
 describe("an owed email", () => {

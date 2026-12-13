@@ -51,9 +51,12 @@ import { captureException } from "../../src/modules/ops/sentry";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
 
 /**
-The drains' registry, as production assembles it (no linker).
+The drains' registry, as production assembles it (no linker). Built when a
+test runs, not while the file is collected (#1844).
 */
-const outboxHandlers = registryWith(undefined);
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 /**
  * SAF-3: a runner deleting what they posted. Every assertion is about what
@@ -254,7 +257,10 @@ describe("deleting an entry", () => {
     expect(await stored(entryPhotoPrefix(userId, entryId))).toHaveLength(2);
     expect(await core().select().from(outbox)).toHaveLength(1);
 
-    await drainOutbox(core(), [], { handlers: outboxHandlers, now: NOW * 10 });
+    await drainOutbox(core(), [], {
+      handlers: outboxHandlers(),
+      now: NOW * 10,
+    });
 
     expect(await stored(entryPhotoPrefix(userId, entryId))).toStrictEqual([]);
     expect(await core().select().from(outbox)).toStrictEqual([]);
@@ -553,7 +559,10 @@ describe("deleting a run", () => {
       { kind: "import_file_delete", dedupeKey: `${userId}:${key}` },
     ]);
 
-    await drainOutbox(core(), [], { handlers: outboxHandlers, now: NOW * 10 });
+    await drainOutbox(core(), [], {
+      handlers: outboxHandlers(),
+      now: NOW * 10,
+    });
 
     expect(await env.IMPORTS.head(key)).toBeNull();
     expect(await core().select().from(outbox)).toStrictEqual([]);
@@ -748,7 +757,10 @@ describe("a deleted run's band (C1)", () => {
       { kind: "manual_conditions_delete", dedupeKey: `${userId}:${runId}` },
     ]);
 
-    await drainOutbox(core(), [], { handlers: outboxHandlers, now: NOW * 10 });
+    await drainOutbox(core(), [], {
+      handlers: outboxHandlers(),
+      now: NOW * 10,
+    });
 
     expect(await bandsOf(runId)).toStrictEqual([]);
     expect(await core().select().from(outbox)).toStrictEqual([]);
@@ -767,7 +779,7 @@ describe("a deleted run's band (C1)", () => {
     const anomalies: string[] = [];
 
     await drainOutbox(core(), anomalies, {
-      handlers: outboxHandlers,
+      handlers: outboxHandlers(),
       now: NOW * 10,
       report,
     });

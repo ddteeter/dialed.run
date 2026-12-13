@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
 
@@ -35,19 +35,29 @@ function core() {
   return drizzle(env.DIALED_CORE);
 }
 
-const auth = createAuth({
-  db: core(),
-  secret: "test-secret-not-for-production",
-  background: inBackground,
-  // The requests below come from http://localhost; without this Better
-  // Auth trusts only the test bindings' https BETTER_AUTH_URL and refuses
-  // them 403 "Invalid origin" (see test/auth/auth.test.ts).
-  baseUrl: "http://localhost",
-  passwordScreen: CLEAN_SCREEN,
-  mail: recordingMail(),
-  access: OPEN_ACCESS,
-  plugins: [banGate()],
-});
+// Built when a test runs, not while the file is collected (#1844).
+function buildAuth() {
+  return createAuth({
+    db: core(),
+    secret: "test-secret-not-for-production",
+    background: inBackground,
+    // The requests below come from http://localhost; without this Better
+    // Auth trusts only the test bindings' https BETTER_AUTH_URL and refuses
+    // them 403 "Invalid origin" (see test/auth/auth.test.ts).
+    baseUrl: "http://localhost",
+    passwordScreen: CLEAN_SCREEN,
+    mail: recordingMail(),
+    access: OPEN_ACCESS,
+    plugins: [banGate()],
+  });
+}
+
+const built: { auth?: ReturnType<typeof buildAuth> } = {};
+
+function auth(): ReturnType<typeof buildAuth> {
+  built.auth ??= buildAuth();
+  return built.auth;
+}
 
 // Not a secret — fixture credentials for a throwaway in-memory D1.
 const PASSWORD = ["closed", "account", "fixture"].join("-");
@@ -57,7 +67,7 @@ A runner with an account and the profile row a ban is written to.
 */
 async function runner(): Promise<{ userId: string; email: string }> {
   const email = `${newUlid().toLowerCase()}@example.test`;
-  const signUp = await auth.api.signUpEmail({
+  const signUp = await auth().api.signUpEmail({
     body: { name: "Runner", email, password: PASSWORD },
   });
   await core().insert(userProfiles).values({ userId: signUp.user.id });
@@ -68,7 +78,7 @@ async function runner(): Promise<{ userId: string; email: string }> {
 Signing in over HTTP, as the form does — a response, never a throw.
 */
 async function signIn(email: string): Promise<Response> {
-  return auth.handler(
+  return auth().handler(
     new Request("http://localhost/api/auth/sign-in/email", {
       method: "POST",
       headers: {
@@ -122,7 +132,7 @@ describe("a banned runner signing in (SAF-4)", () => {
       },
       noPurge,
     );
-    const context = await auth.$context;
+    const context = await auth().$context;
     await expect(
       context.internalAdapter.createSession(userId),
     ).rejects.toMatchObject({ body: { code: ACCOUNT_CLOSED_CODE } });
@@ -231,7 +241,7 @@ describe("a banned runner signing in (SAF-4)", () => {
 
   it("keeps the session when the second look still finds no ban", async () => {
     const { userId } = await runner();
-    const context = await auth.$context;
+    const context = await auth().$context;
     const made = await context.internalAdapter.createSession(userId);
     const kept = await core()
       .select({ id: session.id })
@@ -242,7 +252,7 @@ describe("a banned runner signing in (SAF-4)", () => {
 
   it("is refused after a close that inserted the profile row", async () => {
     const email = `${newUlid().toLowerCase()}@example.test`;
-    const signUp = await auth.api.signUpEmail({
+    const signUp = await auth().api.signUpEmail({
       body: { name: "Runner", email, password: PASSWORD },
     });
     await banUser(
@@ -305,20 +315,27 @@ describe("a banned runner signing in with Google (SAF-4)", () => {
 
   const REASON = "Adverts for a supplement store.";
 
-  const google = createAuth({
-    db: core(),
-    secret: "test-secret-not-for-production",
-    background: inBackground,
-    baseUrl: "http://localhost",
-    google: { clientId: "test-client", clientSecret: "test-client-secret" },
-    passwordScreen: CLEAN_SCREEN,
-    mail: recordingMail(),
-    access: OPEN_ACCESS,
-    plugins: [
-      banGate(() =>
-        Promise.resolve({ banned: true, reason: REASON, bannedAt: 1 }),
-      ),
-    ],
+  function buildGoogle() {
+    return createAuth({
+      db: core(),
+      secret: "test-secret-not-for-production",
+      background: inBackground,
+      baseUrl: "http://localhost",
+      google: { clientId: "test-client", clientSecret: "test-client-secret" },
+      passwordScreen: CLEAN_SCREEN,
+      mail: recordingMail(),
+      access: OPEN_ACCESS,
+      plugins: [
+        banGate(() =>
+          Promise.resolve({ banned: true, reason: REASON, bannedAt: 1 }),
+        ),
+      ],
+    });
+  }
+
+  let google: ReturnType<typeof buildGoogle>;
+  beforeAll(() => {
+    google = buildGoogle();
   });
 
   it("redirects to the error callback with the closed code alone, and sets no session", async () => {

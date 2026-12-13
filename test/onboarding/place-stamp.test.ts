@@ -12,7 +12,12 @@ const MADISON = {
   lng: -89.38,
 };
 
-const stamps = placeStamps("test-secret");
+/**
+Built when a test runs, not while the file is collected (#1844).
+*/
+function stamps() {
+  return placeStamps("test-secret");
+}
 
 /**
  * Madison's stamp under a purpose label, signed here by hand.
@@ -39,11 +44,11 @@ async function signedUnder(label: string): Promise<string> {
 
 describe("placeStamps", () => {
   it("stamps a place with 64 lowercase hex characters", async () => {
-    expect(await stamps.stamp(MADISON)).toMatch(/^[\da-f]{64}$/u);
+    expect(await stamps().stamp(MADISON)).toMatch(/^[\da-f]{64}$/u);
   });
 
   it("signs the place's address and coordinates under its purpose label", async () => {
-    expect(await stamps.stamp(MADISON)).toBe(
+    expect(await stamps().stamp(MADISON)).toBe(
       await signedUnder("dialed.run place stamp v2"),
     );
   });
@@ -51,18 +56,21 @@ describe("placeStamps", () => {
   it("refuses a stamp signed under v1, which signed a provider's whole address (#967)", async () => {
     const v1 = await signedUnder("dialed.run place stamp v1");
 
-    expect(await stamps.verifyStamp(MADISON, v1)).toBe(false);
+    expect(await stamps().verifyStamp(MADISON, v1)).toBe(false);
   });
 
   it("takes a stamp back for its own place", async () => {
-    const stamp = await stamps.stamp(MADISON);
+    const stamp = await stamps().stamp(MADISON);
 
-    expect(await stamps.verifyStamp(MADISON, stamp)).toBe(true);
+    expect(await stamps().verifyStamp(MADISON, stamp)).toBe(true);
   });
 
   it("gives two places two stamps", async () => {
-    expect(await stamps.stamp(MADISON)).not.toBe(
-      await stamps.stamp({ ...MADISON, address: "Madison, AL, United States" }),
+    expect(await stamps().stamp(MADISON)).not.toBe(
+      await stamps().stamp({
+        ...MADISON,
+        address: "Madison, AL, United States",
+      }),
     );
   });
 
@@ -71,9 +79,9 @@ describe("placeStamps", () => {
     ["latitude", { lat: 43.08 }],
     ["longitude", { lng: -89.39 }],
   ])("refuses a stamp for a changed %s", async (_part, change) => {
-    const stamp = await stamps.stamp(MADISON);
+    const stamp = await stamps().stamp(MADISON);
 
-    expect(await stamps.verifyStamp({ ...MADISON, ...change }, stamp)).toBe(
+    expect(await stamps().verifyStamp({ ...MADISON, ...change }, stamp)).toBe(
       false,
     );
   });
@@ -81,11 +89,11 @@ describe("placeStamps", () => {
   it("refuses a stamp given under another secret", async () => {
     const stamp = await placeStamps("another-secret").stamp(MADISON);
 
-    expect(await stamps.verifyStamp(MADISON, stamp)).toBe(false);
+    expect(await stamps().verifyStamp(MADISON, stamp)).toBe(false);
   });
 
   it("refuses a stamp that is not 64 lowercase hex characters", async () => {
-    const stamp = await stamps.stamp(MADISON);
+    const stamp = await stamps().stamp(MADISON);
 
     for (const bad of [
       stamp.toUpperCase(),
@@ -95,7 +103,7 @@ describe("placeStamps", () => {
       `x${stamp}`,
       "",
     ]) {
-      expect(await stamps.verifyStamp(MADISON, bad)).toBe(false);
+      expect(await stamps().verifyStamp(MADISON, bad)).toBe(false);
     }
   });
 
@@ -106,7 +114,7 @@ describe("placeStamps", () => {
     "stamps nothing and takes nothing with an %s secret",
     async (_case, secret) => {
       const unkeyed = placeStamps(secret);
-      const stamp = await stamps.stamp(MADISON);
+      const stamp = await stamps().stamp(MADISON);
 
       expect(await unkeyed.stamp(MADISON)).toBe("");
       expect(await unkeyed.verifyStamp(MADISON, stamp)).toBe(false);

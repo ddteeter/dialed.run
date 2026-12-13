@@ -26,24 +26,29 @@ function db() {
 }
 
 const NOW = 1_800_000_000;
-const DAY_EDGE = abandonedBefore(NOW);
 const CAP = ENRICHMENT_SWEEP_TRIES;
 
 function byId(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-const ROWS: readonly { createdAt: number; tries: number | undefined }[] = [
-  { createdAt: DAY_EDGE + 1, tries: undefined },
-  { createdAt: DAY_EDGE + 1, tries: 0 },
-  { createdAt: DAY_EDGE + 1, tries: CAP - 1 },
-  { createdAt: DAY_EDGE + 1, tries: CAP },
-  { createdAt: DAY_EDGE + 1, tries: CAP + 3 },
-  { createdAt: DAY_EDGE, tries: undefined },
-  { createdAt: DAY_EDGE, tries: 1 },
-  { createdAt: DAY_EDGE - 1, tries: 0 },
-  { createdAt: NOW - 60, tries: 4 },
-];
+/**
+Built when a test runs, not while the file is collected (#1844).
+*/
+function rows(): readonly { createdAt: number; tries: number | undefined }[] {
+  const DAY_EDGE = abandonedBefore(NOW);
+  return [
+    { createdAt: DAY_EDGE + 1, tries: undefined },
+    { createdAt: DAY_EDGE + 1, tries: 0 },
+    { createdAt: DAY_EDGE + 1, tries: CAP - 1 },
+    { createdAt: DAY_EDGE + 1, tries: CAP },
+    { createdAt: DAY_EDGE + 1, tries: CAP + 3 },
+    { createdAt: DAY_EDGE, tries: undefined },
+    { createdAt: DAY_EDGE, tries: 1 },
+    { createdAt: DAY_EDGE - 1, tries: 0 },
+    { createdAt: NOW - 60, tries: 4 },
+  ];
+}
 
 async function productWith(
   row: Readonly<{ createdAt: number; tries: number | undefined }>,
@@ -65,7 +70,7 @@ async function productWith(
 
 describe("isSweepOwed and sweepOwed: one rule for the line and the sweep (#881)", () => {
   it("owes a retry only inside the product's first day and under the try cap", () => {
-    expect(ROWS.map((row) => isSweepOwed(row, NOW))).toEqual([
+    expect(rows().map((row) => isSweepOwed(row, NOW))).toEqual([
       true,
       true,
       true,
@@ -85,6 +90,7 @@ describe("isSweepOwed and sweepOwed: one rule for the line and the sweep (#881)"
   });
 
   it("selects exactly the rows the line calls owed", async () => {
+    const ROWS = rows();
     const ids = await Promise.all(ROWS.map((row) => productWith(row)));
     const selected = await db()
       .select({ id: products.id })

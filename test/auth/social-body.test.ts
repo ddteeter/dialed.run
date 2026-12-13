@@ -38,21 +38,31 @@ import { inBackground } from "./background";
 const db = drizzle(env.DIALED_CORE);
 const ORIGIN = "http://localhost";
 
-const auth = createAuth({
-  db,
-  secret: "test-secret-not-for-production",
-  background: inBackground,
-  baseUrl: ORIGIN,
-  mail: recordingMail(),
-  access: OPEN_ACCESS,
-  passwordScreen: {
-    verdict: () => Promise.resolve("clean" as const),
-    report: () => {
-      // this screen always answers
+// Built when a test runs, not while the file is collected (#1844).
+function buildAuth() {
+  return createAuth({
+    db,
+    secret: "test-secret-not-for-production",
+    background: inBackground,
+    baseUrl: ORIGIN,
+    mail: recordingMail(),
+    access: OPEN_ACCESS,
+    passwordScreen: {
+      verdict: () => Promise.resolve("clean" as const),
+      report: () => {
+        // this screen always answers
+      },
     },
-  },
-  google: { clientId: "test-client", clientSecret: "test-client-secret" },
-});
+    google: { clientId: "test-client", clientSecret: "test-client-secret" },
+  });
+}
+
+const built: { auth?: ReturnType<typeof buildAuth> } = {};
+
+function auth(): ReturnType<typeof buildAuth> {
+  built.auth ??= buildAuth();
+  return built.auth;
+}
 
 const OWN_PRESS = {
   provider: "google",
@@ -62,7 +72,7 @@ const OWN_PRESS = {
 };
 
 function press(body: Record<string, unknown>): Promise<Response> {
-  return auth.handler(
+  return auth().handler(
     new Request(`${ORIGIN}/api/auth/sign-in/social`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: ORIGIN },
@@ -243,7 +253,7 @@ describe("the hour's Google sign-in starts", () => {
 
   it("count nothing for a refused body, or for another path", async () => {
     await pressed({ ...OWN_PRESS, loginHint: "runner@example.com" });
-    await auth.handler(
+    await auth().handler(
       new Request(`${ORIGIN}/api/auth/sign-in/email`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: ORIGIN },

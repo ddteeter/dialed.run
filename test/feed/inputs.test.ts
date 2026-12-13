@@ -116,8 +116,12 @@ describe("the coordinate inputs", () => {
   });
 });
 
-describe("submitVerdictInput: the runner's effort (G5)", () => {
-  const valid = {
+/**
+ * A whole verdict submission, built when a test runs, not while the file is
+ * collected (#1844).
+ */
+function submission() {
+  return {
     entryId: newUlid(),
     verdict: 0,
     audience: "runners",
@@ -125,57 +129,55 @@ describe("submitVerdictInput: the runner's effort (G5)", () => {
     itemFlags: [],
     seenRevision: 0,
   };
+}
 
+describe("submitVerdictInput: the runner's effort (G5)", () => {
   it("takes an effort only when one was tapped", () => {
-    expect(submitVerdictInput.parse(valid)).not.toHaveProperty("effort");
-    expect(submitVerdictInput.parse({ ...valid, effort: "race" }).effort).toBe(
-      "race",
-    );
+    expect(submitVerdictInput.parse(submission())).not.toHaveProperty("effort");
+    expect(
+      submitVerdictInput.parse({ ...submission(), effort: "race" }).effort,
+    ).toBe("race");
   });
 
   it("refuses an effort that is not one of the four", () => {
     expect(
-      submitVerdictInput.safeParse({ ...valid, effort: "tempo" }).success,
+      submitVerdictInput.safeParse({ ...submission(), effort: "tempo" })
+        .success,
     ).toBe(false);
   });
 });
 
 describe("submitVerdictInput", () => {
-  const valid = {
-    entryId: newUlid(),
-    verdict: 0,
-    audience: "runners",
-    tags: [],
-    itemFlags: [],
-    seenRevision: 0,
-  };
-
   it("needs the revision A3 loaded: a whole number, zero or more (design 321)", () => {
     expect(
-      submitVerdictInput.safeParse({ ...valid, seenRevision: undefined })
+      submitVerdictInput.safeParse({ ...submission(), seenRevision: undefined })
         .success,
     ).toBe(false);
     expect(
-      submitVerdictInput.parse({ ...valid, seenRevision: 3 }),
+      submitVerdictInput.parse({ ...submission(), seenRevision: 3 }),
     ).toMatchObject({ seenRevision: 3 });
     expect(
-      submitVerdictInput.safeParse({ ...valid, seenRevision: -1 }).success,
+      submitVerdictInput.safeParse({ ...submission(), seenRevision: -1 })
+        .success,
     ).toBe(false);
     expect(
-      submitVerdictInput.safeParse({ ...valid, seenRevision: 1.5 }).success,
+      submitVerdictInput.safeParse({ ...submission(), seenRevision: 1.5 })
+        .success,
     ).toBe(false);
   });
 
   it("takes the whole submission", () => {
-    expect(submitVerdictInput.safeParse(valid).success).toBe(true);
+    expect(submitVerdictInput.safeParse(submission()).success).toBe(true);
     expect(
-      submitVerdictInput.safeParse({ ...valid, audience: "private" }).success,
+      submitVerdictInput.safeParse({ ...submission(), audience: "private" })
+        .success,
     ).toBe(true);
   });
 
   it("refuses groups, which are storable but not yet writable (D-109)", () => {
     expect(
-      submitVerdictInput.safeParse({ ...valid, audience: "groups" }).success,
+      submitVerdictInput.safeParse({ ...submission(), audience: "groups" })
+        .success,
     ).toBe(false);
   });
 
@@ -184,8 +186,8 @@ describe("submitVerdictInput", () => {
     // refused with a form error rather than guessed at (design 131).
     expect(
       submitVerdictInput.safeParse({
-        entryId: valid.entryId,
-        verdict: valid.verdict,
+        entryId: submission().entryId,
+        verdict: submission().verdict,
         isPublic: true,
         tags: [],
         itemFlags: [],
@@ -195,16 +197,19 @@ describe("submitVerdictInput", () => {
 
   it("holds the verdict to the −2..+2 scale", () => {
     expect(
-      submitVerdictInput.safeParse({ ...valid, verdict: -2 }).success,
+      submitVerdictInput.safeParse({ ...submission(), verdict: -2 }).success,
     ).toBe(true);
-    expect(submitVerdictInput.safeParse({ ...valid, verdict: 3 }).success).toBe(
-      false,
-    );
+    expect(
+      submitVerdictInput.safeParse({ ...submission(), verdict: 3 }).success,
+    ).toBe(false);
   });
 
   it("no longer takes a caption: cut for v1 (D-167)", () => {
     // Stripped, so it can never reach the write.
-    const parsed = submitVerdictInput.parse({ ...valid, caption: "Windy" });
+    const parsed = submitVerdictInput.parse({
+      ...submission(),
+      caption: "Windy",
+    });
     expect(parsed).not.toHaveProperty("caption");
   });
 
@@ -213,24 +218,27 @@ describe("submitVerdictInput", () => {
     // naming more tags than exist is a repeat or a bug either way.
     const every = [...entryTagSchema.options];
     expect(
-      submitVerdictInput.safeParse({ ...valid, tags: every }).success,
+      submitVerdictInput.safeParse({ ...submission(), tags: every }).success,
     ).toBe(true);
     expect(
-      submitVerdictInput.safeParse({ ...valid, tags: [...every, every[0]] })
-        .success,
+      submitVerdictInput.safeParse({
+        ...submission(),
+        tags: [...every, every[0]],
+      }).success,
     ).toBe(false);
   });
 
   it("refuses a tag it has never heard of", () => {
     expect(
-      submitVerdictInput.safeParse({ ...valid, tags: ["too_cold"] }).success,
+      submitVerdictInput.safeParse({ ...submission(), tags: ["too_cold"] })
+        .success,
     ).toBe(false);
   });
 
   it("takes a per-item flag, and drops a note sent beside it (D-160)", () => {
     const itemId = newUlid();
     const parsed = submitVerdictInput.parse({
-      ...valid,
+      ...submission(),
       itemFlags: [{ itemId, flag: "too_much", note: "a".repeat(281) }],
     });
     expect(parsed.itemFlags).toStrictEqual([{ itemId, flag: "too_much" }]);
@@ -239,7 +247,7 @@ describe("submitVerdictInput", () => {
   it("refuses a flag that is not one of the two", () => {
     expect(
       submitVerdictInput.safeParse({
-        ...valid,
+        ...submission(),
         itemFlags: [{ itemId: newUlid(), flag: "meh" }],
       }).success,
     ).toBe(false);
@@ -455,17 +463,23 @@ describe("saveBacklogRowInput", () => {
   });
 });
 
-describe("judgeBacklogKitInput (design 321, #1404)", () => {
-  const valid = { entryId: newUlid(), verdict: 1, seenRevision: 2 };
+/**
+A backlog kit's verdict, built when a test runs.
+*/
+function backlogVerdict() {
+  return { entryId: newUlid(), verdict: 1, seenRevision: 2 };
+}
 
+describe("judgeBacklogKitInput (design 321, #1404)", () => {
   it("takes the entry, the verdict and the revision the row loaded", () => {
-    expect(judgeBacklogKitInput.parse(valid)).toStrictEqual(valid);
+    const input = backlogVerdict();
+    expect(judgeBacklogKitInput.parse(input)).toStrictEqual(input);
   });
 
   it("needs each of the three", () => {
-    const noEntry = { ...valid, entryId: undefined };
-    const noVerdict = { ...valid, verdict: undefined };
-    const noRevision = { ...valid, seenRevision: undefined };
+    const noEntry = { ...backlogVerdict(), entryId: undefined };
+    const noVerdict = { ...backlogVerdict(), verdict: undefined };
+    const noRevision = { ...backlogVerdict(), seenRevision: undefined };
     expect(judgeBacklogKitInput.safeParse(noEntry).success).toBe(false);
     expect(judgeBacklogKitInput.safeParse(noVerdict).success).toBe(false);
     expect(judgeBacklogKitInput.safeParse(noRevision).success).toBe(false);
@@ -473,13 +487,16 @@ describe("judgeBacklogKitInput (design 321, #1404)", () => {
 
   it("reads the scale, the id and the revision from the sheet's own fields", () => {
     expect(
-      judgeBacklogKitInput.safeParse({ ...valid, verdict: 3 }).success,
+      judgeBacklogKitInput.safeParse({ ...backlogVerdict(), verdict: 3 })
+        .success,
     ).toBe(false);
     expect(
-      judgeBacklogKitInput.safeParse({ ...valid, entryId: "12" }).success,
+      judgeBacklogKitInput.safeParse({ ...backlogVerdict(), entryId: "12" })
+        .success,
     ).toBe(false);
     expect(
-      judgeBacklogKitInput.safeParse({ ...valid, seenRevision: -1 }).success,
+      judgeBacklogKitInput.safeParse({ ...backlogVerdict(), seenRevision: -1 })
+        .success,
     ).toBe(false);
   });
 });

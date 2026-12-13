@@ -39,10 +39,10 @@ import { reportersToHide } from "../../src/modules/safety/screening/thresholds";
  * from the test config's invented thresholds (design 183), never a
  * hand-written number that would pin production's.
  */
-const autoHideReporterThreshold = reportersToHide(
-  "spam",
-  moderationThresholds(),
-);
+function autoHideReporterThreshold(): number {
+  // Read when a test runs, not while the file is collected (#1844).
+  return reportersToHide("spam", moderationThresholds());
+}
 
 import { noPurge } from "../purge-spy";
 import {
@@ -73,7 +73,7 @@ async function queuedEntry(): Promise<{ entryId: string; queueId: string }> {
     audience: "runners",
   });
 
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     const reporter = await makeUser();
     await fileReport(
       {
@@ -113,7 +113,7 @@ async function reportedPhoto(): Promise<string> {
       photoKey: `entries/${author}/${entryId}/${photoId}`,
       position: 0,
     });
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await fileReport(
       {
         reporterId: await makeUser(),
@@ -206,7 +206,7 @@ describe("resolving a decision", () => {
       runId,
       audience: "runners",
     });
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -292,7 +292,7 @@ describe("resolving a decision", () => {
   it("hides a removed product so it drops out of autocomplete", async () => {
     const productId = await makeProduct();
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -326,7 +326,7 @@ async function reportedProduct(): Promise<{
   queueId: string;
 }> {
   const productId = await makeProduct();
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await fileReport(
       {
         reporterId: await makeUser(),
@@ -391,10 +391,10 @@ describe("two decisions on one row (SA-L11)", () => {
     expect(product?.status).toBe(won === "approve" ? "active" : "hidden");
     // Only the winner's reporters' notices: "kept" or "removed", not both.
     expect(await noticesOfKind("report_kept")).toBe(
-      won === "approve" ? autoHideReporterThreshold : 0,
+      won === "approve" ? autoHideReporterThreshold() : 0,
     );
     expect(await noticesOfKind("report_removed")).toBe(
-      won === "approve" ? 0 : autoHideReporterThreshold,
+      won === "approve" ? 0 : autoHideReporterThreshold(),
     );
   });
 
@@ -584,7 +584,7 @@ describe("what a decision writes", () => {
 
   it("approving a product puts it back in autocomplete", async () => {
     const productId = await makeProduct();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -692,7 +692,7 @@ describe("what a decision writes", () => {
     // person is a ban, with its own path and its own notice. A resolve
     // here must settle the queue row and touch nothing else.
     const subject = await makeVerifiedUser();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -987,7 +987,7 @@ describe("the queue itself", () => {
     await resolveReview(queueId, reviewer, "approve");
     expect(await pendingReviewCount()).toBe(0);
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -1026,7 +1026,7 @@ describe("the queue itself", () => {
       .where(eq(reviewQueue.id, queueId));
     const before = nowSeconds();
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -1072,7 +1072,7 @@ describe("the queue itself", () => {
     // The reviewer's entire basis for a decision. Three people said the
     // photo was explicit and a fourth said it was spam; a row that
     // carried neither fact would be a subject type and a ULID.
-    expect(queued?.reporterCount).toBe(autoHideReporterThreshold + 1);
+    expect(queued?.reporterCount).toBe(autoHideReporterThreshold() + 1);
     expect(
       [...(queued?.reasons ?? [])].toSorted((one, other) =>
         one.localeCompare(other),
@@ -1109,7 +1109,7 @@ describe("the queue itself", () => {
     // would weigh it differently, which is the whole reason the count is
     // on the row.
     const queue = await pendingReviewQueue();
-    expect(queue[0]?.reporterCount).toBe(autoHideReporterThreshold + 1);
+    expect(queue[0]?.reporterCount).toBe(autoHideReporterThreshold() + 1);
   });
 
   it("does not attribute one subject's reports to another", async () => {
@@ -1129,8 +1129,8 @@ describe("the queue itself", () => {
     // The join is on subject type AND id. Getting it wrong pools every
     // report in the table onto every row, which reads as unanimity.
     const queue = await pendingReviewQueue();
-    expect(queue[0]?.reporterCount).toBe(autoHideReporterThreshold + 1);
-    expect(queue[1]?.reporterCount).toBe(autoHideReporterThreshold);
+    expect(queue[0]?.reporterCount).toBe(autoHideReporterThreshold() + 1);
+    expect(queue[1]?.reporterCount).toBe(autoHideReporterThreshold());
     expect(queue[1]?.reasons).not.toContain("not_theirs");
   });
 
@@ -1180,7 +1180,7 @@ describe("the queue itself", () => {
           position,
         });
     }
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -1230,7 +1230,7 @@ describe("the queue itself", () => {
       ["entry", pictured],
       ["photo", photoId],
     ] as const) {
-      for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+      for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
         await fileReport(
           {
             reporterId: await makeUser(),
@@ -1293,7 +1293,7 @@ describe("the queue itself", () => {
       ["entry", entryId],
       ["photo", photoId],
     ] as const) {
-      for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+      for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
         await fileReport(
           {
             reporterId: await makeUser(),
@@ -1360,7 +1360,7 @@ describe("the queue itself", () => {
       ["profile", subject],
       ["product", productId],
     ] as const) {
-      for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+      for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
         await fileReport(
           {
             reporterId: await makeUser(),
@@ -1398,7 +1398,7 @@ describe("the queue itself", () => {
       .set({ username: "mark_t" })
       .where(eq(userProfiles.userId, subject));
     await makeProduct(subject);
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),

@@ -36,24 +36,34 @@ const CLEAN_SCREEN = {
   },
 };
 
-const auth = createAuth({
-  db,
-  secret: "test-secret-not-for-production",
-  background: inBackground,
-  // See test/safety/ban-gate.test.ts: requests come from http://localhost.
-  baseUrl: "http://localhost",
-  passwordScreen: CLEAN_SCREEN,
-  mail: recordingMail(),
-  access: OPEN_ACCESS,
-  plugins: [deletionGate(db)],
-});
+// Built when a test runs, not while the file is collected (#1844).
+function buildAuth() {
+  return createAuth({
+    db,
+    secret: "test-secret-not-for-production",
+    background: inBackground,
+    // See test/safety/ban-gate.test.ts: requests come from http://localhost.
+    baseUrl: "http://localhost",
+    passwordScreen: CLEAN_SCREEN,
+    mail: recordingMail(),
+    access: OPEN_ACCESS,
+    plugins: [deletionGate(db)],
+  });
+}
+
+const built: { auth?: ReturnType<typeof buildAuth> } = {};
+
+function auth(): ReturnType<typeof buildAuth> {
+  built.auth ??= buildAuth();
+  return built.auth;
+}
 
 // Not a secret — fixture credentials for a throwaway in-memory D1.
 const PASSWORD = ["leaving", "account", "fixture"].join("-");
 
 async function runner(): Promise<{ userId: string; email: string }> {
   const email = `${newUlid().toLowerCase()}@example.test`;
-  const signUp = await auth.api.signUpEmail({
+  const signUp = await auth().api.signUpEmail({
     body: { name: "Runner", email, password: PASSWORD },
   });
   await db.insert(userProfiles).values({ userId: signUp.user.id });
@@ -72,7 +82,7 @@ async function leaving(userId: string, purgeStartedAt?: number) {
   });
 }
 
-async function signIn(email: string, through = auth): Promise<Response> {
+async function signIn(email: string, through = auth()): Promise<Response> {
   return through.handler(
     new Request("http://localhost/api/auth/sign-in/email", {
       method: "POST",
@@ -181,7 +191,7 @@ describe("deletionGate — signing in", () => {
   it("refuses every way a session is made once the purge has started", async () => {
     const { userId } = await runner();
     await leaving(userId, 3);
-    const context = await auth.$context;
+    const context = await auth().$context;
     await expect(
       context.internalAdapter.createSession(userId),
     ).rejects.toMatchObject({ body: { code: "INVALID_EMAIL_OR_PASSWORD" } });
@@ -273,7 +283,7 @@ describe("deletionGate — signing in", () => {
   it("keeps the session when the second read still finds the week, not the purge", async () => {
     const { userId } = await runner();
     await leaving(userId);
-    const context = await auth.$context;
+    const context = await auth().$context;
     const made = await context.internalAdapter.createSession(userId);
     expect(await sessionsOf(userId)).toStrictEqual([{ id: made.id }]);
   });

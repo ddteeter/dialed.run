@@ -402,7 +402,12 @@ function ReadAgain({
   );
 }
 
-const CHANGED = changedSinceLoaded().message;
+/**
+The refusal's words, read when a test runs, not while the file is collected (#1844).
+*/
+function changedMessage(): string {
+  return changedSinceLoaded().message;
+}
 
 describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
   it("sends the loaded revision first, then the one each save answered", async () => {
@@ -479,7 +484,7 @@ describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
 
     await user.click(totalsBox());
 
-    const cause = await screen.findByText(CHANGED);
+    const cause = await screen.findByText(changedMessage());
     expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
       /^Not changed/u,
     );
@@ -505,7 +510,7 @@ describe("TotalsSwitch held to the revision it loaded (design 321)", () => {
 
     expect(await screen.findByText("Not changed")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
-    expect(screen.queryByText(CHANGED)).toBeNull();
+    expect(screen.queryByText(changedMessage())).toBeNull();
     expect(onStale).not.toHaveBeenCalled();
   });
 });
@@ -834,7 +839,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
     await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
     await user.click(sheetSwitch());
 
-    expect(await screen.findByText(CHANGED)).toBeVisible();
+    expect(await screen.findByText(changedMessage())).toBeVisible();
     expect(onStale).toHaveBeenCalledOnce();
   });
 });

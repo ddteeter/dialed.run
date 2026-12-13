@@ -41,16 +41,19 @@ import { photoThresholds } from "../../src/modules/safety/screening/thresholds";
 
 /**
  * The test config's invented hold scores (design 183), read back as the
- * Worker reads them, never production's.
+ * Worker reads them, never production's. Read when a test runs, not
+ * while the file is collected (#1844).
  */
-function configuredHolds() {
+function thresholds() {
   const holds = photoThresholds(moderationThresholds());
   if (holds === undefined)
     throw new Error("the test config sets no thresholds");
   return holds;
 }
-const thresholds = configuredHolds();
-const reviewFloors = reviewFloorsOf(thresholds);
+
+function reviewFloors() {
+  return reviewFloorsOf(thresholds());
+}
 
 import {
   makeEntry,
@@ -199,6 +202,7 @@ describe("screening a photo", () => {
   });
 
   it("ignores the model's own boolean and uses the scores", async () => {
+    const halfFloor = reviewFloors().sexual / 2;
     const photoId = await entryPhotoRow();
 
     // The model says flagged; every score is far below our thresholds.
@@ -213,7 +217,7 @@ describe("screening a photo", () => {
       },
       answering({
         flagged: true,
-        scores: scores({ sexual: reviewFloors.sexual / 2 }),
+        scores: scores({ sexual: halfFloor }),
       }),
     );
 
@@ -222,6 +226,7 @@ describe("screening a photo", () => {
   });
 
   it("flags exactly at the threshold, not only above it", async () => {
+    const threshold = thresholds().sexual;
     const photoId = await entryPhotoRow();
     const outcome = await screenPhoto(
       {
@@ -232,7 +237,7 @@ describe("screening a photo", () => {
       },
       answering({
         flagged: false,
-        scores: scores({ sexual: thresholds.sexual }),
+        scores: scores({ sexual: threshold }),
       }),
     );
     expect(outcome).toBe("flagged");
@@ -291,7 +296,7 @@ describe("the classifier breaker (design 164)", () => {
   it("leaves the middle band alone, which hides nothing", async () => {
     const { photoId, outcome } = await afterAnHourOf(
       3,
-      borderline({ sexual: reviewFloors.sexual }),
+      borderline({ sexual: reviewFloors().sexual }),
     );
 
     expect(outcome).toBe("review");
@@ -579,6 +584,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
   });
 
   it("queues a borderline photo and leaves it visible", async () => {
+    const floor = reviewFloors().sexual;
     // The middle band's whole point: the runner is not charged for our
     // uncertainty. A reviewer looks at a photo that is already live.
     const photoId = await entryPhotoRow();
@@ -591,7 +597,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
           bytes: new Uint8Array([1]),
           contentType: "image/webp",
         },
-        borderline({ sexual: reviewFloors.sexual }),
+        borderline({ sexual: floor }),
       ),
     ).toBe("review");
 
@@ -629,7 +635,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
-      borderline({ violence: reviewFloors.violence }),
+      borderline({ violence: reviewFloors().violence }),
     );
     const [screening] = await core()
       .select({ decision: photoScreenings.decision })
@@ -720,7 +726,7 @@ describe("a verdict on a photo deleted while it was classified (design 278)", ()
 
     await screenPhoto(
       entryPhoto(photoId),
-      borderline({ sexual: reviewFloors.sexual }),
+      borderline({ sexual: reviewFloors().sexual }),
     );
 
     expect(await reviewRowsFor(photoId)).toStrictEqual([]);

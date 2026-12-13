@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { rateLimit } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -38,16 +38,20 @@ describe("endpointPaths", () => {
 });
 
 describe("authPathMatcher", () => {
-  const isServed = authPathMatcher(
-    [
-      "/sign-in/email",
-      "/callback/:id",
-      "/callback/:id",
-      "/reset-password/:token",
-      "/ok",
-    ],
-    { id: ["google", "other"] },
-  );
+  // Built when a test runs, not while the file is collected (#1844).
+  let isServed: ReturnType<typeof authPathMatcher>;
+  beforeAll(() => {
+    isServed = authPathMatcher(
+      [
+        "/sign-in/email",
+        "/callback/:id",
+        "/callback/:id",
+        "/reset-password/:token",
+        "/ok",
+      ],
+      { id: ["google", "other"] },
+    );
+  });
 
   it("serves a path an endpoint names, and a :name segment one of its values", () => {
     expect(isServed("/sign-in/email")).toBe(true);
@@ -106,7 +110,10 @@ describe("providerSegments", () => {
 
 describe("answerAuthRequest", () => {
   const handle = vi.fn(() => Promise.resolve(new Response("handled")));
-  const isServed = authPathMatcher(["/ok"]);
+  let isServed: ReturnType<typeof authPathMatcher>;
+  beforeAll(() => {
+    isServed = authPathMatcher(["/ok"]);
+  });
 
   it("hands a served path to the handler", async () => {
     handle.mockClear();

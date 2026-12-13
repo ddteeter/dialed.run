@@ -169,22 +169,30 @@ describe("requestEnrichment", () => {
   });
 });
 
+/**
+The day's edge, read when a test runs, not while the file is collected (#1844).
+*/
+function dayOver(): number {
+  return abandonedBefore(NOW);
+}
+
 describe("isClaimable", () => {
   // The rule for a row in hand must be the claim's own: each case is put
   // to both, and the two must agree.
-  const DAY_OVER = abandonedBefore(NOW);
+  // Each case holds its seconds past the day's edge.
   const cases = [
-    { extractionStatus: "none", createdAt: DAY_OVER + 1, link: true },
-    { extractionStatus: "none", createdAt: DAY_OVER, link: false },
-    { extractionStatus: "failed", createdAt: DAY_OVER, link: true },
-    { extractionStatus: "failed", createdAt: DAY_OVER + 1, link: true },
-    { extractionStatus: "pending", createdAt: DAY_OVER, link: true },
-    { extractionStatus: "done", createdAt: DAY_OVER, link: true },
+    { extractionStatus: "none", pastEdge: 1, link: true },
+    { extractionStatus: "none", pastEdge: 0, link: false },
+    { extractionStatus: "failed", pastEdge: 0, link: true },
+    { extractionStatus: "failed", pastEdge: 1, link: true },
+    { extractionStatus: "pending", pastEdge: 0, link: true },
+    { extractionStatus: "done", pastEdge: 0, link: true },
   ] as const;
 
   it.each(cases)(
-    "agrees with the claim for $extractionStatus, created $createdAt, link $link",
-    async ({ extractionStatus, createdAt, link }) => {
+    "agrees with the claim for $extractionStatus, created $pastEdge s past the day's edge, link $link",
+    async ({ extractionStatus, pastEdge, link }) => {
+      const createdAt = dayOver() + pastEdge;
       const id = await productWith({ extractionStatus, createdAt });
       if (!link) {
         await db()
@@ -204,6 +212,7 @@ describe("isClaimable", () => {
   );
 
   it("says yes and no where the claim does", () => {
+    const DAY_OVER = dayOver();
     const row = { sourceUrl: "https://a.example/p", createdAt: DAY_OVER };
     expect(isClaimable({ ...row, extractionStatus: "none" }, NOW)).toBe(true);
     expect(isClaimable({ ...row, extractionStatus: "failed" }, NOW)).toBe(true);

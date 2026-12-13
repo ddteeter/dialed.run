@@ -17,7 +17,8 @@ import { apiGet, liveToken, ANY_SCOPED } from "./helpers";
 const NOW = 1_800_000_000;
 const HOUR = 3600;
 
-const ROWS = [
+// Built when a test runs, not while the file is collected (#1844).
+const rows = () => [
   tokenOperation({
     id: "ok",
     path: "/v1/ok",
@@ -40,7 +41,7 @@ function depsAt(overrides: Partial<ApiDeps> = {}) {
   const kept: Promise<unknown>[] = [];
   const deps: ApiDeps = {
     ...apiDeps(NOW),
-    operations: ROWS,
+    operations: rows(),
     keepAlive: (promise) => {
       kept.push(promise);
     },

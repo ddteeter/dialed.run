@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { closetDrafts, wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -28,7 +28,11 @@ import { uniqueName } from "../unique-name";
  */
 
 const PIECES = 30;
-const NOW = nowSeconds();
+// Read when the tests run, not while the file is collected (#1844).
+const clock = { now: 0 };
+beforeAll(() => {
+  clock.now = nowSeconds();
+});
 
 async function confirmedRunner(): Promise<string> {
   const userId = newUlid();
@@ -54,7 +58,7 @@ async function filledDrafts(userId: string, count: number) {
     expected.set(url, piece);
     await primaryCoreDb()
       .insert(closetDrafts)
-      .values({ id: newUlid(), userId, url, readId, createdAt: NOW + n });
+      .values({ id: newUlid(), userId, url, readId, createdAt: clock.now + n });
   }
   const reads = {
     fills: (readIds: readonly string[]) =>
@@ -99,7 +103,12 @@ describe("Add N filled pieces past the shared catalogue's count", () => {
 
     const runs = [];
     for (let remaining = PIECES; remaining > 0;) {
-      const run = await addFilledDrafts(primaryCoreDb(), userId, reads, NOW);
+      const run = await addFilledDrafts(
+        primaryCoreDb(),
+        userId,
+        reads,
+        clock.now,
+      );
       runs.push(run);
       ({ remaining } = run);
     }
@@ -125,7 +134,7 @@ describe("Add N filled pieces past the shared catalogue's count", () => {
     expect(await draftsLeft(userId)).toBe(0);
 
     expect(
-      await addFilledDrafts(primaryCoreDb(), userId, reads, NOW),
+      await addFilledDrafts(primaryCoreDb(), userId, reads, clock.now),
     ).toStrictEqual({ added: 0, remaining: 0 });
     expect(await piecesOf(userId)).toHaveLength(PIECES);
   });
@@ -134,8 +143,8 @@ describe("Add N filled pieces past the shared catalogue's count", () => {
     const userId = await confirmedRunner();
     const { reads } = await filledDrafts(userId, 3);
     const [first, second] = await Promise.all([
-      addFilledDrafts(primaryCoreDb(), userId, reads, NOW),
-      addFilledDrafts(primaryCoreDb(), userId, reads, NOW),
+      addFilledDrafts(primaryCoreDb(), userId, reads, clock.now),
+      addFilledDrafts(primaryCoreDb(), userId, reads, clock.now),
     ]);
     expect(first.added).toBe(3);
     expect(second.added).toBe(3);
@@ -151,7 +160,7 @@ describe("Add N filled pieces past the shared catalogue's count", () => {
       id: draftId,
       userId,
       url: "https://shop.example/late",
-      createdAt: NOW,
+      createdAt: clock.now,
     });
     const made = await addDraft(primaryCoreDb(), userId, draftId, garment);
     const late = await addDraft(primaryCoreDb(), userId, draftId, garment);

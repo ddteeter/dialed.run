@@ -40,9 +40,12 @@ import {
 const core = () => drizzle(env.DIALED_CORE);
 
 /**
-An hour ago: inside the day a release may reach back (SA-L12).
+An hour ago: inside the day a release may reach back (SA-L12). Read before
+each test, not while the file is collected (#1844).
 */
-const SINCE = nowSeconds() - 60 * 60;
+function anHourAgo(): number {
+  return nowSeconds() - 60 * 60;
+}
 
 beforeEach(resetSafetyTables);
 
@@ -89,11 +92,17 @@ async function statusesOf(): Promise<string[]> {
 }
 
 describe("releaseHolds", () => {
+  let since = 0;
+
+  beforeEach(() => {
+    since = anHourAgo();
+  });
+
   it("approves each waiting hold of the cause since the time, as the operator", async () => {
-    const photoId = await heldPhoto(SINCE);
+    const photoId = await heldPhoto(since);
     const reviewer = await makeUser();
 
-    const outcome = await releaseHolds("fingerprint", SINCE, reviewer);
+    const outcome = await releaseHolds("fingerprint", since, reviewer);
 
     expect(outcome).toStrictEqual({ released: 1, hasMore: false });
     const [row] = await core()
@@ -112,9 +121,9 @@ describe("releaseHolds", () => {
   });
 
   it("sends a photo the classifier held back to be screened, publishing nothing", async () => {
-    const photoId = await heldPhoto(SINCE, "classifier");
+    const photoId = await heldPhoto(since, "classifier");
 
-    const outcome = await releaseHolds("classifier", SINCE, await makeUser());
+    const outcome = await releaseHolds("classifier", since, await makeUser());
 
     expect(outcome).toStrictEqual({ released: 1, hasMore: false });
     expect(await statusesOf()).toStrictEqual(["approved"]);
@@ -126,15 +135,15 @@ describe("releaseHolds", () => {
   });
 
   it("leaves another cause, an earlier hold, and a decided one alone", async () => {
-    await opened("classifier", 1, SINCE);
-    await opened("fingerprint", 1, SINCE - 1);
-    await opened("fingerprint", 1, SINCE);
+    await opened("classifier", 1, since);
+    await opened("fingerprint", 1, since - 1);
+    await opened("fingerprint", 1, since);
     await core()
       .update(reviewQueue)
       .set({ status: "removed" })
-      .where(eq(reviewQueue.openedAt, SINCE - 1));
+      .where(eq(reviewQueue.openedAt, since - 1));
 
-    const outcome = await releaseHolds("fingerprint", SINCE, "op");
+    const outcome = await releaseHolds("fingerprint", since, "op");
 
     expect(outcome).toStrictEqual({ released: 1, hasMore: false });
     expect(await statusesOf()).toStrictEqual([
@@ -145,15 +154,15 @@ describe("releaseHolds", () => {
   });
 
   it("leaves a runner's row for a person, whatever its cause, and counts only the holds", async () => {
-    await opened("classifier", 1, SINCE, "profile");
-    await opened("reports", 1, SINCE, "profile");
-    await opened("classifier", 1, SINCE, "garment");
-    await opened("classifier", 1, SINCE, "entry");
+    await opened("classifier", 1, since, "profile");
+    await opened("reports", 1, since, "profile");
+    await opened("classifier", 1, since, "garment");
+    await opened("classifier", 1, since, "entry");
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "classifier", waiting: 2 },
     ]);
-    const outcome = await releaseHolds("classifier", SINCE, "op");
+    const outcome = await releaseHolds("classifier", since, "op");
 
     expect(outcome).toStrictEqual({ released: 2, hasMore: false });
     const profileRows = await core()
@@ -167,36 +176,36 @@ describe("releaseHolds", () => {
   });
 
   it("says nothing more waits at exactly a batch", async () => {
-    await opened("fingerprint", RELEASE_BATCH, SINCE);
+    await opened("fingerprint", RELEASE_BATCH, since);
 
-    const outcome = await releaseHolds("fingerprint", SINCE, "op");
+    const outcome = await releaseHolds("fingerprint", since, "op");
 
     expect(outcome).toStrictEqual({ released: RELEASE_BATCH, hasMore: false });
   });
 
   it("leaves a row another tab holds, and does not count it", async () => {
-    await opened("fingerprint", 1, SINCE);
+    await opened("fingerprint", 1, since);
     await core().update(reviewQueue).set({ status: "reviewing" });
 
-    const outcome = await releaseHolds("fingerprint", SINCE, "op");
+    const outcome = await releaseHolds("fingerprint", since, "op");
 
     expect(outcome).toStrictEqual({ released: 0, hasMore: false });
     expect(await statusesOf()).toStrictEqual(["reviewing"]);
   });
 
   it("releases a bounded batch a call, oldest first, and says more wait", async () => {
-    await opened("fingerprint", RELEASE_BATCH, SINCE);
-    await opened("fingerprint", 1, SINCE + 1);
+    await opened("fingerprint", RELEASE_BATCH, since);
+    await opened("fingerprint", 1, since + 1);
 
-    const first = await releaseHolds("fingerprint", SINCE, "op");
+    const first = await releaseHolds("fingerprint", since, "op");
     expect(first).toStrictEqual({ released: RELEASE_BATCH, hasMore: true });
     const [newest] = await core()
       .select({ status: reviewQueue.status })
       .from(reviewQueue)
-      .where(eq(reviewQueue.openedAt, SINCE + 1));
+      .where(eq(reviewQueue.openedAt, since + 1));
     expect(newest?.status).toBe("pending");
 
-    const second = await releaseHolds("fingerprint", SINCE, "op");
+    const second = await releaseHolds("fingerprint", since, "op");
     expect(second).toStrictEqual({ released: 1, hasMore: false });
   });
 });
@@ -204,7 +213,10 @@ describe("releaseHolds", () => {
 /**
  * A `reports` row on a kit, and a report of `reason` filed on that kit.
  */
-async function reportsRowWith(reason: "intimate" | "spam"): Promise<string> {
+async function reportsRowWith(
+  reason: "intimate" | "spam",
+  since: number,
+): Promise<string> {
   const subjectId = newUlid();
   await core()
     .insert(reports)
@@ -214,7 +226,7 @@ async function reportsRowWith(reason: "intimate" | "spam"): Promise<string> {
       subjectType: "entry",
       subjectId,
       reason,
-      createdAt: SINCE,
+      createdAt: since,
     });
   await core().insert(reviewQueue).values({
     id: newUlid(),
@@ -222,13 +234,19 @@ async function reportsRowWith(reason: "intimate" | "spam"): Promise<string> {
     subjectId,
     source: "reports",
     status: "pending",
-    createdAt: SINCE,
-    openedAt: SINCE,
+    createdAt: since,
+    openedAt: since,
   });
   return subjectId;
 }
 
 describe("what a release may reach (SA-L12)", () => {
+  let since = 0;
+
+  beforeEach(() => {
+    since = anHourAgo();
+  });
+
   it("reaches back a day at most, whatever time it is asked about", async () => {
     const photoId = await heldPhoto(nowSeconds() - RELEASE_WINDOW_S - 60);
     await heldPhoto(nowSeconds() - RELEASE_WINDOW_S + 60);
@@ -244,20 +262,20 @@ describe("what a release may reach (SA-L12)", () => {
   });
 
   it("leaves a reports row on the removal clock for a person, and does not offer it", async () => {
-    await reportsRowWith("intimate");
-    await reportsRowWith("spam");
+    await reportsRowWith("intimate", since);
+    await reportsRowWith("spam", since);
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "reports", waiting: 1 },
     ]);
-    const outcome = await releaseHolds("reports", SINCE, "op");
+    const outcome = await releaseHolds("reports", since, "op");
 
     expect(outcome).toStrictEqual({ released: 1, hasMore: false });
     expect(await statusesOf()).toStrictEqual(["approved", "pending"]);
   });
 
   it("releases a reports row whose intimate report a person approved before ordinary reports reopened it (#1466)", async () => {
-    const subjectId = await reportsRowWith("spam");
+    const subjectId = await reportsRowWith("spam", since);
     await core()
       .insert(reports)
       .values({
@@ -266,23 +284,23 @@ describe("what a release may reach (SA-L12)", () => {
         subjectType: "entry",
         subjectId,
         reason: "intimate",
-        createdAt: SINCE - 100,
+        createdAt: since - 100,
       });
     await core()
       .update(reviewQueue)
-      .set({ approvedAt: SINCE - 50 });
+      .set({ approvedAt: since - 50 });
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "reports", waiting: 1 },
     ]);
-    expect(await releaseHolds("reports", SINCE, "op")).toStrictEqual({
+    expect(await releaseHolds("reports", since, "op")).toStrictEqual({
       released: 1,
       hasMore: false,
     });
   });
 
   it("approves nothing for a row a report of a reason that hides at once reached after the release read it", async () => {
-    const subjectId = await reportsRowWith("spam");
+    const subjectId = await reportsRowWith("spam", since);
     const [row] = await core().select({ id: reviewQueue.id }).from(reviewQueue);
     if (row === undefined) throw new Error("nothing queued");
     expect(await claimForReview(row.id, "op", "reports")).toBe("claimed");
@@ -302,10 +320,10 @@ describe("what a release may reach (SA-L12)", () => {
   });
 
   it("leaves a row whose cause changed after it was read", async () => {
-    await opened("classifier", 1, SINCE);
+    await opened("classifier", 1, since);
 
     const [outcome] = await Promise.all([
-      releaseHolds("classifier", SINCE, "op"),
+      releaseHolds("classifier", since, "op"),
       core().update(reviewQueue).set({ source: "reports" }),
     ]);
 
@@ -331,15 +349,21 @@ async function closeOwnerOf(photoId: string): Promise<void> {
 }
 
 describe("a closed account's holds", () => {
+  let since = 0;
+
+  beforeEach(() => {
+    since = anHourAgo();
+  });
+
   it("are neither counted nor approved by a release", async () => {
-    const closed = await heldPhoto(SINCE);
-    const open = await heldPhoto(SINCE);
+    const closed = await heldPhoto(since);
+    const open = await heldPhoto(since);
     await closeOwnerOf(closed);
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "fingerprint", waiting: 1 },
     ]);
-    expect(await releaseHolds("fingerprint", SINCE, "op")).toStrictEqual({
+    expect(await releaseHolds("fingerprint", since, "op")).toStrictEqual({
       released: 1,
       hasMore: false,
     });
@@ -354,30 +378,36 @@ describe("a closed account's holds", () => {
 });
 
 describe("what Review offers to release", () => {
+  let since = 0;
+
+  beforeEach(() => {
+    since = anHourAgo();
+  });
+
   it("counts each cause's open holds since the time, and lists no cause with none", async () => {
-    await opened("reports", 2, SINCE);
-    await opened("fingerprint", 1, SINCE);
-    await opened("fingerprint", 1, SINCE - 1);
-    await opened("classifier", 1, SINCE);
+    await opened("reports", 2, since);
+    await opened("fingerprint", 1, since);
+    await opened("fingerprint", 1, since - 1);
+    await opened("classifier", 1, since);
     await core()
       .update(reviewQueue)
       .set({ status: "approved" })
       .where(eq(reviewQueue.source, "classifier"));
     // A stuck photo (D-157) is never offered: Approve would publish it.
-    await opened("unscreened", 3, SINCE);
-    await opened("missing_file", 1, SINCE);
+    await opened("unscreened", 3, since);
+    await opened("missing_file", 1, since);
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "fingerprint", waiting: 1 },
       { cause: "reports", waiting: 2 },
     ]);
   });
 
   it("counts a hold a tab has claimed and not decided as waiting", async () => {
-    await opened("fingerprint", 1, SINCE);
+    await opened("fingerprint", 1, since);
     await core().update(reviewQueue).set({ status: "reviewing" });
 
-    expect(await waitingHoldsSince(SINCE)).toStrictEqual([
+    expect(await waitingHoldsSince(since)).toStrictEqual([
       { cause: "fingerprint", waiting: 1 },
     ]);
   });
