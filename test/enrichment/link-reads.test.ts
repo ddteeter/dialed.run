@@ -2,7 +2,12 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  brandDomains,
+  brands,
   linkReads,
+  productCodes,
+  productLinks,
+  productMatchDecisions,
   products,
   productSnapshots,
   wardrobeItems,
@@ -33,6 +38,10 @@ import {
 import { useReadOnSave } from "../../src/modules/enrichment/link-reads/attach";
 import { createOrGetBrand } from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
+import {
+  addProductLink,
+  recordLinkRead,
+} from "../../src/modules/products/links";
 import { isDeniedOnLanding } from "../../src/modules/safety/rules";
 import { batchOf, fakeMessage } from "../queue-fakes";
 
@@ -49,6 +58,7 @@ const PAGE = `<html><head>
 </head><body><p>Built for cold mornings.</p></body></html>`;
 
 const MODEL_ANSWER: ExtractedProduct = {
+  name: "Repeat Merino Tech Tee",
   type: "tee",
   layer: "base",
   fabric: "merino",
@@ -118,17 +128,33 @@ async function insertRead(
 ): Promise<string> {
   const id = newUlid();
   const now = nowSeconds();
+  const url = values.url ?? aLink();
   await db()
     .insert(linkReads)
     .values({
       id,
-      url: aLink(),
+      url,
       status: "pending",
       claimedAt: now,
       createdAt: now,
       ...values,
     });
+  // A read names a product when a save with its link did, and the save
+  // added the link to the product (design 364 §2).
+  if (typeof values.productId === "string") await linkTo(values.productId, url);
   return id;
+}
+
+async function linkTo(productId: string, url: string): Promise<void> {
+  const [row] = await db()
+    .select({ brandId: products.brandId })
+    .from(products)
+    .where(eq(products.id, productId));
+  await addProductLink(
+    db(),
+    { id: productId, brandId: row?.brandId ?? "" },
+    url,
+  );
 }
 
 async function aProduct(
@@ -138,7 +164,7 @@ async function aProduct(
   const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
   const product = await createOrGetProduct(client, {
     brandId: brand.id,
-    name: `Tee ${newUlid()}`,
+    name: `Merino Tech Tee ${newUlid()}`,
     createdBy: newUlid(),
   });
   if (Object.keys(overrides).length > 0) {
@@ -146,6 +172,10 @@ async function aProduct(
       .update(products)
       .set(overrides)
       .where(eq(products.id, product.id));
+  }
+  // A product's source is one of its links (design 364 §2).
+  if (typeof overrides.sourceUrl === "string") {
+    await linkTo(product.id, overrides.sourceUrl);
   }
   return product.id;
 }
@@ -173,7 +203,7 @@ async function consume(
 /**
 A link that 302s to `landing`, which serves the page.
 */
-function redirecting(link: string, landing: string) {
+function redirecting(link: string, landing: string, html = PAGE) {
   const impl: typeof fetch = (input) =>
     Promise.resolve(
       new Request(input).url === link
@@ -181,7 +211,7 @@ function redirecting(link: string, landing: string) {
             status: 302,
             headers: { location: landing },
           })
-        : new Response(PAGE),
+        : new Response(html),
     );
   return vi.fn(impl);
 }
@@ -496,6 +526,7 @@ describe("readProductLink: the paste", () => {
       claimedAt: long,
       tries: 3,
       snapshotR2Key: `link-reads/old/snapshot-1.html`,
+      landedUrl: "https://elsewhere.example/old",
     });
     const { sent, deps } = pasteDeps();
 
@@ -506,8 +537,10 @@ describe("readProductLink: the paste", () => {
     const row = await readRow(readId);
     expect(row.status).toBe("pending");
     expect(row.tries).toBeNull();
-    // The page it failed on is fetched again, not read back.
+    // The page it failed on is fetched again, not read back, and where
+    // it landed goes with it.
     expect(row.snapshotR2Key).toBeNull();
+    expect(row.landedUrl).toBeNull();
   });
 
   it("never throws: a database that fails answers unread", async () => {
@@ -861,6 +894,8 @@ describe("the read-link job", () => {
     );
     const stored = await env.MEDIA.get(row.snapshotR2Key ?? "");
     expect(await stored?.text()).toBe(PAGE);
+    // Where it landed, kept with the page (design 364 §4).
+    expect(row.landedUrl).toBe(row.url);
   });
 
   it("reads a page it already stored rather than fetching it again", async () => {
@@ -956,7 +991,10 @@ describe("the read-link job", () => {
       // The other delivery stores its page while this one asks the model.
       await db()
         .update(linkReads)
-        .set({ snapshotR2Key: "link-reads/theirs.html" })
+        .set({
+          snapshotR2Key: "link-reads/theirs.html",
+          landedUrl: "https://theirs.example/p",
+        })
         .where(eq(linkReads.id, readId));
       return MODEL_ANSWER;
     });
@@ -965,6 +1003,8 @@ describe("the read-link job", () => {
 
     const row = await readRow(readId);
     expect(row.status).toBe("done");
+    // And where its own page landed, not where theirs did.
+    expect(row.landedUrl).toBe(row.url);
     expect(row.snapshotR2Key).toMatch(
       new RegExp(String.raw`^link-reads/${readId}/snapshot-\d+\.html$`, "u"),
     );
@@ -1233,11 +1273,38 @@ describe("a save with a link that was read first", () => {
       type: "tee",
       extractionStatus: "done",
     });
+    // The read is its link's too (design 364 §2).
+    const [read] = await db()
+      .select()
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(read).toMatchObject({ url: link, readOk: true });
+    expect(read?.availability).toBeNull();
+    expect(read?.lastReadAt).toBeGreaterThan(0);
+  });
+
+  it("keeps what an applied read said of stock on its link", async () => {
+    const link = aLink();
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      extracted: JSON.stringify({ ...MODEL_ANSWER, availability: "in_stock" }),
+    });
+    const productId = await aProduct({ sourceUrl: link });
+    expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
+      "applied",
+    );
+    const [read] = await db()
+      .select({ availability: productLinks.availability })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(read?.availability).toBe("in_stock");
   });
 
   it("applies a finished read once, however often the save is replayed", async () => {
     const link = aLink();
-    await insertRead({
+    const readId = await insertRead({
       url: link,
       status: "done",
       rung: "llm",
@@ -1261,6 +1328,10 @@ describe("a save with a link that was read first", () => {
       .from(productSnapshots)
       .where(eq(productSnapshots.productId, productId));
     expect(snapshots).toHaveLength(1);
+    // A replay answers as the first save did: the read is applied.
+    expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
+      "applied",
+    );
   });
 
   it("names the product on a read still running, for the job to apply", async () => {
@@ -1432,20 +1503,25 @@ describe("the read-link job, at its edges", () => {
     expect(row.tries).toBeNull();
   });
 
-  it("keeps the page and leaves the read pending when the hour's model calls are spent", async () => {
+  it("keeps the page, and where it landed, and leaves the read pending when the hour's model calls are spent", async () => {
     await spendTheHour("model-call", MODEL_CALLS_PER_HOUR);
-    const readId = await insertRead();
-    const fetchImpl = serving(PAGE);
+    const link = aLink();
+    const landing = aLink();
+    const readId = await insertRead({ url: link });
+    const fetchImpl = redirecting(link, landing);
 
     const { message, deps } = await consume(readId, fetchImpl);
 
     expect(message.ack).toHaveBeenCalledOnce();
     expect(message.retry).not.toHaveBeenCalled();
-    expect(fetchImpl).toHaveBeenCalledOnce();
+    // The redirect and the landing.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(deps.model.extract).not.toHaveBeenCalled();
     const row = await readRow(readId);
     expect(row.status).toBe("pending");
     expect(row.extracted).toBeNull();
+    // A try that reads the page back knows where it landed (design 364 §4).
+    expect(row.landedUrl).toBe(landing);
     expect(row.snapshotR2Key).toMatch(
       new RegExp(String.raw`^link-reads/${readId}/snapshot-\d+\.html$`, "u"),
     );
@@ -1625,7 +1701,9 @@ describe("a finished read, applied to the product a save named", () => {
 
   it("records a read with no rung as none, and with no claim at its creation", async () => {
     const createdAt = nowSeconds() - 500;
+    const link = aLink();
     const readId = await insertRead({
+      url: link,
       status: "done",
       extracted: JSON.stringify(MODEL_ANSWER),
       snapshotR2Key: `link-reads/${newUlid()}/snapshot-1.html`,
@@ -1635,7 +1713,7 @@ describe("a finished read, applied to the product a save named", () => {
       .update(linkReads)
       .set({ claimedAt: sql`NULL` })
       .where(eq(linkReads.id, readId));
-    const productId = await aProduct();
+    const productId = await aProduct({ sourceUrl: link });
 
     expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
       "applied",
@@ -1670,8 +1748,10 @@ describe("a finished read, applied to the product a save named", () => {
   });
 
   it("applies nothing from a read that failed after the save looked at it", async () => {
-    const readId = await insertRead();
-    const productId = await aProduct();
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+    // The product reads the read's link, so only the failure stops it.
+    const productId = await aProduct({ sourceUrl: link });
     const seen = await readRow(readId);
     await db()
       .update(linkReads)
@@ -1683,6 +1763,11 @@ describe("a finished read, applied to the product a save named", () => {
     expect(await productRow(productId)).toMatchObject({
       extractionStatus: "none",
     });
+    const [kept] = await db()
+      .select({ readOk: productLinks.readOk })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(kept?.readOk).toBeNull();
   });
 
   it("waits on a running read that names this product, and not on one that names another", async () => {
@@ -1752,5 +1837,662 @@ describe("redispatchStalledReads", () => {
       surface: "link-read-redispatch",
       readId: stalled,
     });
+  });
+});
+
+function pageOf(brand: string, name: string, extra = {}) {
+  return `<html><head><script type="application/ld+json">${JSON.stringify({
+    "@type": "Product",
+    name,
+    brand: { "@type": "Brand", name: brand },
+    ...extra,
+  })}</script></head><body>a page</body></html>`;
+}
+
+async function brandWithProduct(name: string) {
+  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const product = await createOrGetProduct(db(), {
+    brandId: brand.id,
+    name,
+    createdBy: newUlid(),
+  });
+  return { brand, product };
+}
+
+const GTIN = { kind: "gtin", code: "04006381333931" };
+const SKU = { kind: "sku", code: "RMT-1" };
+
+/**
+The brand's page of "Repeat Merino Tech Tee", with a GTIN and a style number.
+*/
+function brandPage(brand: string): string {
+  return pageOf(brand, "Repeat Merino Tech Tee", {
+    sku: "rmt-1",
+    gtin13: "4006381333931",
+  });
+}
+
+async function decisionsOf(brandId: string) {
+  return db()
+    .select()
+    .from(productMatchDecisions)
+    .where(eq(productMatchDecisions.brandId, brandId));
+}
+
+async function codesOf(productId: string) {
+  return db()
+    .select({ kind: productCodes.kind, code: productCodes.code })
+    .from(productCodes)
+    .where(eq(productCodes.productId, productId))
+    .orderBy(productCodes.kind);
+}
+
+/**
+A domain put on the brand's list, unique to the test.
+*/
+async function listedDomainOf(brandId: string): Promise<string> {
+  const domain = `${newUlid().toLowerCase()}.example`;
+  await db()
+    .insert(brandDomains)
+    .values({ domain, brandId, addedBy: "test", createdAt: 1 });
+  return domain;
+}
+
+/**
+ * A finished read of the brand's page of "Repeat Merino Tech Tee", landed
+ * on the brand's list, for a product named apart ("Bislett Pants") that
+ * also has a shop's link read OK.
+ */
+async function readApart() {
+  const { brand, product } = await brandWithProduct("Bislett Pants");
+  const brandLink = `https://${await listedDomainOf(brand.id)}/p/tee`;
+  const otherLink = aLink();
+  await linkTo(product.id, otherLink);
+  await recordLinkRead(db(), product, otherLink, { ok: true });
+  await linkTo(product.id, brandLink);
+  const readId = await insertRead({
+    url: brandLink,
+    status: "done",
+    rung: "jsonld",
+    landedUrl: brandLink,
+    snapshotR2Key: `link-reads/${newUlid()}/snapshot-1.html`,
+    extracted: JSON.stringify({ ...MODEL_ANSWER, codes: [SKU, GTIN] }),
+  });
+  return { brand, product, brandLink, otherLink, readId };
+}
+
+/**
+ * A finished read of "Repeat Merino Tech Tee", a product of that name
+ * whose link it is, and the read's row: landed at `landing`, or with no
+ * landing kept.
+ */
+async function readOfNamedProduct(landing: "none" | "own page") {
+  const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+  const link = aLink();
+  await linkTo(product.id, link);
+  const readId = await insertRead({
+    url: link,
+    status: "done",
+    rung: "jsonld",
+    landedUrl: landing === "none" ? undefined : link,
+    extracted: JSON.stringify(MODEL_ANSWER),
+  });
+  return { brand, product, read: await readRow(readId) };
+}
+
+/**
+How many times `useReadOnSave` reads `products` to apply a read.
+*/
+async function productReadsApplying(
+  read: Awaited<ReturnType<typeof readOfNamedProduct>>,
+): Promise<number> {
+  let reads = 0;
+  const counted = watching(db(), (table) => {
+    if (table === products) reads += 1;
+    return false;
+  });
+  expect(await useReadOnSave(counted, read.read, read.product.id)).toBe(
+    "applied",
+  );
+  return reads;
+}
+
+describe("a read applied, by where it landed (design 364 §3–4)", () => {
+  it("maps no code from a brand's page that gave none", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const brandLink = `https://${await listedDomainOf(brand.id)}/p/tee`;
+    await linkTo(product.id, brandLink);
+    const readId = await insertRead({
+      url: brandLink,
+      status: "done",
+      rung: "jsonld",
+      landedUrl: brandLink,
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+    expect(await codesOf(product.id)).toEqual([]);
+  });
+
+  it("looks for no rename from a read that kept no landing", async () => {
+    const unlanded = await productReadsApplying(
+      await readOfNamedProduct("none"),
+    );
+    // The other half: a read that landed asks whether its page renames.
+    const landed = await productReadsApplying(
+      await readOfNamedProduct("own page"),
+    );
+    expect(unlanded).toBeLessThan(landed);
+  });
+});
+
+describe("a read finds the existing product its page is (design 364 §5)", () => {
+  it("names the product a known brand's page is, and changes nothing of it", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    // The product already has a link, read OK, which it reads from.
+    const known = aLink();
+    await linkTo(product.id, known);
+    await recordLinkRead(db(), { id: product.id, brandId: brand.id }, known, {
+      ok: true,
+    });
+    const before = await productRow(product.id);
+    const link = aLink();
+    const readId = await insertRead({ url: link });
+
+    await consume(
+      readId,
+      serving(
+        pageOf(brand.name, `${brand.name} Repeat Merino Tech Tee | Shop`, {
+          gtin13: "4006381333931",
+          offers: { availability: "https://schema.org/OutOfStock" },
+        }),
+      ),
+    );
+
+    // F fills from the catalogue's product, a hit.
+    expect(await readRow(readId)).toMatchObject({
+      status: "done",
+      productId: product.id,
+    });
+    const [logged] = await decisionsOf(brand.id);
+    expect(logged).toMatchObject({ path: "read", rule: "exact" });
+    // A paste is not a save: the product, its links and codes are as they were.
+    expect(await productRow(product.id)).toEqual(before);
+    const links = await db()
+      .select({ url: productLinks.url })
+      .from(productLinks)
+      .where(eq(productLinks.productId, product.id));
+    expect(links).toEqual([{ url: known }]);
+    expect(await codesOf(product.id)).toEqual([]);
+  });
+
+  it("applies nothing to the product whose reads link a paste read, with no save", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const before = await productRow(product.id);
+    const readId = await insertRead({ url: link });
+
+    await consume(readId, serving(brandPage(brand.name)));
+    // A redelivery of the finished read applies nothing either.
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(await readRow(readId)).toMatchObject({
+      status: "done",
+      productId: product.id,
+    });
+    expect(await productRow(product.id)).toEqual(before);
+    expect(await codesOf(product.id)).toEqual([]);
+    const snapshots = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, product.id));
+    expect(snapshots).toEqual([]);
+    const [kept] = await db()
+      .select({ lastReadAt: productLinks.lastReadAt })
+      .from(productLinks)
+      .where(eq(productLinks.productId, product.id));
+    expect(kept?.lastReadAt).toBeNull();
+  });
+
+  it("applies that paste's read once a save names the product with its link", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const readId = await insertRead({ url: link });
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(
+      await enqueueEnrichment(
+        db(),
+        await productRow(product.id),
+        newUlid(),
+        vi.fn(),
+        link,
+      ),
+    ).toBe("skipped");
+
+    expect(await productRow(product.id)).toMatchObject({
+      type: "tee",
+      fabric: "merino",
+      extractionStatus: "done",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("applies a read to the product a save named while it ran, though the page matched it too", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const readId = await insertRead({ url: link });
+    // The save names the read between the consumer's look and its finish.
+    const saved: string[] = [];
+    const fetchImpl: typeof fetch = async () => {
+      saved.push(await useReadOnSave(db(), await readRow(readId), product.id));
+      return new Response(brandPage(brand.name));
+    };
+
+    await consume(readId, vi.fn(fetchImpl));
+
+    expect(saved).toEqual(["waiting"]);
+    expect(await decisionsOf(brand.id)).toMatchObject([
+      { productId: product.id },
+    ]);
+    expect(await productRow(product.id)).toMatchObject({
+      type: "tee",
+      extractionStatus: "done",
+    });
+  });
+
+  it("keeps the product a save named while it ran over the one the page matched, and applies to it", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const link = aLink();
+    await linkTo(product.id, link);
+    const named = await aProduct({ sourceUrl: link });
+    const readId = await insertRead({ url: link });
+    const fetchImpl: typeof fetch = async () => {
+      await useReadOnSave(db(), await readRow(readId), named);
+      return new Response(brandPage(brand.name));
+    };
+
+    await consume(readId, vi.fn(fetchImpl));
+
+    expect(await readRow(readId)).toMatchObject({ productId: named });
+    expect(await productRow(named)).toMatchObject({ type: "tee" });
+    const matched = await productRow(product.id);
+    expect(matched.type).toBeNull();
+  });
+
+  it("takes the brand from a domain on its list, whatever the page says", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const domain = await listedDomainOf(brand.id);
+    const readId = await insertRead({ url: `https://eu.${domain}/p/tee` });
+
+    await consume(
+      readId,
+      serving(pageOf("Some Shop", "Repeat Merino Tech Tee", { sku: "rmt-1" })),
+    );
+
+    expect(await readRow(readId)).toMatchObject({ productId: product.id });
+    const [logged] = await decisionsOf(brand.id);
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      domain: `eu.${domain}`,
+      isBrandPage: true,
+    });
+    // Mapped only once a save names the product.
+    expect(await codesOf(product.id)).toEqual([]);
+  });
+
+  it("matches a page read back from R2 as no brand's when its landing was not kept", async () => {
+    const { brand } = await brandWithProduct("Repeat Merino Tech Tee");
+    const domain = await listedDomainOf(brand.id);
+    const readId = await insertRead({ url: `https://${domain}/p/tee` });
+    const key = `link-reads/${readId}/snapshot-1.html`;
+    await env.MEDIA.put(
+      key,
+      pageOf("Some Shop", "Repeat Merino Tech Tee", { sku: "rmt-1" }),
+    );
+    await db()
+      .update(linkReads)
+      .set({ snapshotR2Key: key })
+      .where(eq(linkReads.id, readId));
+    const fetchImpl = serving("unused");
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    // The pasted address is the brand's, but where it landed is not known.
+    const read = await readRow(readId);
+    expect(read.status).toBe("done");
+    expect(read.productId).toBeNull();
+    expect(read.landedUrl).toBeNull();
+    expect(await decisionsOf(brand.id)).toEqual([]);
+  });
+
+  it("matches a page read back from R2 by where it landed, kept with it", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const domain = await listedDomainOf(brand.id);
+    // A shop's link that landed on the brand's page, which a try stored.
+    const readId = await insertRead();
+    const key = `link-reads/${readId}/snapshot-1.html`;
+    await env.MEDIA.put(
+      key,
+      pageOf("Some Shop", "Repeat Merino Tech Tee", { sku: "rmt-1" }),
+    );
+    await db()
+      .update(linkReads)
+      .set({ snapshotR2Key: key, landedUrl: `https://eu.${domain}/p/tee` })
+      .where(eq(linkReads.id, readId));
+    const fetchImpl = serving("unused");
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toMatchObject({
+      status: "done",
+      productId: product.id,
+      landedUrl: `https://eu.${domain}/p/tee`,
+    });
+    const [logged] = await decisionsOf(brand.id);
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      domain: `eu.${domain}`,
+      isBrandPage: true,
+    });
+  });
+
+  it("logs a redelivered read's decision once, and a read claimed again anew", async () => {
+    const { brand, product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const readId = await insertRead();
+    const page = serving(pageOf(brand.name, "Repeat Merino Tech Tee"));
+    const again = async (claimedAt?: number) => {
+      // As a delivery that logged its decision and threw before `done`.
+      await db()
+        .update(linkReads)
+        .set({ status: "pending", productId: sql`NULL`, claimedAt })
+        .where(eq(linkReads.id, readId));
+      await consume(readId, page);
+    };
+
+    await consume(readId, page);
+    await again();
+    const { claimedAt } = await readRow(readId);
+    expect(await readRow(readId)).toMatchObject({ productId: product.id });
+    const decided = await decisionsOf(brand.id);
+    expect(decided.map((row) => row.id)).toEqual([
+      `${readId}.${String(claimedAt)}`,
+    ]);
+
+    await again(Number(claimedAt) + 1);
+    expect(await decisionsOf(brand.id)).toHaveLength(2);
+  });
+
+  it("applied where it landed on the brand's list, names the product and maps its codes", async () => {
+    const { brand, product } = await brandWithProduct("Merino Tech Tee LS");
+    const domain = await listedDomainOf(brand.id);
+    const readId = await insertRead({
+      url: `https://${domain}/p/tee`,
+      productId: product.id,
+    });
+
+    await consume(readId, serving(brandPage(brand.name)));
+
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Repeat Merino Tech Tee",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN, SKU]);
+  });
+
+  it("applied where a brand's link landed at a shop, maps its GTIN only and names nothing", async () => {
+    const { brand, product } = await brandWithProduct("Merino Tech Tee LS");
+    const domain = await listedDomainOf(brand.id);
+    const link = `https://${domain}/p/tee`;
+    const readId = await insertRead({ url: link, productId: product.id });
+
+    await consume(readId, redirecting(link, aLink(), brandPage(brand.name)));
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Merino Tech Tee LS",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("applied on a save of a read whose landing was not kept, maps its GTIN only and names nothing", async () => {
+    const { brand, product } = await brandWithProduct("Merino Tech Tee LS");
+    const link = `https://${await listedDomainOf(brand.id)}/p/tee`;
+    await linkTo(product.id, link);
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      extracted: JSON.stringify({
+        name: "Repeat Merino Tech Tee",
+        codes: [SKU, GTIN],
+      }),
+    });
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Merino Tech Tee LS",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("applied on a save of a read that landed on the brand's list, names the product and maps its codes", async () => {
+    const { brand, product } = await brandWithProduct("Merino Tech Tee LS");
+    const domain = await listedDomainOf(brand.id);
+    // A shop's link, which the read followed to the brand's own page.
+    const link = aLink();
+    await linkTo(product.id, link);
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      landedUrl: `https://${domain}/p/tee`,
+      extracted: JSON.stringify({
+        name: "Repeat Merino Tech Tee",
+        codes: [SKU, GTIN],
+      }),
+    });
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Repeat Merino Tech Tee",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN, SKU]);
+  });
+
+  it("applied on a redelivery of a read that landed on the brand's list, names the product and maps its codes", async () => {
+    const { brand, product } = await brandWithProduct("Merino Tech Tee LS");
+    const domain = await listedDomainOf(brand.id);
+    // Done, its apply thrown before anything reached the product.
+    const readId = await insertRead({
+      productId: product.id,
+      status: "done",
+      rung: "jsonld",
+      snapshotR2Key: `link-reads/${newUlid()}/snapshot-1.html`,
+      landedUrl: `https://${domain}/p/tee`,
+      extracted: JSON.stringify({
+        name: "Repeat Merino Tech Tee",
+        codes: [SKU, GTIN],
+      }),
+    });
+    const fetchImpl = serving("unused");
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Repeat Merino Tech Tee",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN, SKU]);
+  });
+
+  it("applies nothing on a save of a read whose page does not agree with the product, and marks its link not read OK", async () => {
+    const { product, brandLink, otherLink, readId } = await readApart();
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "apart",
+    );
+
+    const row = await productRow(product.id);
+    expect(row).toMatchObject({ name: "Bislett Pants", sourceUrl: otherLink });
+    expect(row.fabricComposition).toBeNull();
+    expect(row.extracted).toBeNull();
+    expect(await codesOf(product.id)).toEqual([]);
+    const [link] = await db()
+      .select({ readOk: productLinks.readOk })
+      .from(productLinks)
+      .where(eq(productLinks.url, brandLink));
+    expect(link).toEqual({ readOk: false });
+    const recorded = await db()
+      .select()
+      .from(productSnapshots)
+      .where(eq(productSnapshots.productId, product.id));
+    expect(recorded).toEqual([]);
+  });
+
+  it("applies a read whose page has a code already mapped to the product, under another name, and maps no more of its codes", async () => {
+    const { brand, product, readId } = await readApart();
+    await db().insert(productCodes).values({
+      brandId: brand.id,
+      kind: "gtin",
+      code: GTIN.code,
+      productId: product.id,
+      source: "other",
+    });
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+
+    expect(await productRow(product.id)).toMatchObject({
+      name: "Repeat Merino Tech Tee",
+      fabricComposition: "47% merino wool, 53% nylon",
+    });
+    expect(await codesOf(product.id)).toEqual([GTIN]);
+  });
+
+  it("maps the codes of a read matched to the product, under another name", async () => {
+    const { brand, product, readId } = await readApart();
+    await db().insert(productCodes).values({
+      brandId: brand.id,
+      kind: "gtin",
+      code: GTIN.code,
+      productId: product.id,
+      source: "other",
+    });
+    const { claimedAt } = await readRow(readId);
+    await db()
+      .insert(productMatchDecisions)
+      .values({
+        id: `${readId}.${String(claimedAt)}`,
+        createdAt: 1,
+        brandId: brand.id,
+        path: "read",
+        facts: "{}",
+        candidates: "[]",
+        rule: "code",
+        productId: product.id,
+      });
+
+    expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+      "applied",
+    );
+
+    expect(await codesOf(product.id)).toEqual([GTIN, SKU]);
+  });
+
+  it("names nothing, and adds no brand, for a brand nobody has typed", async () => {
+    const unknown = `Unknown ${newUlid()}`;
+    const readId = await insertRead();
+
+    await consume(readId, serving(pageOf(unknown, "Some Tee")));
+
+    const read = await readRow(readId);
+    expect(read.status).toBe("done");
+    expect(read.productId).toBeNull();
+    const made = await db()
+      .select()
+      .from(brands)
+      .where(eq(brands.name, unknown));
+    expect(made).toEqual([]);
+  });
+
+  it("names nothing when the brand's products are not this one", async () => {
+    const { brand } = await brandWithProduct("Bislett Pants");
+    const readId = await insertRead();
+
+    await consume(
+      readId,
+      serving(pageOf(brand.name, "Repeat Merino Tech Tee")),
+    );
+
+    const read = await readRow(readId);
+    expect(read.productId).toBeNull();
+  });
+
+  it("keeps the product a save named, and asks for no match", async () => {
+    const { brand } = await brandWithProduct("Repeat Merino Tech Tee");
+    const named = await aProduct();
+    const readId = await insertRead({ productId: named });
+
+    await consume(
+      readId,
+      serving(pageOf(brand.name, "Repeat Merino Tech Tee")),
+    );
+
+    expect(await readRow(readId)).toMatchObject({ productId: named });
+    const logged = await db()
+      .select()
+      .from(productMatchDecisions)
+      .where(eq(productMatchDecisions.brandId, brand.id));
+    expect(logged).toEqual([]);
+  });
+
+  it("applies a read only from the page the product reads", async () => {
+    const productId = await aProduct();
+    const [row] = await db()
+      .select({ brandId: products.brandId })
+      .from(products)
+      .where(eq(products.id, productId));
+    const brandId = row?.brandId ?? "";
+    // The brand's own page reads, so a retailer's read is not applied.
+    await db().insert(brandDomains).values({
+      domain: "brand.example",
+      brandId,
+      addedBy: "test",
+      createdAt: 1,
+    });
+    await linkTo(productId, "https://brand.example/tee");
+    await recordLinkRead(
+      db(),
+      { id: productId, brandId },
+      "https://brand.example/tee",
+      { ok: true },
+    );
+    const link = aLink();
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "llm",
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+
+    expect(await useReadOnSave(db(), await readRow(readId), productId)).toBe(
+      "none",
+    );
+    const after = await productRow(productId);
+    expect(after.type).toBeNull();
+    await db()
+      .delete(brandDomains)
+      .where(eq(brandDomains.domain, "brand.example"));
   });
 });

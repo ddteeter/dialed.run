@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import {
   afterEach,
   beforeEach,
@@ -17,6 +16,7 @@ import {
   idempotencyKeys,
   notifications,
   productCorrections,
+  productLinks,
   products,
   rateLimits,
   userProfiles,
@@ -24,7 +24,7 @@ import {
 } from "../../src/db/schema-core";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { NotFoundError } from "../../src/lib/errors";
 import { FIELD_REFUSAL_CODE } from "../../src/lib/field-refusal";
@@ -54,17 +54,26 @@ import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import {
+  addProductLink,
+  recordLinkRead,
+} from "../../src/modules/products/links";
 import { deleteAllFrom, makeItem, makeUser } from "../feed/helpers";
 import { resetTables } from "../feed/helpers";
 
 const NOTHING = z.null().parse(JSON.parse("null"));
 
 function core() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 beforeEach(async () => {
-  await deleteAllFrom(core(), [productCorrections, products, brands]);
+  await deleteAllFrom(core(), [
+    productCorrections,
+    productLinks,
+    products,
+    brands,
+  ]);
   await resetTables();
 });
 
@@ -135,6 +144,14 @@ async function bellOf(userId: string) {
     .select()
     .from(notifications)
     .where(eq(notifications.userId, userId));
+}
+
+async function linksOf(productId: string) {
+  return core()
+    .select()
+    .from(productLinks)
+    .where(eq(productLinks.productId, productId))
+    .orderBy(productLinks.firstSeenAt, productLinks.url);
 }
 
 async function productRow(productId: string) {
@@ -907,6 +924,122 @@ describe("Apply (R48·130)", () => {
     expect(await bellOf(filers[99]?.userId ?? "")).toHaveLength(1);
   });
 
+  it("pins an applied link, so the product's reads keep it (design 364 §2)", async () => {
+    const { productId, brandId } = await product();
+    const ref = { id: productId, brandId };
+    await addProductLink(core(), ref, "https://janji.com/afo", 100);
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value: "https://shop.example/afo" },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const pinned = await linksOf(productId);
+    expect(pinned.map((link) => [link.url, typeof link.pinnedAt])).toEqual([
+      ["https://janji.com/afo", "object"],
+      ["https://shop.example/afo", "number"],
+    ]);
+    // A read of another link moves the pick only among the unpinned.
+    await recordLinkRead(core(), ref, "https://janji.com/afo", { ok: true });
+    const after = await productRow(productId);
+    expect(after.sourceUrl).toBe("https://shop.example/afo");
+  });
+
+  it("re-pins a link the product already has, without a second row", async () => {
+    const { productId, brandId } = await product();
+    await addProductLink(
+      core(),
+      { id: productId, brandId },
+      "https://shop.example/afo",
+      100,
+    );
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    await applyCorrection({
+      actorId: "op",
+      key: { productId, field: "link", value: "https://shop.example/afo" },
+    });
+    const [link, ...rest] = await linksOf(productId);
+    expect(rest).toEqual([]);
+    expect(link?.firstSeenAt).toBe(100);
+    expect(link?.pinnedAt).toBeGreaterThan(100);
+  });
+
+  it("corrects a link to another one of the same page, and keeps it (design 364 §2)", async () => {
+    const { productId, brandId } = await product();
+    const ref = { id: productId, brandId };
+    await addProductLink(core(), ref, "https://shop.example/item?id=old", 100);
+    const corrected = "https://shop.example/item?id=new";
+    const ada = await owner(productId);
+    await file(ada, productId, "link", corrected);
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value: corrected },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const [link, ...rest] = await linksOf(productId);
+    expect(rest).toEqual([]);
+    expect(link).toMatchObject({
+      url: corrected,
+      domain: "shop.example",
+      firstSeenAt: 100,
+    });
+    expect(link?.pinnedAt).toBeGreaterThan(100);
+    // The product's next link write follows the pin, not the old link.
+    await addProductLink(core(), ref, "https://other.example/item");
+    const after = await productRow(productId);
+    expect(after.sourceUrl).toBe(corrected);
+  });
+
+  it("pins nothing for a correction to another field", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await file(ada, productId, "weight", "light");
+    await applyCorrection({ actorId: "op", key: weightLight(productId) });
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
+  it("pins nothing for a text field whose value reads as a link", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    const value = "https://shop.example/afo";
+    await file(ada, productId, "composition", value);
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "composition", value },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const applied = await productRow(productId);
+    expect(applied.fabricComposition).toBe(value);
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
+  it("applies a stored link with no https domain, pinning nothing", async () => {
+    const { productId } = await product();
+    const ada = await owner(productId);
+    await file(ada, productId, "link", "https://shop.example/afo");
+    // A stored value no product link can hold: it has no https domain.
+    // Built from its scheme: a lint fixer rewrites a written-out one to https.
+    const value = ["http", "//shop.example/afo"].join(":");
+    await core()
+      .update(productCorrections)
+      .set({ value })
+      .where(eq(productCorrections.userId, ada.userId));
+    expect(
+      await applyCorrection({
+        actorId: "op",
+        key: { productId, field: "link", value },
+      }),
+    ).toStrictEqual({ outcome: "applied" });
+    const applied = await productRow(productId);
+    expect(applied.sourceUrl).toBe(value);
+    expect(await linksOf(productId)).toEqual([]);
+  });
+
   it("writes nothing for a value no runner is waiting on (SA-L11)", async () => {
     const { productId } = await product();
     const ada = await owner(productId);
@@ -919,6 +1052,7 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "changed" });
     const productAfter = await productRow(productId);
     expect(productAfter.sourceUrl).toBe(NOTHING);
+    expect(await linksOf(productId)).toEqual([]);
     const [row] = await rowsOf(ada.userId);
     expect(row?.status).toBe("waiting");
     expect(await bellOf(ada.userId)).toStrictEqual([]);
@@ -947,6 +1081,8 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "applied" });
     const applied = await productRow(productId);
     expect(applied.weight).toBe("light");
+    // Only a name is locked against the brand's page (design 364 §3).
+    expect(applied.nameCorrectedAt).toBe(NOTHING);
     for (const who of [ada, bo]) {
       const [row] = await rowsOf(who.userId);
       expect(row).toMatchObject({
@@ -984,6 +1120,7 @@ describe("Apply (R48·130)", () => {
     const { productId } = await product();
     const ada = await owner(productId);
     await file(ada, productId, "name", "AFO Mid Layer");
+    const before = nowSeconds();
     await applyCorrection({
       actorId: "op",
       key: { productId, field: "name", value: "AFO Mid Layer" },
@@ -991,6 +1128,9 @@ describe("Apply (R48·130)", () => {
     const row = await productRow(productId);
     expect(row.name).toBe("AFO Mid Layer");
     expect(row.normalizedName).toBe("afo mid layer");
+    // Locked against the brand's page, on the product (design 364 §3).
+    expect(row.nameCorrectedAt).toBeGreaterThanOrEqual(before);
+    expect(row.nameCorrectedAt).toBeLessThanOrEqual(nowSeconds());
     const [bell] = await bellOf(ada.userId);
     expect(bell?.body).toBe("We fixed the name on AFO Mid Layer. Thanks.");
   });
@@ -1008,6 +1148,7 @@ describe("Apply (R48·130)", () => {
     ).toStrictEqual({ outcome: "name_taken" });
     const kept = await productRow(productId);
     expect(kept.name).toBe("AFO Middle Layer");
+    expect(kept.nameCorrectedAt).toBe(NOTHING);
     const rows = await rowsOf(ada.userId);
     expect(rows[0]?.status).toBe("waiting");
     expect(await bellOf(ada.userId)).toHaveLength(0);

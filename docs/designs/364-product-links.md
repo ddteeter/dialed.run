@@ -66,6 +66,11 @@ merging (#392). A regional page that lists only one gender's
 composition is read like any other, for the product it was matched to
 (owner, call 8).
 
+A product named from a retailer's long title takes its brand's name on
+its own only once the match model is on, or when the Desk corrects it
+(owner, 2026-12-11). Until then a brand's page is applied, its name
+included, only when it agrees with the product (call 9 below).
+
 **4. Product codes settle the easy matches.** The ladder reads `gtin*`,
 `mpn`, `sku` and `productGroupID` from JSON-LD (`offers` and
 `hasVariant` included) and Shopify variants' `barcode` and `sku`,
@@ -270,6 +275,170 @@ report's pairs.
 7. **A typed save** may ask the model, with a 3 s cap.
 8. **A one-gender regional page** is read for the product it matched.
 
+## Owner's calls (2026-12-11)
+
+9. **A page is applied only when it agrees with the product.** A page
+   agrees when a code on it is already mapped to the product, or its
+   cleaned name is near the product's name, by rule 3's nearness. A page
+   that does not agree changes no name, fact or code: its link is
+   recorded as read but not the product's, and the product reads from
+   its next link. Every rename is logged with its old and new name, and
+   a name that holds a listed phrase is never taken.
+10. **Codes need the names to agree; a brand page's code replaces
+    another page's.** A code is mapped to a product only when the page's
+    cleaned name is near the product's, or the read was matched to that
+    product. Rule 1 answers only for an active product whose name is
+    near the page's; otherwise the names decide, and the log names the
+    coded product. A mapping from the brand's own page replaces one from
+    another page, and never the other way.
+11. **Migration 0012 is amended in place** (D-139): unmerged and
+    undeployed, it gains `product_codes.source`.
+
 ## Open questions
 
 None.
+
+## Built: PR 1 (#1678), where it diverged from the plan
+
+**Links and their two jobs (§2, §3).**
+
+- **A finished read is applied only from the product's `reads` page**
+  (`isReadsPick`). A retailer's read never overwrites what the brand's own
+  page said; the save asks for the product's own read instead.
+- **`reads` takes a brand link not known to fail**, whether never read or
+  last read OK, ahead of a retailer's link read OK. This is a guess against
+  §3, approved by the coordinator: under the table as written, an unread
+  brand link could never become the pick, so §3's re-read had no path.
+  `shows` still needs a brand link read OK.
+- **`source_url` stays on the pick** and moves as a brand link arrives.
+  F's spec source (`getProductForDetail`) is the newest snapshot a rung
+  read, so between the save and the brand page's read, F still names the
+  retailer whose facts it shows (the coordinator's condition).
+- **The re-read is `requestReread`.** A save naming a page the product has
+  never read claims a `done` product back to `pending` once, while that
+  link has no read. It counts against the hour's fetch and model limits,
+  and a save's also against the runner's (below). A failed fetch records
+  `read_ok` false, and the pick moves back.
+- **A brand's list covers its subdomains.** `brandOfDomain` takes the
+  nearest listed domain, so `eu.brand.com` is the brand's.
+- **Availability** comes from the JSON-LD and Shopify offers and is
+  recorded on the link each read came from. `shows`' "in stock" means
+  "not out of stock".
+- **A denied landing drops that one link**, sets the status to `none`,
+  and the pick moves to the next link.
+- **Link writes take a `ProductRef`** (`{ id, brandId }`): every write
+  recomputes the pick and keeps `source_url` in step.
+- **A Desk link correction pins its link**, as a guess the coordinator
+  approved. The pin goes in the same batch as the value, under the
+  correction's `stillWaited` condition; the newest pin wins, and a pin is
+  kept past the link cap. Removing a pin today takes another correction.
+
+**Matching (§5, §6).**
+
+- **A read never creates a brand.** `matchPage` takes the brand from the
+  landed page's domain on a brand's list, or else from an existing brand
+  of the page's name.
+- **A save that creates** does so under the cleaned name (`resolveProduct`),
+  and maps no codes, because a save carries none.
+- **The brand's own page names the product** (`takeBrandName`, §3) unless
+  a person corrected the name on the Desk. When another product of the
+  brand already has that name, nothing is renamed, and a
+  `product_match_decisions` row with the rule `name_taken` records both
+  ids for #392 (the coordinator's ruling).
+- **`cleanName` keeps a gender that leads as its own segment**, in front:
+  "Men's | ASICS Novablast 3" becomes "Men's Novablast 3". The eval found
+  Fleet Feet's titles cut down to "Men's".
+- **The Open Graph rung gives way to the page's `<title>`** when the
+  `og:title` shares no word with it or with the address. Running
+  Warehouse's `og:title` is "Contact us via LiveChat!" on every product
+  page. A deploy step lists rows already named that way
+  (`docs/launch/deployment-plan/364-product-links.md`).
+- **The name guide is unchanged.** §6's new wording ("as its brand names
+  it") scored lower on design 318's corpus: 20.0 and then, with "keep a
+  gender word", 21.0, against 22.0 for the old guide on the same pages.
+  It fails its bar, so the guide still asks for the name "as the page
+  titles it", and `cleanName` removes the shop's frame.
+- **An edition or print is the same product** as the plain one, like a
+  colourway (owner, 2026-12-10). The eval's labels follow this ruling.
+
+**The eval (`eval/results-364.md`).**
+
+- **No arm passed, twice, so the switch stays off.** The first run showed the reads were the bottleneck, and the two read fixes above came out of it. The re-run used the cached pages.
+- **What the re-run showed:**
+  - Rule 2 made no wrong match.
+  - NEAR kept 28 of 32 true matches.
+  - Both models still made wrong matches at their top confidence: Decisions at 1.000, chat at 0.99.
+  - Most of those wrong matches were a women's page matched to a product the brand names without a gender. The owner ruled such cuts different products (2026-12-10, #1757).
+- **The match set** gained a `match-edition` kind under the editions ruling.
+- **The Decisions adapter stays in `eval/arms/`.** No arm won, so nothing moved to `enrichment/model/`.
+
+**The second-model review (`review:codex --astra`).** It found 15 issues, 4 of them P1, and all are fixed. The ones that change the design:
+
+- **An unconfirmed paste changes no shared product.** `matchPage` only logs its decision and names the read's product, so F fills from the catalogue. The confirmed save adds the link, maps the trusted codes and records the read.
+- **The landing is kept** (`link_reads.landed_url`). A resumed read, or a read applied on a save, is judged on where it landed. A row from before this column counts as not the brand's page: GTINs only, and no rename.
+- **A Desk name correction locks the name on the product** (`products.name_corrected_at`), not on the filer's correction row, which account deletion purges (owner, 2026-12-10). Migration 0012 backfills the column from today's applied corrections.
+- **The consumer's order.** The consumer renames, records the read and maps codes before the write that marks the product `done`, so a failure is redone on redelivery. A brand page that arrives while a retailer's read is in flight is read afterwards (`rereadIfOwed`).
+- **`followReads` writes the pick only if the links are unchanged** since it read them. The later write runs its own `followReads`.
+- **Rule 2 and the shared-row count also look up the name as given**, so a legacy product stored under its uncleaned name is still found.
+- **`cleanName` never drops a gender.** A trailing gender segment moves to the front.
+
+**After the review.**
+
+- **A brand page is re-read on a save only within the runner's count.**
+  The save asks whether a re-read is owed without claiming
+  (`isRereadOwed`), then counts the runner as for any enrichment request,
+  then claims and sends. A save that owes none spends no count. The
+  consumer's follow-up (`rereadIfOwed`) has no runner and is not counted.
+- **Migration 0012 marks the backfilled link of a done product read:**
+  `last_read_at` is the product's newest snapshot, or its creation where
+  it kept none. `read_ok` stays unknown.
+- **The backfill's `domain` is `domainOf`'s.** A link gets a row only when
+  it is https and its authority is letters, digits, dots and hyphens, with
+  a port of digits, no `xn--` label and a last label that starts with a
+  letter. Any other link, a backslash or an `@` in the authority among
+  them, gets no row.
+- **`brandOfDomain` looks a host up by its last six labels**
+  (`BRAND_DOMAIN_LABELS`): the longest curated domain has three.
+- **A read is applied by the consumer only to a product a save named.**
+  The product the page matched is named on the read for F's fill and is
+  applied when a save names it with the link. A redelivery takes the
+  read's product for the match's when this claim's match decision named
+  it.
+- **A save logs one match decision a garment** (`saveDecisionId`). The
+  decision id is the SHA-256 hex of `save-edit:<runner>:<garment>` for an
+  edit, a naming or a confirmation's link, and of
+  `save-create:<runner>:<idempotency key>` for a create or a draft's add.
+  Every rule is still logged.
+- **The name a product is made under passes the phrase check**
+  (`isListedProductName`): the name as typed and its `cleanName` form. A
+  save where either is listed keeps the garment as typed and makes no
+  shared product, as a listed typed name does.
+
+**The owner's rules of 2026-12-11 (calls 9 to 11).**
+
+- **One check, `pageAgreement`**, before the consumer's rename, link read
+  and write-back, and before a save applies a pasted link's read
+  (`applyReadTo`). Nearness is rule 3's: `isNear`, more than `NEAR` of
+  the shorter name's words shared, between the page's `cleanName` and the
+  product's name.
+- **A page that does not agree** records its link with `read_ok` false.
+  In the consumer the product goes back to `done`; a save's apply answers
+  `apart`, and asks for no other read. A Desk re-read of such a page
+  applies nothing and leaves the status.
+- **A rename** writes a `renamed` decision, with `oldName` and `newName`
+  in its facts, in the batch that renames and held to the same condition.
+- **A listed brand-page name** (`isListedProductName`) renames nothing.
+- **Rule 1** logs the coded product as `codeProduct` in the decision's
+  facts when it falls through.
+- **`product_codes.source`** is `brand` or `other`. A `brand` mapping
+  replaces an `other` one (`onConflictDoUpdate` with a `setWhere`), and
+  between mappings of one source the first stands.
+
+**Shape.**
+
+- `products/links/` and `products/matching/` are sub-modules.
+- The products parent door is pinned at 15 in
+  `test/architecture/module-shape.json`, which records the first split.
+- Seven fallow grants (owner, 2026-12-10) cover reads that match feed,
+  runs, onboarding, safety and invites reads in drizzle's query shape only.
+  The PR body lists them.

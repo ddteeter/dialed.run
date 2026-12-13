@@ -122,6 +122,30 @@ describe("the Shopify rung", () => {
     expect(shopifyExtractor.extract(PAGE, withProductJson({}))).toBeUndefined();
   });
 
+  it("reads its variants' codes and stock (design 364 §4)", () => {
+    const found = shopifyExtractor.extract(
+      PAGE,
+      withProductJson({
+        title: "Rover",
+        variants: [{ barcode: "036000291452", sku: "r-1", available: false }],
+      }),
+    );
+    expect(found?.codes).toEqual([
+      { kind: "gtin", code: "00036000291452" },
+      { kind: "sku", code: "R-1" },
+    ]);
+    expect(found?.availability).toBe("out_of_stock");
+  });
+
+  it("carries no codes field for a product with none", () => {
+    const found = shopifyExtractor.extract(
+      PAGE,
+      withProductJson({ title: "Rover" }),
+    );
+    expect(found).not.toHaveProperty("codes");
+    expect(found).not.toHaveProperty("availability");
+  });
+
   it("is the shopify rung", () => {
     expect(shopifyExtractor.rung).toBe("shopify");
   });

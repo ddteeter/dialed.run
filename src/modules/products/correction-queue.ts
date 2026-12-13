@@ -5,14 +5,25 @@
  * Decline keeps the product as it is. Every runner decided hears it on the
  * bell, and nothing is emailed (R48·129f).
  */
-import { and, asc, count, desc, eq, gte, ne, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 
 import {
   productCorrections,
   products,
   userProfiles,
 } from "../../db/schema-core";
-import { coreDb, primaryCoreDb } from "../../env";
+import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../env";
 import {
   CORRECTION_FIELD_NOUNS,
   DECLINE_REASON_LABELS,
@@ -25,6 +36,7 @@ import { nowSeconds } from "../../lib/now";
 import { inJsonList, jsonEach } from "../../lib/sql/json-list";
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { notificationInsertWhere } from "../notifications";
+import { pinLinkWhere } from "./links";
 import {
   brandNameColumn,
   currentValues,
@@ -368,7 +380,11 @@ export async function applyCorrection({
       normalizeIdentity(key.value),
     ));
   if (isTaken) return { outcome: "name_taken" };
-  const patch = productPatch(key.field, key.value);
+  // A name the Desk applied is locked on the product (design 364 §3): a
+  // brand's page does not rename it after, however the correction fares.
+  const patch = isName
+    ? { ...productPatch(key.field, key.value), nameCorrectedAt: nowSeconds() }
+    : productPatch(key.field, key.value);
   const named = isName ? key.value : product.name;
   const db = primaryCoreDb();
   // Held to a runner still waiting on the value as the batch runs: a
@@ -384,6 +400,9 @@ export async function applyCorrection({
       .set(patch)
       .where(theProduct)
       .returning({ id: products.id }),
+    // A link applied is pinned (design 364 §2), or the product's next read
+    // would move `source_url` back to its own pick.
+    ...linkPin(db, key, theProduct),
     ...decisionWrites(db, filers, {
       status: "applied",
       actorId,
@@ -393,6 +412,24 @@ export async function applyCorrection({
     }),
   ]);
   return { outcome: written.length === 0 ? "changed" : "applied" };
+}
+
+function linkPin(
+  db: PrimaryCoreDb,
+  key: CorrectionKey,
+  onlyIf: SQL | undefined,
+) {
+  if (key.field !== "link") return [];
+  // `rowWhere` has no FROM: the product's condition is asked of it as a
+  // subquery.
+  const stillThere = exists(
+    db
+      .select({ one: sql`1` })
+      .from(products)
+      .where(onlyIf),
+  );
+  const pin = pinLinkWhere(db, key.productId, key.value, stillThere);
+  return pin === undefined ? [] : [pin];
 }
 
 async function isNameTaken(

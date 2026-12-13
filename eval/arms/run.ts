@@ -17,8 +17,8 @@ import { askClef } from "./clef";
 import { askDecisions } from "./decisions";
 import {
   type ArmAnswer,
-  CallFailure,
   type CallRecord,
+  callRecordOf,
   callRecordSchema,
 } from "./record";
 import { askStructured } from "./structured";
@@ -197,43 +197,18 @@ function recordOf(line: string): CallRecord {
   return callRecordSchema.parse(withoutNulls(parsed));
 }
 
-function failureOf(error: unknown): CallFailure {
-  if (error instanceof CallFailure) return error;
-  const message = error instanceof Error ? error.message : String(error);
-  return new CallFailure("http_error", message);
-}
-
 async function callOnce(
   arm: string,
   ask: Ask,
   rep: number,
   context: Context,
 ): Promise<CallRecord> {
-  const started = performance.now();
-  const base = { arm, rep, url: context.url };
-  try {
-    const result = await ask(context);
-    return {
-      ...base,
-      outcome: "ok",
-      ...(result.detail !== undefined && { detail: result.detail }),
-      latencyMs: Math.round(performance.now() - started),
-      usage: result.usage,
-      answer: result.answer,
-      signals: result.signals,
-    };
-  } catch (error: unknown) {
-    const failure = failureOf(error);
-    return {
-      ...base,
-      outcome: failure.outcome,
-      detail: failure.message,
-      latencyMs: Math.round(performance.now() - started),
-      usage: [],
-      answer: {},
-      signals: {},
-    };
-  }
+  // This eval's logs keep a failure's whole message.
+  return callRecordOf(
+    { arm, rep, url: context.url },
+    async () => ask(context),
+    Infinity,
+  );
 }
 
 async function main(): Promise<void> {

@@ -258,8 +258,8 @@
     "/closet/$itemId": {
       "count": 9,
       "statements": {
-        "p50": 17,
-        "max": 18
+        "p50": 18,
+        "max": 19
       },
       "roundTrips": {
         "p50": 15,
@@ -273,8 +273,8 @@
     "/closet/edit/$itemId": {
       "count": 1,
       "statements": {
-        "p50": 19,
-        "max": 19
+        "p50": 20,
+        "max": 20
       },
       "roundTrips": {
         "p50": 17,
@@ -776,8 +776,8 @@
         "max": 23
       },
       "rowsRead": {
-        "p50": 39,
-        "max": 39
+        "p50": 37,
+        "max": 37
       }
     },
     "/runs/import/$importId": {
@@ -1413,16 +1413,16 @@
     "serverFn:closet/addFilledDraftsFn": {
       "count": 1,
       "statements": {
-        "p50": 65,
-        "max": 65
+        "p50": 99,
+        "max": 99
       },
       "roundTrips": {
-        "p50": 59,
-        "max": 59
+        "p50": 87,
+        "max": 87
       },
       "rowsRead": {
-        "p50": 67,
-        "max": 67
+        "p50": 81,
+        "max": 81
       }
     },
     "serverFn:closet/addFromTapListFn": {
@@ -1458,16 +1458,16 @@
     "serverFn:closet/createItemFn": {
       "count": 9,
       "statements": {
-        "p50": 21,
-        "max": 32
+        "p50": 25,
+        "max": 43
       },
       "roundTrips": {
-        "p50": 17,
-        "max": 28
+        "p50": 21,
+        "max": 36
       },
       "rowsRead": {
-        "p50": 8,
-        "max": 24
+        "p50": 9,
+        "max": 53
       }
     },
     "serverFn:closet/deleteItemFn": {
@@ -1503,8 +1503,8 @@
     "serverFn:closet/getItemFn": {
       "count": 15,
       "statements": {
-        "p50": 8,
-        "max": 10
+        "p50": 9,
+        "max": 11
       },
       "roundTrips": {
         "p50": 6,
@@ -1654,15 +1654,15 @@
       "count": 2,
       "statements": {
         "p50": 6,
-        "max": 6
+        "max": 7
       },
       "roundTrips": {
         "p50": 4,
-        "max": 4
+        "max": 5
       },
       "rowsRead": {
         "p50": 4,
-        "max": 4
+        "max": 6
       }
     },
     "serverFn:enrichment/readProductLinkFn": {
@@ -2126,8 +2126,8 @@
         "max": 15
       },
       "rowsRead": {
-        "p50": 27,
-        "max": 27
+        "p50": 25,
+        "max": 25
       }
     },
     "serverFn:feed/verdictBandCountsQuery": {
@@ -2328,16 +2328,16 @@
     "serverFn:onboarding/nameGarmentFn": {
       "count": 1,
       "statements": {
-        "p50": 16,
-        "max": 16
+        "p50": 20,
+        "max": 20
       },
       "roundTrips": {
-        "p50": 14,
-        "max": 14
+        "p50": 18,
+        "max": 18
       },
       "rowsRead": {
-        "p50": 10,
-        "max": 10
+        "p50": 11,
+        "max": 11
       }
     },
     "serverFn:onboarding/namingOfferQuery": {

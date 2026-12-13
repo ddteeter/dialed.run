@@ -45,6 +45,7 @@ import {
   type OutboxHandler,
 } from "../ops/outbox";
 import { createOrGetBrand } from "../products";
+import { isListedProductName } from "../products/matching";
 import {
   claimSharedRows,
   getOwnedItem,
@@ -68,6 +69,7 @@ function typedBrand() {
 }
 
 type TypedRow = Readonly<{
+  id: string;
   category: WardrobeItemRow["category"];
   brand: string;
   name: string;
@@ -95,7 +97,8 @@ async function linkedColumns(
     const found = await createOrGetBrand(db, row.brand);
     return { columns: { brand: found.name } };
   }
-  const link = await productLinkFor(db, row, userId);
+  // One match decision a garment, however often it is linked.
+  const link = await productLinkFor(db, row, userId, { garmentId: row.id });
   // The runner's type wins (D-75, R-112): a type picked on F is what they
   // said the piece is, and the product only fills a blank — as a save
   // does (`withResolvedProduct`).
@@ -169,12 +172,13 @@ export async function nameItem(
   };
   // An update skips an `undefined` column, so the clear is spelled in SQL.
   const asTyped = { ...typed, productId: sql`NULL` };
-  // Unconfirmed, a listed word (design 232), or a name the catalogue
-  // cannot take (#1211, as `isLinkable`): saved as typed, no shared row.
+  // Unconfirmed, a listed word (design 232) as typed or as the product
+  // would be made under it, or a name the catalogue cannot take (#1211, as
+  // `isLinkable`): saved as typed, no shared row.
   if (
     !isCatalogueName(typed.brand, typed.name) ||
     isListedName(typed.brand) ||
-    isListedName(typed.name) ||
+    isListedProductName(typed.brand, typed.name) ||
     (await isUnconfirmed(db, userId))
   ) {
     return writtenName(db, { userId, itemId, values: asTyped, held });
@@ -266,9 +270,10 @@ async function writtenName(
 function isLinkable(row: TypedRow): boolean {
   return (
     isCatalogueName(row.brand, row.name) &&
-    // A listed word makes no shared row (design 232).
+    // A listed word makes no shared row (design 232), as typed or as the
+    // product would be made under it.
     !isListedName(row.brand) &&
-    !isListedName(row.name)
+    !isListedProductName(row.brand, row.name)
   );
 }
 

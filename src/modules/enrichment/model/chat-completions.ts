@@ -73,7 +73,8 @@ export function promptAddress(url: string): string {
 }
 
 /**
- * What the model is asked for: the contract **minus `extras`**, derived
+ * What the model is asked for: the contract **minus `extras`** and the
+ * page's declared codes and stock, derived
  * from it rather than restated.
  *
  * Two reasons, and the first is a hard one. `extras` is
@@ -84,9 +85,13 @@ export function promptAddress(url: string): string {
  * deterministic rungs keep the raw payload they could not type (D-31). It
  * is a record of what a *page* published, so a model inventing entries for
  * it would be writing fiction into the one field kept for evidence.
+ *
+ * **Nor `codes` or `availability`** (design 364 §4), for the second reason:
+ * a GTIN or a stock word is something a page declares or does not, and a
+ * code a model made up would settle a match it had no business settling.
  */
 const askedSchema = extractedProductSchema
-  .omit({ extras: true })
+  .omit({ extras: true, codes: true, availability: true })
   .extend({ categoryHint: z.enum(garmentCategories).optional() });
 
 /**

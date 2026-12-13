@@ -1,6 +1,6 @@
 import type { PageExtractor } from "../../../lib/contracts";
 import { someExtracted } from "../extracted";
-import { readPage } from "../html";
+import { readPage, type PageRead } from "../html";
 
 /**
  * The Open Graph rung: the last deterministic one, and the least ambitious.
@@ -28,9 +28,9 @@ const OG = "og:";
 /**
 Every og:* value on the page, first occurrence winning.
 */
-function openGraph(html: string): Map<string, string> {
+function openGraph(metas: PageRead["metas"]): Map<string, string> {
   const tags = new Map<string, string>();
-  for (const attribs of readPage(html).metas) {
+  for (const attribs of metas) {
     // The whole property is read and the `og:` prefix checked here, rather
     // than matched loosely: a page carrying `property="title"` would
     // otherwise land under the same key `og:title` uses and win, because
@@ -46,11 +46,43 @@ function openGraph(html: string): Map<string, string> {
   return tags;
 }
 
+/**
+ * The page's name: its `og:title`, unless that shares no word with the
+ * page's `<title>` or its address, when it is a tag the whole site
+ * carries (Running Warehouse's is "Contact us via LiveChat!" on every
+ * product, design 364's eval) and the `<title>` is the name. The address
+ * keeps a good `og:title` on a page whose `<title>` is only the shop's
+ * name. The shop's ` | Shop` on a title is the matcher's to drop
+ * (`cleanName`).
+ */
+function pageName(
+  url: URL,
+  ogTitle: string | undefined,
+  title: string | undefined,
+) {
+  if (title === undefined) return ogTitle;
+  if (ogTitle === undefined) return title;
+  const known = new Set([...wordsOf(title), ...wordsOf(url.pathname)]);
+  return wordsOf(ogTitle).some((word) => known.has(word)) ? ogTitle : title;
+}
+
+/**
+The letters-and-digits runs, in lower case: split at every other
+character, with the empty strings between two of them dropped.
+*/
+function wordsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]/u)
+    .filter(Boolean);
+}
+
 export const openGraphExtractor: PageExtractor = {
   rung: "og",
-  extract(_url, html) {
-    const tags = openGraph(html);
-    const name = tags.get("title");
+  extract(url, html) {
+    const page = readPage(html);
+    const tags = openGraph(page.metas);
+    const name = pageName(url, tags.get("title"), page.title);
     // `og:site_name` is the shop, which is the brand often enough to be
     // worth taking and wrong often enough to be worth saying so: on a
     // multi-brand retailer it is the retailer. A later rung, or a human,

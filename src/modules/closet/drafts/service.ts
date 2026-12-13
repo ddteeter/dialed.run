@@ -428,7 +428,9 @@ export async function addDraft(
     await deleteDraft(db, userId, draftId);
     return answeredBy(db, userId, target);
   }
-  const garment = await withResolvedProduct(db, submitted, userId);
+  const garment = await withResolvedProduct(db, submitted, userId, {
+    idempotencyKey: draftId,
+  });
   const item = await createItem(db, userId, garment, "manual", draftId);
   await deleteDraft(db, userId, draftId);
   return item;

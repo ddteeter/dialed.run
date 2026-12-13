@@ -1,0 +1,95 @@
+/**
+ * The curated brands' own web domains (design 364 §1), as data: the list
+ * a migration seeded `brand_domains` from, and what a later addition
+ * edits, with a migration inserting it (owner, 2026-12-08, call 2: grown
+ * by PR, never at run time).
+ *
+ * A domain stands for its subdomains too (`isBrandDomain`), so
+ * `eu.patagonia.com` and `na.icebreaker.com` need no rows of their own.
+ * Each was checked on 2026-12-10 as served or redirected by the brand
+ * itself. Left out: a domain run by a distributor or a look-alike, a
+ * parked page, a brand with no store found (Iffley Road, Precision Fit),
+ * and any domain that could not be confirmed.
+ */
+export const BRAND_DOMAINS: Readonly<Record<string, readonly string[]>> = {
+  Nike: ["nike.com"],
+  Adidas: [
+    "adidas.com",
+    "adidas.co.uk",
+    "adidas.de",
+    "adidas.fr",
+    "adidas.it",
+    "adidas.es",
+    "adidas.nl",
+    "adidas.ca",
+    "adidas.com.au",
+    "adidas.jp",
+  ],
+  Brooks: ["brooksrunning.com", "brooksrunning.co.uk", "brooksrunning.eu"],
+  Saucony: ["saucony.com", "saucony.co.uk"],
+  Asics: ["asics.com"],
+  "New Balance": [
+    "newbalance.com",
+    "newbalance.co.uk",
+    "newbalance.ca",
+    "newbalance.com.au",
+    "newbalance.de",
+    "newbalance.fr",
+    "newbalance.es",
+    "newbalance.it",
+    "newbalance.eu",
+  ],
+  Hoka: ["hoka.com"],
+  On: ["on.com", "on-running.com"],
+  Altra: ["altrarunning.com"],
+  Mizuno: ["mizuno.com", "mizunousa.com"],
+  Salomon: ["salomon.com"],
+  Merrell: ["merrell.com", "merrell.ca", "merrell.co.uk", "merrell.eu"],
+  "Under Armour": ["underarmour.com", "underarmour.co.uk"],
+  "The North Face": ["thenorthface.com"],
+  Patagonia: [
+    "patagonia.com",
+    "patagonia.ca",
+    "patagonia.com.au",
+    "patagonia.jp",
+  ],
+  "Arc'teryx": ["arcteryx.com"],
+  Rab: ["rab.equipment"],
+  Montane: ["montane.com"],
+  Craft: ["craftsportswear.com", "craftsports.us"],
+  Icebreaker: ["icebreaker.com"],
+  Smartwool: ["smartwool.com", "smartwool.co.uk"],
+  "Darn Tough": ["darntough.com"],
+  Feetures: ["feetures.com"],
+  Balega: ["balega.com"],
+  Tracksmith: ["tracksmith.com"],
+  Janji: ["janji.com"],
+  "Ciele Athletics": ["cieleathletics.com"],
+  "District Vision": ["districtvision.com"],
+  Rabbit: ["runinrabbit.com"],
+  "Bandit Running": ["banditrunning.com"],
+  Satisfy: ["satisfyrunning.com"],
+  "Soar Running": ["soarrunning.com"],
+  "Path Projects": ["pathprojects.com"],
+  Cotopaxi: ["cotopaxi.com"],
+  "Outdoor Voices": ["outdoorvoices.com"],
+  Lululemon: [
+    "lululemon.com",
+    "lululemon.co.uk",
+    "lululemon.com.au",
+    "lululemon.ca",
+  ],
+  Gymshark: ["gymshark.com"],
+  "2XU": ["2xu.com"],
+  Compressport: ["compressport.com"],
+  CEP: ["ceprunning.com", "cepcompression.com"],
+  Injinji: ["injinji.com"],
+  Buff: ["buff.com", "buffusa.com"],
+  Nathan: ["nathansports.com"],
+  UltrAspire: ["ultraspire.com"],
+  "Orange Mud": ["orangemud.com"],
+  "Naked Running Band": ["nakedsportsinnovations.com", "nakedrunningband.com"],
+  Goodr: ["goodr.com"],
+  Oakley: ["oakley.com"],
+  Julbo: ["julbo.com", "julbo.us"],
+};

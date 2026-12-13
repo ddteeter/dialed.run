@@ -52,11 +52,16 @@ const KEPT_REASONS: Readonly<Record<string, string>> = {
     "the shared observation cache, in its own database (docs/architecture.md)",
   cities:
     "GeoNames reference data; a reload deletes what an earlier load left (scripts/load-cities.ts)",
-  city_names:
-    "GeoNames reference data, loaded and replaced with cities",
+  city_names: "GeoNames reference data, loaded and replaced with cities",
   link_reads: "retention owed: #1611",
   product_snapshots: "retention owed: #1611",
   link_landings: "retention owed: #1611",
+  brand_domains:
+    "data grown by PR, as brands are: a brand's own domains (design 364, owner call 2)",
+  product_codes:
+    "shop data with no user id, kept with the products they map to (design 364, owner call 3)",
+  product_match_decisions:
+    "the match log, shop data with no user id, the evidence for a later merge (design 364, owner call 3)",
 };
 
 const KEPT: ReadonlyMap<string, string> = new Map(Object.entries(KEPT_REASONS));

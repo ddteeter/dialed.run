@@ -274,3 +274,32 @@ describe("readPage: how many tags may be open at once", () => {
     expect(readPage(html).metas).toHaveLength(10 * MAX_OPEN_TAGS);
   });
 });
+
+describe("readPage: the title", () => {
+  it("reads the first <title>, trimmed, not an inline SVG's", () => {
+    expect(
+      readPage(
+        "<html><head><title>  Rover &amp; Tee </title></head><body><svg><title>Cart</title></svg></body></html>",
+      ).title,
+    ).toBe("Rover & Tee");
+  });
+
+  it("has none for a page without one, or an empty one", () => {
+    expect(readPage("<p>Rover</p>").title).toBeUndefined();
+    expect(readPage("<title>  </title>").title).toBeUndefined();
+    expect(
+      readPage("<title> </title><svg><title>Cart</title></svg>").title,
+    ).toBeUndefined();
+  });
+
+  it("keeps the title among the page's text too", () => {
+    expect(readPage("<title>Rover</title><p>Tee</p>").text).toEqual([
+      "Rover",
+      "Tee",
+    ]);
+  });
+
+  it("reads the title's own text, not the next element's", () => {
+    expect(readPage("<title>Rover</title><p>Tee</p>").title).toBe("Rover");
+  });
+});

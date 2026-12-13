@@ -2,9 +2,8 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isHomeLanding } from "../../src/modules/enrichment/home-landing";
 import { pageTextFor } from "../../src/modules/enrichment/model/page-text";
-import { CORPUS } from "../corpus";
+import { CORPUS, homeLandingUrls } from "../corpus";
 import { cachedPage } from "../page-cache";
 import { writeReport } from "../write-report";
 import { perField, SCORED_FIELDS, type ScoredField } from "./contract";
@@ -196,11 +195,7 @@ const GUARDED_MISS: Pick<
 };
 
 function withHomeGuard(records: readonly CallRecord[]): CallRecord[] {
-  const homes = new Set(
-    CORPUS.filter(
-      (entry) => entry.landedAt !== undefined && isHomeLanding(entry.landedAt),
-    ).map((entry) => entry.url),
-  );
+  const homes = homeLandingUrls();
   return records.map((record) => ({
     ...record,
     arm: `${record.arm}+home-guard`,

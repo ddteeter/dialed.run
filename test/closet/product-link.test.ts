@@ -18,6 +18,7 @@ import {
   DeniedLinkError,
   withResolvedProduct,
 } from "../../src/modules/closet/service";
+import { isListedName } from "../../src/lib/contracts/profanity";
 import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { resolveProduct } from "../../src/modules/products/service";
 import { addAccount } from "../feed/helpers";
@@ -821,6 +822,63 @@ describe("a listed word makes no shared row (design 232)", () => {
     const after = await getOwnedItem(db(), userId, item.id);
     expect(after.productId).toBeNull();
     expect(await productRows(name)).toHaveLength(0);
+  });
+
+  it("saves a garment whose cleaned name is a listed phrase as typed, and makes no product", async () => {
+    const userId = await runner(true);
+    const name = "Blue Waffle | Shop";
+    expect(isListedName(name)).toBe(false);
+
+    const resolved = await withResolvedProduct(
+      db(),
+      { category: "top", name, brand: unique("Brand") },
+      userId,
+    );
+
+    expect(resolved.productId).toBeUndefined();
+    expect(await productRows("Blue Waffle")).toHaveLength(0);
+  });
+
+  it("still links a garment whose name is clean as typed and as cleaned", async () => {
+    const userId = await runner(true);
+    const model = unique("Rover");
+
+    const resolved = await withResolvedProduct(
+      db(),
+      { category: "top", name: `${model} | Shop`, brand: unique("Brand") },
+      userId,
+    );
+
+    const [made] = await productRows(model);
+    expect(resolved.productId).toBe(made?.id);
+    expect(made).toBeDefined();
+  });
+
+  it("leaves a typed garment whose cleaned name is a listed phrase unlinked once its runner confirms", async () => {
+    const userId = await runner(false);
+    const item = await createItem(db(), userId, {
+      category: "top",
+      name: "Blue Waffle | Shop",
+      brand: unique("Brand"),
+    });
+    await confirm(userId);
+
+    await linkTypedGarments(db(), userId);
+
+    const after = await getOwnedItem(db(), userId, item.id);
+    expect(after.productId).toBeNull();
+  });
+
+  it("names a garment whose cleaned model is a listed phrase and links nothing", async () => {
+    const userId = await runner(true);
+    const itemId = await tapListRow(userId);
+    const identity = { brand: "Ordinary", model: "Ordinary Blue Waffle" };
+    expect(isListedName(identity.model)).toBe(false);
+
+    const named = await nameItem(db(), userId, itemId, identity);
+
+    expect(named.productId).toBeNull();
+    expect(named.name).toBe(identity.model);
   });
 
   it.each([

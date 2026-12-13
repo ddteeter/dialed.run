@@ -23,6 +23,7 @@ import {
   type Meter,
   parsedAs,
   postJson,
+  type Usage,
 } from "./record";
 
 /**
@@ -69,17 +70,61 @@ const choiceSchema = z.object({
   message: z.object({ content: z.string().nullish() }),
   finish_reason: z.string().nullish(),
 });
-const cachedSchema = z.object({ cached_tokens: z.number().nullish() });
+/**
+How many of a request's input tokens were read from OpenAI's prompt cache.
+*/
+export const cachedSchema = z.object({ cached_tokens: z.number().nullish() });
 const reasoningSchema = z.object({ reasoning_tokens: z.number().nullish() });
+
+/**
+A chat completion's usage, as OpenAI reports it.
+*/
+export const completionUsageSchema = z.object({
+  prompt_tokens: z.number(),
+  completion_tokens: z.number(),
+  prompt_tokens_details: cachedSchema.nullish(),
+  completion_tokens_details: reasoningSchema.nullish(),
+});
+type CompletionUsage = z.infer<typeof completionUsageSchema>;
+
 const completionSchema = z.object({
   choices: z.array(choiceSchema).min(1),
-  usage: z.object({
-    prompt_tokens: z.number(),
-    completion_tokens: z.number(),
-    prompt_tokens_details: cachedSchema.nullish(),
-    completion_tokens_details: reasoningSchema.nullish(),
-  }),
+  usage: completionUsageSchema,
 });
+
+/**
+A chat completion's usage on one meter.
+*/
+export function completionUsage(meter: Meter, said: CompletionUsage): Usage {
+  return {
+    meter,
+    input: said.prompt_tokens,
+    cachedInput: said.prompt_tokens_details?.cached_tokens ?? 0,
+    output: said.completion_tokens,
+    reasoning: said.completion_tokens_details?.reasoning_tokens ?? 0,
+  };
+}
+
+/**
+ * A chat completion's body, read: its first choice's content and its
+ * usage. A choice with no content (a refusal, an answer cut off) is an
+ * unreadable answer.
+ */
+export function completionOf(text: string): {
+  content: string;
+  usage: CompletionUsage;
+} {
+  const completion = parsedAs(completionSchema, jsonOf(text));
+  const [choice] = completion.choices;
+  const content = choice?.message.content;
+  if (typeof content !== "string") {
+    throw new CallFailure(
+      "unreadable",
+      `no content (finish_reason ${choice?.finish_reason ?? "none"})`,
+    );
+  }
+  return { content, usage: completion.usage };
+}
 
 export interface StructuredOptions {
   model: "gpt-5.6-luna" | "gpt-6-luna";
@@ -119,29 +164,11 @@ export async function askStructured(
       { role: "user", content: userMessage(url, pageText) },
     ],
   });
-  const completion = parsedAs(completionSchema, jsonOf(text));
-  const [choice] = completion.choices;
-  const content = choice?.message.content;
-  if (typeof content !== "string") {
-    throw new CallFailure(
-      "unreadable",
-      `no content (finish_reason ${choice?.finish_reason ?? "none"})`,
-    );
-  }
-  const meter: Meter = options.model;
-  const { usage } = completion;
+  const { content, usage } = completionOf(text);
   return {
     answer: answerOf(jsonOf(content)),
     signals: {},
-    usage: [
-      {
-        meter,
-        input: usage.prompt_tokens,
-        cachedInput: usage.prompt_tokens_details?.cached_tokens ?? 0,
-        output: usage.completion_tokens,
-        reasoning: usage.completion_tokens_details?.reasoning_tokens ?? 0,
-      },
-    ],
+    usage: [completionUsage(options.model, usage)],
   };
 }
 

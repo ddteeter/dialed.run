@@ -1,17 +1,22 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
 import { products } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
 import { abandonedBefore } from "../../src/modules/enrichment/abandon";
 import { enrichJobSchema } from "../../src/modules/enrichment/queue-messages";
 import {
   isClaimable,
+  isRereadOwed,
   requestEnrichment,
+  requestReread,
 } from "../../src/modules/enrichment/request";
+import {
+  addProductLink,
+  recordLinkRead,
+} from "../../src/modules/products/links";
 import { createOrGetBrand } from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
 
@@ -21,7 +26,7 @@ import { createOrGetProduct } from "../../src/modules/products/service";
  */
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 const NOW = 1_800_000_000;
@@ -211,5 +216,92 @@ describe("isClaimable", () => {
     expect(isClaimable({ ...row, extractionStatus: "pending" }, NOW)).toBe(
       false,
     );
+  });
+});
+
+async function doneWithLink(url = "https://shop.example.com/products/tee") {
+  const client = db();
+  const brand = await createOrGetBrand(client, `Brand ${newUlid()}`);
+  const product = await createOrGetProduct(client, {
+    brandId: brand.id,
+    name: `Tee ${newUlid()}`,
+    sourceUrl: url,
+    createdBy: newUlid(),
+  });
+  await client
+    .update(products)
+    .set({ extractionStatus: "done" })
+    .where(eq(products.id, product.id));
+  return { ref: { id: product.id, brandId: brand.id }, url };
+}
+
+describe("requestReread (design 364 §3)", () => {
+  it("reads a done product once more while its page has no read", async () => {
+    const { ref } = await doneWithLink();
+    const d = deps();
+    expect(await requestReread(db(), ref.id, d)).toBe("queued");
+    expect(await statusOf(ref.id)).toBe("pending");
+    expect(d.queue.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "enrich", productId: ref.id }),
+    );
+  });
+
+  it("sends nothing once its page has been read, OK or not", async () => {
+    for (const wasOk of [true, false]) {
+      const { ref, url } = await doneWithLink();
+      await recordLinkRead(db(), ref, url, { ok: wasOk }, NOW);
+      const d = deps();
+      expect(await requestReread(db(), ref.id, d)).toBe("skipped");
+      expect(await statusOf(ref.id)).toBe("done");
+      expect(d.queue.send).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks only about the page the product reads, not another of its links", async () => {
+    const { ref, url } = await doneWithLink();
+    await recordLinkRead(db(), ref, url, { ok: true }, NOW);
+    await addProductLink(db(), ref, "https://other.example.com/tee", NOW);
+    expect(await requestReread(db(), ref.id, deps())).toBe("skipped");
+  });
+
+  it("asks only about its own link, not another product's at the same page", async () => {
+    const url = `https://shop.example.com/${newUlid()}`;
+    const read = await doneWithLink(url);
+    await recordLinkRead(db(), read.ref, url, { ok: true }, NOW);
+    const unread = await doneWithLink(url);
+    expect(await requestReread(db(), read.ref.id, deps())).toBe("skipped");
+    expect(await requestReread(db(), unread.ref.id, deps())).toBe("queued");
+  });
+
+  it("is owed, asked without claiming, while a done product's page has no read", async () => {
+    const { ref, url } = await doneWithLink();
+    expect(await isRereadOwed(db(), ref.id)).toBe(true);
+    expect(await statusOf(ref.id)).toBe("done");
+    await recordLinkRead(db(), ref, url, { ok: true }, NOW);
+    expect(await isRereadOwed(db(), ref.id)).toBe(false);
+  });
+
+  it("is not owed for a product that is not done, nor for another product's unread link", async () => {
+    for (const status of ["none", "pending", "failed"] as const) {
+      const { ref } = await doneWithLink();
+      await db()
+        .update(products)
+        .set({ extractionStatus: status })
+        .where(eq(products.id, ref.id));
+      expect(await isRereadOwed(db(), ref.id)).toBe(false);
+    }
+    const url = `https://shop.example.com/${newUlid()}`;
+    const read = await doneWithLink(url);
+    await recordLinkRead(db(), read.ref, url, { ok: true }, NOW);
+    await doneWithLink(url);
+    expect(await isRereadOwed(db(), read.ref.id)).toBe(false);
+  });
+
+  it("leaves a product that is not done to the other requests", async () => {
+    for (const status of ["none", "pending", "failed"] as const) {
+      const id = await productWith({ extractionStatus: status });
+      expect(await requestReread(db(), id, deps())).toBe("skipped");
+      expect(await statusOf(id)).toBe(status);
+    }
   });
 });

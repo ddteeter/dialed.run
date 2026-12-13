@@ -2,25 +2,41 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import {
   createOrGetBrand,
   createOrGetProduct,
   getProductAttributeDefaultsBulk,
   getProductForDetail,
+  newRowsFor,
   productsForBrand,
   resolveProduct,
   searchBrands,
 } from "../../src/modules/products/service";
-import { brands, products, wardrobeItems } from "../../src/db/schema-core";
+import { withResolvedProduct } from "../../src/modules/closet/service";
+import { NEW_SHARED_ROWS_PER_RUNNER_PER_DAY } from "../../src/modules/ops/limits/rate-limit";
+import { garmentSchema } from "../../src/lib/contracts";
+import { addAccount } from "../feed/helpers";
+import {
+  brandDomains,
+  brands,
+  productMatchDecisions,
+  products,
+  productSnapshots,
+  rateLimits,
+  wardrobeItems,
+} from "../../src/db/schema-core";
+import { addProductLink } from "../../src/modules/products/links";
+import type { MatchModel } from "../../src/modules/products/matching/decide";
+import { isListedProductName } from "../../src/modules/products/matching/names";
 import { CURATED_BRANDS } from "../../src/modules/products/seed-brands";
 import { normalizeIdentity } from "../../src/lib/normalize";
 import { nowSeconds } from "../../src/lib/now";
 import { orSqlNull } from "../../src/lib/sql/sql-null";
 
 function db() {
-  return drizzle(env.DIALED_CORE);
+  return primaryCoreDb();
 }
 
 describe("products: brand create-if-missing", () => {
@@ -138,7 +154,42 @@ describe("products: the first pasted link (design 163, Q1)", () => {
     });
     expect(again.sourceUrl).toBe("https://janji.com/p/rover");
   });
+
+  it("leaves what a product reads alone when a later save brings no link", async () => {
+    const { brandId, product } = await made();
+    const kept = await withUnlinkedSource(product.id);
+    const again = await createOrGetProduct(db(), {
+      brandId,
+      name: "Rover Half-Zip",
+      createdBy: newUlid(),
+    });
+    expect(again.sourceUrl).toBe(kept);
+    expect(await sourceOf(product.id)).toBe(kept);
+  });
 });
+
+/**
+ * A product whose `source_url` no row of `product_links` holds: a link
+ * kept from before that table that is not https (the backfill kept no
+ * row for it), so the product's links would pick none.
+ */
+async function withUnlinkedSource(productId: string): Promise<string> {
+  // Built from its scheme: a lint fixer rewrites a written-out one to https.
+  const kept = ["http", "//janji.com/p/rover"].join(":");
+  await db()
+    .update(products)
+    .set({ sourceUrl: kept })
+    .where(eq(products.id, productId));
+  return kept;
+}
+
+async function sourceOf(productId: string) {
+  const [row] = await db()
+    .select({ sourceUrl: products.sourceUrl })
+    .from(products)
+    .where(eq(products.id, productId));
+  return row?.sourceUrl;
+}
 
 describe("products: attribute defaults", () => {
   it("bulk defaults answer for more products than D1 binds in one statement", async () => {
@@ -614,7 +665,7 @@ describe("products: one read for garment detail", () => {
 });
 
 function recordingDb(): {
-  client: ReturnType<typeof db>;
+  client: Parameters<typeof searchBrands>[0];
   last: () => { sql: string; params: unknown[] };
 } {
   const seen: { sql: string; params: unknown[] }[] = [];
@@ -771,3 +822,227 @@ async function linkedGarment(productId: string, userId: string): Promise<void> {
     createdAt: nowSeconds(),
   });
 }
+
+async function brandWithProduct(name: string) {
+  const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+  const product = await createOrGetProduct(db(), {
+    brandId: brand.id,
+    name,
+    createdBy: newUlid(),
+  });
+  return { brand, product };
+}
+
+describe("resolveProduct matches before it makes (design 364 §5)", () => {
+  it("names a new product as its brand would, not as a shop's title", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: `${brand.name} Rover Tee | Running Warehouse`,
+      createdBy: newUlid(),
+    });
+    expect(product.name).toBe("Rover Tee");
+  });
+
+  it("finds the existing product a shop's title names, and logs the save", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: `${brand.name} Rover Tee`,
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    expect(product.id).toBe(existing.id);
+    expect(product.sourceUrl).toBe("https://shop.example.com/rover");
+    const [logged, ...rest] = await db()
+      .select()
+      .from(productMatchDecisions)
+      .where(eq(productMatchDecisions.brandId, brand.id));
+    expect(rest).toEqual([]);
+    expect(logged).toMatchObject({
+      path: "save",
+      rule: "exact",
+      productId: existing.id,
+    });
+    expect(JSON.parse(logged?.facts ?? "")).toMatchObject({
+      domain: "shop.example.com",
+      isBrandPage: false,
+      codes: [],
+    });
+  });
+
+  it("takes the product the model picks, and adds the save's link to it", async () => {
+    const { brand, product: existing } = await brandWithProduct(
+      "Rover Tee Long Sleeve",
+    );
+    const model: MatchModel = {
+      name: "fake-model",
+      threshold: 0.5,
+      ask: ({ candidates }) =>
+        Promise.resolve({ choice: candidates[0]?.id ?? "", probability: 1 }),
+    };
+    const { product } = await resolveProduct(
+      db(),
+      {
+        brandName: brand.name,
+        productName: "Rover Tee Long Sleeve Men's",
+        sourceUrl: "https://shop.example.com/rover-ls",
+        createdBy: newUlid(),
+      },
+      { path: "save", model, timeoutMs: 3000 },
+    );
+    expect(product.id).toBe(existing.id);
+    expect(product.name).toBe("Rover Tee Long Sleeve");
+    expect(product.sourceUrl).toBe("https://shop.example.com/rover-ls");
+  });
+
+  it("keeps a matched product's link when the save has none", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: "Rover Tee",
+      createdBy: newUlid(),
+    });
+    expect(product).toEqual(existing);
+  });
+
+  it("leaves what a matched product reads alone when the save has no link", async () => {
+    const { brand, product: existing } = await brandWithProduct("Rover Tee");
+    const kept = await withUnlinkedSource(existing.id);
+    const { product } = await resolveProduct(db(), {
+      brandName: brand.name,
+      productName: "Rover Tee",
+      createdBy: newUlid(),
+    });
+    expect(product.id).toBe(existing.id);
+    expect(product.sourceUrl).toBe(kept);
+    expect(await sourceOf(existing.id)).toBe(kept);
+  });
+});
+
+describe("isListedProductName checks the name as typed and as cleaned (design 232, 364 §6)", () => {
+  it("passes a name clean both ways", () => {
+    expect(isListedProductName("Janji", "Janji Rover Tee | Shop")).toBe(false);
+  });
+
+  it("refuses a name listed as typed", () => {
+    expect(isListedProductName("Janji", "Blue Waffle")).toBe(true);
+  });
+
+  it("refuses a name whose shop tail, once dropped, leaves a listed phrase", () => {
+    expect(isListedProductName("Janji", "Blue Waffle | Shop")).toBe(true);
+  });
+
+  it("refuses a name whose leading brand, once dropped, leaves a listed phrase", () => {
+    expect(isListedProductName("Janji", "Janji Blue Waffle")).toBe(true);
+  });
+});
+
+describe("newRowsFor asks for the name a save would use (design 364 §6)", () => {
+  it("counts no row for a model named with its brand in front", async () => {
+    const { brand } = await brandWithProduct("Rover Tee");
+    expect(await newRowsFor(db(), brand.name, `${brand.name} Rover Tee`)).toBe(
+      0,
+    );
+    expect(await newRowsFor(db(), brand.name, "Rover Tee | Shop")).toBe(0);
+    expect(await newRowsFor(db(), brand.name, "Rover Shorts")).toBe(1);
+  });
+
+  it("counts no row for a product made before names were cleaned", async () => {
+    const { brand, product } = await brandWithProduct("Rover Tee");
+    // A legacy row keeps the uncleaned identity it was made under.
+    await db()
+      .update(products)
+      .set({ normalizedName: normalizeIdentity(`${brand.name} Rover Tee`) })
+      .where(eq(products.id, product.id));
+    expect(await newRowsFor(db(), brand.name, `${brand.name} Rover Tee`)).toBe(
+      0,
+    );
+  });
+
+  it("links a product the runner names with its brand, at their day's count", async () => {
+    const { brand, product } = await brandWithProduct("Rover Tee");
+    const userId = newUlid();
+    await addAccount(userId, true);
+    await db().insert(rateLimits).values({
+      kind: "shared-row-runner",
+      subject: userId,
+      count: NEW_SHARED_ROWS_PER_RUNNER_PER_DAY,
+      windowStartedAt: nowSeconds(),
+    });
+    const garment = await withResolvedProduct(
+      db(),
+      garmentSchema.parse({
+        category: "top",
+        brand: brand.name,
+        name: `${brand.name} Rover Tee`,
+      }),
+      userId,
+    );
+    expect(garment.productId).toBe(product.id);
+  });
+});
+
+async function snapshot(
+  productId: string,
+  url: string,
+  rung: "none" | "jsonld",
+  fetchedAt: number,
+) {
+  await db()
+    .insert(productSnapshots)
+    .values({
+      id: newUlid(),
+      productId,
+      url,
+      r2Key: `products/${productId}/${String(fetchedAt)}.html`,
+      rung,
+      fetchedAt,
+    });
+}
+
+describe("the page a product's specs came from (design 364 §3)", () => {
+  it("names the retailer's page while the brand's is still to be read", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const domain = `${newUlid().toLowerCase()}.example`;
+    await db()
+      .insert(brandDomains)
+      .values({ domain, brandId: brand.id, addedBy: "test", createdAt: 1 });
+    const product = await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    await snapshot(
+      product.id,
+      "https://shop.example.com/rover",
+      "jsonld",
+      1000,
+    );
+    // The brand's link arrives: it is what the product reads next.
+    await addProductLink(db(), product, `https://${domain}/rover`);
+    await snapshot(product.id, `https://${domain}/rover`, "none", 2000);
+
+    const before = await getProductForDetail(db(), product.id);
+    expect(before?.extraction.sourceUrl).toBe("https://shop.example.com/rover");
+
+    await snapshot(product.id, `https://${domain}/rover`, "jsonld", 3000);
+    const after = await getProductForDetail(db(), product.id);
+    expect(after?.extraction.sourceUrl).toBe(`https://${domain}/rover`);
+  });
+
+  it("names the page it is reading before any has been read", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const product = await createOrGetProduct(db(), {
+      brandId: brand.id,
+      name: "Rover Tee",
+      sourceUrl: "https://shop.example.com/rover",
+      createdBy: newUlid(),
+    });
+    const detail = await getProductForDetail(db(), product.id);
+    expect(detail?.extraction.sourceUrl).toBe("https://shop.example.com/rover");
+    const other = await getProductForDetail(db(), `no-such-${newUlid()}`);
+    expect(other).toBeUndefined();
+  });
+});

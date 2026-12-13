@@ -1,5 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
+import type { PrimaryCoreDb } from "../../../env";
 import { linkReads } from "../../../db/schema-core";
 import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
@@ -8,7 +9,7 @@ import { beforeStored } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
 import { isHomeLanding } from "../home-landing";
-import { runLadder } from "../ladder";
+import { runLadder, type LadderResult } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
@@ -17,12 +18,20 @@ import {
   canSpendProxyFor,
   isModelCallSpent,
 } from "../spend-limit";
-import { applyIfOwed } from "./attach";
+import { matchPage } from "../../products/matching";
+import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 
 type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
   html: string;
   url: string;
+  /**
+   * Where the fetch landed, kept on the row with the page (design 364
+   * §4), so a page read back from R2 knows it too. Undefined for a page
+   * stored before the landing was kept: an unknown landing is no brand's
+   * page (`matchPage`, `applyReadTo`).
+   */
+  landed: string | undefined;
   /**
   Where it is kept, which the finished read names with what it found.
   */
@@ -64,7 +73,12 @@ export async function processReadJob(
   );
   if (row?.status === "done") {
     // A redelivery: the apply after `done` threw, or this is a duplicate.
-    await applyIfOwed(deps.db, row, nowSeconds());
+    await applyIfOwed(
+      deps.db,
+      row,
+      await productASaveNamed(deps.db, row),
+      nowSeconds(),
+    );
     return;
   }
   if (row?.status !== "pending") return;
@@ -99,7 +113,12 @@ async function pageFor(
   if (row.snapshotR2Key !== null) {
     const html = await readSnapshot(row.snapshotR2Key);
     if (html !== undefined) {
-      return { html, url: row.url, key: row.snapshotR2Key };
+      return {
+        html,
+        url: row.url,
+        landed: row.landedUrl ?? undefined,
+        key: row.snapshotR2Key,
+      };
     }
   }
   return (await canSpendPageFetch(deps.db))
@@ -125,9 +144,16 @@ async function fetchAndStore(
   const key = await putPage(readSnapshotKey(row.id, Date.now()), page.html);
   await deps.db
     .update(linkReads)
-    .set({ snapshotR2Key: key })
+    // Where it landed, with the page, so a try that reads it back knows
+    // whether it was the brand's (design 364 §4).
+    .set({ snapshotR2Key: key, landedUrl: page.finalUrl })
     .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")));
-  return { html: page.html, url: page.finalUrl, key };
+  return {
+    html: page.html,
+    url: page.finalUrl,
+    landed: page.finalUrl,
+    key,
+  };
 }
 
 /**
@@ -135,6 +161,11 @@ async function fetchAndStore(
  * page it came from, and, inside the deadline, on the product a save
  * named while it ran. Two deliveries at once each keep their own page, so
  * the one that finishes first names the page its answer read.
+ *
+ * **Applied only to a product a save named.** The row's product as the
+ * finishing write returns it is a save's: the product the page matched is
+ * named after it, in the same batch, for F to fill from, and changes no
+ * product (design 364 §5). A save of the link applies it then.
  */
 async function finishRead(
   deps: EnrichmentDeps,
@@ -143,18 +174,83 @@ async function finishRead(
 ): Promise<void> {
   const result = (deps.ladder ?? runLadder)(new URL(page.url), page.html);
   const rung = await rungAfterModel(deps.model, result, page);
-  const [done] = await deps.db
+  // An existing product the page is, unless a save named one while it ran
+  // (design 364 §5). The decision's id is the claim's, so a redelivery
+  // logs it once, and a read claimed again after it failed logs its own.
+  const matched =
+    row.productId === null
+      ? await matchPage(deps.db, {
+          landed: page.landed,
+          extracted: result.extracted,
+          decisionId: decisionIdOf(row),
+        })
+      : undefined;
+  const finished = markDone(deps.db, row.id, page, { ...result, rung });
+  const [rows] =
+    matched === undefined
+      ? [await finished]
+      : await deps.db.batch([
+          finished,
+          nameMatched(deps.db, row.id, matched.id),
+        ]);
+  const [done] = rows;
+  if (done !== undefined) {
+    await applyIfOwed(deps.db, done, done.productId ?? undefined, nowSeconds());
+  }
+}
+
+/**
+ * The read `done`, with its answer and its own page's key and landing,
+ * while it is still `pending`: the row as it is then, with the product a
+ * save named, if one did.
+ */
+function markDone(
+  db: PrimaryCoreDb,
+  readId: string,
+  page: Page,
+  { extracted, rung }: LadderResult,
+) {
+  // batch-unguarded -- a read another delivery finished is left as it
+  // finished it, and naming its match then is that delivery's
+  return db
     .update(linkReads)
     .set({
       status: "done",
-      extracted: JSON.stringify(validExtracted(result.extracted)),
+      extracted: JSON.stringify(validExtracted(extracted)),
       snapshotR2Key: page.key,
+      // With its own page's landing, as the page's key is.
+      landedUrl: page.landed,
       rung,
       tries: sql`NULL`,
     })
-    .where(and(eq(linkReads.id, row.id), eq(linkReads.status, "pending")))
+    .where(and(eq(linkReads.id, readId), eq(linkReads.status, "pending")))
     .returning();
-  if (done !== undefined) await applyIfOwed(deps.db, done, nowSeconds());
+}
+
+/**
+The product the page matched, named on a read no save named: what F fills from, a catalogue hit.
+*/
+// fallow-ignore-next-line code-duplication -- a set-if-unset update of a read's product; it rhymes with runs' pairRunWith only in query shape, another table and module
+function nameMatched(db: PrimaryCoreDb, readId: string, productId: string) {
+  // batch-unguarded -- a read a save named keeps the save's product
+  return db
+    .update(linkReads)
+    .set({ productId })
+    .where(and(eq(linkReads.id, readId), isNull(linkReads.productId)));
+}
+
+/**
+ * The product a save named on a finished read, or undefined for none:
+ * the read's product, unless it is the one its claim's match named, which
+ * a paste names for F's fill and only a save applies.
+ */
+async function productASaveNamed(
+  db: PrimaryCoreDb,
+  row: ReadRow,
+): Promise<string | undefined> {
+  const matched = await matchedProductOf(db, row);
+  const named = row.productId ?? undefined;
+  return named === matched ? undefined : named;
 }
 
 /**

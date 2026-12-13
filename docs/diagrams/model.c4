@@ -78,7 +78,7 @@ model {
     }
     readConsumer = offQueue 'read-link consumer' {
       technology 'off the queue: seconds later, at least once'
-      description 'Reads a pasted link\'s page onto its read, and onto the product a save named in time'
+      description 'Reads a pasted link\'s page onto its read, and onto the product a save named or the page matched, in time'
     }
   }
   extend cf.app.ops {
@@ -306,7 +306,7 @@ model {
   cf.app.weather -> cf.coreDb 'weather_status and run_conditions'
 
   runner -> cf.app.closet.saveGarment 'saves a garment with a product link'
-  cf.app.closet.saveGarment -> cf.coreDb 'finds or makes the shared product'
+  cf.app.closet.saveGarment -> cf.coreDb 'matches or makes the shared product, keeps the link'
   cf.app.closet.saveGarment -> cf.app.enrichment.request 'asks for enrichment'
   cf.app.enrichment.request -> cf.coreDb 'claims the product: pending'
   cf.app.enrichment.request -[async]-> cf.enrichmentQueue 'sends EnrichJob'
@@ -331,6 +331,8 @@ model {
   cf.app.enrichment.readConsumer -> shop 'fetches the page'
   cf.app.enrichment.readConsumer -> cf.mediaBucket 'stores and reuses the page'
   cf.app.enrichment.readConsumer -> openai 'asks for what the ladder left blank'
+  cf.app.enrichment.readConsumer -> cf.app.products.matching 'asks which product the page is'
+  cf.app.products.matching -> cf.coreDb 'finds the brand and product, logs the decision, keeps the link'
   cf.app.enrichment.readConsumer -> cf.coreDb 'writes the read: done, and applies it in time'
   runner -> cf.app.enrichment.readPoll 'asks how the read stands'
   cf.app.enrichment.readPoll -> cf.coreDb 'reads the read and its product'

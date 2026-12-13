@@ -65,6 +65,7 @@ import {
   newRowsFor,
   resolveProduct,
 } from "../products";
+import { isListedProductName, type SaveKey } from "../products/matching";
 import { claimLimit, type SendClaim } from "../ops/limits";
 import {
   answeredRow,
@@ -438,7 +439,9 @@ export async function createItemWithProduct(
 ): Promise<WardrobeItemRow> {
   const answered = await keyedItem(db, userId, idempotencyKey);
   if (answered !== undefined) return answered;
-  const garment = await withResolvedProduct(db, submitted, userId);
+  const garment = await withResolvedProduct(db, submitted, userId, {
+    idempotencyKey,
+  });
   return createItem(db, userId, garment, "manual", idempotencyKey);
 }
 
@@ -455,7 +458,9 @@ export async function updateItemWithProduct(
   submitted: Garment,
 ): Promise<WardrobeItemRow> {
   await getOwnedItem(db, userId, itemId);
-  const garment = await withResolvedProduct(db, submitted, userId);
+  const garment = await withResolvedProduct(db, submitted, userId, {
+    garmentId: itemId,
+  });
   return updateItem(db, userId, itemId, garment);
 }
 
@@ -1183,18 +1188,20 @@ export async function withResolvedProduct(
   db: PrimaryCoreDb,
   submitted: Garment,
   createdBy: string,
+  save?: SaveKey,
 ): Promise<Garment> {
   const garment = garmentSchema.parse({ ...submitted, productId: undefined });
   const brand = garment.brand ?? "";
   // No brand or no name links nothing. Products are shared rows (D-26), so
   // an unconfirmed runner makes none (design 133, decision D-113 Q1): the
   // garment saves with what was typed and no product, and confirming owes
-  // the link (`linkTypedGarments`). Nor does a listed word, ever (design 232).
+  // the link (`linkTypedGarments`). Nor does a listed word, ever (design 232),
+  // in the name as typed or as the product would be made under it.
   // A name the catalogue cannot take ("?") saves as typed too.
   if (
     !isCatalogueName(brand, garment.name) ||
     isListedName(brand) ||
-    isListedName(garment.name) ||
+    isListedProductName(brand, garment.name) ||
     (await isUnconfirmed(db, createdBy))
   ) {
     return garment;
@@ -1211,6 +1218,7 @@ export async function withResolvedProduct(
       category: garment.category,
     },
     createdBy,
+    save,
   );
   // Past the runner's day's count of new shared rows the link has no
   // product, so the garment saves as typed. The product lends its type
@@ -1265,6 +1273,9 @@ export interface OverSharedRows {
  * The type is validated against the garment's category rather than
  * trusted: a product row could carry a type belonging to another category,
  * and the whole save would fail rather than a bad hint being ignored.
+ *
+ * `save` names the save, the garment an edit changes or the key a create
+ * carries, so the save logs one match decision (`resolveProduct`).
  */
 export async function productLinkFor(
   db: PrimaryCoreDb,
@@ -1275,6 +1286,7 @@ export async function productLinkFor(
     category: Garment["category"];
   }>,
   createdBy: string,
+  save?: SaveKey,
 ): Promise<ProductLink | OverSharedRows> {
   const claim = await claimSharedRows(db, createdBy, typed.brand, typed.name);
   if (!claim.isAllowed) return { until: claim.until };
@@ -1285,6 +1297,7 @@ export async function productLinkFor(
     productName: typed.name,
     sourceUrl: allowedLink,
     createdBy,
+    save,
   });
   // The link's read, when it was pasted first (design 318), else the
   // product's own enrichment.

@@ -208,12 +208,7 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
     owner: "products",
     others: {
       enrichment: {
-        update: [
-          "extractionStatus",
-          "extractionError",
-          "extractionTries",
-          "sourceUrl",
-        ],
+        update: ["extractionStatus", "extractionError", "extractionTries"],
         why: "enrichment's columns of the product (design 260 §5)",
       },
       safety: { update: ["status"], why: statusColumn },
@@ -222,6 +217,10 @@ export const tableOwners: { readonly [N in TableName]: Owners<N> } = {
   product_corrections: forgottenBy("products"),
   product_snapshots: { owner: "enrichment" },
   link_reads: { owner: "enrichment" },
+  brand_domains: { owner: "products" },
+  product_links: { owner: "products" },
+  product_codes: { owner: "products" },
+  product_match_decisions: { owner: "products" },
 
   // Kits and the feed.
   outfit_entries: {

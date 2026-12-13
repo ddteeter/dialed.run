@@ -9,7 +9,7 @@ import {
   stravaConnections,
   userProfiles,
 } from "../../src/db/schema-core";
-import { env } from "../../src/env";
+import { primaryCoreDb, env } from "../../src/env";
 import { clockLabel } from "../../src/lib/dates";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -190,7 +190,7 @@ describe("handleQueueBatch routes by queue name", () => {
     // and the message is acked. That is enough to prove the arm routes
     // here and not to the old stub.
     vi.spyOn(console, "error").mockImplementation(nothing);
-    const db = drizzle(env.DIALED_CORE);
+    const db = primaryCoreDb();
     const brand = await createOrGetBrand(db, `Routed ${newUlid()}`);
     const product = await createOrGetProduct(db, {
       brandId: brand.id,
@@ -263,7 +263,7 @@ describe("a dead letter's tries are the queue's deliveries (R-119)", () => {
   // to wrangler.jsonc: what the Desk's Gave up row says it tried.
   it("gives a dead-lettered enrichment job its queue's deliveries", async () => {
     vi.spyOn(console, "error").mockImplementation(nothing);
-    const db = drizzle(env.DIALED_CORE);
+    const db = primaryCoreDb();
     const brand = await createOrGetBrand(db, `Dead ${newUlid()}`);
     const product = await createOrGetProduct(db, {
       brandId: brand.id,

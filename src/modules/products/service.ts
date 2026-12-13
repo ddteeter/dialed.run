@@ -6,16 +6,43 @@
  * pages is lane 107's; this module only owns identity + the fields a user
  * can type directly.
  */
-import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
-import { brands, products, wardrobeItems } from "../../db/schema-core";
+import type { PrimaryCoreDb } from "../../env";
+
+import {
+  brands,
+  products,
+  productSnapshots,
+  wardrobeItems,
+} from "../../db/schema-core";
 import { fabricPartsSchema, type FabricPart } from "../../lib/contracts";
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
 import { hasWrittenSpecs } from "./apply-extraction";
+import { addProductLink } from "./links";
+import {
+  brandNamed,
+  cleanName,
+  matchProduct,
+  saveDecisionId,
+  type MatchDeps,
+  type SaveKey,
+} from "./matching";
+import { domainOf } from "../../lib/domain";
 import { newUlid } from "../../lib/ids";
 import { normalizeIdentity } from "../../lib/normalize";
 import { nowSeconds } from "../../lib/now";
@@ -159,28 +186,28 @@ export interface CreateProductInput {
 }
 
 /**
- * Create-if-missing on UNIQUE(brand_id, normalized_name) (D-30). The first
- * caller with a sourceUrl seeds `source_url`, and later callers never
- * overwrite it (enrichment owns refreshing product fields, not this path).
+ * Create-if-missing on UNIQUE(brand_id, normalized_name) (D-30), and the
+ * caller's link tied to the product, new or found (design 364 §2).
  *
- * **"First with a link", not "first".** A product made from a typed brand
- * and model has no link, and a link pasted for it later is the first
- * pasted link there is (contracts: "first pasted product URL"). Without
- * filling it here, `requestEnrichment` — which needs a `source_url` — would
- * skip that product for good, and every product made before its first
- * link was one (design 163, owner Q1). Filled only where NULL, so a
- * product whose first link failed keeps it.
+ * **Every link is kept, and `source_url` is the `reads` pick.** It used to
+ * be the first link ever pasted (`coalesce`), often a retailer's, and the
+ * brand's own page could never take over. Now each link joins
+ * `product_links` (`addProductLink`), and `source_url` follows the pick,
+ * so `requestEnrichment`, which needs one, reads the page `linkRoles`
+ * chose. A product made before its first link gets it here, as it did.
  */
 export async function createOrGetProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   input: CreateProductInput,
 ): Promise<ProductRow> {
   const normalizedName = normalizeIdentity(input.name);
   if (normalizedName === "") {
     throw new Error("Product name must contain at least one letter or digit.");
   }
-  return insertThenRead(
+  const row = await insertThenRead(
     () =>
+      // batch-unguarded -- `insertThenRead` awaits it alone, then reads the
+      // product whichever caller made it
       db
         .insert(products)
         .values({
@@ -188,18 +215,12 @@ export async function createOrGetProduct(
           brandId: input.brandId,
           name: input.name.trim(),
           normalizedName,
-          sourceUrl: input.sourceUrl,
           extractionStatus: "none",
           status: "active",
           createdBy: input.createdBy,
           createdAt: nowSeconds(),
         })
-        .onConflictDoUpdate({
-          ...PRODUCT_IDENTITY_CONFLICT,
-          set: {
-            sourceUrl: sql`coalesce(${products.sourceUrl}, excluded.source_url)`,
-          },
-        }),
+        .onConflictDoNothing(PRODUCT_IDENTITY_CONFLICT),
     () =>
       db
         .select()
@@ -212,6 +233,11 @@ export async function createOrGetProduct(
         )
         .limit(1),
   );
+  if (input.sourceUrl === undefined) return row;
+  // Null only where the row had none either: a link not kept (not https)
+  // on a product with no other.
+  const sourceUrl = await addProductLink(db, row, input.sourceUrl);
+  return { ...row, sourceUrl: sourceUrl ?? row.sourceUrl };
 }
 
 export interface ResolveProductInput {
@@ -219,14 +245,13 @@ export interface ResolveProductInput {
   productName: string;
   sourceUrl?: string | undefined;
   createdBy: string;
+  /**
+   * The save this is, so a save logs one match decision however often it
+   * is sent (`saveDecisionId`). Undefined logs each call's own.
+   */
+  save?: SaveKey | undefined;
 }
 
-/**
- * The screen-F identity step in one call: resolve (create-if-missing) the
- * brand, then the product under it. Garment save always has both ids ready
- * to link `product_id`, or the caller skips this entirely for a generic
- * entry (category only).
- */
 /**
  * A brand's known products, for P2.5's model suggestions.
  *
@@ -248,13 +273,7 @@ export async function productsForBrand(
   brandName: string,
   limit = AUTOCOMPLETE_LIMIT,
 ): Promise<{ id: string; name: string }[]> {
-  const normalized = normalizeIdentity(brandName);
-  if (normalized === "") return [];
-  const [brand] = await db
-    .select({ id: brands.id })
-    .from(brands)
-    .where(eq(brands.normalized, normalized))
-    .limit(1);
+  const brand = await brandNamed(db, brandName);
   return brand === undefined
     ? []
     : db
@@ -297,6 +316,11 @@ export function forgetMaker(db: Db, userId: string) {
  * model would make: the brand row if no brand normalizes the same, and
  * the product row if the brand has no product that normalizes the same.
  * Two reads on the identity indexes, and no write.
+ *
+ * **The model as the save would look it up** (design 364 §6): its cleaned
+ * name (`cleanName`), under which `resolveProduct` matches and makes, so
+ * "Janji Rover Tee" costs nothing where "Rover Tee" exists; and the name
+ * as given, which a product made before the cleaning still holds.
  */
 export async function newRowsFor(
   db: Db,
@@ -311,30 +335,93 @@ export async function newRowsFor(
   const productRow = productName === undefined ? 0 : 1;
   if (brand === undefined) return 1 + productRow;
   if (productName === undefined) return 0;
-  const normalizedName = normalizeIdentity(productName);
+  const names = [
+    normalizeIdentity(cleanName(productName, brand.name)),
+    normalizeIdentity(productName),
+  ] as const;
   const product = await firstRowWhere(
     db,
     products,
     and(
       eq(products.brandId, brand.id),
-      eq(products.normalizedName, normalizedName),
+      inArray(products.normalizedName, names),
     ),
   );
   return product === undefined ? 1 : 0;
 }
 
+/**
+ * The screen-F identity step in one call: resolve (create-if-missing) the
+ * brand, then the product under it. Garment save always has both ids ready
+ * to link `product_id`, or the caller skips this entirely for a generic
+ * entry (category only).
+ *
+ * **Matched before it is made** (design 364 §5): `matchProduct` finds the
+ * existing product a save means, by its cleaned name today and by the
+ * model once it is switched on; only new makes a row, under the cleaned
+ * name. `match` is the save's (`SAVE_MATCH`) but for tests. A save that
+ * names its garment or key (`input.save`) logs its decision under one id
+ * for that save.
+ */
 export async function resolveProduct(
-  db: Db,
+  db: PrimaryCoreDb,
   input: ResolveProductInput,
+  match: MatchDeps = SAVE_MATCH,
 ): Promise<{ brand: BrandRow; product: ProductRow }> {
   const brand = await createOrGetBrand(db, input.brandName);
-  const product = await createOrGetProduct(db, {
-    brandId: brand.id,
-    name: input.productName,
-    sourceUrl: input.sourceUrl,
-    createdBy: input.createdBy,
-  });
+  const deps =
+    input.save === undefined
+      ? match
+      : {
+          ...match,
+          decisionId: await saveDecisionId(input.createdBy, input.save),
+        };
+  const { product: matched } = await matchProduct(
+    db,
+    {
+      brandId: brand.id,
+      brandName: brand.name,
+      name: input.productName,
+      domain: domainOf(input.sourceUrl),
+      // A save carries no page's codes, so which site it is trusts nothing.
+      isBrandPage: false,
+      codes: [],
+    },
+    deps,
+  );
+  const product =
+    matched === undefined
+      ? await createOrGetProduct(db, {
+          brandId: brand.id,
+          name: cleanName(input.productName, brand.name),
+          sourceUrl: input.sourceUrl,
+          createdBy: input.createdBy,
+        })
+      : await withSavedLink(db, matched, input.sourceUrl);
   return { brand, product };
+}
+
+/**
+ * How a save matches (design 364 §5): the model has 3 s at most (owner,
+ * call 7), and is switched off until its eval passes.
+ */
+const SAVE_MATCH: MatchDeps = {
+  path: "save",
+  model: undefined,
+  timeoutMs: 3000,
+};
+
+/**
+The product a save matched, with the save's link added as any save's is.
+*/
+async function withSavedLink(
+  db: PrimaryCoreDb,
+  row: ProductRow,
+  sourceUrl: string | undefined,
+): Promise<ProductRow> {
+  if (sourceUrl === undefined) return row;
+  const followed = await addProductLink(db, row, sourceUrl);
+  return { ...row, sourceUrl: followed ?? row.sourceUrl };
 }
 
 export interface ProductAttributeDefaults {
@@ -386,7 +473,8 @@ export interface ProductForDetail {
    * 163, round 43 #94): its status, whether it wrote anything, when the
    * product was made and how many tries have failed (the sweep retries a
    * failure inside its first day and under a cap, #881), and the page it
-   * read, whose domain E names once the denylist allows it.
+   * read, whose domain E names once the denylist allows it: the page its
+   * facts last came from, or the one it is reading.
    */
   readonly extraction: Readonly<{
     status: ProductRow["extractionStatus"];
@@ -397,11 +485,15 @@ export interface ProductForDetail {
   }>;
 }
 
+// fallow-ignore-next-line code-duplication -- a product and the page it last read, batched; it rhymes with linkRolesOf's batch only in query shape
 export async function getProductForDetail(
   db: Db,
   productId: string,
 ): Promise<ProductForDetail | undefined> {
-  const row = await firstRowWhere(db, products, eq(products.id, productId));
+  const [[row], [applied]] = await db.batch([
+    db.select().from(products).where(eq(products.id, productId)).limit(1),
+    lastReadPage(db, productId),
+  ]);
   if (row === undefined) return;
   return {
     defaults: {
@@ -421,9 +513,29 @@ export async function getProductForDetail(
       hasSpecs: hasWrittenSpecs(row.extracted),
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
-      sourceUrl: row.sourceUrl ?? undefined,
+      sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
     },
   };
+}
+
+/**
+ * The page the product's facts last came from: its newest snapshot a rung
+ * read (design 364 §3). Not `source_url`, which moves to a brand's link as
+ * it arrives, before it is read: F names the page that said what it shows,
+ * and while a brand's page is still to be read that is the retailer's.
+ */
+function lastReadPage(db: Db, productId: string) {
+  return db
+    .select({ url: productSnapshots.url })
+    .from(productSnapshots)
+    .where(
+      and(
+        eq(productSnapshots.productId, productId),
+        ne(productSnapshots.rung, "none"),
+      ),
+    )
+    .orderBy(desc(productSnapshots.fetchedAt))
+    .limit(1);
 }
 
 /**

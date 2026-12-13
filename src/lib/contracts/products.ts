@@ -11,6 +11,7 @@ import {
 } from "./common";
 import { allGarmentTypes } from "./garment-fields";
 import { layeredAttributes } from "./garments";
+import { LINK_AVAILABILITIES, PRODUCT_CODE_KINDS } from "./product-links";
 
 // ---- Products (D-26/D-31/D-34) --------------------------------------------
 
@@ -62,6 +63,23 @@ export const fabricPartsSchema = z.array(fabricPartSchema);
 export type FabricPart = z.infer<typeof fabricPartSchema>;
 
 /**
+ * One product code a page carries (design 364 §4): a GTIN, already checked
+ * and written as 14 digits, or a style number as the page wrote it, in
+ * upper case. Held to a length no real code comes near.
+ */
+export const productCodeSchema = z.object({
+  kind: z.enum(PRODUCT_CODE_KINDS),
+  code: z.string().min(1).max(64),
+});
+export type ProductCode = z.infer<typeof productCodeSchema>;
+
+/**
+ * The most codes one page's read keeps: a product with every size in
+ * every colour can list hundreds of GTINs, and any one of them finds it.
+ */
+export const MAX_PRODUCT_CODES = 100;
+
+/**
  * What the extraction ladder emits; every field independently optional.
  *
  * The attributes are a garment's own (`layeredAttributes`), and `type`
@@ -76,6 +94,15 @@ export const extractedProductSchema = z.object({
   fabricComposition: fabricCompositionSchema.optional(),
   ...layeredAttributes,
   imageUrl: httpsUrlSchema.optional(),
+  /**
+   * The page's product codes (design 364 §4), every variant's mapped up to
+   * the product. Matching reads them; no column holds them.
+   */
+  codes: z.array(productCodeSchema).max(MAX_PRODUCT_CODES).optional(),
+  /**
+   * What the page's offers said at this read: `linkRoles`' "in stock".
+   */
+  availability: z.enum(LINK_AVAILABILITIES).optional(),
   extras: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;

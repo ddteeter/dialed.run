@@ -169,6 +169,8 @@ const EXEMPT: Readonly<Record<string, string>> = {
   ),
   "copyright_holds.owner_id":
     "a settled hold is the record of a notice and its answer; kept while #1055 is open",
+  "brand_domains.added_by":
+    "names the list a brand's domain came from (`seed`), never a runner: nothing adds a row at run time (design 364)",
   "notifications.link_id":
     "a follow's row on another bell is found through `follow_notices`, which a row seeded alone has none of; purge.test.ts's 'the follow rows on others' bells' proves it",
 };
