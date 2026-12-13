@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { monthDayLabel } from "../../src/lib/dates";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
   addedLine,
   deniedHeading,
@@ -79,10 +80,10 @@ async function renderDomains({
   deny?: Mock<DenyFn>;
   undeny?: (input: { data: { domain: string } }) => Promise<unknown>;
 } = {}) {
-  await renderWithRouter(
+  const { router } = await renderWithRouter(
     <DeskDomains domains={[SPAM, SHORTENER]} actions={{ deny, undeny }} />,
   );
-  return { deny, undeny, user: userEvent.setup() };
+  return { deny, undeny, router, user: userEvent.setup() };
 }
 
 /**
@@ -661,13 +662,29 @@ describe("the list of denied domains", () => {
     );
   });
 
-  it("says on its row when an Undeny fails", async () => {
+  it("says on its row when an Undeny fails, and reads nothing again", async () => {
     const undeny = vi.fn(() => Promise.reject(new Error("down")));
-    const { user } = await renderDomains({ undeny });
+    const { router, user } = await renderDomains({ undeny });
+    const reads = vi.spyOn(router, "invalidate");
     const row = rowAt(0);
     await user.click(within(row).getByRole("button", { name: "Undeny" }));
 
     expect(await within(row).findByText(/Still denied/u)).toBeVisible();
+    expect(screen.queryByText("spam.example undenied.")).toBeNull();
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  it("reads the list again when an Undeny is refused as behind the page", async () => {
+    const undeny = vi.fn(() => Promise.reject(changedSinceLoaded()));
+    const { router, user } = await renderDomains({ undeny });
+    const reads = vi.spyOn(router, "invalidate");
+    const row = rowAt(0);
+    await user.click(within(row).getByRole("button", { name: "Undeny" }));
+
+    expect(
+      await within(row).findByText(/This changed since the page loaded/u),
+    ).toBeVisible();
+    expect(reads).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("spam.example undenied.")).toBeNull();
   });
 });

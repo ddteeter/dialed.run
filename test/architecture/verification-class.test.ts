@@ -871,7 +871,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     stale: [
       [
         "test/safety/denylist.test.ts",
-        "leaves a newer denial of the same domain, which a retried Undeny did not see",
+        "refuses a retried Undeny that did not see a newer denial of the domain, and leaves it",
       ],
     ],
   },
