@@ -102,6 +102,7 @@ import {
   settleOutbox,
   storageHandlers,
 } from "../../ops/outbox";
+import { gaveUpClear } from "../../ops/gave-up";
 import { purgePublicPages } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { disconnectStrava } from "../../runs";
@@ -430,7 +431,7 @@ export async function purgeAccount(
   // Revoked before anything else of theirs goes: a connection the request
   // could not close is closed here, with the grant owed to Strava.
   await deps.revokeStrava(userId);
-  await forgetScreenings(core, userId);
+  await forgetWhatNamesTheirs(core, userId);
   if (!(await didDeleteEveryRun(deps, userId, budget))) return undefined;
   // 128's SAF-3 primitive (seam 4): every entry left — with their items,
   // tags, reactions, photos and notifications — and the media prefix owed.
@@ -540,7 +541,12 @@ function purgeNothing(): void {
  */
 function idsWhere(
   db: Db,
-  table: typeof outfitEntries | typeof entryPhotos | typeof wardrobeItems,
+  table:
+    | typeof outfitEntries
+    | typeof entryPhotos
+    | typeof wardrobeItems
+    | typeof runs
+    | typeof imports,
   id: SQLiteColumn,
   where: SQL,
 ) {
@@ -548,33 +554,42 @@ function idsWhere(
 }
 
 /**
- * What the screener said about the runner's photos — entry photos and
- * garments — before the photos go, because the photos are how these rows
- * are found; and an open review of their profile, settled as removed by
- * its runner, as SAF-3 settles an entry's (a garment photo is never
- * queued).
+The ids of a table's rows that are the runner's, by its `user_id`.
+*/
+function idsOfTheirs(
+  db: Db,
+  table:
+    typeof outfitEntries | typeof wardrobeItems | typeof runs | typeof imports,
+  userId: string,
+) {
+  return idsWhere(db, table, table.id, eq(table.userId, userId));
+}
+
+/**
+ * What names the runner's rows from outside them, before those rows go,
+ * because they are how these are found: what the screener said about their
+ * photos (entry photos and garments), and the jobs the system gave up on
+ * for their runs and uploads. And an open review of their profile, settled
+ * as removed by its runner, as SAF-3 settles an entry's (a garment photo
+ * is never queued). A firing that stops part way does this again next
+ * time, for the runs still left.
  */
-async function forgetScreenings(db: Db, userId: string): Promise<void> {
+async function forgetWhatNamesTheirs(
+  db: PrimaryCoreDb,
+  userId: string,
+): Promise<void> {
   // `theirEntries` finds the photos through the entries the runner owns,
   // since `entry_photos` carries no owner column of its own.
-  const theirEntries = idsWhere(
-    db,
-    outfitEntries,
-    outfitEntries.id,
-    eq(outfitEntries.userId, userId),
-  );
+  const theirEntries = idsOfTheirs(db, outfitEntries, userId);
   const theirEntryPhotos = idsWhere(
     db,
     entryPhotos,
     entryPhotos.id,
     inArray(entryPhotos.entryId, theirEntries),
   );
-  const theirGarments = idsWhere(
-    db,
-    wardrobeItems,
-    wardrobeItems.id,
-    eq(wardrobeItems.userId, userId),
-  );
+  const theirGarments = idsOfTheirs(db, wardrobeItems, userId);
+  const theirRuns = idsOfTheirs(db, runs, userId);
+  const theirUploads = idsOfTheirs(db, imports, userId);
   const ofEntryPhotos = and(
     eq(photoScreenings.photoScope, "entry"),
     inArray(photoScreenings.photoId, theirEntryPhotos),
@@ -590,6 +605,10 @@ async function forgetScreenings(db: Db, userId: string): Promise<void> {
     settleOpenReviews(db, "profile", [userId], userId),
     // A garment's photo is queued by the garment's id (design 157).
     settleOpenReviews(db, "garment", theirGarments, userId),
+    // A Gave up row names the run or upload it gave up on, so it goes
+    // with them.
+    gaveUpClear(db, "weather", theirRuns),
+    gaveUpClear(db, "import", theirUploads),
   ]);
 }
 

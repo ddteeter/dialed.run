@@ -1,5 +1,5 @@
-import { and, eq, lt, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { ZodType } from "zod";
 
@@ -94,13 +94,21 @@ export function gaveUpUpsert(
 /**
  * Forget a job: a later try succeeded, or the operator dealt with it. A
  * job with no row is a no-op, so a success path can always say it.
+ *
+ * Or every job of the kind whose subject is in an id subquery: a
+ * runner's runs or uploads, before a purge deletes them, so no row on the
+ * Desk outlives what it names.
  */
 export function gaveUpClear(
   db: DrizzleD1Database,
   kind: GaveUpKind,
-  subjectId: string,
+  subject: string | SQLWrapper,
 ) {
-  return clearOfKind(db, kind, eq(gaveUp.subjectId, subjectId));
+  const which =
+    typeof subject === "string"
+      ? eq(gaveUp.subjectId, subject)
+      : inArray(gaveUp.subjectId, subject);
+  return clearOfKind(db, kind, which);
 }
 
 /**

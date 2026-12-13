@@ -212,6 +212,7 @@ model {
   cf.app.account.purge -[imports]-> cf.app.account.data
   cf.app.account.purge -[imports]-> cf.app.feed
   cf.app.account.purge -[imports]-> cf.app.notifications
+  cf.app.account.purge -[imports]-> cf.app.ops.gaveUp
   cf.app.account.purge -[imports]-> cf.app.ops.limits
   cf.app.account.purge -[imports]-> cf.app.ops.outbox
   cf.app.account.purge -[imports]-> cf.app.ops.publicWeb

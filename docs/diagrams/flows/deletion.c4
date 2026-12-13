@@ -274,10 +274,10 @@ views {
         A connection the request could not close is closed here, before anything else of the runner\'s goes.
       '''
     }
-    // source: src/modules/account/purge/purge.ts forgetScreenings; src/modules/safety/review/review.ts settleOpenReviews
-    cf.app.account.purge -> cf.coreDb 'forgets what the screener said of their photos, and settles open reviews' {
+    // source: src/modules/account/purge/purge.ts forgetWhatNamesTheirs; src/modules/safety/review/review.ts settleOpenReviews; src/modules/ops/gave-up/gave-up.ts gaveUpClear
+    cf.app.account.purge -> cf.coreDb 'forgets what the screener said of their photos and the jobs given up on their runs and uploads, and settles open reviews' {
       notes '''
-        Before the photos go, because the photos are how these rows are found.
+        Before the photos, runs and uploads go, because they are how these rows are found. A firing that stops part way does this again for the runs left.
       '''
     }
     // source: src/modules/account/purge/purge.ts didDeleteEveryRun, PURGE_RUNS_PAGE; src/modules/weather/index.ts forgetManualBands

@@ -88,7 +88,11 @@ import {
 import { unbanUser } from "../../src/modules/safety/runners/bans";
 import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
-import { ONLY_THEIRS_GONE, seedAthleteGaveUp } from "../gave-up-rows";
+import {
+  ONLY_THEIRS_GONE,
+  seedAthleteGaveUp,
+  seedGaveUp,
+} from "../gave-up-rows";
 import { noPurge } from "../purge-spy";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 
@@ -2151,6 +2155,41 @@ describe("purgeDueAccounts — the Worker's own wiring", () => {
     await purgeDueAccounts([], livePurgeDeps({ forgetMaker }));
 
     expect(await left()).toStrictEqual(ONLY_THEIRS_GONE);
+  });
+});
+
+describe("purgeAccount — the jobs it gave up on", () => {
+  it("forgets the Gave up rows of the runner's runs and uploads, and keeps every other", async () => {
+    const runner = await seedAccount();
+    const uploads = await core
+      .select({ id: imports.id })
+      .from(imports)
+      .where(eq(imports.userId, runner.userId));
+    expect(uploads.length).toBeGreaterThan(0);
+    const product = await productBy(runner.userId, "Shell");
+    const someoneElses = newUlid();
+    const theirs = [
+      ...runner.runIds.map((id) => ["weather", id] as const),
+      ...uploads.map(({ id }) => ["import", id] as const),
+    ];
+    const kept = [
+      // The same jobs of someone else's run and upload.
+      ["weather", someoneElses],
+      ["import", someoneElses],
+      // A run's id under a kind whose subject is never a run.
+      ["enrichment", runner.runIds[0] ?? ""],
+      // A shared product the runner first saved, which stays.
+      ["enrichment", product.id],
+    ] as const;
+    const left = await seedGaveUp([...theirs, ...kept]);
+    await claim(runner.userId, nowSeconds() - 1);
+
+    await purgeDueAccounts([], livePurgeDeps({ forgetMaker }));
+
+    expect(await footprint(runner)).toStrictEqual(GONE);
+    expect(await left()).toStrictEqual(
+      kept.map(([kind, subject]) => `${kind}:${subject}`),
+    );
   });
 });
 
