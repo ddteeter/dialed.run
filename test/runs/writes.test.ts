@@ -134,11 +134,29 @@ describe("retryFailedImport", () => {
     expect(recorded.reported).toStrictEqual([]);
   });
 
-  it("leaves an import that is no longer failed as it is", async () => {
+  it("leaves an import that is no longer failed as it is, and sends nothing (#1771)", async () => {
     const done = await failedImport("done");
-    const { deps } = importDeps(done.id);
-    expect(await retryFailedImport(db(), done.id, deps)).toBe("retried");
+    const { deps, recorded } = importDeps(done.id);
+    expect(await retryFailedImport(db(), done.id, deps)).toBe("gone");
     expect(await importOf(done.id)).toMatchObject({ status: "done" });
+    expect(recorded.sent).toStrictEqual([]);
+  });
+
+  it("sends the job once when the Retry is pressed twice (#1771)", async () => {
+    const theirs = await failedImport();
+    const { deps, recorded } = importDeps(theirs.id);
+
+    const answers = [
+      await retryFailedImport(db(), theirs.id, deps),
+      await retryFailedImport(db(), theirs.id, deps),
+    ];
+
+    expect(answers).toStrictEqual(["retried", "gone"]);
+    expect(recorded.sent).toHaveLength(1);
+    expect(await importOf(theirs.id)).toMatchObject({
+      status: "pending",
+      claimedBy: recorded.sent[0]?.claimId,
+    });
   });
 
   it("reports a send that fails, and still says it retried", async () => {
