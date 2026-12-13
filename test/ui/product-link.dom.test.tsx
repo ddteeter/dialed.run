@@ -20,7 +20,13 @@ const GARMENT = "01J0000000000000000000GARM";
 
 describe("a link a stranger typed", () => {
   it("carries its two rel values, in the same tab (R59·322)", () => {
-    render(<ProductLink garmentId={GARMENT} url="https://janji.com/p/tee" label="Merino Tee" />);
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="https://janji.com/p/tee"
+        label="Merino Tee"
+      />,
+    );
 
     const link = screen.getByRole("link", { name: "Merino Tee" });
     const rel = link.getAttribute("rel")?.split(" ") ?? [];
@@ -32,7 +38,11 @@ describe("a link a stranger typed", () => {
 
   it("shows the bare domain beside the text", () => {
     render(
-      <ProductLink garmentId={GARMENT} url="https://www.janji.com/p/tee" label="Merino Tee" />,
+      <ProductLink
+        garmentId={GARMENT}
+        url="https://www.janji.com/p/tee"
+        label="Merino Tee"
+      />,
     );
 
     // A link whose text a stranger chose says nothing about where it
@@ -66,15 +76,20 @@ describe("where a link opens", () => {
     );
 
     // The route opens the garment's own stored link: the page hands it
-    // nothing to follow.
+    // nothing to follow, only the domain it printed, which `/out` holds
+    // the link to.
     expect(screen.getByRole("link", { name: "Tee" }).getAttribute("href")).toBe(
-      `/out/g_${GARMENT}`,
+      `/out/g_${GARMENT}?d=janji.com`,
     );
   });
 
   it("prints the domain of the stored link, whatever spelling was stored", () => {
     render(
-      <ProductLink garmentId={GARMENT} url="https:nike.com/../../x" label="Pegasus" />,
+      <ProductLink
+        garmentId={GARMENT}
+        url="https:nike.com/../../x"
+        label="Pegasus"
+      />,
     );
 
     expect(screen.getByText("nike.com")).toBeInTheDocument();
@@ -83,7 +98,13 @@ describe("where a link opens", () => {
 
 describe("a link we cannot read", () => {
   it("renders no anchor at all", () => {
-    render(<ProductLink garmentId={GARMENT} url="javascript:alert(1)" label="Looks fine" />);
+    render(
+      <ProductLink
+        garmentId={GARMENT}
+        url="javascript:alert(1)"
+        label="Looks fine"
+      />,
+    );
 
     // An <a href> to something unparseable would be us passing it on
     // anyway. https-only is enforced at save, so reaching here is a

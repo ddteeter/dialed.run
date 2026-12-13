@@ -13,9 +13,17 @@
  * garment it is, or a viewer of a kit it is on, by the kit's own
  * visibility rule (signed out, a PUBLIC kit's).
  *
- * **One answer for every refusal.** A ref that is not one, a garment that
- * does not exist, one the viewer may not see and a link not served all
- * answer the same 404, so the route says nothing about which.
+ * **Only from our own pages.** A request another site or a typed address
+ * sent (`Sec-Fetch-Site` other than `same-origin`) is refused before
+ * anything is read, so a copied `/out` link opens nothing; a browser that
+ * sends no fetch metadata is let through, as nothing can be told about
+ * it. And the link must be on the domain the page printed (`d`), so
+ * `/out` never opens a place its page did not name.
+ *
+ * **One answer for every refusal.** A request from elsewhere, a ref that
+ * is not one, a garment that does not exist, one the viewer may not see,
+ * a link not served and a domain not the printed one all answer the same
+ * 404, so the route says nothing about which.
  */
 import { and, eq, exists, or, sql } from "drizzle-orm";
 
@@ -25,6 +33,8 @@ import {
   outfitEntryItems,
   wardrobeItems,
 } from "../../../db/schema-core";
+import { linkDomainOf } from "../../../lib/domain";
+import { isSameOriginRequest } from "../../../lib/fetch-site";
 import { ulidSchema } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { captureException, type KeepAlive } from "../../ops/sentry";
@@ -137,6 +147,14 @@ async function countLater(
   }
 }
 
+/**
+ * The domain the page printed beside the link, which the link must be on:
+ * `d` in the request's query, or `undefined` without one.
+ */
+function printedDomainOf(request: Request): string | undefined {
+  return new URL(request.url).searchParams.get("d") ?? undefined;
+}
+
 function notFound(): Response {
   return new Response(undefined, {
     status: 404,
@@ -156,13 +174,17 @@ export async function linkOutResponse(
   viewerId: string | undefined,
   deps: LinkOutDeps,
 ): Promise<Response> {
-  const garmentId = garmentIdOf(ref);
+  const garmentId = isSameOriginRequest(request.headers)
+    ? garmentIdOf(ref)
+    : undefined;
   const garment =
     garmentId === undefined ? undefined : await garmentFor(garmentId, viewerId);
   if (garment === undefined) return notFound();
   const allowed = await allowedLinksOf(coreDb(), [garment]);
   const link = allowed.get(garment.id);
-  if (link === undefined) return notFound();
+  if (link === undefined || linkDomainOf(link) !== printedDomainOf(request)) {
+    return notFound();
+  }
   if (garment.productId !== null && isCountedOpen(request)) {
     deps.keepAlive(
       countLater(

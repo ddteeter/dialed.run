@@ -204,7 +204,7 @@ test("add garments with product identity -> detail in round 22's order -> retire
   const garmentPath = new URL(page.url()).pathname;
   await expect(shopPage).toHaveAttribute(
     "href",
-    garmentPath.replace(/^\/closet\//u, "/out/g_"),
+    `${garmentPath.replace(/^\/closet\//u, "/out/g_")}?d=patagonia.com`,
   );
   // The domain beside the link, not the enrichment line's Site under it:
   // that one says the same host once enrichment lands, and whether it has

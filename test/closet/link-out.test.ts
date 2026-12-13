@@ -3,9 +3,14 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  accountDeletions,
   blocks,
   domainDenylist,
+  linkLandings,
+  outfitEntries,
   productLinkClicks,
+  reports,
+  userProfiles,
   wardrobeItems,
 } from "../../src/db/schema-core";
 import { env, waitUntil } from "../../src/env";
@@ -55,11 +60,22 @@ function watched(now: () => number = () => NOW) {
   return { deps, kept, report, settled: () => Promise.all(kept) };
 }
 
+/**
+ * A click on `ref`'s link from a page that printed `d` beside it (by
+ * default `LINK`'s domain), with a browser's user agent and no fetch
+ * metadata unless `headers` says otherwise.
+ */
 function open(
   ref: string,
-  init: Readonly<{ method?: string; headers?: Record<string, string> }> = {},
+  init: Readonly<{
+    method?: string;
+    headers?: Record<string, string>;
+    d?: string | undefined;
+  }> = {},
 ): Request {
-  return new Request(`https://dialed.run/out/${ref}`, {
+  const printed = "d" in init ? init.d : "janji.com";
+  const query = printed === undefined ? "" : `?d=${printed}`;
+  return new Request(`https://dialed.run/out/${ref}${query}`, {
     method: init.method ?? "GET",
     headers: init.headers ?? { "user-agent": BROWSER },
   });
@@ -83,11 +99,16 @@ async function garmentOnKit(
       ...(stored.isProduct !== false && { productId }),
     })
     .where(eq(wardrobeItems.id, garment));
-  if (audience !== undefined) {
-    const runId = await makeRun({ userId: owner });
-    await makeEntry({ userId: owner, runId, audience, itemIds: [garment] });
-  }
-  return { owner, garment, productId };
+  const entryId =
+    audience === undefined
+      ? undefined
+      : await makeEntry({
+          userId: owner,
+          runId: await makeRun({ userId: owner }),
+          audience,
+          itemIds: [garment],
+        });
+  return { owner, garment, productId, entryId: String(entryId) };
 }
 
 async function counts() {
@@ -99,6 +120,9 @@ beforeEach(async () => {
   await core().delete(productLinkClicks);
   await core().delete(domainDenylist);
   await core().delete(blocks);
+  await core().delete(linkLandings);
+  await core().delete(reports);
+  await core().delete(accountDeletions);
 });
 
 describe("/out: what a ref opens", () => {
@@ -121,7 +145,7 @@ describe("/out: what a ref opens", () => {
   it("follows no URL in the request, only the garment's", async () => {
     const { owner, garment } = await garmentOnKit(undefined);
     const request = new Request(
-      `https://dialed.run/out/g_${garment}?url=https://evil.example/`,
+      `https://dialed.run/out/g_${garment}?d=janji.com&url=https://evil.example/`,
       { headers: { "user-agent": BROWSER } },
     );
 
@@ -294,6 +318,185 @@ describe("/out: a link not served", () => {
   it("answers 404 for a garment with no link", async () => {
     // The empty string stands for none: the column is left unset.
     const { owner, garment } = await garmentOnKit(undefined, { link: "" });
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("/out: only from our own pages", () => {
+  it.each([
+    ["a click on one of our pages", { "sec-fetch-site": "same-origin" }],
+    ["a browser that sends no fetch metadata", {}],
+  ])("opens and counts %s", async (_case, site) => {
+    const { garment } = await garmentOnKit("world");
+    const { deps, kept } = watched();
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`, { headers: { "user-agent": BROWSER, ...site } }),
+      `g_${garment}`,
+      undefined,
+      deps,
+    );
+
+    expect(response.status).toBe(302);
+    expect(kept).toHaveLength(1);
+  });
+
+  it.each(["none", "same-site", "cross-site"])(
+    "answers the same 404 to a request whose fetch site is %s, and counts nothing",
+    async (site) => {
+      const { owner, garment } = await garmentOnKit("world");
+      const { deps, kept } = watched();
+      const missing = `g_${newUlid()}`;
+
+      // The runner's own garment, so only the fetch site refuses it.
+      const refused = await linkOutResponse(
+        open(`g_${garment}`, {
+          headers: { "user-agent": BROWSER, "sec-fetch-site": site },
+        }),
+        `g_${garment}`,
+        owner,
+        deps,
+      );
+      const absent = await linkOutResponse(
+        open(missing),
+        missing,
+        owner,
+        watched().deps,
+      );
+
+      expect(refused.status).toBe(404);
+      expect([...refused.headers]).toStrictEqual([...absent.headers]);
+      expect(kept).toHaveLength(0);
+    },
+  );
+});
+
+describe("/out: the domain the page printed", () => {
+  it.each([
+    ["no domain", undefined],
+    ["another domain", "evil.example"],
+    ["a subdomain of the printed one", "shop.janji.com"],
+  ])("answers 404 for a request naming %s", async (_case, d) => {
+    const { owner, garment } = await garmentOnKit(undefined);
+    const { deps, kept } = watched();
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`, { d }),
+      `g_${garment}`,
+      owner,
+      deps,
+    );
+
+    expect(response.status).toBe(404);
+    expect(kept).toHaveLength(0);
+  });
+
+  it("opens a link stored with `www.` for the bare domain the page prints", async () => {
+    const stored = "https://www.janji.com/p/rover";
+    const { owner, garment } = await garmentOnKit(undefined, { link: stored });
+
+    const response = await linkOutResponse(
+      open(`g_${garment}`, { d: "janji.com" }),
+      `g_${garment}`,
+      owner,
+      watched().deps,
+    );
+
+    expect(response.headers.get("location")).toBe(stored);
+  });
+});
+
+/**
+ * A stranger opening the link of a garment on a SHARED kit, after
+ * `change`: the kit's own rule refuses each of these.
+ */
+async function strangerOpensAfter(
+  change: (
+    kit: Readonly<{ owner: string; entryId: string; stranger: string }>,
+  ) => Promise<unknown>,
+) {
+  const { owner, garment, entryId } = await garmentOnKit("runners");
+  const stranger = await makeUser();
+  const before = await linkOutResponse(
+    open(`g_${garment}`),
+    `g_${garment}`,
+    stranger,
+    watched().deps,
+  );
+  await change({ owner, entryId, stranger });
+  const after = await linkOutResponse(
+    open(`g_${garment}`),
+    `g_${garment}`,
+    stranger,
+    watched().deps,
+  );
+  return [before.status, after.status];
+}
+
+describe("/out: what it inherits from the kit and the link", () => {
+  it.each<
+    [
+      string,
+      (
+        kit: Readonly<{ owner: string; entryId: string; stranger: string }>,
+      ) => Promise<unknown>,
+    ]
+  >([
+    [
+      "a kit held for review",
+      ({ entryId }) =>
+        core()
+          .update(outfitEntries)
+          .set({ moderationStatus: "hidden_pending_review" })
+          .where(eq(outfitEntries.id, entryId)),
+    ],
+    [
+      "a kit whose runner is banned",
+      ({ owner }) =>
+        core()
+          .update(userProfiles)
+          .set({ bannedAt: NOW })
+          .where(eq(userProfiles.userId, owner)),
+    ],
+    [
+      "a kit whose runner is leaving",
+      ({ owner }) =>
+        core()
+          .insert(accountDeletions)
+          .values({ userId: owner, requestedAt: NOW, purgeAfter: NOW + 1 }),
+    ],
+    [
+      "a kit the viewer reported",
+      ({ entryId, stranger }) =>
+        core().insert(reports).values({
+          id: newUlid(),
+          reporterId: stranger,
+          subjectType: "entry",
+          subjectId: entryId,
+          reason: "explicit",
+          createdAt: NOW,
+        }),
+    ],
+  ])("opens until it is %s, then answers 404", async (_case, change) => {
+    expect(await strangerOpensAfter(change)).toStrictEqual([302, 404]);
+  });
+
+  it("answers 404 for a link that lands on a denied domain", async () => {
+    const { owner, garment } = await garmentOnKit(undefined);
+    await core()
+      .insert(linkLandings)
+      .values({ url: LINK, landedDomain: "denied.example", checkedAt: NOW });
+    await core()
+      .insert(domainDenylist)
+      .values({ domain: "denied.example", addedBy: "op", createdAt: NOW });
 
     const response = await linkOutResponse(
       open(`g_${garment}`),

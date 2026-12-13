@@ -30,7 +30,9 @@ import { Mono } from "./Mono";
  *
  * **It opens through `/out`** (design 364, #1680), which counts the open
  * and redirects to the garment's own stored link, the one this prints
- * the domain of. The route takes no URL, only the garment.
+ * the domain of. The route takes no URL, only the garment, and the
+ * printed domain as `d`: `/out` opens nothing whose domain is not the one
+ * printed beside it.
  */
 export function ProductLink({
   url,
@@ -78,7 +80,7 @@ export function ProductLink({
     <span className="inline-flex flex-wrap items-baseline gap-2">
       <a
         data-target="inline"
-        href={`/out/g_${garmentId}`}
+        href={`/out/g_${garmentId}?d=${encodeURIComponent(domain)}`}
         rel="ugc nofollow"
         className="underline underline-offset-4"
       >

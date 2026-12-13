@@ -219,13 +219,17 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   await expect(page.locator("[data-part='stats']")).toBeVisible();
   await expect(page.getByText("Houdini Jacket")).toBeVisible();
   await scene(page, "Its link opens through /out, to the shop it names");
-  // The anchor names the garment, never a URL; the route redirects to the
-  // stored link the printed domain is read from (design 364, #1680).
+  // The anchor names the garment and the domain it prints, never a URL;
+  // the route redirects to the stored link, which must be on that domain
+  // (design 364, #1680).
+  const outPath = `/out/g_${itemId}?d=patagonia.com`;
   const shopLink = page.getByRole("link", { name: "Patagonia Houdini Jacket" });
-  await expect(shopLink).toHaveAttribute("href", `/out/g_${itemId}`);
+  await expect(shopLink).toHaveAttribute("href", outPath);
   await expect(page.getByText("patagonia.com", { exact: true })).toBeVisible();
-  const opened = await page.request.get(`/out/g_${itemId}`, {
+  // As a click on the page sends it: from this origin.
+  const opened = await page.request.get(outPath, {
     maxRedirects: 0,
+    headers: { "sec-fetch-site": "same-origin" },
   });
   expect(opened.status()).toBe(302);
   expect(opened.headers().location).toBe(SHOP_PAGE);

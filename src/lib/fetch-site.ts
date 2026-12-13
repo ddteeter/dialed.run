@@ -22,3 +22,15 @@ export function isFirstPartyRequest(headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   return site === null || site === "same-origin" || site === "none";
 }
+
+/**
+ * Whether a page of this app sent the request: `same-origin`, or no fetch
+ * metadata at all, which a browser without it sends and nothing can be
+ * told from. Narrower than `isFirstPartyRequest`: a typed address or a
+ * bookmark (`none`) is refused too. For a request only a click on one of
+ * our own pages should make, such as `/out` (design 364).
+ */
+export function isSameOriginRequest(headers: Headers): boolean {
+  const site = headers.get("sec-fetch-site");
+  return site === null || site === "same-origin";
+}
