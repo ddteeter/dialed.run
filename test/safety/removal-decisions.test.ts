@@ -1235,6 +1235,29 @@ describe("a removal's own takedown", () => {
     expect(await emailsToSam()).toHaveLength(1);
   });
 
+  it("answers a repeat of the press decided once its first attempt's claim landed, in an earlier second", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    const press = {
+      shown,
+      outcome: "removed",
+      idempotencyKey: newUlid(),
+    } as const;
+    expect(await decideRemovalRequest(core(), "op-one", id, press, NOW)).toBe(
+      "decided",
+    );
+
+    expect(
+      await decideRemovalRequest(core(), "op-one", id, press, NOW + 5),
+    ).toBe("decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "removed",
+      resolvedAt: NOW,
+      resolvedBy: "op-one",
+    });
+    expect(await entryStatus(entryId)).toBeUndefined();
+    expect(await emailsToSam()).toHaveLength(1);
+  });
+
   it("holds a press to what the page showed when another press took the subject down", async () => {
     const entryId = await sharedEntry();
     const id = await seedRequest({ subjectType: "entry", subjectId: entryId });

@@ -161,7 +161,13 @@ export async function decideRemovalRequest(
       ? []
       : releaseHoldWrites(db, { id: request.id, declinedAt: now }, subject)),
   ]);
-  return answerOf(db, request.id, claim);
+  // A repeat of this press, its own takedown on record, finds the claim
+  // its first attempt landed in an earlier second: decided all the same.
+  return answerOf(
+    db,
+    request.id,
+    isOwnTakedown ? { ...claim, now: undefined } : claim,
+  );
 }
 
 /**
@@ -305,14 +311,23 @@ type Claim = Readonly<{
 }>;
 
 /**
+The claim an answer reads back: in any second, for a press's repeat.
+*/
+type Answered = Omit<Claim, "now"> & Readonly<{ now: number | undefined }>;
+
+/**
  * The request as this decision leaves it: its outcome, second and
  * operator, and its reason, none for a removal. A Block by the same
  * operator in the same second declines with its own reason, so it is not
- * mistaken for a Decline whose claim it beat.
+ * mistaken for a Decline whose claim it beat. With no second, in any.
  */
-function leftAsDecided(claim: Claim): SQL {
+function leftAsDecided(claim: Answered): SQL {
   const reason = claim.reason ?? sql`null`;
-  return sql`${takedownRequests.status} = ${claim.outcome} and ${takedownRequests.resolvedAt} = ${claim.now} and ${takedownRequests.resolvedBy} = ${claim.actorId} and ${takedownRequests.declineReason} is ${reason}`;
+  const second =
+    claim.now === undefined
+      ? sql`1`
+      : sql`${takedownRequests.resolvedAt} = ${claim.now}`;
+  return sql`${takedownRequests.status} = ${claim.outcome} and ${second} and ${takedownRequests.resolvedBy} = ${claim.actorId} and ${takedownRequests.declineReason} is ${reason}`;
 }
 
 /**
@@ -325,7 +340,7 @@ function leftAsDecided(claim: Claim): SQL {
 async function answerOf(
   db: Db,
   requestId: string,
-  claim: Claim & Readonly<{ asShown: SQL }>,
+  claim: Answered & Readonly<{ asShown: SQL }>,
 ): Promise<RemovalDecisionResult> {
   const [row] = await db
     .select({
