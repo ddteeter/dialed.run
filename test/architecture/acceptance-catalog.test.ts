@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { behaviours, notYetBound } from "../../acceptance/behaviours";
+import {
+  behaviours,
+  notYetBound,
+  notYetOnHttp,
+} from "../../acceptance/behaviours";
+
+const httpClosetSource = Object.values(
+  import.meta.glob<string>("../../acceptance/drivers/http/closet.ts", {
+    eager: true,
+    import: "default",
+    query: "?raw",
+  }),
+).join("");
 
 /**
  * The behaviour catalog and the specs agree (#1039 §6): every spec's
@@ -38,13 +50,24 @@ function featureOf(path: string): string | undefined {
 }
 
 /**
-The features a host runs: `hosts/<surface>/<feature>.host.ts`.
+The feature a host runs: `hosts/<surface>/<feature>.host.ts`.
 */
+function hostedFeatureOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1, -".host.ts".length);
+}
+
 const hostedFeatures = new Set(
-  Object.keys(hostSources).map((path) =>
-    path.slice(path.lastIndexOf("/") + 1, -".host.ts".length),
-  ),
+  Object.keys(hostSources).map((path) => hostedFeatureOf(path)),
 );
+
+/**
+The features a surface's driver hosts: `hosts/<surface>/…`.
+*/
+function hostedOn(surface: string): readonly string[] {
+  return Object.keys(hostSources)
+    .filter((path) => path.includes(`/hosts/${surface}/`))
+    .map((path) => hostedFeatureOf(path));
+}
 
 function specsCiting(id: string): readonly string[] {
   return Object.entries(specSources)
@@ -101,5 +124,29 @@ describe("the behaviour catalog", () => {
 
     expect(hostedFeatures.size).toBeGreaterThan(0);
     expect(misfiled).toStrictEqual([]);
+  });
+
+  it("lists each closet step the HTTP driver leaves to the in-process port", () => {
+    const left = Object.keys(notYetOnHttp)
+      .filter((key) => key.startsWith("closet."))
+      .map((key) => key.slice("closet.".length));
+
+    expect(left.length).toBeGreaterThan(0);
+    for (const method of left) {
+      expect(httpClosetSource).toContain(`inProcess.${method}(`);
+    }
+  });
+
+  it("runs a feature on the HTTP driver only where the API driver runs it", () => {
+    // Design 371, B3: the HTTP driver composes the API driver's ports, so
+    // a spec it runs also runs in process. Every API feature joins it once
+    // /v1 reads runs (design 346, PR 5).
+    const overHttp = hostedOn("http");
+    const inProcess = hostedOn("api");
+
+    expect(overHttp).toContain("closet");
+    expect(
+      overHttp.filter((feature) => !inProcess.includes(feature)),
+    ).toStrictEqual([]);
   });
 });

@@ -1,6 +1,12 @@
 import { expect, inject, test } from "vitest";
 
-import { type Driver, registryOf, runSpec, specsFor } from "../../dsl";
+import {
+  type Driver,
+  registryOf,
+  type Runner,
+  runSpec,
+  specsFor,
+} from "../../dsl";
 import { signUp } from "./account";
 import { callPort } from "./call";
 import { closetPort } from "./closet";
@@ -25,6 +31,36 @@ function homeOf(index: number): Home {
 }
 
 /**
+A runner made through real sign-up, and the account id behind it.
+*/
+interface SignedUp {
+  readonly userId: string;
+  readonly runner: Runner;
+}
+
+/**
+ * A runner made through real sign-up with a home place, each port bound
+ * to its module's service layer in the `worker` pool.
+ */
+export async function signedUp(
+  home: Home,
+  weather: Weather,
+): Promise<SignedUp> {
+  const { userId, handle } = await signUp();
+  await saveHome(userId, home);
+  return {
+    userId,
+    runner: {
+      handle,
+      closet: closetPort(userId),
+      runs: runsPort(userId),
+      feed: feedPort(userId),
+      call: callPort(userId, weather.forecast),
+    },
+  };
+}
+
+/**
  * The in-process API driver (#1039 P0): each port bound to its module's
  * service layer in the `worker` pool, as a runner made through real
  * sign-up with a home place. One per spec, with that spec's weather.
@@ -34,15 +70,8 @@ function apiDriver(home: Home, weather: Weather): Driver {
   return {
     surface: "api",
     newRunner: async () => {
-      const { userId, handle } = await signUp();
-      await saveHome(userId, home);
-      return {
-        handle,
-        closet: closetPort(userId),
-        runs: runsPort(userId),
-        feed: feedPort(userId),
-        call: callPort(userId, weather.forecast),
-      };
+      const { runner } = await signedUp(home, weather);
+      return runner;
     },
     world: weather.world,
   };
@@ -50,10 +79,14 @@ function apiDriver(home: Home, weather: Weather): Driver {
 
 /**
  * A host file's whole body: each spec file's default, the ones tagged
- * `api` run as vitest tests against the API driver. One host per feature,
- * so each feature's specs get their own D1 (the pool isolates per file).
+ * `api` run as vitest tests against the driver `driverOf` makes for each.
+ * One host per feature, so each feature's specs get their own D1 (the
+ * pool isolates per file).
  */
-export function hostOnApi(defaults: Readonly<Record<string, unknown>>): void {
+export function hostOn(
+  defaults: Readonly<Record<string, unknown>>,
+  driverOf: (home: Home, weather: Weather) => Driver,
+): void {
   const seed = String(inject("acceptanceSeed"));
   const specs = specsFor(registryOf(defaults), "api");
   for (const [index, each] of specs.entries()) {
@@ -61,10 +94,17 @@ export function hostOnApi(defaults: Readonly<Record<string, unknown>>): void {
       await annotate(`shuffled with seed ${seed} (ACCEPTANCE_SEED replays it)`);
       const weather = weatherFor();
       onTestFinished(weather.restore);
-      const driver = apiDriver(homeOf(index), weather);
+      const driver = driverOf(homeOf(index), weather);
       await expect(runSpec(each, driver, expect)).resolves.toBeUndefined();
     });
   }
+}
+
+/**
+A host on the in-process API driver.
+*/
+export function hostOnApi(defaults: Readonly<Record<string, unknown>>): void {
+  hostOn(defaults, apiDriver);
 }
 
 declare module "vitest" {

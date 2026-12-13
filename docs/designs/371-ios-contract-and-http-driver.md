@@ -105,9 +105,15 @@ feature (owner, 2026-12-11). It makes a runner as the API driver does,
 mints a read token through `auth/api-tokens`' door, and reads the closet
 and the runs over `/v1`, parsing each answer with the contract's schema.
 Every step `/v1` cannot make yet falls back to the in-process driver,
-composed in the host, and is listed in `acceptance/behaviours.ts`
-(`notYetOnHttp`: the port method and the operation it waits for). First
-cut on `/v1/pieces`, complete when PR 5's run reads land.
+composed by the host (one driver never imports another's), and is listed in
+`acceptance/behaviours.ts` (`notYetOnHttp`: the port method, typed so a
+key that names none does not compile, and what it waits for). The token
+is made as Settings makes one; no session is made, so its password
+check answers as the runner's own (B4 signs in over `/v1`). First cut
+on `/v1/pieces`, hosting the closet's specs: their pieces come over
+`/v1`, and a piece's runs and miles from the in-process port, which
+`/v1` does not answer yet. Complete when PR 5's run reads land, and
+every API feature then has an HTTP host.
 
 **B4. Sessions on the driver**, on top of API-08a: `newRunner` signs in
 over `/v1` and holds the bearer, and the first behaviours that claim a
@@ -145,8 +151,10 @@ crossed by design 346's journey step, and B3 adds one step there.
   document, and each of five made-up faults is named.
 - `test/acceptance/http-driver.test.ts` (worker): the transport, the
   token, a refused answer's reading.
-- `test/architecture/acceptance-catalog.test.ts`: every `api` spec runs
-  on both hosts, and `notYetOnHttp` names only port methods that exist.
+- `test/architecture/acceptance-catalog.test.ts`: the HTTP driver hosts
+  only features the API driver hosts, the closet among them; once PR 5
+  lands, every `api` spec runs on both. `notYetOnHttp`'s keys are held
+  to the port methods by the compiler.
 
 ## Issues
 
