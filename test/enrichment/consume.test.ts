@@ -1097,6 +1097,19 @@ describe("reextract", () => {
     expect(after?.rung).toBe("llm");
   });
 
+  it("re-reads the stored page with the ladder alone when no model is configured", async () => {
+    const productId = await pendingProduct();
+    await consumeWith(productId, depsWithoutModel(serving(PAGE)));
+    const fetchImpl = serving(PAGE);
+
+    await reextract(depsWithoutModel(fetchImpl), productId);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const [snapshot] = await snapshotsOf(productId);
+    expect(snapshot?.rung).not.toBe("llm");
+    expect(await statusOf(productId)).toBe("done");
+  });
+
   it("does nothing for a product that has never been snapshotted", async () => {
     const productId = await pendingProduct();
     const deps = depsWith(serving(PAGE));
@@ -2067,10 +2080,15 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
       extractionTries: 2,
     });
     const deps = depsWith(serving(PAGE));
+    const job = jobFor(productId);
 
-    await consumeWith(productId, deps);
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [job]), deps);
 
     expect(deps.model.extract).not.toHaveBeenCalled();
+    // Deferred to the sweep, not retried as a failure.
+    expect(job.ack).toHaveBeenCalledTimes(1);
+    expect(job.retry).not.toHaveBeenCalled();
+    expect(deps.captureException).not.toHaveBeenCalled();
     const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("pending");
     expect(row.extractionError).toBe("Page returned 403");
@@ -2102,10 +2120,14 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
       .where(eq(products.id, productId));
     await spentAlready("model-call", MODEL_CALLS_PER_HOUR);
     const deps = depsWith(serving(PAGE));
+    const job = jobFor(productId);
 
-    await consumeWith(productId, deps);
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [job]), deps);
 
     expect(deps.model.extract).not.toHaveBeenCalled();
+    expect(job.ack).toHaveBeenCalledTimes(1);
+    expect(job.retry).not.toHaveBeenCalled();
+    expect(deps.captureException).not.toHaveBeenCalled();
     const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("pending");
     expect(row.extractionError).toBe("Page returned 403");
