@@ -20,6 +20,8 @@ import {
 import { env, primaryCoreDb } from "../../src/env";
 import { kitCacheTags } from "../../src/lib/cache-tags";
 import { isoDayOf } from "../../src/lib/contracts/age";
+import { removalRequestNotice } from "../../src/lib/contracts/takedown";
+import { decideRemovalRequest } from "../../src/modules/feed/moderation/removal-requests";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -1258,13 +1260,17 @@ async function reported(subjectType: "entry" | "photo", subjectId: string) {
 }
 
 /**
-A pending removal request naming the kit, in the hold state given.
+A pending removal request naming the kit, in the hold state given: its id.
 */
-async function requested(subjectId: string, holdState: "held" | "confirm") {
+async function requested(
+  subjectId: string,
+  holdState: "held" | "confirm",
+): Promise<string> {
+  const id = newUlid();
   await core()
     .insert(takedownRequests)
     .values({
-      id: newUlid(),
+      id,
       requesterEmail: "sam@example.com",
       signature: "Sam Runner",
       location: `https://dialed.run/kit/${subjectId}`,
@@ -1275,6 +1281,7 @@ async function requested(subjectId: string, holdState: "held" | "confirm") {
       idempotencyKey: newUlid(),
       holdState,
     });
+  return id;
 }
 
 async function openRows() {
@@ -2269,6 +2276,51 @@ describe("a takedown's press names the action it records (law 8b)", () => {
 
     expect(spy.calls).toStrictEqual([kitCacheTags(author, entryId)]);
     expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+  });
+
+  it("purges a held kit's pages on a removal's repeat whose first attempt ended before its purge", async () => {
+    const { author, entryId } = await posted();
+    await takeDown("entry", entryId);
+    const requestId = await requested(entryId, "held");
+    const key = newUlid();
+    // Its takedown's batch lands, and the Worker goes before the purge
+    // and the decision's claim.
+    await expect(
+      moderateContent(
+        core(),
+        {
+          actorId: "op-one",
+          action: "takedown",
+          subjectType: "entry",
+          subjectId: entryId,
+          reason: "intimate",
+          notice: removalRequestNotice(requestId),
+          actionId: key,
+        },
+        quiet,
+        () => {
+          throw new Error("the Worker went");
+        },
+      ),
+    ).rejects.toThrow("the Worker went");
+    const spy = purgeSpy();
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        requestId,
+        {
+          outcome: "removed",
+          idempotencyKey: key,
+          shown: { holdState: "held", isConfirmed: false },
+        },
+        nowSeconds(),
+        spy.purge,
+      ),
+    ).toBe("decided");
+
+    expect(spy.calls).toStrictEqual([kitCacheTags(author, entryId)]);
   });
 
   it("takes it down again on a press of its own, after the restore", async () => {

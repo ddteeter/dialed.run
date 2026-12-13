@@ -118,12 +118,12 @@ views {
         '''
         navigateTo outboxRecovery
       }
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch, outboxInsertWhere, claimable), wasClaimedHere; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, lapsedBySweep
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch, outboxInsertWhere, claimable), wasClaimedHere, removalOf, isOnRecord; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, lapsedBySweep
       cf.app.feed.decideRemoval -> cf.coreDb 'claims the request as removed, and owes the requester\'s answer, in one batch' {
         notes '''
           **Guard: only a pending request is claimed**, or one the lapse sweep declined after this press\'s own takedown landed, and the answer is owed only where the claim landed, so the requester is told once. The Desk is told it is decided only when the row reads back as this claim left it.
 
-          **Not atomic with the takedown.** If this batch is lost, the request stays pending, and deciding again finds the subject already gone and claims.
+          **Not atomic with the takedown.** If this batch is lost, the request stays pending, and deciding again with the same key finds its takedown on record and claims, even when the subject no longer resolves from the request or the requester confirmed since.
         '''
         navigateTo removalRecovery
       }

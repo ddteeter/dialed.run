@@ -32,12 +32,15 @@ import {
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
+import type { PurgeTags } from "../../../lib/cache-tags";
 import type { HoldState } from "../../../lib/contracts/hold-states";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
-import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { emailDebt } from "../../email";
 import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
+import { purgePublicPages } from "../../ops/public-web";
+import { captureException } from "../../ops/sentry";
 import {
   lapsedBySweep,
   releaseHoldWrites,
@@ -74,6 +77,7 @@ export async function decideRemovalRequest(
   requestId: string,
   decision: RemovalDecision,
   now = nowSeconds(),
+  purge: PurgeTags = purgePublicPages,
 ): Promise<RemovalDecisionResult> {
   const request = await firstRowWhere(
     db,
@@ -95,13 +99,14 @@ export async function decideRemovalRequest(
   // it: a link that is not ours names nothing to take down.
   const subject = await requestSubjectOf(db, request);
   const tookDown =
-    subject !== undefined && decision.outcome === "removed"
-      ? await takeDownAsShown(db, {
+    decision.outcome === "removed"
+      ? await removalOf(db, {
           requestId: request.id,
           subject,
           actorId,
           asShown,
           actionId: decision.idempotencyKey,
+          purge,
         })
       : "not_here";
   if (tookDown === "refused") return answerOf(db, request.id, claim);
@@ -160,6 +165,57 @@ export async function decideRemovalRequest(
 }
 
 /**
+ * A removal's takedown (`takeDownAsShown`), for a subject that still
+ * resolves from the request: a repeat goes through the takedown too,
+ * which answers it from its record and runs its purge again. For one
+ * that no longer resolves, this press's own takedown on record, by its
+ * key and the request's notice: a first attempt that ended after its
+ * takedown may have deleted it, and a photo named by its public link then
+ * names nothing.
+ */
+async function removalOf(
+  db: Db,
+  press: Readonly<{
+    requestId: string;
+    subject: Awaited<ReturnType<typeof requestSubjectOf>>;
+    actorId: string;
+    asShown: SQL;
+    actionId: string | undefined;
+    purge: PurgeTags;
+  }>,
+): Promise<"refused" | "here" | "not_here"> {
+  const { subject } = press;
+  if (subject !== undefined) return takeDownAsShown(db, { ...press, subject });
+  return (await isOnRecord(db, press.requestId, press.actionId))
+    ? "here"
+    : "not_here";
+}
+
+/**
+ * Whether the takedown a press's key names is on record, carrying the
+ * request's notice.
+ */
+async function isOnRecord(
+  db: Db,
+  requestId: string,
+  actionId: string | undefined,
+): Promise<boolean> {
+  if (actionId === undefined) return false;
+  const notice = removalRequestNotice(requestId);
+  const recorded = await firstColumnWhere(
+    db,
+    moderationActions,
+    moderationActions.id,
+    and(
+      eq(moderationActions.id, actionId),
+      eq(moderationActions.action, "takedown"),
+      like(moderationActions.reason, `%${notice}`),
+    ),
+  );
+  return recorded !== undefined;
+}
+
+/**
  * A removal's takedown, held to the request still pending and as the page
  * showed it as it lands (`stillPendingHold`): `refused` when it was not,
  * and otherwise whether this press's own takedown is on record (`here`),
@@ -174,20 +230,26 @@ async function takeDownAsShown(
     actorId: string;
     asShown: SQL;
     actionId: string | undefined;
+    purge: PurgeTags;
   }>,
 ): Promise<"refused" | "here" | "not_here"> {
   const heldTo = stillPendingHold(db, press.requestId, press.asShown);
   try {
-    await moderateContent(db, {
-      actorId: press.actorId,
-      action: "takedown",
-      subjectType: press.subject.subjectType,
-      subjectId: press.subject.subjectId,
-      reason: "intimate",
-      notice: removalRequestNotice(press.requestId),
-      heldTo,
-      actionId: press.actionId,
-    });
+    await moderateContent(
+      db,
+      {
+        actorId: press.actorId,
+        action: "takedown",
+        subjectType: press.subject.subjectType,
+        subjectId: press.subject.subjectId,
+        reason: "intimate",
+        notice: removalRequestNotice(press.requestId),
+        heldTo,
+        actionId: press.actionId,
+      },
+      captureException,
+      press.purge,
+    );
   } catch (error: unknown) {
     if (heldTo.refused(error)) return "refused";
     throw error;
