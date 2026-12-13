@@ -450,8 +450,9 @@ function receiptAboutSchema() {
   return z.discriminatedUnion("kind", [
     z.object({
       kind: z.enum(["kit", "photo"]),
-      // Built into the receipt's link, so a kit id and nothing around it.
-      entryId: textUpTo(26).regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u),
+      // Built into the receipt's link, so a kit id and nothing around it:
+      // 26 of a ULID's characters in a text of at most 26 needs no anchor.
+      entryId: textUpTo(26).regex(/[0-9A-HJKMNP-TV-Z]{26}/u),
     }),
     z.object({ kind: z.literal("elsewhere") }),
   ]);
