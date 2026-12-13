@@ -196,6 +196,7 @@ function AccountSectionRoute() {
         change={changeCredentialFn}
         viewer={page.account.viewer}
         afterChange={stillWorking("h2")}
+        reread={() => router.invalidate()}
       />
     ),
     tokens: (

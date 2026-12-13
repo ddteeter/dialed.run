@@ -358,6 +358,13 @@ What the route shows once the password is changed: the tokens' list.
 const AFTER = <p>Tokens that still work</p>;
 
 /**
+A page re-read that succeeds.
+*/
+function reread() {
+  return vi.fn(() => Promise.resolve());
+}
+
+/**
 Fill both fields and press Change password, answered with `result`.
 */
 async function changeAnswered(
@@ -370,6 +377,7 @@ async function changeAnswered(
       change={answering(result)}
       viewer={viewer}
       afterChange={AFTER}
+      reread={reread()}
     />,
   );
   await user.type(current(), LONG);
@@ -382,7 +390,12 @@ describe("ChangePassword (ACC-7)", () => {
     const change = answering({ status: "changed" });
     const user = userEvent.setup();
     render(
-      <ChangePassword change={change} viewer={OWED} afterChange={AFTER} />,
+      <ChangePassword
+        change={change}
+        viewer={OWED}
+        afterChange={AFTER}
+        reread={reread()}
+      />,
     );
 
     expect(current()).toHaveAttribute("autocomplete", "current-password");
@@ -406,6 +419,48 @@ describe("ChangePassword (ACC-7)", () => {
     expect(next()).toHaveValue("");
     // Once changed, what follows: the tokens that still work (design 346).
     expect(screen.getByText("Tokens that still work")).toBeVisible();
+  });
+
+  it("shows the tokens that still work only once the page is read again", async () => {
+    const read = Promise.withResolvers<undefined>();
+    const again = vi.fn(() => read.promise);
+    const user = userEvent.setup();
+    render(
+      <ChangePassword
+        change={answering({ status: "changed" })}
+        viewer={OWED}
+        afterChange={AFTER}
+        reread={again}
+      />,
+    );
+    await user.type(current(), LONG);
+    await user.type(next(), OTHER);
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    await waitFor(() => {
+      expect(again).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText("Tokens that still work")).toBeNull();
+    read.resolve(undefined);
+    expect(await screen.findByText("Tokens that still work")).toBeVisible();
+  });
+
+  it("shows the list as it was when the re-read fails: the password is changed", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChangePassword
+        change={answering({ status: "changed" })}
+        viewer={OWED}
+        afterChange={AFTER}
+        reread={() => Promise.reject(new Error("offline"))}
+      />,
+    );
+    await user.type(current(), LONG);
+    await user.type(next(), OTHER);
+    await user.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByText("Tokens that still work")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Password changed. Every other device was signed out.",
+    );
   });
 
   it("lands a wrong current password on its own field", async () => {
@@ -447,7 +502,12 @@ describe("ChangePassword (ACC-7)", () => {
     const change = vi.fn();
     const user = userEvent.setup();
     render(
-      <ChangePassword change={change} viewer={OWED} afterChange={AFTER} />,
+      <ChangePassword
+        change={change}
+        viewer={OWED}
+        afterChange={AFTER}
+        reread={reread()}
+      />,
     );
     await user.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() => {
@@ -493,7 +553,12 @@ describe("password pages: a lapsed session (Au7, D-155)", () => {
   it("carries settings to log-in", () => {
     carriedSince();
     render(
-      <ChangePassword change={vi.fn()} viewer={OWED} afterChange={AFTER} />,
+      <ChangePassword
+        change={vi.fn()}
+        viewer={OWED}
+        afterChange={AFTER}
+        reread={reread()}
+      />,
     );
 
     expect(carriedSince()).toEqual(["settings"]);
