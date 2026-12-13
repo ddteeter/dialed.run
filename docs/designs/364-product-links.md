@@ -442,3 +442,27 @@ None.
 - Seven fallow grants (owner, 2026-12-10) cover reads that match feed,
   runs, onboarding, safety and invites reads in drizzle's query shape only.
   The PR body lists them.
+
+## Built: PR 2 (#1680), where it diverged from the plan
+
+- **The route's work lives in `closet/out/`**, a closet sub-module, not
+  in products. A `g_` ref names a garment, and what opens is the garment's
+  own link after closet's `allowedLinksOf`, the read every surface that
+  prints the link asks. So a link that does not parse, is not https, is
+  the app's own, or is denied as typed or as landed is not served, and
+  the route opens only what a page printed. The count (`countLinkOpen`,
+  `isCountedOpen`) is in `products/links/`.
+- **Who may open it is one read:** the garment is the viewer's, or it is
+  on a kit they may open by the kit's own rule (`entryVisibleTo`, or
+  `worldVisibleEntry` signed out). It seeks the kits a garment is on by
+  `entry_items_item`, the index #1872 added in migration 0013, so this
+  PR's migration, 0014, holds only `product_link_clicks`.
+- **`ProductLink` takes the garment's id** (`garmentId`) and builds the
+  `/out/g_<id>` href itself. It still prints the stored link's domain.
+- **The count runs under `waitUntil`** and a failed count goes to
+  Sentry. `cache-control: no-store` is on the 404 as well as the 302.
+- **A flaky service test, fixed (#1875).** A test brand named
+  `Brand <ULID>` could read as a listed word between the ULID's digits
+  about one run in 500, and a listed name makes no shared product. The
+  products tests that save or rename under a brand now name it with
+  digits only (`test/products/unique-brand.ts`).
