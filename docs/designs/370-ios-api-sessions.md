@@ -254,8 +254,8 @@ Design 130's amendment 2 is reworded to say so.
     row's expiry past `createdAt` plus one year;
   - no social provider, and `API_SESSION_SECRET` as its secret. The
     instance is not built on a secret shorter than 32 bytes, or on one
-    equal to the web's, so a mis-set secret cannot leave the two
-    transports on one key.
+    equal to the web's or to `API_TOKEN_SECRET`, so a mis-set secret
+    cannot leave two of the three on one key.
 - **`createAuth`** takes the session lifetime in its config; the plugin
   list is already the caller's. **`gatesFor`** is handed the session
   reader and the instance it uses for the password checks, so the same
@@ -360,12 +360,19 @@ Design 130's amendment 2 is reworded to say so.
 - **Alike answers on every session row** (the security audit, 2026-12-13).
   Sign-in answers an unknown address and a wrong password alike (above).
   `GET /v1/session`, which renews, and `POST /v1/auth/sign-out` answer
-  alike, status, code, challenge and body, for a bearer whose row is gone
-  and one whose signature is wrong; a test compares each pair.
+  alike, status, code, challenge and body, for a bearer whose row is
+  gone, one whose signature is wrong, one whose row has expired and one
+  whose row is past the one-year cap; a test compares each against the
+  gone row's answer.
 - **Gates by what a row writes.** None of A3's rows writes anything
   another runner sees. A later session row that does takes
   `verifiedUserId`, as the web's server function does; where its row is
   pinned is asked of the verification table's owner when that row comes.
+- **What a 500 reports.** When the forwarder or a session row reports a
+  500, the report names the row and the error's class, and nothing else
+  of the exchange: no request or response body (so no password), no
+  `Authorization` header, no `set-auth-token` (law 7). A test fails the
+  forwarded call and reads what was reported.
 - **Before deploy.** `API_SESSION_SECRET` is set with `wrangler secret put`
   before this slice deploys. It is a step in the deploy checklist, named
   in the PR's "Before deploy" section and in what goes to the security
@@ -376,8 +383,8 @@ with no `Origin` header; anything that needs `trustedOrigins` beyond the
 API's host; the bearer plugin behaving differently from the above at the
 pinned version.
 
-Read by the security audit on 2026-12-12, before code; what it asked for
-is in the points above. It reads the slice again when its tests are
+Read by the security audit on 2026-12-12 and again on 2026-12-13, before
+code; what it asked for is in the points above. It reads the slice again when its tests are
 green, and its check of the deployed API host is run again after this
 slice deploys, before the app ships.
 
@@ -448,8 +455,8 @@ All vitest. The one Playwright step is named below.
   `auth-error.ts` declares has its code, and a title is never an error's
   message; an unsigned raw token is refused;
   a bearer passes the gate; the lifetime and the one-year cap, with a
-  session at 364 days that renews only to the cap; a short secret, or the
-  web's, builds no instance; the web's plugin list; each ending, then
+  session at 364 days that renews only to the cap; a short secret, the
+  web's, or `API_TOKEN_SECRET`'s builds no instance; the web's plugin list; each ending, then
   `AUTH_REQUIRED`); `test/architecture/request-gates.test.ts` (the two
   callers of `gatesFor`);
   `test/api/auth.test.ts` (sign-in's header and body; what the forwarder
