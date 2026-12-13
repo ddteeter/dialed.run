@@ -19,6 +19,7 @@ export {
   homeIfNothingToSay,
   leavingSearch,
   doesReadTokens,
+  tokenLinkOn,
   startOverIfNoAddress,
   termsPromptSearch,
   tokenSearch,

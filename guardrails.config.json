@@ -46,6 +46,11 @@
       "count": 1
     },
     {
+      "key": "src/modules/auth/api-tokens/components/CreateTokenSheet.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a component's five props and a hook's five options; they rhyme only in the shape of a destructured Readonly object",
+      "reason": "Read-token link (owner, 2026-12-13): CreateTokenSheet's props (create, viewer, link, onMade, onClose) match useGoogleSignIn's five options in auth/components/google-button.tsx on the shape of a destructured Readonly object alone. One is a form sheet's wiring, the other Google's sign-in options; no shared logic, no reason to change together. Owner's call, 2026-12-13.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/matching/agree.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
       "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10. Moved with the read from rename.ts to agree.ts (owner, 2026-12-11).",
       "count": 1

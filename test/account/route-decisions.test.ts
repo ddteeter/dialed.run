@@ -30,6 +30,7 @@ import {
   startOverIfNoAddress,
   savedPageSchema,
   termsPromptSearch,
+  tokenLinkOn,
   tokenSearch,
   unsubscribeSearch,
 } from "../../src/modules/account/route-decisions";
@@ -475,6 +476,21 @@ describe("accountSectionSearch and the way back from Google (ACC-9)", () => {
     for (const revoke of ["", "x".repeat(65), 7, ["a", "b"]]) {
       expect(accountSectionSearch.parse({ revoke }).revoke).toBeUndefined();
     }
+  });
+
+  it("carries an emailed token link, and drops what is not one", () => {
+    expect(accountSectionSearch.parse({ link: "token.u.s" })).toStrictEqual({
+      link: "token.u.s",
+    });
+    for (const link of ["", "x".repeat(129), 7]) {
+      expect(accountSectionSearch.parse({ link }).link).toBeUndefined();
+    }
+  });
+
+  it("reads the link on API tokens alone", () => {
+    expect(tokenLinkOn("tokens", "token.u.s")).toBe("token.u.s");
+    expect(tokenLinkOn("tokens", undefined)).toBeUndefined();
+    expect(tokenLinkOn("password", "token.u.s")).toBeUndefined();
   });
 
   it("knows a dead export link only by its own word (round 28 #15)", () => {

@@ -5,6 +5,7 @@ import {
   API_TOKEN_SCOPE_WORDS,
   API_TOKENS_HELD_MAX,
   API_TOKENS_MADE_PER_DAY,
+  apiTokenFormWithLink,
   apiTokenFormWithPassword,
   apiTokenScopes,
 } from "../../../../lib/contracts/api-tokens";
@@ -34,6 +35,7 @@ export interface ApiTokenCreateData {
   scope: ApiTokenScope;
   expiresOn?: string | undefined;
   currentPassword?: string | undefined;
+  link?: string | undefined;
   idempotencyKey: string;
 }
 
@@ -57,10 +59,10 @@ export const CREATE_WORDS = {
   expiresRefused: "Pick a day after today.",
   passwordHint: "A token reads your runs, so we check it’s you.",
   passwordWrong: "That password isn’t right.",
-  // The owner's words (2026-12-11): an account with no password makes no
-  // token for now. API tokens shows it in place of Create.
-  noPassword:
-    "Accounts that sign in with Google can’t make a token yet. We’re working on it.",
+  // The owner's words (2026-12-13): an emailed link that is spent, has
+  // run out, or is not this account's.
+  linkRunOut:
+    "That link has been used or has run out. Send another from API tokens.",
   heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, the most there can be. Revoke one to make another.`,
   dayLimit: `You’ve made ${String(API_TOKENS_MADE_PER_DAY)} tokens today. Make another tomorrow.`,
 } as const;
@@ -102,11 +104,13 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
       const clock = viewerClockLabel(result.until, viewer);
       throw refusedOn("currentPassword", currentPasswordLimited(clock));
     }
-    // Asking for a fresh sign-in is how the proof answers an account
-    // with no password; the server says no first, so either is the same.
+    // An account with no password proves with its link, which is spent,
+    // ran out, or never came: each is the link's refusal. A fresh sign-in
+    // is never asked of Create, so `reauth` reads the same.
+    case "link-run-out":
     case "needs-password":
     case "reauth": {
-      throw new ControlRefusal(CREATE_WORDS.noPassword);
+      throw new ControlRefusal(CREATE_WORDS.linkRunOut);
     }
     case "expiry-not-after-today": {
       throw refusedOn("expiresOn", CREATE_WORDS.expiresRefused);
@@ -120,22 +124,60 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
   }
 }
 
+type Create = (input: { data: ApiTokenCreateData }) => Promise<ApiTokenCreated>;
+
+/**
+ * The sheet's form, proved by `link` where the page holds one (an
+ * account with no password, from its email), else by the password field.
+ */
+function useCreateForm(
+  props: Readonly<{
+    create: Create;
+    viewer: ViewerZone;
+    link: string | undefined;
+    onMade: (made: MadeToken) => void;
+  }>,
+) {
+  const { create, viewer, link } = props;
+  const { idempotencyKey } = useIdempotencyKey();
+  return useFormSubmit({
+    carry: "settings",
+    schema:
+      link === undefined ? apiTokenFormWithPassword() : apiTokenFormWithLink(),
+    action: async (values) =>
+      madeOrRefused(
+        await create({ data: { ...values, link, idempotencyKey } }),
+        viewer,
+      ),
+    // The token itself is the answer, on the sheet that follows.
+    successMessage: "Token made.",
+    onSuccess: props.onMade,
+  });
+}
+
 /**
  * Round 30 #6c, with Round 70 #411's expiry, scope and proof: a name,
  * what it can read (Everything, the default, or Shared and public only),
- * an optional last day, and the password. API tokens opens it only for
- * an account with one (owner, 2026-12-11). Its key is minted as it
- * opens, so a retry or a second press makes one token; and it cannot be
- * closed while Create is out, so no second sheet mints a second key.
+ * an optional last day, and the proof: the password, or for an account
+ * with none, the emailed link the page was opened with, which takes the
+ * field's place (owner, 2026-12-13). Its key is minted as it opens, so a
+ * retry or a second press makes one token; and it cannot be closed while
+ * Create is out, so no second sheet mints a second key.
  */
+// fallow-ignore-next-line code-duplication -- a component's five props and a hook's five options; they rhyme only in the shape of a destructured Readonly object
 export function CreateTokenSheet({
   create,
   viewer,
+  link,
   onMade,
   onClose,
 }: Readonly<{
-  create: (input: { data: ApiTokenCreateData }) => Promise<ApiTokenCreated>;
+  create: Create;
   viewer: ViewerZone;
+  /**
+  The emailed link, an account with no password's proof; none with one.
+  */
+  link: string | undefined;
   onMade: (made: MadeToken) => void;
   onClose: () => void;
 }>): JSX.Element {
@@ -143,19 +185,7 @@ export function CreateTokenSheet({
   const [scope, setScope] = useState<ApiTokenScope>("everything");
   const [expiresOn, setExpiresOn] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
-  const { idempotencyKey } = useIdempotencyKey();
-  const form = useFormSubmit({
-    carry: "settings",
-    schema: apiTokenFormWithPassword(),
-    action: async (values) =>
-      madeOrRefused(
-        await create({ data: { ...values, idempotencyKey } }),
-        viewer,
-      ),
-    // The token itself is the answer, on the sheet that follows.
-    successMessage: "Token made.",
-    onSuccess: onMade,
-  });
+  const form = useCreateForm({ create, viewer, link, onMade });
 
   return (
     <Sheet
@@ -214,16 +244,18 @@ export function CreateTokenSheet({
           error={form.fieldErrors.expiresOn}
           hint={CREATE_WORDS.expiresHint}
         />
-        <PasswordField
-          name="currentPassword"
-          label="Your password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={setCurrentPassword}
-          field={form.field}
-          error={form.fieldErrors.currentPassword}
-          hint={CREATE_WORDS.passwordHint}
-        />
+        {link === undefined ? (
+          <PasswordField
+            name="currentPassword"
+            label="Your password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            field={form.field}
+            error={form.fieldErrors.currentPassword}
+            hint={CREATE_WORDS.passwordHint}
+          />
+        ) : undefined}
         <FormFailureBand
           failure={form.failure}
           onRetry={form.retry}
