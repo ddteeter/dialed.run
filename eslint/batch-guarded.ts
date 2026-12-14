@@ -340,9 +340,10 @@ function handlersOf(
  * out, up to and including the first `return` or `throw`. A loop it sits
  * in runs again, so the whole loop counts. On the way out of a `try`,
  * its `catch` and `finally` count, and they still do after a `return`
- * or a `throw`, which leave through them. A `throw` that a `catch` takes
- * goes on as the `catch` ends: with what follows the `try`, unless the
- * `catch` itself returns or throws.
+ * or a `throw`, which leave through them. A `try` with a `catch` is left
+ * as the `catch` ends, however its block ends: anything in the block may
+ * throw before its `return` or `throw`, so what follows the `try` runs
+ * unless the `catch` itself returns or throws.
  */
 function ranAfter(statement: ts.Node): readonly ts.Node[] {
   const later: ts.Node[] = [];
@@ -360,7 +361,7 @@ function ranAfter(statement: ts.Node): readonly ts.Node[] {
     }
     const { ran, caught } = handlersOf(parent, current);
     later.push(...ran);
-    if (leftBy === "throw" && caught !== undefined) leftBy = caught.end;
+    if (leftBy !== undefined && caught !== undefined) leftBy = caught.end;
     if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) return later;
     current = parent;
   }

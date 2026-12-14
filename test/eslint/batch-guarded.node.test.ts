@@ -750,18 +750,58 @@ export async function f() {
     expect(await idsIn(body)).toStrictEqual(["discarded"]);
   });
 
-  it("passes when a `return` or an uncaught `throw` leaves before the write", async () => {
+  it("goes on past a `try` whose block returns, when its `catch` carries on", async () => {
     const body = `
+declare function mayThrow(): Promise<void>;
 export async function f() {
   try {
     await ${MAYBE};
+    await mayThrow();
     return;
   } catch {
-    // Nothing is written here.
+    // Carried on below.
   }
   await ${STAMP};
 }
 export async function g() {
+  try {
+    await ${MAYBE};
+    return;
+  } catch {
+    // Carried on below.
+  }
+  await ${STAMP};
+}`;
+    expect(await hitsIn(body)).toMatchObject([
+      { id: "discarded", line: 5 },
+      { id: "discarded", line: 15 },
+    ]);
+  });
+
+  it("passes when a `return` or a `throw` leaves the `try` and its `catch` leaves too", async () => {
+    const body = `
+declare function mayThrow(): Promise<void>;
+export async function f() {
+  try {
+    await ${MAYBE};
+    await mayThrow();
+    return;
+  } catch {
+    return;
+  }
+  await ${STAMP};
+}
+export async function g() {
+  try {
+    await ${MAYBE};
+    await mayThrow();
+    return;
+  } catch (error) {
+    throw error;
+  }
+  await ${STAMP};
+}
+export async function h() {
   try {
     await ${MAYBE};
     throw new Error("stop");
