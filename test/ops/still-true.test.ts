@@ -115,6 +115,7 @@ const NOTHING_REVERSES = [
   { kind: "removal_request_decided", outcome: "removed" },
   { kind: "removal_reminder_summary", count: 3 },
   { kind: "takedown_valve", perHour: 10 },
+  { kind: "api_token_link", url: LINK },
 ] as const satisfies readonly EmailPayload["template"][];
 
 async function pending(): Promise<string> {

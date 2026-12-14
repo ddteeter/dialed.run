@@ -194,6 +194,9 @@ describe("Create's link proof (owner, 2026-12-13)", () => {
       scope: "everything",
       expiresOn: undefined,
     });
+    expect(
+      apiTokenFormWithLink().parse({ ...sheet, link: "token.u1.s" }),
+    ).not.toHaveProperty("link");
     expect(apiTokenFormWithPassword().safeParse(sheet).success).toBe(false);
     expect(
       apiTokenFormWithPassword().parse({ ...sheet, currentPassword: "pw" }),

@@ -910,6 +910,28 @@ describe("ApiTokens for an account with no password: the emailed link (owner, 20
     ).toBeVisible();
   });
 
+  it("drops the hour's band when the next press fails, leaving only the failure", async () => {
+    const until = 1_800_000_000;
+    const sendLink = vi
+      .fn<() => Promise<{ status: "limited"; until: number }>>()
+      .mockResolvedValueOnce({ status: "limited", until })
+      .mockRejectedValueOnce(new Error("offline"));
+    const { user } = await page({ hasPassword: false, sendLink });
+    const press = () =>
+      user.click(screen.getByRole("button", { name: "Email me a link" }));
+    await press();
+    const limited = /That's 5 links this hour/;
+    expect(await screen.findByText(limited)).toBeVisible();
+    await press();
+    await waitFor(() => {
+      expect(sendLink).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(limited)).toBeNull();
+    });
+    expect(screen.getAllByText("Not sent")).not.toHaveLength(0);
+  });
+
   it("bands a send that fails, and says nothing was sent", async () => {
     const { user } = await page({
       hasPassword: false,
