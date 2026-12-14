@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 
 import { z } from "zod";
 
+import {
+  genderOfName,
+  PRODUCT_GENDERS,
+} from "../../src/lib/contracts/product-genders";
 import { normalizeIdentity } from "../../src/lib/normalize";
 
 /**
@@ -35,6 +39,8 @@ export const NEW = "new";
 const entrySchema = z.object({
   key: z.string(),
   name: z.string(),
+  // The cut, where the case turns on one (design 369); absent is none.
+  gender: z.enum(PRODUCT_GENDERS).optional(),
   url: z.string(),
   note: z.string().optional(),
 });
@@ -52,9 +58,10 @@ const caseSchema = z.object({
 type RawCase = z.infer<typeof caseSchema>;
 
 /**
- * A case as production would hold it: one product per identity (brand plus
- * `normalizeIdentity(name)`), so entries that share a name are one row,
- * the first, and a gold that named a later one names the first.
+ * A case as production would hold it: one product per identity (brand,
+ * the name without its gender word, and gender: design 369), so entries
+ * that share a name and a cut are one row, the first, and a gold that
+ * named a later one names the first.
  */
 export interface MatchCase extends RawCase {
   /**
@@ -76,7 +83,8 @@ function collapse(raw: RawCase): MatchCase {
   const catalogue: CatalogueEntry[] = [];
   const collapsed: { dropped: string; kept: string }[] = [];
   for (const entry of raw.catalogue) {
-    const identity = normalizeIdentity(entry.name);
+    const named = genderOfName(entry.name);
+    const identity = `${normalizeIdentity(named.name)}|${entry.gender ?? named.gender ?? ""}`;
     const first = kept.get(identity);
     if (first === undefined) {
       kept.set(identity, entry.key);

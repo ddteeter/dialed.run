@@ -56,6 +56,8 @@ vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
  * token shown once, and Revoke.
  */
 const DAY = 86_400;
+const ADDRESS = "runner@example.test";
+const LINK = "token.01RUNNER.secret";
 const VALUE = `drn_${"A".repeat(43)}.${"B".repeat(43)}`;
 
 function token(over: Partial<ApiTokenView> = {}): ApiTokenView {
@@ -93,6 +95,11 @@ async function page(over: Partial<ApiTokensProps> = {}) {
     tokens: [],
     viewer: { homeZone: "UTC" },
     hasPassword: true,
+    address: ADDRESS,
+    link: undefined,
+    linkState: "none",
+    sendLink: vi.fn(() => Promise.resolve({ status: "sent" as const })),
+    onLinkSpent: vi.fn(() => Promise.resolve()),
     isBehindOnTerms: false,
     create,
     revoke,
@@ -105,6 +112,8 @@ async function page(over: Partial<ApiTokensProps> = {}) {
     create: vi.mocked(props.create),
     revoke: vi.mocked(props.revoke),
     onChanged: vi.mocked(props.onChanged),
+    sendLink: vi.mocked(props.sendLink),
+    onLinkSpent: vi.mocked(props.onLinkSpent),
     user: userEvent.setup(),
   };
 }
@@ -230,29 +239,42 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     expect(screen.queryByRole("button", { name: "Create a token" })).toBeNull();
   });
 
-  it("for an account with no password, says it can't make one yet, in place of Create", async () => {
+  it("for an account with no password, asks to email a link in place of Create", async () => {
     await page({ tokens: [token()], hasPassword: false });
     const line = screen.getByText(
-      "Accounts that sign in with Google can’t make a token yet. We’re working on it.",
+      `Accounts that sign in with Google confirm by email. We’ll send a link to ${ADDRESS}. It works once, within the hour.`,
     );
     expect(line).toHaveClass("text-small", "text-muted");
+    expect(
+      screen.getByRole("button", { name: "Email me a link" }).className,
+    ).toBe(`target self-start px-5 ${SECONDARY_PILL}`);
     expect(screen.queryByRole("button", { name: "Create a token" })).toBeNull();
+    expect(screen.queryByText(CREATE_WORDS.linkRunOut)).toBeNull();
     // Its tokens still list, and Revoke still works.
     expect(
       screen.getByRole("button", { name: "Revoke biglongrun build" }),
     ).toBeVisible();
   });
 
-  it("with no password, behind on the terms or at the cap, says only that it can't make one yet", async () => {
+  it("with no password, behind on the terms or at the cap, says that in place of the ask", async () => {
+    await page({ hasPassword: false, isBehindOnTerms: true });
+    expect(
+      screen.getByText(TOKENS_WORDS.behindOnTerms, { exact: false }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Email me a link" }),
+    ).toBeNull();
+  });
+
+  it("with no password, at the cap, says it is the most", async () => {
     const tokens = Array.from({ length: 10 }, (_, index) =>
       token({ id: `01T${String(index)}` }),
     );
-    await page({ tokens, isBehindOnTerms: true, hasPassword: false });
-    expect(screen.getByText(CREATE_WORDS.noPassword)).toBeVisible();
+    await page({ tokens, hasPassword: false });
+    expect(screen.getByText(CREATE_WORDS.heldMax)).toBeVisible();
     expect(
-      screen.queryByText(TOKENS_WORDS.behindOnTerms, { exact: false }),
+      screen.queryByRole("button", { name: "Email me a link" }),
     ).toBeNull();
-    expect(screen.queryByText(CREATE_WORDS.heldMax)).toBeNull();
   });
 
   it("offers Create at nine", async () => {
@@ -379,6 +401,8 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
       scope: "everything",
       expiresOn: undefined,
       currentPassword: "pw-1",
+      // A password account's press carries no link.
+      link: undefined,
       idempotencyKey: expect.any(String) as string,
     });
   });
@@ -429,10 +453,11 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
   it.each([
     [{ status: "held-max" }, CREATE_WORDS.heldMax],
     [{ status: "day-limit" }, CREATE_WORDS.dayLimit],
-    // The server's no for an account with no password, and the proof's
-    // ask for a fresh sign-in that only such an account meets.
-    [{ status: "needs-password" }, CREATE_WORDS.noPassword],
-    [{ status: "reauth" }, CREATE_WORDS.noPassword],
+    // The link's refusals: spent or run out, none sent, and the proof's
+    // ask for a fresh sign-in, which Create never makes.
+    [{ status: "link-run-out" }, CREATE_WORDS.linkRunOut],
+    [{ status: "needs-password" }, CREATE_WORDS.linkRunOut],
+    [{ status: "reauth" }, CREATE_WORDS.linkRunOut],
   ] as const)("bands %o in the sheet's own words", async (result, words) => {
     const { user, create } = await page();
     create.mockResolvedValueOnce(result);
@@ -496,6 +521,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
       <CreateTokenSheet
         create={() => Promise.resolve(made)}
         viewer={{ homeZone: "UTC" }}
+        link={undefined}
         onMade={onMade}
         onClose={vi.fn()}
       />,
@@ -836,5 +862,168 @@ describe("ApiTokens: Revoke (Round 30 #6e, #6f)", () => {
   it("opens nothing, and names nothing, for an id that is not one of the runner's", async () => {
     await page({ tokens: [token()], revokeAsked: "01SOMEONEELSE" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("ApiTokens for an account with no password: the emailed link (owner, 2026-12-13)", () => {
+  const SENT = "Check your email. The link works once, within the hour.";
+
+  it.each(["sent", "already-sent"] as const)(
+    "says to check the email once the press answers %s, in its region and on the page",
+    async (status) => {
+      const { user, sendLink } = await page({
+        hasPassword: false,
+        sendLink: vi.fn(() => Promise.resolve({ status })),
+      });
+      await user.click(screen.getByRole("button", { name: "Email me a link" }));
+      expect(sendLink).toHaveBeenCalledTimes(1);
+      const sent = await screen.findByText(SENT, { selector: "p" });
+      expect(sent).toHaveAttribute("data-state", "sent");
+      expect(
+        document.querySelector("[data-part='token-link'] > [role='status']")
+          ?.textContent,
+      ).toBe(SENT);
+      expect(
+        screen.queryByRole("button", { name: "Email me a link" }),
+      ).toBeNull();
+    },
+  );
+
+  it("names when the next link may go once the hour's are used, and keeps the ask", async () => {
+    const until = 1_800_000_000;
+    const { user } = await page({
+      hasPassword: false,
+      sendLink: vi.fn(() =>
+        Promise.resolve({ status: "limited" as const, until }),
+      ),
+    });
+    await user.click(screen.getByRole("button", { name: "Email me a link" }));
+    expect(
+      await screen.findByText(
+        `That's 5 links this hour. You can send another at ${viewerClockLabel(until, { homeZone: "UTC" })}.`,
+      ),
+    ).toBeVisible();
+    expect(screen.getByText("Not sent")).toBeVisible();
+    expect(screen.queryByText(SENT)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Email me a link" }),
+    ).toBeVisible();
+  });
+
+  it("drops the hour's band when the next press fails, leaving only the failure", async () => {
+    const until = 1_800_000_000;
+    const sendLink = vi
+      .fn<() => Promise<{ status: "limited"; until: number }>>()
+      .mockResolvedValueOnce({ status: "limited", until })
+      .mockRejectedValueOnce(new Error("offline"));
+    const { user } = await page({ hasPassword: false, sendLink });
+    const press = () =>
+      user.click(screen.getByRole("button", { name: "Email me a link" }));
+    await press();
+    const limited = /That's 5 links this hour/;
+    expect(await screen.findByText(limited)).toBeVisible();
+    await press();
+    await waitFor(() => {
+      expect(sendLink).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(limited)).toBeNull();
+    });
+    expect(screen.getAllByText("Not sent")).not.toHaveLength(0);
+  });
+
+  it("bands a send that fails, and says nothing was sent", async () => {
+    const { user } = await page({
+      hasPassword: false,
+      sendLink: vi.fn(() => Promise.reject(new Error("offline"))),
+    });
+    await user.click(screen.getByRole("button", { name: "Email me a link" }));
+    expect(await screen.findAllByText("Not sent")).not.toHaveLength(0);
+    expect(screen.queryByText(SENT)).toBeNull();
+  });
+
+  it("reads the page again when the account has a password since it loaded", async () => {
+    const { user, onChanged } = await page({
+      hasPassword: false,
+      sendLink: vi.fn(() =>
+        Promise.resolve({ status: "has-password" as const }),
+      ),
+    });
+    await user.click(screen.getByRole("button", { name: "Email me a link" }));
+    await waitFor(() => {
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText(SENT)).toBeNull();
+  });
+
+  it("says a link that can't make a token has run out, above the ask", async () => {
+    await page({ hasPassword: false, link: LINK, linkState: "run-out" });
+    expect(screen.getByText(CREATE_WORDS.linkRunOut)).toHaveClass(
+      "text-small",
+      "text-cold-text",
+    );
+    expect(
+      screen.getByRole("button", { name: "Email me a link" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens Create with a live link, proved by it: no password field, the link sent, and the spent link taken off the page", async () => {
+    const { user, create, onLinkSpent, onChanged } = await page({
+      hasPassword: false,
+      link: LINK,
+      linkState: "live",
+    });
+    const sheet = screen.getByRole("dialog", { name: "Create a token" });
+    expect(within(sheet).queryByLabelText("Your password")).toBeNull();
+    expect(screen.queryByText(CREATE_WORDS.linkRunOut)).toBeNull();
+    await user.type(within(sheet).getByLabelText("Name"), "Home sheet");
+    await user.click(
+      within(sheet).getByRole("button", { name: "Create token" }),
+    );
+    await screen.findByRole("dialog", { name: "Copy your token" });
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      name: "Home sheet",
+      link: LINK,
+    });
+    expect(create.mock.calls[0]?.[0].data).not.toHaveProperty(
+      "currentPassword",
+    );
+    expect(onLinkSpent).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
+    // Behind the sheet, the page offers Create, not the ask.
+    expect(
+      screen.queryByRole("button", { name: "Email me a link" }),
+    ).toBeNull();
+  });
+
+  it("never proves an account with a password by a link: Create asks the password, and opens only when pressed", async () => {
+    const { user, create, onLinkSpent } = await page({
+      link: LINK,
+      linkState: "live",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const sheet = await openCreate(user);
+    await fillAndCreate(user, sheet);
+    await screen.findByRole("dialog", { name: "Copy your token" });
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      currentPassword: "pw-1",
+      link: undefined,
+    });
+    // The page held a link, so it is taken off.
+    expect(onLinkSpent).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the email's revoke before a live link's Create", async () => {
+    await page({
+      tokens: [token()],
+      hasPassword: false,
+      link: LINK,
+      linkState: "live",
+      revokeAsked: "01TOKENA",
+    });
+    expect(
+      screen.getByRole("dialog", { name: "Revoke “biglongrun build”?" }),
+    ).toBeVisible();
   });
 });

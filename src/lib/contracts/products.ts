@@ -11,6 +11,7 @@ import {
 } from "./common";
 import { allGarmentTypes } from "./garment-fields";
 import { layeredAttributes } from "./garments";
+import { PRODUCT_GENDERS } from "./product-genders";
 import { LINK_AVAILABILITIES, PRODUCT_CODE_KINDS } from "./product-links";
 
 // ---- Products (D-26/D-31/D-34) --------------------------------------------
@@ -103,6 +104,12 @@ export const extractedProductSchema = z.object({
    * What the page's offers said at this read: `linkRoles`' "in stock".
    */
   availability: z.enum(LINK_AVAILABILITIES).optional(),
+  /**
+   * The gender the page's data names (design 369 §2): JSON-LD's audience,
+   * Shopify's tags or product type. Matching weighs it with the name's
+   * words and the address; it is never written to a product.
+   */
+  gender: z.enum(PRODUCT_GENDERS).optional(),
   extras: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;

@@ -6,10 +6,18 @@ import { changePasswordSchema } from "../../lib/contracts";
 import {
   apiTokenCreateInput,
   apiTokenIdInput,
+  tokenLinkInput,
 } from "../../lib/contracts/api-tokens";
+import { emailDepsFromEnv } from "../email";
 import { settleOwedEmail } from "../ops/owed-email";
 import { captureException } from "../ops/sentry";
-import { apiTokensOf, createApiToken, revokeApiToken } from "./api-tokens";
+import {
+  apiTokensOf,
+  createApiToken,
+  revokeApiToken,
+  sendTokenLink,
+  tokenLinkState,
+} from "./api-tokens";
 import { sessionOrRedirect } from "./require-session";
 import { requestSession } from "./session";
 import { signedInOf } from "./signed-in";
@@ -21,6 +29,7 @@ import {
   requireUserIdBeforeTerms,
   verifiedUserId,
 } from "./require-user";
+import { noInput } from "../../lib/no-input";
 
 /**
  * Session for the current request; null when signed out. Read once per
@@ -61,8 +70,35 @@ export const apiTokensQuery = createServerFn({ method: "GET" }).handler(
 );
 
 /**
+ * What API tokens says of the link in its search (owner, 2026-12-13):
+ * live, run out, or none. Reads only, so opening the link spends nothing.
+ * Before the terms, as the list is; Create still waits for them.
+ */
+export const tokenLinkQuery = createServerFn({ method: "GET" })
+  .validator((data: unknown) => tokenLinkInput().parse(data))
+  .handler(async ({ data }) =>
+    tokenLinkState(
+      primaryCoreDb(),
+      await requireUserIdBeforeTerms(),
+      data.link,
+    ),
+  );
+
+/**
+ * "Email me a link" (owner, 2026-12-13): for an account with no
+ * password, a link to its confirmed address that stands in for the
+ * password on one Create.
+ */
+export const sendTokenLinkFn = createServerFn({ method: "POST" })
+  .validator((data: unknown) => noInput.parse(data))
+  .handler(async () =>
+    sendTokenLink(primaryCoreDb(), await verifiedUserId(), emailDepsFromEnv()),
+  );
+
+/**
  * Create (design 346 §Tokens): a confirmed address, where the token's one
- * notice goes (D-113), and the proof Delete account takes.
+ * notice goes (D-113), and the proof: the password, or for an account
+ * with none, the emailed link.
  */
 export const createApiTokenFn = createServerFn({ method: "POST" })
   .validator((data: unknown) => apiTokenCreateInput().parse(data))
@@ -75,6 +111,7 @@ export const createApiTokenFn = createServerFn({ method: "POST" })
         ...data,
         expiresOn: data.expiresOn,
         currentPassword: data.currentPassword,
+        link: data.link,
         userId,
         signedInAt,
         checkPassword: checkCurrentPassword,

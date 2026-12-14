@@ -3,16 +3,16 @@ import { and, eq } from "drizzle-orm";
 import type { PrimaryCoreDb } from "../../../env";
 import { productMatchDecisions, products } from "../../../db/schema-core";
 import type { ProductCode } from "../../../lib/contracts";
+import type { ProductGender } from "../../../lib/contracts/product-genders";
 import type {
   MatchPath,
   MatchRule,
 } from "../../../lib/contracts/product-links";
 import { confirmTokenHash } from "../../../lib/confirm-token";
 import { newUlid } from "../../../lib/ids";
-import { normalizeIdentity } from "../../../lib/normalize";
 import { nowSeconds } from "../../../lib/now";
 import { productOfCodes, trustedCodes } from "./codes";
-import { cleanName } from "./names";
+import { cleanName, identityName, ofGender } from "./names";
 import { isNear, nearest, type Candidate, type Scored } from "./score";
 
 /**
@@ -36,6 +36,11 @@ Whether the page is on the brand's own domain, which trusts its style numbers.
   type?: string | undefined;
   composition?: string | undefined;
   codes: readonly ProductCode[];
+  /**
+   * The read's gender (`readGender`), or a save's (design 369 §2, §4):
+   * none matches only none, and a gender only itself.
+   */
+  gender?: ProductGender | undefined;
 }
 
 /**
@@ -184,9 +189,13 @@ async function decide(
     eq(products.status, "active"),
   );
   // Rule 1 answers only when the coded product's name is near the page's
-  // (owner, 2026-12-11); otherwise the names decide, and the log keeps
-  // the coded product.
-  if (byCode !== undefined && isNear(name, byCode.name)) {
+  // (owner, 2026-12-11) and it is the read's gender (design 369 §3);
+  // otherwise the names decide, and the log keeps the coded product.
+  if (
+    byCode !== undefined &&
+    isNear(name, byCode.name) &&
+    (byCode.gender ?? undefined) === facts.gender
+  ) {
     return { rule: "code", product: byCode, candidates: [] };
   }
   const outcome = await byNames(db, facts, name, deps);
@@ -203,12 +212,12 @@ async function byNames(
   deps: MatchDeps,
 ): Promise<Outcome> {
   const byName =
-    (await productNamed(db, facts.brandId, name)) ??
-    (await productNamed(db, facts.brandId, facts.name));
+    (await productNamed(db, facts, name)) ??
+    (await productNamed(db, facts, facts.name));
   if (byName !== undefined) {
     return { rule: "exact", product: byName, candidates: [] };
   }
-  const scored = nearest(name, await productsOfBrand(db, facts.brandId));
+  const scored = nearest(name, await productsOfBrand(db, facts));
   const candidates = scored.map((one) => one.candidate);
   if (candidates.length === 0) return { rule: "far", candidates };
   if (deps.model === undefined) return { rule: "fallback", candidates };
@@ -216,23 +225,29 @@ async function byNames(
 }
 
 /**
- * The product whose identity the name is (rule 2, D-30): asked of the
- * cleaned name, then of the name as given, which is how a product made
- * before names were cleaned is stored ("janji rover tee"). Selecting it
- * from the catalogue then finds it rather than making a second.
+ * The product whose identity the name is (rule 2, D-30, design 369): the
+ * brand's product of the facts' gender, asked of the cleaned name without
+ * its gender word (`identityName`), then of the name as given, which is
+ * how a product made before names were cleaned is stored ("janji rover
+ * tee"). Selecting it from the catalogue then finds it rather than making
+ * a second.
  */
 async function productNamed(
   db: PrimaryCoreDb,
-  brandId: string,
+  facts: MatchFacts,
   name: string,
 ): Promise<ProductRow | undefined> {
-  const identity = normalizeIdentity(name);
+  const identity = identityName(name);
   if (identity === "") return undefined;
   const [found] = await db
     .select()
     .from(products)
     .where(
-      and(eq(products.brandId, brandId), eq(products.normalizedName, identity)),
+      and(
+        eq(products.brandId, facts.brandId),
+        eq(products.normalizedName, identity),
+        ofGender(facts.gender),
+      ),
     )
     .limit(1);
   return found;
@@ -246,17 +261,24 @@ async function productNamed(
 const MAX_SCORED = 2000;
 
 /**
- * The brand's visible products, to score. **Scored in memory, not
- * filtered in SQL**: word overlap is not a condition D1 can express short
- * of a full-text index, and the read is one brand's products, on the
- * index `products_brand_name` leads with. Whole rows, so the one the model
- * picks is in hand.
+ * The brand's visible products of the facts' gender, none with none
+ * (design 369 §3), to score: the model is never asked across genders.
+ * **Scored in memory, not filtered in SQL**: word overlap is not a
+ * condition D1 can express short of a full-text index, and the read is
+ * one brand's products, on the index `products_brand_name_gender` leads
+ * with. Whole rows, so the one the model picks is in hand.
  */
-async function productsOfBrand(db: PrimaryCoreDb, brandId: string) {
+async function productsOfBrand(db: PrimaryCoreDb, facts: MatchFacts) {
   return db
     .select()
     .from(products)
-    .where(and(eq(products.brandId, brandId), eq(products.status, "active")))
+    .where(
+      and(
+        eq(products.brandId, facts.brandId),
+        eq(products.status, "active"),
+        ofGender(facts.gender),
+      ),
+    )
     .limit(MAX_SCORED);
 }
 

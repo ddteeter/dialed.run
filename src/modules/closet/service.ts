@@ -39,6 +39,7 @@ import { garmentSchema, uiGroupFor } from "../../lib/contracts";
 // Was private to this file until modules/safety needed the same helper.
 import { orSqlNull } from "../../lib/sql/sql-null";
 import { garmentTypesFor } from "../../lib/contracts/garment-fields";
+import type { ProductGender } from "../../lib/contracts/product-genders";
 import { isListedName } from "../../lib/contracts/profanity";
 import {
   FIELD_REFUSAL_CODE,
@@ -216,6 +217,9 @@ function garmentRowValues(garment: Garment) {
     ...colorColumns(garment),
     productUrl: orSqlNull(garment.productUrl),
     productId: orSqlNull(garment.productId),
+    // The runner's choice (design 369 §4), so an edit that leaves it at
+    // none clears it.
+    gender: orSqlNull(garment.gender),
   };
 }
 
@@ -1156,8 +1160,9 @@ export async function claimSharedRows(
   userId: string,
   brand: string,
   model?: string,
+  gender?: ProductGender,
 ): Promise<SendClaim> {
-  const rows = await newRowsFor(db, brand, model);
+  const rows = await newRowsFor(db, brand, model, gender);
   let claim: SendClaim = { isAllowed: true };
   for (let spent = 0; spent < rows && claim.isAllowed; spent += 1) {
     claim = await claimLimit(db, "shared-row-runner", userId);
@@ -1216,6 +1221,7 @@ export async function withResolvedProduct(
       name: garment.name,
       productUrl: garment.productUrl,
       category: garment.category,
+      gender: garment.gender,
     },
     createdBy,
     save,
@@ -1284,17 +1290,29 @@ export async function productLinkFor(
     name: string;
     productUrl: string | null | undefined;
     category: Garment["category"];
+    /**
+The runner's choice (design 369 §4); null or undefined is none.
+*/
+    gender: ProductGender | null | undefined;
   }>,
   createdBy: string,
   save?: SaveKey,
 ): Promise<ProductLink | OverSharedRows> {
-  const claim = await claimSharedRows(db, createdBy, typed.brand, typed.name);
+  const gender = typed.gender ?? undefined;
+  const claim = await claimSharedRows(
+    db,
+    createdBy,
+    typed.brand,
+    typed.name,
+    gender,
+  );
   if (!claim.isAllowed) return { until: claim.until };
   const link = typed.productUrl ?? undefined;
   const allowedLink = (await isDeniedLink(link)) ? undefined : link;
   const { product } = await resolveProduct(db, {
     brandName: typed.brand,
     productName: typed.name,
+    gender,
     sourceUrl: allowedLink,
     createdBy,
     save,

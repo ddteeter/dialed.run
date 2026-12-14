@@ -21,6 +21,7 @@ import { chunked } from "../../../lib/chunked";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import type { ViewerZone } from "../../../lib/dates";
 import { garmentSchema, type Garment } from "../../../lib/contracts";
+import { genderOfName } from "../../../lib/contracts/product-genders";
 import { ControlRefusal } from "../../../lib/control-refusal";
 import { nowSeconds } from "../../../lib/now";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
@@ -369,16 +370,22 @@ function stateOf(
 /**
  * The fill as F's save takes it: only the fields its category has, as F
  * shows only those, so a shoe read that also named a fabric is as filled
- * here as it is in F. None without a category.
+ * here as it is in F. None without a category. Its gender is the one F's
+ * save stores for a choice of none (design 369 §4): the name's gender
+ * word, if it has one.
  */
 function garmentOf(values: LinkFill, productUrl: string): Garment | undefined {
   const variant = garmentSchema.options.find(
     (option) => option.shape.category.value === values.category,
   );
   if (variant === undefined) return undefined;
-  const fields = Object.entries({ ...values, productUrl }).filter(([key]) =>
-    Object.hasOwn(variant.shape, key),
-  );
+  // No name reads as the text "undefined", which has no gender word.
+  const { gender } = genderOfName(String(values.name));
+  const fields = Object.entries({
+    ...values,
+    productUrl,
+    ...(gender !== undefined && { gender }),
+  }).filter(([key]) => Object.hasOwn(variant.shape, key));
   return garmentSchema.safeParse(Object.fromEntries(fields)).data;
 }
 

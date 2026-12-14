@@ -5,6 +5,7 @@
  */
 export { createApiToken } from "./create";
 export { apiTokensOf, revokeApiToken } from "./held";
+export { sendTokenLink, tokenLinkState } from "./link";
 export { stillWorkingTokensOnPrimary } from "./recovery";
 export {
   refusalMemory,

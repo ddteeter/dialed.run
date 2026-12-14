@@ -65,6 +65,7 @@ export async function applyReadTo(
     landed,
     name: extracted.name,
     codes: extracted.codes ?? [],
+    gender: extracted.gender,
   });
   if (!check.agrees) {
     await recordLinkRead(db, check.product, read.url, { ok: false });

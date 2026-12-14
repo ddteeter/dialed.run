@@ -75,8 +75,8 @@ describe("TokensStillWorking", () => {
     ).toBeVisible();
     const links = within(list).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toStrictEqual([
-      "BigLongRun build · Shared and public only · used Oct 2",
-      "Blog · Everything · used never",
+      "Read token “BigLongRun build” · Shared and public only · used Oct 2",
+      "Read token “Blog” · Everything · used never",
     ]);
     expect(links.map((link) => link.getAttribute("href"))).toStrictEqual([
       "/account/tokens?revoke=01TOKEN",

@@ -22,6 +22,7 @@ import { isOneOf } from "../narrow";
 import { ACCESS_NOTE_MAX, IS_INVITE_ONLY, inviteCodeField } from "./access";
 import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
+import { PRODUCT_GENDERS } from "./product-genders";
 
 // ---- Garments: discriminated union on category ----------------------------
 
@@ -249,6 +250,12 @@ const garmentBase = z.strictObject({
   visibilityLevel: garmentVisibilitySchema.optional(),
   productUrl: productLinkSchema.optional(),
   productId: z.string().optional(),
+  /**
+   * The cut the runner chose on F (design 369 §4): absent is none. Kept
+   * on the garment as the runner's, and the gender of the product a save
+   * makes or finds.
+   */
+  gender: z.enum(PRODUCT_GENDERS).optional(),
   estTempLowC: z.number().optional(),
   estTempHighC: z.number().optional(),
 });

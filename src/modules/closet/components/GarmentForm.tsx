@@ -62,10 +62,15 @@ import type { FieldErrors, PhotoStep } from "../../../ui";
 import { productLinkProblem, type TempUnit } from "../../../lib/contracts";
 import type { ProductPlaceholders } from "../form-mapping";
 import {
+  chosenGender,
   garmentFormSchema,
   withScheme,
   type GarmentFormValues,
 } from "../form-schema";
+import {
+  PRODUCT_GENDERS,
+  type ProductGender,
+} from "../../../lib/contracts/product-genders";
 import { garmentLabel } from "../../../lib/garment-label";
 import type { ClosetNearby } from "../nearby";
 import type { StoredPhoto } from "../photo-url";
@@ -130,6 +135,19 @@ const LABELS = {
   visibilityLevel: "Visibility",
   // The dot drawn, a comma said (owner, 2026-12-10, #1639).
   productUrl: dotted("Product link", "optional"),
+  gender: "Gender",
+};
+
+/**
+ * Each gender as the choice names it (design 369 §4). A placeholder until
+ * Design answers the choice's ask (#1868): a select of the form's own
+ * primitives, "None" first.
+ */
+const GENDER_LABELS: Readonly<Record<ProductGender, string>> = {
+  men: "Men's",
+  women: "Women's",
+  unisex: "Unisex",
+  kids: "Kids'",
 };
 
 /**
@@ -224,6 +242,7 @@ const EMPTY_VALUES: GarmentFormValues = {
   colorHex: "",
   visibilityLevel: "",
   productUrl: "",
+  gender: "",
   layer: "",
   weight: "",
   fabric: "",
@@ -1049,6 +1068,7 @@ function IdentityFields({
               error={form.fieldErrors.name}
             />
           </FromLink>
+          <GenderField values={values} update={update} form={form} />
           {/* From a link, the link leads the form instead (`LinkLead`). */}
           {link.isActive ? undefined : (
             <LinkField values={values} update={update} form={form} />
@@ -1057,6 +1077,53 @@ function IdentityFields({
       </div>
     </>
   );
+}
+
+/**
+ * The product's cut (design 369 §4), after the model name: none first,
+ * then each gender. Left at none, it shows the gender word of the typed
+ * name, which is what the save stores (`chosenGender`). An undesigned
+ * surface, built to the placeholder protocol until Design answers #1868.
+ */
+function GenderField({
+  values,
+  update,
+  form,
+}: Readonly<{
+  values: GarmentFormValues;
+  update: UpdateValue;
+  form: FieldsForm;
+}>): JSX.Element {
+  return (
+    <FormField
+      name="gender"
+      label={LABELS.gender}
+      error={form.fieldErrors.gender}
+    >
+      <Select
+        {...form.field("gender")}
+        id="gender"
+        value={chosenGender(values) ?? ""}
+        onChange={(event) => {
+          update("gender", genderChoiceOf(event.target.value));
+        }}
+      >
+        <option value="">None</option>
+        {PRODUCT_GENDERS.map((gender) => (
+          <option key={gender} value={gender}>
+            {GENDER_LABELS[gender]}
+          </option>
+        ))}
+      </Select>
+    </FormField>
+  );
+}
+
+/**
+The choice a select's value is: a gender, or none.
+*/
+function genderChoiceOf(value: string): ProductGender | "" {
+  return PRODUCT_GENDERS.find((gender) => gender === value) ?? "";
 }
 
 /**

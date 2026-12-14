@@ -34,6 +34,11 @@ import {
   garmentVisibilitySchema,
 } from "../../lib/contracts";
 import { hasGarmentAttribute } from "../../lib/contracts/garment-fields";
+import {
+  genderOfName,
+  PRODUCT_GENDERS,
+  type ProductGender,
+} from "../../lib/contracts/product-genders";
 
 /**
 An unanswered `<select>` is `""`, which is not absence to the DOM.
@@ -53,6 +58,8 @@ const formValues = z.object({
   colorHex: z.string(),
   visibilityLevel: z.union([garmentVisibilitySchema, unanswered]),
   productUrl: z.string(),
+  // The product's cut (design 369 §4): `""` is none.
+  gender: z.union([z.enum(PRODUCT_GENDERS), unanswered]),
   layer: z.union([layerSchema, unanswered]),
   weight: z.union([weightSchema, unanswered]),
   fabric: z.union([fabricSchema, unanswered]),
@@ -84,6 +91,20 @@ export function withScheme(link: string): string | undefined {
   return typed === undefined || typed.includes("://")
     ? typed
     : `https://${typed}`;
+}
+
+/**
+ * The gender a form's values choose (design 369 §4): the runner's pick,
+ * or, left at none, the gender word of the name they typed. F shows it as
+ * the choice, and the save stores it, so what the runner sees is what the
+ * garment and its product get.
+ */
+export function chosenGender(
+  values: Readonly<{ gender: ProductGender | ""; name: string }>,
+): ProductGender | undefined {
+  return values.gender === ""
+    ? genderOfName(values.name).gender
+    : values.gender;
 }
 
 /**
@@ -143,6 +164,7 @@ function toGarmentInput(values: z.output<typeof formValues>): unknown {
     // F's TYPE chips (D-75): unanswered is absent, so the product may
     // still lend one.
     ...(values.type !== "" && { type: values.type }),
+    gender: chosenGender(values),
     ...attributes,
   };
 }

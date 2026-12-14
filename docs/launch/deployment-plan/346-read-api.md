@@ -43,3 +43,10 @@
   ```
 
   Deploy only once the list is empty or every row on it is confirmed.
+
+- **The emailed link needs no step of its own.** From the PR that adds
+  it, an account with no password makes a read token through a one-use
+  link emailed to its address (design 346 §Tokens). It adds no secret,
+  binding or migration: the link is an `email_verifications` row of
+  purpose `token`, and the send uses the email binding the app already
+  has. The check above stays as it ran.

@@ -708,6 +708,47 @@ describe("emailContent", () => {
         footer: LEGAL,
       },
     ],
+    // The owner's words (2026-12-13).
+    [
+      { kind: "api_token_link", url: `${ORIGIN}/account/tokens?link=t` },
+      {
+        subject: "Your link to make a read token",
+        body: "You asked to make a read token. This link lets you make one, once, within the hour.",
+        button: {
+          label: "Make a read token",
+          href: `${ORIGIN}/account/tokens?link=t`,
+        },
+        foot: "If you didn't ask, ignore this email. No token is made without it.",
+        footer: LEGAL,
+      },
+    ],
+    // An account with no password signs out everywhere instead.
+    [
+      {
+        kind: "api_token_created",
+        tokenId: "t1",
+        name: "Blog",
+        scope: "everything",
+        createdAt: "Fri Jan 15, 08:00 UTC",
+        hasPassword: false,
+      },
+      {
+        subject: "A read token was made on your account",
+        body: "A read token was made on your account. If that was you, there's nothing to do.",
+        lines: [
+          "Name: “Blog”",
+          "Reads: Everything",
+          "Made: Fri Jan 15, 08:00 UTC",
+          "Expires: Never",
+        ],
+        button: {
+          label: "This wasn’t me — revoke it",
+          href: `${ORIGIN}/account/tokens?revoke=t1`,
+        },
+        foot: "It asks before it revokes the token. Then sign out everywhere.",
+        footer: LEGAL,
+      },
+    ],
     // Round 64 #374.2.
     [
       { kind: "account_closed_age", day: "Fri, Dec 4", handle: "runner_1290" },
@@ -1029,11 +1070,12 @@ describe("renderEmail", () => {
       lead: "These keep reading your runs. Revoke any you don’t know.",
       links: [
         {
-          label: "BigLongRun build · Shared and public only · used Oct 2",
+          label:
+            "Read token “BigLongRun build” · Shared and public only · used Oct 2",
           href: `${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ`,
         },
         {
-          label: "Blog · Everything · used never",
+          label: "Read token “Blog” · Everything · used never",
           href: `${ORIGIN}/account/tokens?revoke=a%20b`,
         },
       ],
@@ -1046,7 +1088,7 @@ describe("renderEmail", () => {
       `<p style="font-size:16px;line-height:24px;font-weight:600;margin:24px 0 8px;margin-top:24px;margin-right:0;margin-bottom:8px;margin-left:0">Tokens that still work</p>`,
     );
     expect(made.html).toContain(
-      `<span><a href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ" style="color:#0b0b0e;text-decoration-line:none;text-decoration:underline" target="_blank">BigLongRun build · Shared and public only · used Oct 2</a></span><span><br/><a`,
+      `<span><a href="${ORIGIN}/account/tokens?revoke=01J0ABCDEFGHJKMNPQRSTVWXYZ" style="color:#0b0b0e;text-decoration-line:none;text-decoration:underline" target="_blank">Read token “BigLongRun build” · Shared and public only · used Oct 2</a></span><span><br/><a`,
     );
     expect(made.text).toContain(
       [

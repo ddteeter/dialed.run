@@ -23,10 +23,12 @@ views {
         **Guard: the denylist, before the product.** A link the denylist refuses fails the save before the shared product is found or made, so it never becomes a product\'s link and asks for nothing. Wherever a garment is linked, confirming included, a denied link is left out and the product is linked without it.
       '''
     }
-    // source: src/modules/products/service.ts resolveProduct, SAVE_MATCH, createOrGetProduct (onConflictDoNothing), withSavedLink; src/modules/products/matching/decide.ts matchProduct, productNamed, nearest; src/modules/products/matching/names.ts cleanName; src/modules/products/links/store.ts addProductLink, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/links/roles.ts linkRoles
+    // source: src/modules/products/service.ts resolveProduct, saveGender, SAVE_MATCH, createOrGetProduct (onConflictDoNothing), heldForGender, withSavedLink; src/modules/products/matching/decide.ts matchProduct, productNamed, nearest; src/modules/products/matching/names.ts cleanName, identityName, ofGender; src/modules/products/links/store.ts addProductLink, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/links/roles.ts linkRoles
     cf.app.closet.saveGarment -> cf.coreDb 'matches the shared product, or makes it, and keeps the link among its links' {
       notes '''
-        **Guard: the match, then create-if-missing on the normalized brand and name.** Products are shared rows. A product of the brand with the name the save gives, its brand and shop taken off, is that product. A near name would go to the match model, with 3 seconds; the model is switched off, so it is new, and is made under the cleaned name. Every decision writes a `product_match_decisions` row.
+        **Guard: the match, then create-if-missing on the normalized brand, name and gender.** Products are shared rows. The gender is the runner\'s choice, else the name\'s gender word. A product of the brand and that gender with the name the save gives, its brand, shop and gender word taken off, is that product. A near name would go to the match model, with 3 seconds; the model is switched off, so it is new, and is made under the cleaned name. Every decision writes a `product_match_decisions` row.
+
+        **If the old index refuses it:** until the contract step drops the brand-and-name index, a second cut of one name falls back to the product already of that name, logged `gender_held`, and the save goes on.
 
         **Every link is kept,** one row a page, up to 10 a product. The product\'s `source_url` follows the page it reads: the brand\'s own link while it is not known to fail, ahead of a retailer\'s that read OK.
       '''

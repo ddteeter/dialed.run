@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { EMAIL_SENDS_PER_HOUR } from "../../../../lib/contracts/email";
+import { linksThisHourMessage } from "../../../../lib/contracts/email";
 import { viewerClockLabel } from "../../../../lib/dates";
 import type { ViewerZone } from "../../../../lib/dates";
 import {
@@ -35,7 +35,7 @@ export function limitedMessage(
   until: number,
   viewer: ViewerZone | undefined,
 ): string {
-  return `That's ${String(EMAIL_SENDS_PER_HOUR)} links this hour. You can send another at ${viewerClockLabel(until, viewer)}.`;
+  return linksThisHourMessage(viewerClockLabel(until, viewer));
 }
 
 /**

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   accountDeletions,
   apiTokens,
+  termsAcceptances,
   userProfiles,
 } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -216,6 +217,27 @@ describe("the gate's read", () => {
     });
   });
 
+  it("reads for an unbanned system account", async () => {
+    const { userId, token } = await minted();
+    await db.insert(userProfiles).values({ userId, systemAccount: true });
+    await expect(
+      tokenHolder(bearer(token), depsAt(NOW)),
+    ).resolves.toMatchObject({ held: true, holder: { userId } });
+  });
+
+  it("reads for a runner behind on the terms, and one who never accepted them", async () => {
+    const behind = await minted();
+    await db
+      .insert(termsAcceptances)
+      .values({ userId: behind.userId, version: 1, acceptedAt: 1 });
+    const never = await minted();
+    for (const { token } of [behind, never]) {
+      await expect(
+        tokenHolder(bearer(token), depsAt(NOW)),
+      ).resolves.toMatchObject({ held: true });
+    }
+  });
+
   it("expires at its boundary second, and reads the second before", async () => {
     const { token } = await minted({ expiresAt: NOW });
     await expect(
@@ -342,6 +364,38 @@ describe("remembered refusals", () => {
     await expect(
       tokenHolder(bearer(token), { ...deps, now: NOW + 60 }),
     ).resolves.toMatchObject({ refusal: "TOKEN_REVOKED" });
+    // The gate's read, then the report's claim's own subquery.
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(select).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ bannedAt: userProfiles.bannedAt }),
+    );
+  });
+
+  it("answers a signed token with no row from memory, then reads again", async () => {
+    const { token } = await mintApiToken(SECRET);
+    const deps = depsAt(NOW);
+    await tokenHolder(bearer(token), deps);
+    const select = vi.spyOn(db, "select");
+    await expect(
+      tokenHolder(bearer(token), { ...deps, now: NOW + 59 }),
+    ).resolves.toEqual({
+      held: false,
+      refusal: "INVALID_TOKEN",
+      hasCredentials: true,
+    });
+    expect(select).not.toHaveBeenCalled();
+    await tokenHolder(bearer(token), { ...deps, now: NOW + 60 });
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it("never remembers a closed account: it is read again at once", async () => {
+    const { userId, token } = await minted();
+    await db.insert(userProfiles).values({ userId, bannedAt: NOW - 60 });
+    const deps = depsAt(NOW);
+    await tokenHolder(bearer(token), deps);
+    const select = vi.spyOn(db, "select");
+    await tokenHolder(bearer(token), deps);
     expect(select).toHaveBeenCalledTimes(1);
   });
 
@@ -417,6 +471,53 @@ describe("the revoked-token report", () => {
     const report = vi.fn();
     await tried(token, depsAt(NOW, { report }));
     expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports one runner's revoked tokens once an hour between them", async () => {
+    const first = await minted({ revokedAt: NOW - 600 });
+    const second = await minted({ revokedAt: NOW - 600 });
+    await db
+      .update(apiTokens)
+      .set({ userId: first.userId })
+      .where(eq(apiTokens.id, second.tokenId));
+    const other = await minted({ revokedAt: NOW - 600 });
+    const report = vi.fn();
+    await tried(first.token, depsAt(NOW, { report }));
+    await tried(second.token, depsAt(NOW + 60, { report }));
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(await reportedAt(second.tokenId)).toBeNull();
+    // Another runner's is theirs to report.
+    await tried(other.token, depsAt(NOW + 60, { report }));
+    expect(report).toHaveBeenCalledTimes(2);
+    // An hour to the second after the first, still inside it; then out.
+    await tried(second.token, depsAt(NOW + HOUR, { report }));
+    expect(report).toHaveBeenCalledTimes(2);
+    await tried(second.token, depsAt(NOW + HOUR + 1, { report }));
+    expect(report).toHaveBeenCalledTimes(3);
+    expect(report).toHaveBeenLastCalledWith(
+      new Error("A revoked API token was used"),
+      expect.objectContaining({
+        fingerprint: ["api-token-revoked", second.tokenId],
+      }),
+    );
+  });
+
+  it("reports a claim that fails, and rejects nothing", async () => {
+    const { userId, tokenId, token } = await minted({ revokedAt: NOW - 600 });
+    const failure = new Error("D1 is away");
+    vi.spyOn(db, "update").mockImplementation(() => {
+      throw failure;
+    });
+    const report = vi.fn();
+    const deps = depsAt(NOW, { report });
+    await expect(tokenHolder(bearer(token), deps)).resolves.toMatchObject({
+      refusal: "TOKEN_REVOKED",
+    });
+    await expect(Promise.all(deps.sent)).resolves.toEqual([undefined]);
+    expect(report).toHaveBeenCalledExactlyOnceWith(failure, {
+      context: { surface: "api-token", tokenId, userId },
+      tags: {},
+    });
   });
 
   it("never reports an expired token, or a banned runner's", async () => {

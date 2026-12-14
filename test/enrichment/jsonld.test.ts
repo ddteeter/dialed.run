@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { jsonLdExtractor } from "../../src/modules/enrichment/rungs/jsonld";
+import {
+  audienceGender,
+  jsonLdExtractor,
+} from "../../src/modules/enrichment/rungs/jsonld";
 
 const PAGE = new URL("https://shop.example.com/p");
 
@@ -344,5 +347,73 @@ describe("the JSON-LD rung", () => {
       JSON.stringify({ "@type": "SomeOtherProduct", name: "Not ours" }),
     );
     expect(jsonLdExtractor.extract(PAGE, html)).toBeUndefined();
+  });
+});
+
+/**
+The rung's read of a Product with this audience.
+*/
+function named(audience: unknown) {
+  return jsonLdExtractor.extract(
+    PAGE,
+    pageWith(JSON.stringify({ "@type": "Product", name: "Rover", audience })),
+  );
+}
+
+describe("audienceGender: the gender a product's audience names (design 369 §2)", () => {
+  it.each([
+    ["male", "men"],
+    ["Female", "women"],
+    ["unisex", "unisex"],
+    ["https://schema.org/Female", "women"],
+    ["schema:Male", "men"],
+  ])("reads a suggestedGender of %s as %s", (suggestedGender, gender) => {
+    expect(audienceGender({ suggestedGender })).toBe(gender);
+  });
+
+  it("reads a kids' audienceType as kids, over its suggestedGender", () => {
+    expect(
+      audienceGender({ audienceType: "Boys'", suggestedGender: "male" }),
+    ).toBe("kids");
+    expect(audienceGender({ audienceType: "Youth" })).toBe("kids");
+  });
+
+  it("reads an audienceType that names an adult's gender as nothing of its own", () => {
+    expect(audienceGender({ audienceType: "Men" })).toBeUndefined();
+    expect(
+      audienceGender({ audienceType: "Women", suggestedGender: "male" }),
+    ).toBe("men");
+  });
+
+  it("reads a suggestedMinAge under 13 as kids", () => {
+    expect(audienceGender({ suggestedMinAge: 4 })).toBe("kids");
+    expect(
+      audienceGender({ suggestedMinAge: 12, suggestedGender: "female" }),
+    ).toBe("kids");
+  });
+
+  it("reads a suggestedMinAge of 13 or more as no kids' cut", () => {
+    expect(audienceGender({ suggestedMinAge: 13 })).toBeUndefined();
+    expect(
+      audienceGender({ suggestedMinAge: 18, suggestedGender: "male" }),
+    ).toBe("men");
+    expect(audienceGender({ suggestedMinAge: "4" })).toBeUndefined();
+  });
+
+  it("reads none from no audience, or one of no shape", () => {
+    expect(audienceGender(undefined)).toBeUndefined();
+    // JSON's null, as a page publishes it.
+    expect(audienceGender(JSON.parse("null"))).toBeUndefined();
+    expect(audienceGender("Men")).toBeUndefined();
+    expect(audienceGender({ suggestedGender: "other" })).toBeUndefined();
+  });
+
+  it("is what the rung reads off a Product's audience, or its list's first", () => {
+    expect(named({ suggestedGender: "female" })?.gender).toBe("women");
+    expect(
+      named([{ suggestedGender: "male" }, { suggestedGender: "female" }])
+        ?.gender,
+    ).toBe("men");
+    expect(named(undefined)).not.toHaveProperty("gender");
   });
 });

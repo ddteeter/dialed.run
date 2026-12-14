@@ -112,6 +112,7 @@ function press(
     checkPassword: checks({ status: "own" }),
     signedInAt: NOW - 60,
     idempotencyKey: newUlid(),
+    link: undefined,
     ...overrides,
   };
 }

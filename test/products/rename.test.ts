@@ -245,3 +245,39 @@ describe("takeBrandName (design 364 §3)", () => {
     ).toBe("notBrand");
   });
 });
+
+describe("takeBrandName and the gender word (design 369 §1)", () => {
+  it("keeps the identity without the word: a page naming the gender is the same name", async () => {
+    const { brand, domain, ids } = await brandAt("Rover Tee");
+    const [id = ""] = ids;
+    expect(
+      await takeBrandName(
+        db(),
+        id,
+        `https://${domain}/rover`,
+        `Rover Tee | Women's | ${brand.name}`,
+      ),
+    ).toBe("same");
+    expect(await nameOf(id)).toEqual({
+      name: "Rover Tee",
+      normalized: "rover tee",
+    });
+  });
+
+  it("renames to the brand's name with its word, under the identity without it", async () => {
+    const { domain, ids } = await brandAt("Rover Tee LS Black");
+    const [id = ""] = ids;
+    expect(
+      await takeBrandName(
+        db(),
+        id,
+        `https://${domain}/rover`,
+        "Men's Rover Long Sleeve",
+      ),
+    ).toBe("renamed");
+    expect(await nameOf(id)).toEqual({
+      name: "Men's Rover Long Sleeve",
+      normalized: "rover long sleeve",
+    });
+  });
+});

@@ -4,12 +4,11 @@ import type { PrimaryCoreDb } from "../../../env";
 import { productMatchDecisions, products } from "../../../db/schema-core";
 import { domainOf } from "../../../lib/domain";
 import { newUlid } from "../../../lib/ids";
-import { normalizeIdentity } from "../../../lib/normalize";
 import { nowSeconds } from "../../../lib/now";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { brandDomainsOf, isBrandDomain } from "../links";
 import { productWithBrand } from "./agree";
-import { cleanName, isListedProductName } from "./names";
+import { cleanName, identityName, isListedProductName } from "./names";
 
 /**
  * A product takes the name its brand's own page gives it (design 364 §3):
@@ -39,7 +38,9 @@ export async function takeBrandName(
   if (!isBrandDomain(domain, domains)) return "notBrand";
   if (isListedProductName(product.brandName, pageName)) return "listed";
   const name = cleanName(pageName, product.brandName);
-  const identity = normalizeIdentity(name);
+  // Without its gender word (design 369 §1): the gender is the product's,
+  // which a page never changes.
+  const identity = identityName(name);
   if (identity === "" || identity === product.normalizedName) return "same";
   const freeToName = and(
     eq(products.id, productId),
@@ -91,8 +92,10 @@ function renameLog(
 }
 
 /**
-Another product of the brand already named so.
-*/
+ * Another product of the brand already named so, of any gender: while
+ * `products_brand_name` stands (design 369 §6), it refuses a second cut
+ * of a name as it refuses a second product.
+ */
 function nameTakenBy(db: PrimaryCoreDb, brandId: string, identity: string) {
   // Not this product: its own name is not `identity`, or nothing changes.
   // The subquery reads only its own rows and the bound values, so its

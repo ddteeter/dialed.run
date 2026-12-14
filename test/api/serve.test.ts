@@ -7,7 +7,8 @@ import {
   problemType,
   type ApiProblemCode,
 } from "../../src/lib/contracts/api-v1/problems";
-import { primaryCoreDb } from "../../src/env";
+import { accountDeletions, userProfiles } from "../../src/db/schema-core";
+import { env, primaryCoreDb } from "../../src/env";
 import { ulidSchema } from "../../src/lib/ids";
 import { requestCache } from "../../src/lib/sql/d1-session";
 import {
@@ -19,12 +20,12 @@ import {
   ISSUES_MAX,
   NOT_FOUND,
   operations,
-  operation,
+  openOperation,
   tokenOperation,
   type Operation,
   type TokenOperation,
 } from "../../src/modules/api/operations";
-import { ANY_BODY, ANY_SCOPED } from "./helpers";
+import { ANY_BODY, ANY_SCOPED, apiGet, liveToken } from "./helpers";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
 
 /**
@@ -43,7 +44,7 @@ runs, not while the file is collected (#1844).
 function rows(): readonly Operation[] {
   return [
     ...operations(),
-    operation({
+    openOperation({
       id: "things",
       path: "/v1/things/:thingId",
       params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
@@ -51,7 +52,7 @@ function rows(): readonly Operation[] {
       response: ANY_BODY,
       run: ({ params, query }) => ({ params, query }),
     }),
-    operation({
+    openOperation({
       id: "range",
       path: "/v1/range",
       params: z.strictObject({}),
@@ -66,7 +67,7 @@ function rows(): readonly Operation[] {
       response: ANY_BODY,
       run: () => "ran",
     }),
-    operation({
+    openOperation({
       id: "many",
       path: "/v1/many",
       params: z.strictObject({}),
@@ -84,7 +85,7 @@ function rows(): readonly Operation[] {
       response: ANY_BODY,
       run: () => "ran",
     }),
-    operation({
+    openOperation({
       id: "scoped",
       path: "/v1/scoped",
       params: z.strictObject({}),
@@ -123,7 +124,7 @@ function rows(): readonly Operation[] {
         throw new Error("the operation's own secret detail");
       },
     }),
-    operation({
+    openOperation({
       id: "boom",
       path: "/v1/boom",
       params: z.strictObject({}),
@@ -172,13 +173,13 @@ function depsWith(
 }
 
 /**
- * The real gate over the test pool's primary, for a request that brings
- * no token at all.
+ * The real gate over the test pool's primary, under the pool's own
+ * `API_TOKEN_SECRET`, which `liveToken` signs with.
  */
 const realGate: ApiDeps["gate"] = (headers) =>
   tokenHolder(headers, {
     db: primaryCoreDb(),
-    secret: "a-test-secret-for-read-tokens",
+    secret: env.API_TOKEN_SECRET,
     now: 1_800_000_000,
     memory: refusalMemory(),
     keepAlive: vi.fn(),
@@ -426,6 +427,41 @@ describe("an apiToken row", () => {
       expect(problem.issues).toBeUndefined();
       expect(handle).not.toHaveBeenCalled();
     }
+  });
+
+  it("answers an empty Authorization header with the error challenge: credentials came", async () => {
+    const response = await served("/v1/hidden", {
+      init: { headers: { authorization: "" } },
+      deps: depsWith({ gate: realGate }),
+    });
+    await problemOf(response, "INVALID_TOKEN");
+    expect(response.headers.get("www-authenticate")).toBe(
+      'Bearer error="invalid_token"',
+    );
+  });
+
+  it("answers a banned runner's token and a leaving runner's with byte-identical responses", async () => {
+    const db = primaryCoreDb();
+    const banned = await liveToken();
+    await db
+      .insert(userProfiles)
+      .values({ userId: banned.userId, bannedAt: 1_700_000_000 });
+    const leaving = await liveToken();
+    await db.insert(accountDeletions).values({
+      userId: leaving.userId,
+      requestedAt: 1_700_000_000,
+      purgeAfter: 1_900_000_000,
+    });
+    const [first, second] = await Promise.all(
+      [banned, leaving].map(({ token }) =>
+        serveApi(apiGet("/v1/pieces", token), depsWith({ gate: realGate })),
+      ),
+    );
+    if (first === undefined || second === undefined) throw new Error("none");
+    await problemOf(first.clone(), "ACCOUNT_UNAVAILABLE");
+    expect(second.status).toBe(first.status);
+    expect([...second.headers]).toEqual([...first.headers]);
+    expect(await second.text()).toBe(await first.text());
   });
 
   it("asks the gate before the path's parameters and the query: a refusal is a 401, never a 400 or 404", async () => {

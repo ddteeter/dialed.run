@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyticsBlob,
   shopifyExtractor,
+  tagsGender,
 } from "../../src/modules/enrichment/rungs/shopify";
 
 const PAGE = new URL("https://shop.example.com/products/rover-half-zip");
@@ -173,6 +174,58 @@ describe("the Shopify rung", () => {
         `<html><script>${declaration}</script></html>`,
       )?.brand,
     ).toBe("Janji");
+  });
+});
+
+describe("tagsGender: the gender a Shopify product's data names (design 369 §2)", () => {
+  it("reads a tag that is a gender word", () => {
+    expect(tagsGender({ tags: ["Running", "Mens"] })).toBe("men");
+    expect(tagsGender({ tags: ["Women's", 7] })).toBe("women");
+  });
+
+  it("reads a comma-separated list of tags, as older themes write them", () => {
+    expect(tagsGender({ tags: "running, unisex ,sale" })).toBe("unisex");
+  });
+
+  it("reads a product type led or ended by a gender word", () => {
+    expect(tagsGender({ product_type: "Kids' Tops" })).toBe("kids");
+    expect(tagsGender({ tags: [], product_type: "Tops - Women's" })).toBe(
+      "women",
+    );
+  });
+
+  it("takes a gender the tags and the type agree on", () => {
+    expect(tagsGender({ tags: ["Men"], product_type: "Men's Tops" })).toBe(
+      "men",
+    );
+  });
+
+  it("reads none where they disagree, or name none", () => {
+    expect(tagsGender({ tags: ["Men", "Women"] })).toBeUndefined();
+    expect(
+      tagsGender({ tags: ["Men"], product_type: "Women's Tops" }),
+    ).toBeUndefined();
+    expect(
+      tagsGender({ tags: ["Mensa"], product_type: "Tops" }),
+    ).toBeUndefined();
+  });
+
+  it("reads none from a product that is not an object, or tags of no shape", () => {
+    expect(tagsGender(undefined)).toBeUndefined();
+    expect(tagsGender("Mens")).toBeUndefined();
+    expect(tagsGender({ tags: 4 })).toBeUndefined();
+  });
+
+  it("keeps the product type's gender when the tags are of no shape", () => {
+    expect(tagsGender({ tags: 4, product_type: "Mens" })).toBe("men");
+  });
+
+  it("is what the rung reads off the product JSON", () => {
+    const html = withProductJson({ title: "Rover", tags: ["womens"] });
+    expect(shopifyExtractor.extract(PAGE, html)?.gender).toBe("women");
+    expect(
+      shopifyExtractor.extract(PAGE, withProductJson({ title: "Rover" })),
+    ).not.toHaveProperty("gender");
   });
 });
 

@@ -35,6 +35,7 @@ import {
   CORRECTION_FIELDS,
   CORRECTION_STATUSES,
 } from "../lib/contracts/product-corrections";
+import { PRODUCT_GENDERS } from "../lib/contracts/product-genders";
 import {
   LINK_AVAILABILITIES,
   MATCH_PATHS,
@@ -330,9 +331,11 @@ export const emailVerifications = /*#__PURE__*/ sqliteTable(
   {
     userId: text("user_id").notNull(),
     // `delete`: the Desk's link that lets a closed account schedule its
-    // own deletion (design 289). A text enum with no CHECK, so no migration.
+    // own deletion (design 289). `token`: the link that lets an account
+    // with no password make one read token (design 346 follow-up). A text
+    // enum with no CHECK, so no migration.
     purpose: text("purpose", {
-      enum: ["verify", "change", "delete"],
+      enum: ["verify", "change", "delete", "token"],
     }).notNull(),
     // The address the link confirms: the account's own for `verify`, the
     // new one for `change`. A `verify` link for an address the account
@@ -754,6 +757,11 @@ export const products = /*#__PURE__*/ sqliteTable(
     // read from the correction, which the filer's account deletion purges.
     // Additive.
     nameCorrectedAt: integer("name_corrected_at"),
+    // The cut its brand names (design 369): part of the identity with
+    // brand and name, null when none is known, which is its own identity.
+    // Set when the product is made, or by the once-only backfill from its
+    // name's words; a read never changes it. Additive.
+    gender: text("gender", { enum: PRODUCT_GENDERS }),
     status: text("status", { enum: ["active", "hidden"] })
       .notNull()
       .default("active"),
@@ -761,7 +769,19 @@ export const products = /*#__PURE__*/ sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
+    // The identity before gender joined it (D-30). Dropped by the
+    // contract step of design 369 §6, the deploy after the expand: while
+    // it stands, a second cut of a name is refused by it, and a save falls
+    // back to the product it refuses for (`gender_held`).
     uniqueIndex("products_brand_name").on(t.brandId, t.normalizedName),
+    // The identity (design 369): brand, name and gender, with null as its
+    // own value, so a product with no gender and a women's of one name
+    // are two rows. A product is made with this as its conflict target.
+    uniqueIndex("products_brand_name_gender").on(
+      t.brandId,
+      t.normalizedName,
+      sql`coalesce(${t.gender}, '')`,
+    ),
     // The hourly sweeps over failed enrichments — the re-drive inside the
     // retry day, the Gave up listing past it, and the digest's count — all
     // read `failed` by `created_at`. Partial, so it holds only the few
@@ -1159,6 +1179,11 @@ export const wardrobeItems = /*#__PURE__*/ sqliteTable(
     photoFingerprint: text("photo_fingerprint"),
     productUrl: text("product_url"),
     productId: text("product_id"),
+    // The cut the runner chose on F (design 369 §4), and the gender of the
+    // product a save makes or finds: the runner's, so an edit shows it and
+    // no product link read overwrites it. Null is none. Additive; filled
+    // from the product's by the once-only backfill.
+    gender: text("gender", { enum: PRODUCT_GENDERS }),
     origin: text("origin", { enum: ["manual", "taplist"] })
       .notNull()
       .default("manual"),

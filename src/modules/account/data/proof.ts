@@ -7,6 +7,7 @@
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../../env";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { keyedTarget, type CreateKind } from "../../ops/create-keys";
 import type { PasswordCheck } from "../verification";
 import { ownAccountView } from "./account-view";
@@ -43,15 +44,20 @@ export type ProofRefusal =
   | { readonly status: "reauth" };
 
 /**
-`undefined` when the change is proved; otherwise why not.
-*/
+ * `undefined` when `kind`'s change is proved; otherwise why not. For a
+ * new token a fresh sign-in is never proof: an account with no password
+ * is refused as changed since its caller read that it has one, which is
+ * the only way to reach here without one.
+ */
 async function proofRefusal(
   db: Db,
   asked: ProofAsked,
+  kind: CreateKind,
   now: number,
 ): Promise<ProofRefusal | undefined> {
   const { hasPassword } = await ownAccountView(db, asked.userId);
   if (!hasPassword) {
+    if (kind === "api_token") throw changedSinceLoaded();
     const age = now - asked.signedInAt;
     return age <= FRESH_SIGN_IN_S ? undefined : { status: "reauth" };
   }
@@ -67,7 +73,9 @@ async function proofRefusal(
  * token's first steps. A press proved and pressed before answers what
  * `repeat` makes of its first press's target, and writes nothing; a
  * repeat is proved again first, as the first press was. A first press
- * goes on with its key.
+ * goes on with its key. A new token's proof is the password alone: an
+ * account with none proves with an emailed link instead (owner,
+ * 2026-12-11), never a fresh sign-in.
  */
 export async function provedPress<Repeat>(
   db: PrimaryCoreDb,
@@ -93,7 +101,7 @@ export async function provedPress<Repeat>(
       }>;
     }
 > {
-  const refused = await proofRefusal(db, asked, steps.now);
+  const refused = await proofRefusal(db, asked, kind, steps.now);
   if (refused !== undefined) return refused;
   const keyed = { userId: asked.userId, kind, key: asked.idempotencyKey };
   const answered = await keyedTarget(db, keyed);

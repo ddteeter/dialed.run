@@ -21,10 +21,12 @@ import {
 } from "../../../../ui";
 import type { ApiTokenCreated } from "../create";
 import type { RevokeResult } from "../held";
+import type { TokenLinkSent, TokenLinkState } from "../link";
 import type { ApiTokenView } from "../view";
 import { CREATE_WORDS, CreateTokenSheet } from "./CreateTokenSheet";
 import type { ApiTokenCreateData, MadeToken } from "./CreateTokenSheet";
 import { ShownOnceSheet } from "./ShownOnceSheet";
+import { TokenLinkAsk } from "./TokenLinkAsk";
 import { hasExpired, rowFacts, tokenDay } from "./token-words";
 
 /**
@@ -87,27 +89,58 @@ type Open =
     };
 
 /**
+ * The link Create proves with: the page's emailed link, while it is live,
+ * for an account with no password. An account with one proves with it.
+ */
+function linkProof(
+  props: Readonly<Pick<ApiTokensProps, "hasPassword" | "link" | "linkState">>,
+): string | undefined {
+  return props.hasPassword || props.linkState !== "live"
+    ? undefined
+    : props.link;
+}
+
+/**
  * The sheet a page load opens: the revoke confirm for the token the
  * email's "This wasn't me" names, when it is one of the runner's own live
- * tokens. Any other id opens nothing and names nothing.
+ * tokens; else Create, when the page was opened with a live link (owner,
+ * 2026-12-13). Any other id opens nothing and names nothing.
  */
 function openOnArrival(
-  tokens: readonly ApiTokenView[],
-  revokeAsked: string | undefined,
+  props: Readonly<
+    Pick<
+      ApiTokensProps,
+      "tokens" | "revokeAsked" | "hasPassword" | "link" | "linkState"
+    >
+  >,
 ): Open | undefined {
-  const token = tokens.find(({ id }) => id === revokeAsked);
-  return token === undefined
-    ? undefined
-    : { sheet: "revoke", token, isFromEmail: true };
+  const token = props.tokens.find(({ id }) => id === props.revokeAsked);
+  if (token !== undefined) return { sheet: "revoke", token, isFromEmail: true };
+  return linkProof(props) === undefined ? undefined : { sheet: "create" };
 }
 
 export interface ApiTokensProps {
   tokens: readonly ApiTokenView[];
   viewer: ViewerZone;
   /**
-  With none (an account made with Google), Create is not offered for now.
-  */
+   * With none (an account made with Google), Create proves with a link
+   * emailed to `address` instead (owner, 2026-12-13).
+   */
   hasPassword: boolean;
+  /**
+  The account's address, where the link goes.
+  */
+  address: string;
+  /**
+  The emailed link in the page's search (`?link=`), and what it is now.
+  */
+  link: string | undefined;
+  linkState: TokenLinkState;
+  sendLink: () => Promise<TokenLinkSent>;
+  /**
+  Takes the spent link out of the page's search, which loads the list again.
+  */
+  onLinkSpent: () => Promise<void>;
   /**
    * Behind on the terms (D-103): the list shows and Revoke works, and
    * Create waits for Accept.
@@ -134,7 +167,7 @@ export interface ApiTokensProps {
 export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
   const { tokens, viewer, revoke, onChanged } = props;
   const [open, setOpen] = useState<Open | undefined>(() =>
-    openOnArrival(tokens, props.revokeAsked),
+    openOnArrival(props),
   );
   const [said, setSaid] = useState("");
   const listRef = useRef<HTMLElement>(null);
@@ -166,26 +199,32 @@ export function ApiTokens(props: Readonly<ApiTokensProps>): JSX.Element {
           ))}
         </ul>
       )}
-      {props.hasPassword ? (
-        <CreateEntry
-          held={tokens.length}
-          isBehindOnTerms={props.isBehindOnTerms}
-          onCreate={() => {
-            setOpen({ sheet: "create" });
-          }}
-        />
-      ) : (
-        // An account with no password makes no token for now (owner,
-        // 2026-12-11): the owner's line, in place of Create.
-        <p className="m-0 text-small text-muted">{CREATE_WORDS.noPassword}</p>
-      )}
+      <CreateEntry
+        held={tokens.length}
+        isBehindOnTerms={props.isBehindOnTerms}
+        onCreate={() => {
+          setOpen({ sheet: "create" });
+        }}
+        ask={
+          props.hasPassword || props.linkState === "live" ? undefined : (
+            <TokenLinkAsk
+              address={props.address}
+              isRunOut={props.linkState === "run-out"}
+              viewer={viewer}
+              send={props.sendLink}
+              onHasPassword={onChanged}
+            />
+          )
+        }
+      />
       {open?.sheet === "create" ? (
         <CreateTokenSheet
           create={props.create}
           viewer={viewer}
+          link={linkProof(props)}
           onMade={(made) => {
             setOpen({ sheet: "shown", made });
-            void onChanged();
+            void (props.link === undefined ? onChanged() : props.onLinkSpent());
           }}
           onClose={close}
         />
@@ -299,17 +338,20 @@ function ScopeWord({ token }: Readonly<{ token: ApiTokenView }>): JSX.Element {
 
 /**
  * Create, an outline pill (Round 30 #6a: a secondary action on a
- * settings page); at the most a runner may hold, the hint that says so;
- * and behind on the terms, #4a's hint with its way to Accept.
+ * settings page), or for an account with no password and no live link,
+ * `ask`, which emails one; at the most a runner may hold, the hint that
+ * says so; and behind on the terms, #4a's hint with its way to Accept.
  */
 function CreateEntry({
   held,
   isBehindOnTerms,
   onCreate,
+  ask,
 }: Readonly<{
   held: number;
   isBehindOnTerms: boolean;
   onCreate: () => void;
+  ask: JSX.Element | undefined;
 }>): JSX.Element {
   if (isBehindOnTerms) {
     return (
@@ -329,13 +371,15 @@ function CreateEntry({
     return <p className="m-0 text-small text-muted">{CREATE_WORDS.heldMax}</p>;
   }
   return (
-    <button
-      type="button"
-      onClick={onCreate}
-      className={`target self-start px-5 ${SECONDARY_PILL}`}
-    >
-      Create a token
-    </button>
+    ask ?? (
+      <button
+        type="button"
+        onClick={onCreate}
+        className={`target self-start px-5 ${SECONDARY_PILL}`}
+      >
+        Create a token
+      </button>
+    )
   );
 }
 

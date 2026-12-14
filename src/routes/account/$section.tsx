@@ -27,6 +27,7 @@ import {
   accountSectionOrNotFound,
   accountSectionSearch,
   doesReadTokens,
+  tokenLinkOn,
 } from "../../modules/account/client";
 import { ApiTokens } from "../../modules/auth/api-tokens/components/ApiTokens";
 import { liveTokenCount } from "../../modules/auth/api-tokens/components/token-words";
@@ -40,6 +41,8 @@ import {
   createApiTokenFn,
   requireSession,
   revokeApiTokenFn,
+  sendTokenLinkFn,
+  tokenLinkQuery,
 } from "../../modules/auth/functions";
 import {
   GoogleButton,
@@ -65,11 +68,13 @@ import { nowSeconds } from "../../lib/now";
  */
 export const Route = createFileRoute("/account/$section")({
   validateSearch: accountSectionSearch,
-  loader: async ({ params, location }) => {
+  loaderDeps: ({ search }) => ({ link: search.link }),
+  loader: async ({ params, location, deps }) => {
     // Signed in first: a signed-out visitor to a bad section is sent to
     // log in, not told the page does not exist.
     await requireSession(location);
     const section = accountSectionOrNotFound(params.section);
+    const link = tokenLinkOn(section, deps.link);
     return {
       section,
       page: await accountPageQuery(),
@@ -78,13 +83,19 @@ export const Route = createFileRoute("/account/$section")({
       // beside Sign out everywhere, API tokens, and the list Change
       // password shows once done (design 346).
       tokens: doesReadTokens(section) ? await apiTokensQuery() : [],
+      // Whether API tokens' emailed link can still make a token: read on
+      // that page alone, and with no link, no read.
+      tokenLink:
+        link === undefined
+          ? ("none" as const)
+          : await tokenLinkQuery({ data: { link } }),
     };
   },
   component: AccountSectionRoute,
 });
 
 function AccountSectionRoute() {
-  const { section, page, bell, tokens } = Route.useLoaderData();
+  const { section, page, bell, tokens, tokenLink } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate();
@@ -196,6 +207,7 @@ function AccountSectionRoute() {
         change={changeCredentialFn}
         viewer={page.account.viewer}
         afterChange={stillWorking("h2")}
+        reread={() => router.invalidate()}
       />
     ),
     tokens: (
@@ -203,6 +215,17 @@ function AccountSectionRoute() {
         tokens={tokens}
         viewer={page.account.viewer}
         hasPassword={page.account.hasPassword}
+        address={page.account.email}
+        link={search.link}
+        linkState={tokenLink}
+        sendLink={() => sendTokenLinkFn({ data: {} })}
+        onLinkSpent={() =>
+          navigate({
+            to: ".",
+            search: (prior) => ({ ...prior, link: undefined }),
+            replace: true,
+          })
+        }
         isBehindOnTerms={page.isBehindOnTerms}
         create={createApiTokenFn}
         revoke={revokeApiTokenFn}
