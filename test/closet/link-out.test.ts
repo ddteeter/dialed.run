@@ -166,10 +166,10 @@ describe("/out: what a ref opens", () => {
 
   it.each([
     ["no prefix", "GARMENT"],
-    ["a product's ref, reserved", `p_${newUlid()}`],
+    ["a product's ref, reserved", "p_01JA0000000000000000000PRD"],
     ["a prefix and no id", "g_"],
     ["an id that is not one", "g_not-an-id"],
-    ["a garment that does not exist", `g_${newUlid()}`],
+    ["a garment that does not exist", "g_01JA0000000000000000000GNE"],
   ])("answers 404 for %s", async (_case, ref) => {
     const viewer = await makeUser();
 
