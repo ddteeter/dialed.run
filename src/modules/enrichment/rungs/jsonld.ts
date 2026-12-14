@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import type { ExtractedProduct, PageExtractor } from "../../../lib/contracts";
+import {
+  genderOfWord,
+  type ProductGender,
+} from "../../../lib/contracts/product-genders";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage } from "../html";
 import { jsonLdAvailability, jsonLdCodes } from "./codes";
@@ -124,6 +128,7 @@ function findProduct(value: unknown, depth = 0): object | undefined {
  */
 function productFrom(node: object): ExtractedProduct | undefined {
   const codes = jsonLdCodes(node);
+  const audience = firstOf(z.unknown(), Reflect.get(node, "audience"));
   return someExtracted({
     name: textAt(node, "name"),
     brand: firstOf(NAMED, Reflect.get(node, "brand")),
@@ -133,7 +138,37 @@ function productFrom(node: object): ExtractedProduct | undefined {
     // the offers said of stock.
     codes: codes.length > 0 ? codes : undefined,
     availability: jsonLdAvailability(node),
+    gender: audienceGender(audience),
   });
+}
+
+/**
+ * The oldest a `suggestedMinAge` may be and still name a kids' cut: an
+ * adult's cut names 13 or more, when it names an age at all.
+ */
+const KIDS_BELOW_AGE = 13;
+
+/**
+ * The gender a product's `audience` names (design 369 §2): kids' when its
+ * `audienceType` is a kids' word or its `suggestedMinAge` is a child's,
+ * else its `suggestedGender` (`male`, `female`, `unisex`, as a word or a
+ * schema.org address). A boys' cut is kids', whatever its gender says.
+ */
+export function audienceGender(audience: unknown): ProductGender | undefined {
+  const minAge = z
+    .number()
+    .safeParse(
+      typeof audience === "object" && audience !== null
+        ? Reflect.get(audience, "suggestedMinAge")
+        : undefined,
+    ).data;
+  // A field it does not give reads as the text "undefined", no gender word.
+  const audienceType = String(textAt(audience, "audienceType"));
+  const suggested = localType(String(textAt(audience, "suggestedGender")));
+  const isKids =
+    genderOfWord(audienceType) === "kids" ||
+    (minAge ?? KIDS_BELOW_AGE) < KIDS_BELOW_AGE;
+  return isKids ? "kids" : genderOfWord(suggested);
 }
 
 export const jsonLdExtractor: PageExtractor = {

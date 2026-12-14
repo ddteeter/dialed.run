@@ -167,18 +167,20 @@ views {
         A domain on a brand\'s list, or under one, makes the brand whatever the page says, and only then are its style numbers trusted.
       '''
     }
-    // source: src/modules/products/matching/decide.ts decide, byNames, productNamed, codeProduct; src/modules/products/matching/codes.ts trustedCodes, productOfCodes; src/modules/products/matching/names.ts cleanName; src/modules/products/matching/score.ts isNear
-    cf.app.products.matching -> cf.coreDb 'looks for a product of the brand by a trusted code, then by the cleaned name' {
+    // source: src/modules/products/matching/page.ts matchPage; src/lib/contracts/product-genders.ts readGender, genderOfName, genderOfPath, agreedGender; src/modules/products/matching/decide.ts decide, byNames, productNamed, codeProduct; src/modules/products/matching/codes.ts trustedCodes, productOfCodes; src/modules/products/matching/names.ts cleanName, identityName, ofGender; src/modules/products/matching/score.ts isNear
+    cf.app.products.matching -> cf.coreDb 'looks for a product of the brand and the page\'s gender, by a trusted code, then by the cleaned name' {
       notes '''
-        **Guard: only a trusted code.** A GTIN is trusted from any page, a style number only from the brand\'s own. Then the name, with the brand and the shop taken off, against the brand\'s product names.
+        **Guard: one cut.** The page\'s gender is its name\'s gender word, then its data, then a gendered path in its address; two that disagree give none. Only products of that gender are looked for, and none matches only none.
 
-        **Guard: the names agree.** A code answers only for an active product whose name is near the page\'s cleaned name. Otherwise the names decide, and the decision\'s facts name the coded product.
+        **Guard: only a trusted code.** A GTIN is trusted from any page, a style number only from the brand\'s own. Then the name, with the brand, the shop and the gender word taken off, against the brand\'s product names.
+
+        **Guard: the names agree.** A code answers only for an active product of the page\'s gender whose name is near the page\'s cleaned name. Otherwise the names decide, and the decision\'s facts name the coded product.
       '''
     }
-    // source: src/modules/products/matching/decide.ts productsOfBrand, MAX_SCORED (2000), asked; src/modules/products/matching/score.ts nearest, nearness, NEAR (0.5), MAX_CANDIDATES (8)
-    cf.app.products.matching -> cf.coreDb 'scores the brand\'s products by the words they share: none near is new' {
+    // source: src/modules/products/matching/decide.ts productsOfBrand, MAX_SCORED (2000), asked; src/modules/products/matching/names.ts ofGender; src/modules/products/matching/score.ts nearest, nearness, NEAR (0.5), MAX_CANDIDATES (8)
+    cf.app.products.matching -> cf.coreDb 'scores the brand\'s products of that gender by the words they share: none near is new' {
       notes '''
-        **Bounded.** At most 2,000 of the brand\'s active products are scored, in memory. A product is near when it shares more than half the shorter name\'s words, and at most 8 of the nearest would go to the model.
+        **Bounded.** At most 2,000 of the brand\'s active products of the page\'s gender are scored, in memory. A product is near when it shares more than half the shorter name\'s words, and at most 8 of the nearest would go to the model.
 
         **Degrade, don\'t fail.** With the model off, near products are new too. A doubtful case makes a duplicate, never a wrong match.
       '''
@@ -212,7 +214,7 @@ views {
       notes '''
         **Guard: the page the product reads, the ledger, and the recorded page,** as for a product a save named.
 
-        **Guard: the page agrees with the product.** A code on the page is already mapped to the product, or the page\'s cleaned name is near the product\'s. A page that does not agree changes no name, fact or code, and its link is recorded as read but not the product\'s. Codes are mapped only when the names are near, or the read was matched to this product.
+        **Guard: the page agrees with the product.** A code on the page is already mapped to the product, or the page\'s cleaned name is near the product\'s, and the page states no gender other than the product\'s. A page that does not agree changes no name, fact or code, and its link is recorded as read but not the product\'s. Codes are mapped only when the names are near, or the read was matched to this product.
 
         A page on the brand\'s own list names the product as the brand does, unless a person corrected the name on the Desk, or another product of the brand has that name. That case is logged as `name_taken`, with both products, for a merge.
       '''

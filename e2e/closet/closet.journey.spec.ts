@@ -84,12 +84,19 @@ test("add garments with product identity -> detail in round 22's order -> retire
   await page.getByLabel("Brand").fill("Nike");
   await page.getByLabel("Model / name").fill("Pegasus 41");
   await page.getByLabel("Water resistant").check();
+  // The piece's gender is the runner's to choose (design 369 §4).
+  await page.getByLabel("Gender").selectOption("men");
   await page.getByRole("button", { name: "Add to closet" }).click();
   await expect(
     page.getByRole("heading", { name: "Nike Pegasus 41" }),
   ).toBeVisible();
   // No photo, so no well: "adding one is Edit's job".
   await expect(page.locator("[data-part='photo-well']")).toHaveCount(0);
+  // The save kept the gender: Edit opens with it chosen.
+  const shoePath = new URL(page.url()).pathname;
+  await page.goto(shoePath.replace(/^\/closet\//u, "/closet/edit/"));
+  await hydrated(page);
+  await expect(page.getByLabel("Gender")).toHaveValue("men");
 
   // Second piece, a different category, in the same order.
   await bar(page).getByRole("link", { name: "Closet" }).click();

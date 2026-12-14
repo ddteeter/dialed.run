@@ -41,6 +41,11 @@
   ],
   "sanctionedSuppressions": [
     {
+      "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape",
+      "reason": "Design 369 (#1757): newRowsFor gained a gender parameter, and semantic mode then matched forgetMaker's tail and newRowsFor's head with feed/entries/band-signals.ts bandSignals: a drizzle update builder, then an async function of four parameters, the last optional, opening with an awaited read. A shared-row count and a kit's band signals: unrelated purposes, no reason to change together. Owner's call, 2026-12-13.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/matching/agree.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape",
       "reason": "Design 364 \u00a73 (#1678): takeBrandName's read of a product with its brand's name matches feed's entries.ts and retract.ts joins, and logIfTaken's read of the product already holding a name matches safety's copyright-holds read, on drizzle's select/from/innerJoin/where/limit shapes alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-10. Moved with the read from rename.ts to agree.ts (owner, 2026-12-11).",
       "count": 1
@@ -168,7 +173,7 @@
     {
       "key": "src/modules/products/service.ts|mutation-suppress|// Stryker disable next-line ObjectLiteral",
       "reason": "Equivalent mutant, proof at the site: emptying an onConflict target leaves a bare ON CONFLICT DO NOTHING, which swallows the same collision and every other one too. Naming the index says which collision is expected; no query can tell the two apart. Hoisted to named constants because a directive cannot attach to an object literal mid-chain.",
-      "count": 2
+      "count": 1
     },
     {
       "key": "src/modules/notifications/service.ts|mutation-suppress|// Stryker disable next-line OptionalChaining",

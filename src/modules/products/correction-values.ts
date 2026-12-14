@@ -7,7 +7,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { brands, products } from "../../db/schema-core";
 import { fabricSchema, weightSchema } from "../../lib/contracts/garments";
 import type { CorrectionField } from "../../lib/contracts/product-corrections";
-import { normalizeIdentity } from "../../lib/normalize";
+import { identityName } from "./matching";
 
 type ProductRow = typeof products.$inferSelect;
 type ProductInsert = typeof products.$inferInsert;
@@ -30,7 +30,9 @@ export function productPatch(
 ): ProductPatch {
   switch (field) {
     case "name": {
-      return { name: value, normalizedName: normalizeIdentity(value) };
+      // The name's gender word stays in the name, out of the identity
+      // (design 369 §1); the product keeps its gender.
+      return { name: value, normalizedName: identityName(value) };
     }
     case "weight": {
       return { weight: weightSchema.parse(value) };

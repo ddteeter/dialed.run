@@ -20,6 +20,7 @@ const SAVED: GarmentFormValues = {
   colorHex: "",
   visibilityLevel: "",
   productUrl: "",
+  gender: "",
   layer: "outer",
   weight: "light",
   fabric: "synthetic",

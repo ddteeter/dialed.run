@@ -558,6 +558,23 @@ describe("listDrafts", () => {
     ]);
   });
 
+  it("gives a filled draft the gender of its name's word, as F's save does (design 369)", async () => {
+    const userId = newUlid();
+    const draftId = await seedDraft(userId, link("women"), "r1");
+    const tee = {
+      category: "top",
+      name: "Women's Harrier",
+      type: "longSleeve",
+    } as const;
+    const fake = reads({ fills: { r1: { state: "filled", values: tee } } });
+    const [draft] = await listDrafts(primaryCoreDb(), userId, fake, NOW);
+    expect(draft).toMatchObject({
+      id: draftId,
+      state: "filled",
+      garment: { ...tee, gender: "women", productUrl: link("women") },
+    });
+  });
+
   it("lists a draft out of reads as NEEDS YOU, with when its reads come back", async () => {
     const userId = newUlid();
     const draftId = await seedDraft(

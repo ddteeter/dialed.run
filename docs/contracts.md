@@ -154,6 +154,10 @@ product_url      text     -- NULLABLE, https-only, user-entered
 product_id       text     -- NULLABLE FK -> products; links this garment to a
                           -- canonical product (D-26). Product attributes act
                           -- as defaults; the garment's own columns override.
+gender           text     -- NULLABLE enum: men | women | unisex | kids
+                          -- (design 369 §4). The cut the runner chose on F,
+                          -- else the typed name's gender word; null is none.
+                          -- Given to the product the save makes or finds.
 origin           text     -- enum: manual | taplist  (taplist rows are
                           -- [GENERIC] placeholders until upgraded — D-27)
 retired          int      -- 0/1
@@ -194,8 +198,18 @@ seeded      int           -- 1 = from the curated running-brand seed list
 id                 text PK
 brand_id           text FK -> brands
 name               text          -- model name ("Rover Half-Zip")
-normalized_name    text          -- UNIQUE(brand_id, normalized_name);
-                                 -- create-if-missing dedup key (D-30)
+normalized_name    text          -- the name without its gender word,
+                                 -- normalized. UNIQUE(brand_id,
+                                 -- normalized_name, coalesce(gender, '')):
+                                 -- the create-if-missing key (D-30, with
+                                 -- gender since design 369). The old
+                                 -- UNIQUE(brand_id, normalized_name) stands
+                                 -- until the contract step drops it
+gender             text          -- NULLABLE enum: men | women | unisex | kids
+                                 -- (design 369). A read's is the name's
+                                 -- gender word, then the page's data, then
+                                 -- a gendered URL path; two that disagree
+                                 -- give none. Null is none
 source_url         text          -- NULLABLE; the page the product reads:
                                  -- its links' `reads` pick (design 364 §2),
                                  -- kept in step by every link write. A
@@ -236,7 +250,10 @@ created_at         int
 ```
 
 Rules: product rows are shared; a user "creating" an existing normalized
-brand+name gets the existing row. Garments inherit product attributes as
+brand+name+gender gets the existing row. Men's and women's cuts are
+different products (design 369); none matches only none, and unisex only
+unisex. While the old index stands, a save of a second cut of one name
+falls back to the existing product, logged `gender_held`. Garments inherit product attributes as
 defaults where their own columns are NULL (application logic, not triggers).
 Social-proof counts ("worn by N runners") derive **only from shared (`runners`)
 outfit_entries** — never from closet linkage (D-29).
@@ -273,14 +290,19 @@ brand_domains            -- a brand's own sites; subdomains are the brand's
 
 product_match_decisions  -- one row per match decision (§7); no user id
   id, created_at, brand_id
-  path        text     -- enum: read | save
+  path        text     -- enum: read | save | backfill (the gender
+                       -- backfill logs only the products it leaves)
   facts       text     -- JSON: what came in
   candidates  text     -- JSON: [{ id, name, score? }]
   rule        text     -- enum: code | exact | far | model | fallback |
                        -- name_taken (a brand's page named a product as
                        -- another of the brand is named; for #392) |
                        -- renamed (a brand's page renamed a product; facts
-                       -- hold the old and the new name)
+                       -- hold the old and the new name) |
+                       -- gender_held (design 369: the old index held a
+                       -- second cut to the product already named so, or
+                       -- the backfill left a product another's identity
+                       -- holds)
   model, probability, threshold, tokens, error   -- NULLABLE; rule 4 only
   product_id  text     -- NULLABLE; the product matched (for name_taken,
                        -- the one renamed); null when nothing matched
@@ -297,7 +319,9 @@ group) from the brand's own page. A read is applied to a product only when
 the page agrees with it: a code on the page is already mapped to the
 product, or the page's cleaned name is near the product's. A code is
 mapped to a product only when the page's cleaned name is near the
-product's, or the read was matched to it. A read never creates a brand. All four
+product's, or the read was matched to it. A page that states a gender
+other than the product's never agrees, and matching takes candidates of
+the read's gender only (design 369). A read never creates a brand. All four
 tables are shop data with no user id, and are KEPT (owner, call 3).
 
 ### product_snapshots (retention — lane 107)
@@ -598,6 +622,7 @@ follows(follower_id, followee_id)
 wardrobe_items(user_id, category)
 wardrobe_items(product_id)                         -- worn-by counts via entries
 products(brand_id, normalized_name)                -- UNIQUE + autocomplete
+products(brand_id, normalized_name, coalesce(gender, ''))  -- UNIQUE (369)
 brands(normalized)                                 -- UNIQUE
 runs(user_id, started_at DESC)
 notifications(user_id, read)
@@ -668,6 +693,8 @@ const garmentBase = z.object({
   visibilityLevel: garmentVisibilitySchema.optional(),
   productUrl: z.string().url().startsWith("https://").optional(),
   productId: z.string().optional(),
+  // Design 369 §4: the product's cut; absent is none.
+  gender: z.enum(PRODUCT_GENDERS).optional(),
   estTempLowC: z.number().optional(),
   estTempHighC: z.number().optional(),
 });

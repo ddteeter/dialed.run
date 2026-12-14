@@ -27,6 +27,11 @@ describe("a correction's value written to the product", () => {
       name: "Harrier Half-Zip",
       normalizedName: "harrier half zip",
     });
+    // A gender word stays in the name, out of the identity (design 369).
+    expect(productPatch("name", "Women's Harrier")).toStrictEqual({
+      name: "Women's Harrier",
+      normalizedName: "harrier",
+    });
     expect(productPatch("weight", "heavy")).toStrictEqual({ weight: "heavy" });
     expect(productPatch("fabric", "merino")).toStrictEqual({
       fabric: "merino",

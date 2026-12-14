@@ -32,6 +32,7 @@ describe("the firings and the queue get their jobs from the dispatch", () => {
       'import { livePurgeDeps, purgeDueAccounts } from "../account/purge";',
       'import { forgetMaker } from "../products";',
       'import { linkTypedGarments } from "../closet";',
+      'import { backfillGenders } from "../closet/genders";',
       'import { sweepCopyrightHolds } from "../feed/moderation";',
     ]) {
       expect(code).toContain(line);

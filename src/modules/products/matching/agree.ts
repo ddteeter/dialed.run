@@ -3,6 +3,10 @@ import { eq } from "drizzle-orm";
 import type { PrimaryCoreDb } from "../../../env";
 import { brands, products } from "../../../db/schema-core";
 import type { ProductCode } from "../../../lib/contracts";
+import {
+  readGender,
+  type ProductGender,
+} from "../../../lib/contracts/product-genders";
 import type { ProductCodeSource } from "../../../lib/contracts/product-links";
 import { domainOf } from "../../../lib/domain";
 import { brandDomainsOf, isBrandDomain, type ProductRef } from "../links";
@@ -17,6 +21,7 @@ import { isNear } from "./score";
 export async function productWithBrand(db: PrimaryCoreDb, productId: string) {
   const [product] = await db
     .select({
+      gender: products.gender,
       brandId: products.brandId,
       // fallow-ignore-next-line code-duplication -- a drizzle read of a product and its brand's names; it rhymes with feed and safety reads only in query shape
       brandName: brands.name,
@@ -32,12 +37,13 @@ export async function productWithBrand(db: PrimaryCoreDb, productId: string) {
 /**
  * What a read page says it is, for `pageAgreement`: where it landed
  * (undefined when that is not known, which is no brand's page), the name
- * it gives and the codes it carries.
+ * it gives, the codes it carries and the gender its data names.
  */
 export type PageFacts = Readonly<{
   landed: string | undefined;
   name: string | undefined;
   codes: readonly ProductCode[];
+  gender: ProductGender | undefined;
 }>;
 
 /**
@@ -46,6 +52,9 @@ export type PageFacts = Readonly<{
  * - `agrees`: a page is applied to a product only when it agrees with it
  *   (owner, 2026-12-11): a trusted code on the page is already mapped to
  *   the product, or the page's cleaned name is near the product's name.
+ *   And never when the page states a gender that is not the product's
+ *   (design 369 §2): a read never changes a product's gender, so a page
+ *   of another cut changes nothing. A page that states none can agree.
  * - `isNear`: the names agree, by rule 3's nearness (`isNear`).
  * - `codes`: the page's trusted codes, and `source` where they come from.
  */
@@ -77,14 +86,26 @@ export async function pageAgreement(
     isBrandDomain(domain, await brandDomainsOf(db, brandId));
   const codes = trustedCodes(page.codes, isBrandPage);
   // A page with no name, or a product that is not there, agrees by no name.
+  const cleaned =
+    page.name === undefined
+      ? undefined
+      : cleanName(page.name, product?.brandName);
   const isNamesAgree =
-    page.name !== undefined &&
+    cleaned !== undefined &&
     product !== undefined &&
-    isNear(cleanName(page.name, product.brandName), product.name);
+    isNear(cleaned, product.name);
+  const gender = readGender({
+    name: cleaned,
+    data: page.gender,
+    landed: page.landed,
+  });
+  const isOtherCut =
+    gender !== undefined && gender !== (product?.gender ?? undefined);
   const isAgrees =
-    isNamesAgree ||
-    (await productOfCodes(db, brandId, codes, eq(products.id, productId))) !==
-      undefined;
+    !isOtherCut &&
+    (isNamesAgree ||
+      (await productOfCodes(db, brandId, codes, eq(products.id, productId))) !==
+        undefined);
   return {
     product: { id: productId, brandId },
     agrees: isAgrees,

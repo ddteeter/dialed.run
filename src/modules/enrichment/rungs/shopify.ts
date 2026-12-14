@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import type { PageExtractor } from "../../../lib/contracts";
+import {
+  agreedGender,
+  genderNamedBy,
+  type ProductGender,
+} from "../../../lib/contracts/product-genders";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage, type ScriptBlock } from "../html";
 import { shopifyAvailability, shopifyCodes } from "./codes";
@@ -103,6 +108,34 @@ export const shopifyExtractor: PageExtractor = {
       imageUrl: textAt(product, "featured_image"),
       codes: codes.length > 0 ? codes : undefined,
       availability: shopifyAvailability(product),
+      gender: tagsGender(product),
     });
   },
 };
+
+/**
+ * A product with tags: a list, or one comma-separated string in older
+ * themes. Built on call, as the rung reads it.
+ */
+function taggedSchema() {
+  const commaList = z.string().transform((list) => list.split(","));
+  const tags = z.union([z.array(z.unknown()), commaList]);
+  return z.object({ tags });
+}
+
+/**
+ * The gender a Shopify product's tags and product type name (design 369
+ * §2): each tag a gender word ("Mens", "Women's"), or a type led or ended
+ * by one ("Women's Tops"). Tags that name two genders name none.
+ */
+export function tagsGender(product: unknown): ProductGender | undefined {
+  const tagged = taggedSchema().safeParse(product);
+  const type = textAt(product, "product_type");
+  // Tags of no shape, or none, leave the type alone.
+  const texts = tagged.success ? [...tagged.data.tags, type] : [type];
+  return agreedGender(
+    texts.map((text) =>
+      typeof text === "string" ? genderNamedBy(text) : undefined,
+    ),
+  );
+}

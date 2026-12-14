@@ -299,6 +299,7 @@ async function extractFrom(
     landed: snapshot.url,
     name: extracted.name,
     codes: extracted.codes ?? [],
+    gender: extracted.gender,
   });
   if (!check.agrees) {
     await setPageAside(deps.db, check.product, link?.url);

@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 
@@ -46,9 +47,13 @@ describe("ops (000 §10)", () => {
     await handleScheduled(controller);
     await handleScheduled(controller); // law 1: safely re-runnable
     const { env } = await import("../../src/env");
-    const rows = await drizzle(env.DIALED_CORE).select().from(cronCheckpoints);
+    // The digest's own row, once: the migrations seed other checkpoints
+    // (the gender backfill's cutoff, design 369 §5).
+    const rows = await drizzle(env.DIALED_CORE)
+      .select()
+      .from(cronCheckpoints)
+      .where(eq(cronCheckpoints.cronName, "daily-digest"));
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.cronName).toBe("daily-digest");
   });
 
   it("queue stubs ack every known queue without throwing", async () => {

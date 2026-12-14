@@ -146,6 +146,14 @@ describe("createChatCompletionsModel: the request", () => {
     expect(format.json_schema.schema.required).not.toContain("extras");
   });
 
+  it("never asks the model a product's gender, which is the page's to say (design 369 §2)", async () => {
+    const fetchImpl = answering(FOUND);
+    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    const { schema } = sentBody(fetchImpl).response_format.json_schema;
+    expect(schema.required).not.toContain("gender");
+    expect(schema.required).toContain("name");
+  });
+
   it("sends the page and its URL, and no sampling parameter", async () => {
     const fetchImpl = answering(FOUND);
     await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);

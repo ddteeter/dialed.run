@@ -45,6 +45,7 @@ export function formValuesFromItem(
     colorHex: item.colorHex ?? "",
     visibilityLevel: item.visibilityLevel ?? "",
     productUrl: item.productUrl ?? "",
+    gender: item.gender ?? "",
     layer: item.layer ?? "",
     weight: item.weight ?? "",
     fabric: item.fabric ?? "",
