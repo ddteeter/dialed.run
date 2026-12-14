@@ -79,3 +79,26 @@ rest is placeholders, listed on #1655 for Design:
   facts line, as an expired row says "Expired {day}".
 - **Create can't be closed while it is out**: the ✕ is held, as a
   locked sheet's is, until Create answers.
+
+## The emailed link for an account with no password (design 346, the token-link PR)
+
+The owner worded every line (2026-12-13). The composition is built from
+the page's existing pieces and waits on Design under #1740:
+
+- **The ask** replaces the line above, in Create's place: "Accounts that
+  sign in with Google confirm by email. We’ll send a link to {address}.
+  It works once, within the hour." in `text-small text-muted`, and an
+  outline pill, "Email me a link". Sent, the pill gives way to "Check
+  your email. The link works once, within the hour." in `text-small
+text-ink`. Past the hour's sends, the control-failure band reads NOT
+  SENT with "That's 5 links this hour. You can send another at {time}.",
+  as a confirm link's resend does. The terms hint and the cap's line
+  still come first.
+- **A spent or run-out link** says "That link has been used or has run
+  out. Send another from API tokens." above the ask, in `text-small
+text-cold-text`; Create's sheet bands it the same if the link runs out
+  while it is open.
+- **A live link** opens Create on arrival, with no password field.
+- **The emails:** "Your link to make a read token", with a "Make a read
+  token" button; the made-token email's foot, for an account with no
+  password, ends "Then sign out everywhere."

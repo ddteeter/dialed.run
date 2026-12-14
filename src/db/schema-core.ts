@@ -331,9 +331,11 @@ export const emailVerifications = /*#__PURE__*/ sqliteTable(
   {
     userId: text("user_id").notNull(),
     // `delete`: the Desk's link that lets a closed account schedule its
-    // own deletion (design 289). A text enum with no CHECK, so no migration.
+    // own deletion (design 289). `token`: the link that lets an account
+    // with no password make one read token (design 346 follow-up). A text
+    // enum with no CHECK, so no migration.
     purpose: text("purpose", {
-      enum: ["verify", "change", "delete"],
+      enum: ["verify", "change", "delete", "token"],
     }).notNull(),
     // The address the link confirms: the account's own for `verify`, the
     // new one for `change`. A `verify` link for an address the account

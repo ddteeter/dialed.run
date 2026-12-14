@@ -5,7 +5,7 @@ import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import {
   NOT_FOUND,
-  operation,
+  openOperation,
   operationRows,
   operations,
   tokenOperation,
@@ -74,7 +74,7 @@ describe("the operation table", () => {
   });
 
   it("refuses a query its row's schema refuses, with each path and code", async () => {
-    const row = operation({
+    const row = openOperation({
       id: "row",
       path: "/v1/row",
       params: z.strictObject({}),
@@ -98,7 +98,7 @@ describe("the operation table", () => {
 
   it("names a path member that is a number as a string", async () => {
     const ones = z.array(z.literal("1"));
-    const row = operation({
+    const row = openOperation({
       id: "row",
       path: "/v1/row",
       params: z.strictObject({}),
@@ -116,7 +116,7 @@ describe("the operation table", () => {
 
   it("hands run its path's parameters decoded and parsed, and refuses the rest as not found", async () => {
     const run = vi.fn((input: unknown) => input);
-    const row = operation({
+    const row = openOperation({
       id: "row",
       path: "/v1/row/:a",
       // Takes any value at all, so only the decoding can refuse one.
@@ -138,7 +138,7 @@ describe("the operation table", () => {
     }
     // A broken escape names nothing, even where the row would take the
     // parameter missing: it is not dropped and read as absent.
-    const optional = operation({
+    const optional = openOperation({
       id: "optional",
       path: "/v1/optional/:a?",
       params: z.strictObject({ a: z.string().optional() }),
@@ -156,7 +156,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({ params: { a: "x", b: "y" }, query: {} }),
     ).resolves.toStrictEqual({ answer: "not-found" });
-    const typed = operation({
+    const typed = openOperation({
       id: "typed",
       path: "/v1/typed/:a",
       params: z.strictObject({ a: z.literal("1") }),
@@ -181,7 +181,7 @@ function holder(scope: "everything" | "shared_and_public") {
 
 describe("a row's answer", () => {
   it("is parsed through its schema: a member it does not name throws", async () => {
-    const row = operation({
+    const row = openOperation({
       id: "row",
       path: "/v1/row",
       params: z.strictObject({}),
@@ -233,7 +233,7 @@ describe("a row's answer", () => {
 describe("matchOperation", () => {
   const rows = [
     ...operations(),
-    operation({
+    openOperation({
       id: "piece",
       path: "/v1/pieces/:pieceId",
       params: z.strictObject({}),
@@ -255,7 +255,7 @@ describe("matchOperation", () => {
   });
 
   it("leaves out an optional parameter the path does not carry", () => {
-    const optional = operation({
+    const optional = openOperation({
       id: "optional",
       path: "/v1/opt/:a?",
       params: z.strictObject({}),

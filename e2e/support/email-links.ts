@@ -39,7 +39,10 @@ import { withLocalDb } from "./local-db";
  * - **the Desk's deletion link** (round 64) is a fresh secret whose
  *   SHA-256 replaces the one the Desk's Send wrote, keeping that row's
  *   expiry; everything from opening it on (`/account/deletion`, its one
- *   button) is the app's own.
+ *   button) is the app's own;
+ * - **the read-token link** is re-keyed the same way, after the page's
+ *   own "Email me a link" wrote and sent it; everything from opening it
+ *   on (API tokens, Create, the spend) is the app's own.
  */
 
 async function userIdOf(email: string): Promise<string> {
@@ -149,11 +152,14 @@ export async function unsubscribeLinkFor(email: string): Promise<string> {
 }
 
 /**
- * The deletion link the Desk just sent this closed account (round 64
- * #372), re-keyed to a secret the spec knows: the row the app wrote stays,
- * with its expiry, and only its hash is replaced.
+ * The unspent link of `purpose` the app just sent this runner, re-keyed
+ * to a secret the spec knows: the row the app wrote stays, with its
+ * expiry, and only its hash is replaced. The token the email would carry.
  */
-export async function deletionLinkFor(email: string): Promise<string> {
+async function rekeyedLink(
+  email: string,
+  purpose: "delete" | "token",
+): Promise<string> {
   const userId = await userIdOf(email);
   const secret = randomBytes(32).toString("base64url");
   await withLocalDb(async ({ core }) => {
@@ -163,11 +169,24 @@ export async function deletionLinkFor(email: string): Promise<string> {
         tokenHash: createHash("sha256").update(secret).digest("base64url"),
       })
       .where(
-        sql`${emailVerifications.userId} = ${userId} AND ${emailVerifications.purpose} = 'delete'`,
+        sql`${emailVerifications.userId} = ${userId} AND ${emailVerifications.purpose} = ${purpose} AND ${emailVerifications.usedAt} IS NULL`,
       )
       .returning({ userId: emailVerifications.userId });
-    expect(sent, "the Desk sent no deletion link").toHaveLength(1);
+    expect(sent, `no ${purpose} link was sent`).toHaveLength(1);
   });
-  const token = `delete.${userId}.${secret}`;
-  return `/account/deletion?token=${encodeURIComponent(token)}`;
+  return encodeURIComponent(`${purpose}.${userId}.${secret}`);
+}
+
+/**
+The read-token link "Email me a link" just sent (owner, 2026-12-13).
+*/
+export async function tokenLinkFor(email: string): Promise<string> {
+  return `/account/tokens?link=${await rekeyedLink(email, "token")}`;
+}
+
+/**
+The deletion link the Desk just sent this closed account (round 64 #372).
+*/
+export async function deletionLinkFor(email: string): Promise<string> {
+  return `/account/deletion?token=${await rekeyedLink(email, "delete")}`;
 }

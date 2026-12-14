@@ -15,6 +15,13 @@ import { AuthFieldError } from "../credentials";
 import { NewPasswordField, PasswordField } from "../../../ui/PasswordField";
 import { ShellForm } from "./ShellForm";
 
+/**
+A re-read that failed: the list shows as the page loaded it.
+*/
+function theListAsItWas(): void {
+  // Nothing to do: the change is made, and the list stands.
+}
+
 const LABELS = {
   currentPassword: "Current password",
   password: "New password",
@@ -48,12 +55,16 @@ function refusalOf(
  * The change is the server's (`changeCredentialFn`, R-124), so the
  * per-runner limit on tries at the current password applies here as it
  * does on Change email. Once changed, `afterChange` follows: the tokens
- * that still work, since a change revokes none (design 346).
+ * that still work, since a change revokes none (design 346), shown once
+ * `reread` has read the page again, so the list is the server's as of the
+ * change, not as the page first loaded. A re-read that fails shows the
+ * list as it was: the change is made either way.
  */
 export function ChangePassword({
   change,
   viewer,
   afterChange,
+  reread,
 }: Readonly<{
   change: (input: {
     data: { currentPassword: string; password: string };
@@ -66,6 +77,10 @@ export function ChangePassword({
   What the page shows once the password is changed (route-wired).
   */
   afterChange: ReactNode;
+  /**
+  Reads the page's data again, `afterChange`'s list with it (route-wired).
+  */
+  reread: () => Promise<unknown>;
 }>): JSX.Element {
   const [isChanged, setIsChanged] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -82,7 +97,11 @@ export function ChangePassword({
     onSuccess: () => {
       setCurrentPassword("");
       setPassword("");
-      setIsChanged(true);
+      void reread()
+        .catch(theListAsItWas)
+        .then(() => {
+          setIsChanged(true);
+        });
     },
   });
 

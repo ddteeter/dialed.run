@@ -1,11 +1,13 @@
 /**
- * Making a read token (design 346 §Tokens): Settings' Create, proved as
- * Delete account is, then one guarded batch that claims the press's key,
- * inserts the token while the runner holds fewer than
- * `API_TOKENS_HELD_MAX` unrevoked ones, counts the day's creates, and
- * owes the `api_token_created` email while that count allows the token
- * (D-104, law 8c). A miss of any of the three rolls the batch back, and
- * each answers as itself.
+ * Making a read token (design 346 §Tokens): Settings' Create, proved with
+ * the account's password, or, for an account with none, with the link
+ * emailed to it (`./link.ts`); then one guarded batch that claims the
+ * press's key, spends the link where one is the proof, inserts the token
+ * while the runner holds fewer than `API_TOKENS_HELD_MAX` unrevoked
+ * ones, counts the day's creates, and owes the `api_token_created` email
+ * while that count allows the token (D-104, law 8c). A miss of any of
+ * them rolls the batch back, the link's spend with it, and each answers
+ * as itself.
  *
  * The value leaves here once, in the answer, and is never stored, logged
  * or emailed: the row keeps its SHA-256.
@@ -36,7 +38,11 @@ import {
   type ProofAsked,
   type ProofRefusal,
 } from "../../account/data";
-import type { OwedMail } from "../../account/verification";
+import {
+  emailLinkSpend,
+  type OwedMail,
+  type ReadLink,
+} from "../../account/verification";
 import { emailDebt } from "../../email";
 import { viewerZone } from "../../notifications";
 import { keyRow, keyedTarget, type CreateKind } from "../../ops/create-keys";
@@ -46,10 +52,15 @@ import {
   oweOutbox,
   type OutboxDebt,
 } from "../../ops/outbox";
+import { liveTokenLink, noPasswordHeld } from "./link";
 import { mintApiToken } from "./token";
 import { viewOf, VIEW_COLUMNS, type ApiTokenView } from "./view";
 
 export interface ApiTokenRequest extends ProofAsked {
+  /**
+  The emailed link, the proof of an account with no password; none with one.
+  */
+  readonly link: string | undefined;
   readonly name: string;
   readonly scope: ApiTokenScope;
   /**
@@ -91,9 +102,14 @@ export type ApiTokenCreated =
       readonly revokedAt?: number;
     }
   /**
-  An account with no password makes no token for now (owner, 2026-12-11).
+  An account with no password sent no link: it asks for one first.
   */
   | { readonly status: "needs-password" }
+  /**
+   * The link is spent, has run out, is another runner's or not a link at
+   * all; or an account with a password sent one, which is never its proof.
+   */
+  | { readonly status: "link-run-out" }
   | { readonly status: "held-max" }
   | { readonly status: "day-limit" }
   | { readonly status: "expiry-not-after-today" };
@@ -102,9 +118,16 @@ export type ApiTokenCreated =
 What a guard that missed means, by its label.
 */
 const MISSED = {
+  "api-token-link": { status: "link-run-out" },
   "api-token-cap": { status: "held-max" },
   "api-token-day": { status: "day-limit" },
 } as const satisfies Record<string, ApiTokenCreated>;
+
+type Missed = keyof typeof MISSED;
+
+function isMissed(label: string): label is Missed {
+  return Object.hasOwn(MISSED, label);
+}
 
 /**
  * The token a press's key made, for a repeat of it. A key the batch found
@@ -163,22 +186,26 @@ async function timingOf(
 /**
  * The batch's statements, in order: the key first, so a copy of the
  * press racing past the read before it answers as the replay it is,
- * whatever else it would have missed; the token, while the runner holds
- * fewer than the cap; the day's count; and the email, owed beside the
- * token only while that count allows it, so a miss takes the token back
- * with it.
+ * whatever else it would have missed; the link's spend, where a link is
+ * the proof, held to the account still having no password, so two
+ * presses with one link make one token and a password set since the
+ * read makes none; the token,
+ * while the runner holds fewer than the cap; the day's count; and the
+ * email, owed beside the token only while that count allows it, so a miss
+ * takes the token back with it.
  */
 function mintBatch(
   db: PrimaryCoreDb,
   mint: Readonly<{
     keyed: Readonly<{ userId: string; kind: CreateKind; key: string }>;
+    link: ReadLink | undefined;
     token: ApiTokenView;
     hash: string;
     debt: OutboxDebt;
   }>,
   now: number,
 ) {
-  const { keyed, token, hash, debt } = mint;
+  const { keyed, link, token, hash, debt } = mint;
   const { userId } = keyed;
   const key = keyRow(db, { ...keyed, targetId: token.id, while: sql`1` });
   const held = db
@@ -196,8 +223,17 @@ function mintBatch(
     table: apiTokens,
     where: sql`${eq(apiTokens.id, token.id)} AND ${allowed}`,
   };
+  const spend =
+    link === undefined
+      ? []
+      : guarded(
+          db,
+          emailLinkSpend(db, link, now, noPasswordHeld(userId)),
+          "api-token-link",
+        );
   return [
     ...guarded(db, key, "api-token-key"),
+    ...spend,
     ...guarded(db, db.insert(apiTokens).select(row), "api-token-cap"),
     countLimit(db, "api-token-runner", userId, now),
     ...guarded(db, outboxInsertWhere(db, debt, owed, now), "api-token-day"),
@@ -206,10 +242,16 @@ function mintBatch(
 
 /**
  * The `api_token_created` email: the token's id, name and scope, and its
- * times on the runner's clock. Never its value.
+ * times on the runner's clock, and, for an account with no password, the
+ * foot that says to sign out everywhere. Never its value.
  */
-function tokenEmail(userId: string, token: ApiTokenView, zone: ViewerZone) {
+function tokenEmail(
+  userId: string,
+  token: ApiTokenView,
+  timing: Readonly<{ zone: ViewerZone; hasPassword: boolean }>,
+) {
   const { expiresAt } = token;
+  const { zone } = timing;
   return emailDebt(
     {
       to: { userId },
@@ -224,10 +266,74 @@ function tokenEmail(userId: string, token: ApiTokenView, zone: ViewerZone) {
         ...(expiresAt !== undefined && {
           expiresOn: proseDayLabel(expiresAt - 1, zone.homeZone),
         }),
+        ...(!timing.hasPassword && { hasPassword: false as const }),
       },
     },
     { dedupeKey: `api_token_created:${token.id}` },
   );
+}
+
+const LINK_RUN_OUT = { status: "link-run-out" } as const;
+
+/**
+A press proved and keyed: what the batch is built from.
+*/
+interface Pressed {
+  readonly keyed: Readonly<{ userId: string; kind: CreateKind; key: string }>;
+  /**
+  The link to spend in the batch, where it is the proof.
+  */
+  readonly link: ReadLink | undefined;
+  readonly hasPassword: boolean;
+}
+
+/**
+ * An account with no password's press: the key first, so a repeat of a
+ * press whose batch spent the link answers the token it made (law 8b);
+ * then the link, live only while it is the runner's own, unspent and
+ * unexpired. Anything else is one answer, so another runner's link reads
+ * as a spent one.
+ */
+async function linkPress(
+  db: PrimaryCoreDb,
+  request: ApiTokenRequest,
+  link: string,
+  now: number,
+): Promise<ApiTokenCreated | Pressed> {
+  const { userId, idempotencyKey: key } = request;
+  const keyed = { userId, kind: "api_token" as const, key };
+  const answered = await keyedTarget(db, keyed);
+  if (answered !== undefined) return replayed(db, userId, answered);
+  const live = await liveTokenLink(db, userId, link, now);
+  return live === undefined
+    ? LINK_RUN_OUT
+    : { keyed, link: live, hasPassword: false };
+}
+
+/**
+ * The proof the account takes as it is now: its password for an account
+ * with one, never a link and never a fresh sign-in; the emailed link for
+ * an account with none (owner, 2026-12-11). Read on the primary, so a
+ * password set since the link was sent is the proof from then on.
+ */
+async function pressOf(
+  db: PrimaryCoreDb,
+  request: ApiTokenRequest,
+  now: number,
+): Promise<ApiTokenCreated | Pressed> {
+  if (await hasPasswordCredential(db, request.userId)) {
+    if (request.link !== undefined) return LINK_RUN_OUT;
+    const press = await provedPress(db, request, "api_token", {
+      now,
+      repeat: replayed,
+    });
+    return press.status === "proved"
+      ? { keyed: press.keyed, link: undefined, hasPassword: true }
+      : press;
+  }
+  return request.link === undefined
+    ? { status: "needs-password" }
+    : linkPress(db, request, request.link, now);
 }
 
 /**
@@ -244,15 +350,9 @@ export async function createApiToken(
   if (secret === undefined || secret === "") {
     throw new Error("API_TOKEN_SECRET is not set");
   }
-  if (!(await hasPasswordCredential(db, request.userId))) {
-    return { status: "needs-password" };
-  }
-  const press = await provedPress(db, request, "api_token", {
-    now,
-    repeat: replayed,
-  });
-  if (press.status !== "proved") return press;
-  const { keyed } = press;
+  const press = await pressOf(db, request, now);
+  if (!("keyed" in press)) return press;
+  const { keyed, link, hasPassword } = press;
   const timing = await timingOf(db, keyed.userId, request.expiresOn, now);
   if (timing === undefined) return { status: "expiry-not-after-today" };
   const { userId } = keyed;
@@ -267,13 +367,13 @@ export async function createApiToken(
     lastUsedAt: undefined,
     expiresAt,
   };
-  const debt = oweOutbox(tokenEmail(userId, token, zone));
+  const debt = oweOutbox(tokenEmail(userId, token, { zone, hasPassword }));
   const made = await runGuarded(
     db,
-    mintBatch(db, { keyed, token, hash, debt }, now),
+    mintBatch(db, { keyed, link, token, hash, debt }, now),
   );
   if (!made.ok) {
-    return made.missed === "api-token-cap" || made.missed === "api-token-day"
+    return isMissed(made.missed)
       ? MISSED[made.missed]
       : replayed(db, userId, await keyedTarget(db, keyed));
   }

@@ -266,6 +266,8 @@ const STILL_TRUE: {
   // A token made is a fact the runner is told of whatever happens to it
   // since: revoked a moment later, it was still made (design 346).
   api_token_created: "always",
+  // Sent now, never owed: it carries a live secret.
+  api_token_link: "always",
   export_ready: isExportLive,
 };
 

@@ -353,6 +353,13 @@ describe("/v1/pieces/{pieceId}", () => {
   });
 });
 
+/**
+How many of a plan's lines seek a piece's kits.
+*/
+function kitSeeks(details: readonly string[]): number {
+  return details.filter((detail) => detail.includes("entry_items_item")).length;
+}
+
 describe("the pieces read seeks its indexes (D1 bills rows scanned)", () => {
   it.each(["everything", "shared_and_public"] as const)(
     "reads the closet by its owner and each kit by the piece, under %s",
@@ -368,9 +375,23 @@ describe("the pieces read seeks its indexes (D1 bills rows scanned)", () => {
         .bind(...params)
         .all<{ detail: string }>();
       const details = plan.results.map(({ detail }) => detail);
+      // The one scan is of the page itself, its rows chosen first.
       expect(
         details.filter((detail) => detail.startsWith("SCAN ")),
-      ).toStrictEqual([]);
+      ).toStrictEqual(["SCAN page"]);
+      const pageAt = details.indexOf("SCAN page");
+      expect(details.slice(0, 2)).toStrictEqual([
+        "CO-ROUTINE page",
+        expect.stringMatching(
+          /^SEARCH wardrobe_items USING .*\(user_id=\?\)$/u,
+        ),
+      ]);
+      // The indicators are read for the page's rows alone; only the
+      // scope's filter is read before its LIMIT.
+      expect(kitSeeks(details.slice(0, pageAt))).toBe(
+        scope === "everything" ? 0 : 1,
+      );
+      expect(kitSeeks(details.slice(pageAt))).toBe(2);
       // Each kit read starts at the piece, never at the site's kits.
       expect(
         details.filter((detail) =>

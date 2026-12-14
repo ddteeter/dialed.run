@@ -2,6 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { MAX_RUN_START } from "../../lib/contracts";
+import { tokenLinkInput } from "../../lib/contracts/api-tokens";
 import { isOpenWebPath } from "../../lib/open-web";
 import { returnPathSchema } from "../../lib/return-path";
 import {
@@ -321,10 +322,14 @@ function returnFlag() {
 
 /**
  * The account pages' search: whether this load is the way back from
- * that sign-in, the token an email's link asks to revoke, and an export
+ * that sign-in, the token an email's link asks to revoke, the link an
+ * account with no password was emailed to make a token, and an export
  * link's refusal. Anything else is ignored.
  */
 export const accountSectionSearch = z.object({
+  // API tokens' emailed link (owner, 2026-12-13): a string of a link's
+  // length, or dropped.
+  link: tokenLinkInput().shape.link,
   // Back from Delete account's Google sign-in.
   deleting: returnFlag(),
   // The token a "This wasn't me" link names. Anything else is dropped.
@@ -409,6 +414,17 @@ const READS_TOKENS: Readonly<Record<AccountSection, boolean>> = {
 
 export function doesReadTokens(section: AccountSection): boolean {
   return READS_TOKENS[section];
+}
+
+/**
+ * The emailed link API tokens reads (owner, 2026-12-13): the search's,
+ * on that page alone. Every other page reads none.
+ */
+export function tokenLinkOn(
+  section: AccountSection,
+  link: string | undefined,
+): string | undefined {
+  return section === "tokens" ? link : undefined;
 }
 
 /**

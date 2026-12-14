@@ -170,6 +170,10 @@ const CLASSES: Readonly<Record<string, VerificationClass>> = {
   "auth/functions.ts apiTokensQuery": "unconfirmed",
   "auth/functions.ts createApiTokenFn": "verified",
   "auth/functions.ts revokeApiTokenFn": "unconfirmed",
+  // The link that stands in for a password goes to a proven address, as
+  // Create asks; whether the page's link is live is the runner's own read.
+  "auth/functions.ts sendTokenLinkFn": "verified",
+  "auth/functions.ts tokenLinkQuery": "unconfirmed",
   // ---- call
   // The Call tab: the runner's own Call, which nobody else sees and which
   // trusts no address (design 361).
@@ -562,6 +566,8 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts setThemeFn": { idempotent: OWN_SETTING },
   // ---- auth
   "auth/functions.ts createApiTokenFn": { key: "apiTokenCreateInput" },
+  // One live link a runner: a second press finds it and sends nothing.
+  "auth/functions.ts sendTokenLinkFn": "claim",
   "auth/functions.ts revokeApiTokenFn": {
     idempotent:
       "revoking a revoked token keeps its first time and answers revoked",

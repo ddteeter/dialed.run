@@ -204,7 +204,7 @@ async function answer<
  * sees the parsed path parameters and query, and the table sees only
  * `handle`.
  */
-export function operation<
+export function openOperation<
   Params extends z.core.$ZodLooseShape,
   Query extends z.core.$ZodLooseShape,
 >(
@@ -226,7 +226,7 @@ export function operation<
 }
 
 /**
- * A row behind the `apiToken` gate: as `operation`, and its `run` is
+ * A row behind the `apiToken` gate: as `openOperation`, and its `run` is
  * handed the holder the gate let through.
  */
 export function tokenOperation<
@@ -264,7 +264,7 @@ const table: { rows?: readonly Operation[] } = {};
  */
 export function operationRows(): readonly Operation[] {
   return [
-    operation({
+    openOperation({
       id: "meta",
       path: "/v1/meta",
       params: z.strictObject({}),

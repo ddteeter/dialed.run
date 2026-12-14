@@ -287,6 +287,46 @@ describe("api_token_created (design 346)", () => {
   });
 });
 
+describe("api_token_link and api_token_created's hasPassword (owner, 2026-12-13)", () => {
+  const link = {
+    kind: "api_token_link",
+    url: "https://dialed.test/account/tokens?link=t",
+  };
+
+  it("parses a link back to exactly itself, and refuses one with no web address", () => {
+    expect(emailTemplateSchema().safeParse(link)).toStrictEqual({
+      success: true,
+      data: link,
+    });
+    for (const url of ["", "javascript:alert(1)", "token.u.s"]) {
+      expect(
+        emailTemplateSchema().safeParse({ ...link, url }).success,
+        url,
+      ).toBe(false);
+    }
+  });
+
+  it("takes hasPassword false alone: an email owed before it was carried says the password's", () => {
+    const made = {
+      kind: "api_token_created",
+      tokenId: "01JTOKEN0000000000000000000",
+      name: "Blog",
+      scope: "everything",
+      createdAt: "Fri Jan 15, 08:00 UTC",
+    };
+    expect(
+      emailTemplateSchema().safeParse({ ...made, hasPassword: false }).success,
+    ).toBe(true);
+    expect(
+      emailTemplateSchema().safeParse({ ...made, hasPassword: true }).success,
+    ).toBe(false);
+  });
+
+  it("has no switch: a runner who asked for a link gets it", () => {
+    expect(preferenceFor("api_token_link")).toBeUndefined();
+  });
+});
+
 /**
 A reset email naming `tokens` as still working.
 */

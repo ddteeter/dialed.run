@@ -275,7 +275,22 @@ export function apiTokenCreated() {
     scope: z.enum(apiTokenScopes),
     createdAt: z.string().min(1),
     expiresOn: z.string().min(1).optional(),
+    /**
+     * False for an account with no password, whose foot says to sign out
+     * everywhere instead of changing it. Optional (law 9): an email owed
+     * before it was carried says the password's.
+     */
+    hasPassword: z.literal(false).optional(),
   });
+}
+
+/**
+ * The link that lets an account with no password make one read token
+ * (owner, 2026-12-13): it stands in for the password Create asks for.
+ * Sent now, never through the outbox: it carries a live secret.
+ */
+export function apiTokenLink() {
+  return emailKind("api_token_link", { url: link() });
 }
 
 /**
