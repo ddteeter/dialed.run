@@ -7,6 +7,7 @@ import {
   classifyImage,
   MODERATION_MODEL,
   ModerationError,
+  ModerationShapeError,
   RESULTS_MAX,
   SCORE_MAX,
 } from "../../src/modules/safety/screening/classifier/moderation";
@@ -200,7 +201,7 @@ describe("the response", () => {
     // A category nobody scored is not a score: the photo stays pending
     // for the next sweep.
     const refused = classifyJpeg();
-    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toBeInstanceOf(ModerationShapeError);
     await expect(refused).rejects.toHaveProperty(
       "message",
       "moderation answer lacks: sexual, violence, violence/graphic, self-harm, self-harm/intent, self-harm/instructions",
@@ -219,7 +220,7 @@ describe("the response", () => {
     );
 
     const refused = classifyJpeg();
-    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toBeInstanceOf(ModerationShapeError);
     await expect(refused).rejects.toHaveProperty(
       "message",
       "moderation answer lacks: sexual",
@@ -283,7 +284,7 @@ describe("the size of the answer", () => {
     );
 
     const refused = classifyJpeg();
-    await expect(refused).rejects.toBeInstanceOf(ModerationError);
+    await expect(refused).rejects.toBeInstanceOf(ModerationShapeError);
     await expect(refused).rejects.toHaveProperty(
       "message",
       "moderation answer lacks: sexual, violence, violence/graphic, self-harm, self-harm/intent, self-harm/instructions",

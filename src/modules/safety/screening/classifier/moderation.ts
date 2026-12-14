@@ -223,6 +223,13 @@ export async function classifyImage(params: {
 export class ModerationError extends Error {}
 
 /**
+ * An answer shaped as this repo no longer reads it: a category the
+ * provider stopped scoring. An outage passes on its own and this does
+ * not, so it is the one refusal screening reports (law 6).
+ */
+export class ModerationShapeError extends ModerationError {}
+
+/**
  * What the moderation endpoint answered, as JSON still to be parsed. An
  * error status is refused by its number, and the body is read no further
  * than `limit` bytes: each caller knows how much its own answer weighs.
@@ -247,9 +254,10 @@ export async function moderationAnswer(
  *
  * An answer that leaves any of them out is refused, and the photo stays
  * pending for the next sweep: a category nobody scored is not a score. A
- * provider that changed its shape holds new photos as an outage does, and
- * the refusal reaches Sentry on the first one. It names only the missing
- * categories, never the answer (law 7).
+ * provider that changed its shape holds new photos as an outage does, but
+ * unlike an outage it is reported, on every photo it holds
+ * (`ModerationShapeError`). It names only the missing categories, never
+ * the answer (law 7).
  */
 function scoresFrom(
   raw: Readonly<Partial<Record<ImageCategory, number | undefined>>>,
@@ -258,7 +266,9 @@ function scoresFrom(
     (category) => raw[category] === undefined,
   );
   if (missing.length > 0) {
-    throw new ModerationError(`moderation answer lacks: ${missing.join(", ")}`);
+    throw new ModerationShapeError(
+      `moderation answer lacks: ${missing.join(", ")}`,
+    );
   }
   const entries = imageCategories.map(
     (category) => [category, raw[category]] as const,

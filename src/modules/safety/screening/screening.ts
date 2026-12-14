@@ -47,6 +47,7 @@ import { nowSeconds } from "../../../lib/now";
 import {
   decide,
   MODERATION_MODEL,
+  ModerationShapeError,
   type CategoryScores,
   type ScreenDecision,
 } from "./classifier/moderation";
@@ -115,6 +116,20 @@ Sentry's `captureException`, or a test's stand-in.
 export type Report = typeof captureException;
 
 /**
+ * What a screening's report says of its photo: the scope and the id, never
+ * its key or its bytes (law 7).
+ */
+function reportContext(
+  photo: Readonly<{ scope: PhotoScope; photoId: string }>,
+) {
+  return {
+    surface: "photo-screening",
+    scope: photo.scope,
+    photoId: photo.photoId,
+  };
+}
+
+/**
  * One photo's `attempt`, or `failed` when it throws (#1190): a storage
  * read or a database write that fails leaves the photo `pending`, which
  * is the marker the hourly sweep reads, and is reported with the photo's
@@ -132,11 +147,7 @@ export async function deferOnFailure<T, const F>(
   try {
     return await attempt();
   } catch (error: unknown) {
-    report(error, {
-      surface: "photo-screening",
-      scope: photo.scope,
-      photoId: photo.photoId,
-    });
+    report(error, reportContext(photo));
     return failed;
   }
 }
@@ -159,7 +170,7 @@ export async function screenPhoto(
 ): Promise<ScreenOutcome> {
   return deferOnFailure(
     photo,
-    () => screenAndRecord(photo, classify, holdsOf),
+    () => screenAndRecord(photo, classify, holdsOf, report),
     report,
     "deferred",
   );
@@ -172,6 +183,7 @@ async function screenAndRecord(
   photo: PhotoToScreen,
   classify: Classify | undefined,
   holdsOf: () => CategoryScores | undefined,
+  report: Report,
 ): Promise<ScreenOutcome> {
   // **No classifier is a state, not a stand-in.** Both upload paths used
   // to pass a fake that rejected with a message nothing read — two copies
@@ -199,10 +211,16 @@ async function screenAndRecord(
   let result: { flagged: boolean; scores: CategoryScores };
   try {
     result = await answer;
-  } catch {
-    // Deliberately swallowed. The photo stays `pending`, which is both the
-    // safe visibility and the marker the retry sweep reads — so there is
-    // nothing to record here that the row does not already say.
+  } catch (error: unknown) {
+    // The photo stays `pending`, which is both the safe visibility and the
+    // marker the retry sweep reads. An outage is swallowed: it passes on
+    // its own, and the row already says the photo waits. An answer whose
+    // shape changed does not pass, and every photo would wait a day for
+    // the Desk with nothing naming why, so that refusal is reported, on
+    // each photo it holds (law 6).
+    if (error instanceof ModerationShapeError) {
+      report(error, reportContext(photo));
+    }
     return "deferred";
   }
 
