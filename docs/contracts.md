@@ -235,10 +235,10 @@ water_resistant    int           -- NULLABLE 0/1
 extracted          text          -- NULLABLE JSON, written only by 107's
                                  -- applyExtraction: { rung, found, written }.
                                  -- `found` is everything the ladder found
-                                 -- (D-31 "raw extras"); `written` is what it
-                                 -- last put in each typed column, which is
-                                 -- how "never overwrite a human edit" is
-                                 -- decided without a per-column flag
+                                 -- (D-31's raw `extracted` JSON); `written`
+                                 -- is what it last put in each typed column,
+                                 -- which is how "never overwrite a human
+                                 -- edit" is decided without a per-column flag
 extraction_status  text          -- enum: none | pending | done | failed
 name_corrected_at  int           -- NULLABLE; when the Desk applied a name
                                  -- correction: a brand's page no longer
