@@ -52,7 +52,7 @@ import {
   oweOutbox,
   type OutboxDebt,
 } from "../../ops/outbox";
-import { liveTokenLink } from "./link";
+import { liveTokenLink, noPasswordHeld } from "./link";
 import { mintApiToken } from "./token";
 import { viewOf, VIEW_COLUMNS, type ApiTokenView } from "./view";
 
@@ -187,7 +187,9 @@ async function timingOf(
  * The batch's statements, in order: the key first, so a copy of the
  * press racing past the read before it answers as the replay it is,
  * whatever else it would have missed; the link's spend, where a link is
- * the proof, so two presses with one link make one token; the token,
+ * the proof, held to the account still having no password, so two
+ * presses with one link make one token and a password set since the
+ * read makes none; the token,
  * while the runner holds fewer than the cap; the day's count; and the
  * email, owed beside the token only while that count allows it, so a miss
  * takes the token back with it.
@@ -224,7 +226,11 @@ function mintBatch(
   const spend =
     link === undefined
       ? []
-      : guarded(db, emailLinkSpend(db, link, now), "api-token-link");
+      : guarded(
+          db,
+          emailLinkSpend(db, link, now, noPasswordHeld(userId)),
+          "api-token-link",
+        );
   return [
     ...guarded(db, key, "api-token-key"),
     ...spend,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { account } from "../../src/db/schema-auth";
@@ -13,11 +13,13 @@ import {
   TOKEN_LINK_TTL_S,
 } from "../../src/lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../src/lib/contracts/email";
+import { LINK_SEND_WINDOW_S } from "../../src/lib/contracts/garments";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { guarded, runGuarded } from "../../src/lib/sql/batch-guard";
 import { provedPress } from "../../src/modules/account/data";
 import {
+  claimFreshEmailLink,
   emailLinkSpend,
   readEmailLink,
 } from "../../src/modules/account/verification";
@@ -188,6 +190,23 @@ describe("sendTokenLink", () => {
     ).toStrictEqual({ status: "sent" });
     expect(mail.sent).toHaveLength(2);
     expect(linkIn(mail, 1)).not.toBe(linkIn(mail));
+  });
+
+  it("sends a fresh link once the last one made its token, and the fresh one makes the next", async () => {
+    const { userId, link } = await linked();
+    const fx = effectsFor(fakeMail());
+    await createApiToken(db, press(userId, link), fx.effects, NOW);
+    const mail = fakeMail();
+
+    expect(await sendTokenLink(db, userId, mail, NOW + 1)).toStrictEqual({
+      status: "sent",
+    });
+    const next = linkIn(mail);
+    expect(await tokenLinkState(db, userId, next, NOW + 1)).toBe("live");
+    expect(
+      await createApiToken(db, press(userId, next), fx.effects, NOW + 1),
+    ).toMatchObject({ status: "created" });
+    expect(await tokensOf(userId)).toHaveLength(2);
   });
 
   it("refuses an account with a password, and writes no link", async () => {
@@ -385,6 +404,19 @@ describe("createApiToken with the emailed link", () => {
     expect(await keyRowsOf(userId)).toStrictEqual([]);
   });
 
+  it("refuses a link when a password is set between its read and the mint's batch", async () => {
+    const { userId, link } = await linked();
+    const fx = effectsFor(fakeMail());
+    const race = beforeNextWriteBatch(() => withPassword(userId));
+
+    expect(
+      await createApiToken(db, press(userId, link), fx.effects, NOW),
+    ).toStrictEqual({ status: "link-run-out" });
+    expect(race.fired()).toBe(true);
+    expect(await tokensOf(userId)).toStrictEqual([]);
+    expect(await keyRowsOf(userId)).toStrictEqual([]);
+  });
+
   it.each([
     [
       "at the most a runner may hold",
@@ -447,6 +479,33 @@ describe("a link's spend", () => {
       ),
     ]);
     expect(live).toMatchObject({ ok: true });
+  });
+});
+
+describe("a fresh link's claim over a spent one", () => {
+  it.each([
+    ["writes over a spent token link", "token", 1, true],
+    ["never writes over a spent deletion link", "delete", 1, false],
+    [
+      "never writes over a spent deletion link that ran out",
+      "delete",
+      LINK_SEND_WINDOW_S,
+      false,
+    ],
+  ] as const)("%s", async (_, purpose, after, isWritten) => {
+    const { userId, email } = await seedUser();
+    const claim = { userId, purpose, email, heldTo: sql`1` };
+    const first = await claimFreshEmailLink(db, claim, NOW);
+    const read = await readEmailLink(db, first?.token, [purpose]);
+    if (read === undefined) throw new Error("no link");
+    await emailLinkSpend(db, read, NOW);
+
+    const again = await claimFreshEmailLink(db, claim, NOW + after);
+
+    expect(again !== undefined).toBe(isWritten);
+    expect(await linkRowsOf(userId)).toStrictEqual([
+      expect.objectContaining({ usedAt: isWritten ? undefined : NOW }),
+    ]);
   });
 });
 

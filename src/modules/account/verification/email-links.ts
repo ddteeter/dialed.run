@@ -10,7 +10,7 @@
  * A row per runner and purpose gives both. Only the token's SHA-256 is
  * stored.
  */
-import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
@@ -154,8 +154,8 @@ export interface ClaimedLink {
 
 /**
  * A fresh link only where none is live (law 2, claim then work): written
- * when the runner has no link for this purpose, or over one that ran out
- * unspent, and never over a live or a spent one. The link when this
+ * when the runner has no link for this purpose, or over one
+ * `replaceable` allows, and never over a live one. The link when this
  * claim wrote the row, `undefined` when it did not — so a second press
  * sends nothing. The Desk's deletion link is one at a time (round 64
  * #372).
@@ -188,8 +188,9 @@ export async function claimFreshEmailLink(
     .select(rowWhere(emailVerifications, row, link.heldTo))
     .onConflictDoUpdate({
       target: [emailVerifications.userId, emailVerifications.purpose],
-      set: unsent,
-      setWhere: sql`${lte(emailVerifications.expiresAt, now)} AND ${isNull(emailVerifications.usedAt)} AND ${link.heldTo}`,
+      // A fresh link is an unspent one, whatever the last one was.
+      set: { ...unsent, usedAt: sql`NULL` },
+      setWhere: sql`${replaceable(link.purpose, now)} AND ${link.heldTo}`,
     })
     .returning({ userId: emailVerifications.userId });
   return written.length === 0
@@ -200,6 +201,19 @@ export async function claimFreshEmailLink(
         token,
         tokenHash: values.tokenHash,
       };
+}
+
+/**
+ * The links a fresh claim may write over: one that ran out unspent, and
+ * for a token link a spent one too, whose token is made, so the runner's
+ * next token takes a fresh link. A spent deletion link stays spent: the
+ * deletion it scheduled is the account's one.
+ */
+function replaceable(purpose: LinkPurpose, now: number): SQL {
+  const ranOut = lte(emailVerifications.expiresAt, now);
+  return purpose === "token"
+    ? sql`(${ranOut} OR ${isNotNull(emailVerifications.usedAt)})`
+    : sql`${ranOut} AND ${isNull(emailVerifications.usedAt)}`;
 }
 
 /**
@@ -329,13 +343,19 @@ function spendable(link: ReadLink, now: number) {
  * authorises: guarded there, the spend and the work land together or not
  * at all, and nothing has to hand the link back. Two tabs opening one
  * link both read it unspent; only one spend lands. A link that ran out
- * since it was read is not spent.
+ * since it was read is not spent. `heldTo`, where given, is the state the
+ * caller read that allows the spend, as SQL, checked by the spend itself.
  */
-export function emailLinkSpend(db: Db, link: ReadLink, now: number) {
+export function emailLinkSpend(
+  db: Db,
+  link: ReadLink,
+  now: number,
+  heldTo?: SQL,
+) {
   return db
     .update(emailVerifications)
     .set({ usedAt: now })
-    .where(spendable(link, now));
+    .where(and(spendable(link, now), heldTo));
 }
 
 /**

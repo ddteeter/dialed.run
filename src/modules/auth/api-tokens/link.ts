@@ -52,10 +52,11 @@ export function tokenLinkUrl(origin: string, token: string): string {
 }
 
 /**
- * Held to an account with no password, as the claim's own condition: a
- * password set between the read and the claim writes no link.
+ * Held to an account with no password, as the claim's and the spend's own
+ * condition: a password set between the read and the claim writes no
+ * link, and one set between Create's read and its batch spends none.
  */
-function noPasswordHeld(userId: string) {
+export function noPasswordHeld(userId: string) {
   const credential = and(
     eq(account.userId, userId),
     eq(account.providerId, "credential"),
