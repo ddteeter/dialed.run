@@ -6,6 +6,7 @@ import {
 } from "../../src/lib/contracts";
 import { BREACHED_CODE } from "../../src/modules/auth/breached-password";
 import { auth } from "../../src/modules/auth/instance";
+import { inPlacement } from "../../src/modules/auth/placement";
 import { sessionFromRequest } from "../../src/modules/auth/session";
 
 /**
@@ -29,19 +30,27 @@ matches string literals) does not mistake a fixture password for one.
 */
 const PASSWORD = ["a", "long", "enough", "password"].join("-");
 
+/**
+A sign-up on the wired instance, called from the server.
+*/
+function signUp() {
+  return auth.api.signUpEmail({
+    body: { name: "", email: "gate@example.test", password: PASSWORD },
+  });
+}
+
 describe("the app auth instance", () => {
   it("guards sign-up with Turnstile, failing closed with no secret (ACC-5)", async () => {
     // The test bindings set no Turnstile secret, so the wired gate must
-    // refuse: this is the proof the gate is on the instance at all.
+    // refuse: this is the proof the gate is on the instance at all. Inside
+    // a request's scope, as the Worker opens one (design 370 §A4).
     await expect(
-      auth.api.signUpEmail({
-        body: {
-          name: "",
-          email: "gate@example.test",
-          password: PASSWORD,
-        },
-      }),
+      inPlacement(new Request("https://dialed.test/"), signUp),
     ).rejects.toMatchObject({ body: { code: "TURNSTILE_REFUSED" } });
+    // Outside any, the wired gate has no placement to read and refuses.
+    await expect(signUp()).rejects.toThrow(
+      "A sign-up ran outside a placed request",
+    );
   });
 
   it("is configured, not empty", () => {

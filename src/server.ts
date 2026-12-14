@@ -37,6 +37,7 @@ import {
   timingDeps,
 } from "./modules/ops/speed";
 import { d1RequestDepsFromEnv, respondInD1Scope } from "./modules/auth";
+import { inPlacement } from "./modules/auth/placement";
 import { inDeviceZone } from "./modules/notifications";
 import { requestContext } from "./lib/csp-nonce";
 import { routeTree } from "./routeTree.gen";
@@ -86,57 +87,62 @@ export default {
       // SA-L05: a body is bounded before anything reads it (body-cap.ts).
       const url = new URL(request.url);
       const context = requestContext(url.pathname);
-      // Design 346: the API's host, or `/v1/` on a local origin, is the
-      // read API, without the request's cookies; the app's host is the
-      // app, without its `Authorization`; any other host is refused.
-      const side = dispatchOf(request, env.BETTER_AUTH_URL);
-      if (side.side === "refuse") {
-        return await secureResponse(
-          new Response(undefined, { status: 421 }),
-          context.nonce,
-          context.marker,
-        );
-      }
-      if (side.side === "api") {
-        const api = side.request;
-        const answered = await timeRequest(
-          api,
-          () => serveApi(api, apiDeps()),
+      // Design 370 §A4: the request is placed once, from its own `cf`,
+      // before either side sees it, so auth's sign-up hooks read where it
+      // came from whatever request object reaches them.
+      return await inPlacement(request, async () => {
+        // Design 346: the API's host, or `/v1/` on a local origin, is the
+        // read API, without the request's cookies; the app's host is the
+        // app, without its `Authorization`; any other host is refused.
+        const side = dispatchOf(request, env.BETTER_AUTH_URL);
+        if (side.side === "refuse") {
+          return await secureResponse(
+            new Response(undefined, { status: 421 }),
+            context.nonce,
+            context.marker,
+          );
+        }
+        if (side.side === "api") {
+          const api = side.request;
+          const answered = await timeRequest(
+            api,
+            () => serveApi(api, apiDeps()),
+            timing,
+          );
+          return await secureResponse(answered, context.nonce, context.marker);
+        }
+        // A server-function path with no id is answered here: the
+        // framework reads that path before any response is built.
+        if (isServerFnWithoutId(url)) {
+          return await secureResponse(
+            new Response("Not found", { status: 404 }),
+            context.nonce,
+            context.marker,
+          );
+        }
+        const bounded = await boundedRequest(side.request);
+        if (bounded instanceof Response) {
+          return await secureResponse(bounded, context.nonce, context.marker);
+        }
+        const response = await timeRequest(
+          bounded,
+          () =>
+            respondInD1Scope(
+              bounded,
+              () =>
+                inDeviceZone(bounded.headers.get("cookie"), () =>
+                  startFetch(bounded, { context }),
+                ),
+              d1RequestDepsFromEnv(timing.name),
+            ),
           timing,
         );
-        return await secureResponse(answered, context.nonce, context.marker);
-      }
-      // A server-function path with no id is answered here: the
-      // framework reads that path before any response is built.
-      if (isServerFnWithoutId(url)) {
         return await secureResponse(
-          new Response("Not found", { status: 404 }),
+          withoutCookiesWhenPublic(response),
           context.nonce,
           context.marker,
         );
-      }
-      const bounded = await boundedRequest(side.request);
-      if (bounded instanceof Response) {
-        return await secureResponse(bounded, context.nonce, context.marker);
-      }
-      const response = await timeRequest(
-        bounded,
-        () =>
-          respondInD1Scope(
-            bounded,
-            () =>
-              inDeviceZone(bounded.headers.get("cookie"), () =>
-                startFetch(bounded, { context }),
-              ),
-            d1RequestDepsFromEnv(timing.name),
-          ),
-        timing,
-      );
-      return await secureResponse(
-        withoutCookiesWhenPublic(response),
-        context.nonce,
-        context.marker,
-      );
+      });
     } catch (error) {
       captureRequestException(error);
       throw error;

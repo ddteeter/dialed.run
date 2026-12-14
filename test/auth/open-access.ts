@@ -12,5 +12,6 @@ export const OPEN_ACCESS: AccessGate = {
   standing: () => Promise.resolve("open"),
   claim: () => Promise.resolve("redeemed"),
   isClosedAddress: () => Promise.resolve(false),
+  signUpPlacement: "none-in-tests",
   confirm: () => Promise.resolve(),
 };

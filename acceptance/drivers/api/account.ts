@@ -100,7 +100,12 @@ export async function signUp(): Promise<Account> {
       failLoudly,
       (userId) => stillWorkingTokens(db, userId),
     ),
-    access: accessGate(db, () => Promise.resolve({ ok: true })),
+    // In-process, with no request to place: placed nowhere, as a test's
+    // gate may be (design 370 §A4).
+    access: {
+      ...accessGate(db, () => Promise.resolve({ ok: true })),
+      signUpPlacement: "none-in-tests",
+    },
   });
   const { code } = await createInviteCode(db, {
     operatorId: "acceptance",

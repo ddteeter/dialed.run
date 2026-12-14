@@ -71,6 +71,7 @@ model {
       apiSessions = module 'auth/api-sessions'
       apiTokens = module 'auth/api-tokens'
       expiredRows = module 'auth/expired-rows'
+      placement = module 'auth/placement'
     }
     call = module 'call' {
       ask = module 'call/ask'

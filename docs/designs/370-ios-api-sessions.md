@@ -406,7 +406,7 @@ slice deploys, before the app ships.
 
 Sign-up decides by where a request was placed (Cloudflare's `cf`). This
 slice moves that reading into a request-wide scope:
-`src/modules/auth/placement.ts` holds the placement
+`src/modules/auth/placement/` holds the placement
 (`AsyncLocalStorage`, as `lib/sql/d1-session.ts` does for D1),
 `server.ts` opens it once from the Worker's own request before either
 side is dispatched, and the sign-up hooks read it from the scope instead
@@ -417,8 +417,22 @@ refuses. A request with no `cf` (local dev) is placed nowhere, as now.
 The placement is read from the request's `cf` object only, never from a
 header.
 
-Files: `src/modules/auth/placement.ts` (new), `src/server.ts`,
-`src/modules/auth/access-hook.ts`, `src/lib/contracts/access.ts`.
+**Every gate says where it places a sign-up** (the security audit,
+2026-12-13). `AccessGate.signUpPlacement` is required, with no default,
+so a gate built without it does not compile. The app's gate
+(`account/access`' `accessGate()`) is `"from-the-request"`: the hook
+reads the scope, and with none open it refuses, first, before the gate
+is asked anything or a row is written. The other value,
+`"none-in-tests"`, places a sign-up nowhere; it is written in `src/`
+only in the type that declares it, and only `test/**` and
+`acceptance/**` use it (`test/architecture/sign-up-placement.test.ts`,
+which also pins the app's gate). The acceptance suite's in-process
+driver, which makes accounts with no request, is one of them (API-2's
+file, with its owner's OK).
+
+Files: `src/modules/auth/placement/` (new), `src/server.ts`,
+`src/modules/auth/access-hook.ts`, `src/modules/account/access/access.ts`,
+`acceptance/drivers/api/account.ts`.
 
 ## Contract touches
 
@@ -486,9 +500,13 @@ All vitest. The one Playwright step is named below.
   out. It crosses the Worker's host switch, which no vitest test does.
 - A4: `test/auth/placement.test.ts`: through `createAuth` with stubs, a
   sign-up inside a blocked scope is refused, however the request reached
-  auth; one outside any scope is refused; an unplaced scope is not
-  blocked; two requests in flight at once in one isolate, placed
-  differently, each see their own.
+  auth; one outside any scope is refused before the gate is asked
+  anything, and writes no account; an unplaced scope is not blocked; two
+  requests in flight at once in one isolate, placed differently, each
+  see their own; no header places a request.
+  `test/architecture/sign-up-placement.test.ts`: the value that places
+  nowhere is written in `src/` only where its type declares it, and the
+  app's gate places from the request.
 
 ## Issues
 
