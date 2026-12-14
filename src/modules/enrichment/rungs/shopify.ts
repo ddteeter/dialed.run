@@ -129,9 +129,12 @@ function taggedSchema() {
  * by one ("Women's Tops"). Tags that name two genders name none.
  */
 export function tagsGender(product: unknown): ProductGender | undefined {
-  const { tags } = taggedSchema().catch({ tags: [] }).parse(product);
+  const tagged = taggedSchema().safeParse(product);
+  const type = textAt(product, "product_type");
+  // Tags of no shape, or none, leave the type alone.
+  const texts = tagged.success ? [...tagged.data.tags, type] : [type];
   return agreedGender(
-    [...tags, textAt(product, "product_type")].map((text) =>
+    texts.map((text) =>
       typeof text === "string" ? genderNamedBy(text) : undefined,
     ),
   );

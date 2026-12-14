@@ -154,6 +154,27 @@ describe("backfillProductGenders", () => {
     ]);
   });
 
+  it("keeps the identity a product with no gender word has, though its name now normalizes otherwise", async () => {
+    const id = newUlid();
+    await db().insert(products).values({
+      id,
+      brandId: newUlid(),
+      name: "Harrier",
+      normalizedName: "harrier (an older normalizing)",
+      createdBy: "u",
+      createdAt: BEFORE,
+    });
+    await backfillProductGenders(db(), nothingAlongside);
+    expect(await rows([id])).toStrictEqual([
+      {
+        id,
+        name: "Harrier",
+        gender: "men",
+        normalizedName: "harrier (an older normalizing)",
+      },
+    ]);
+  });
+
   it("leaves a product made since the column, which was saved with none", async () => {
     const id = await legacy(newUlid(), "Men's Rover Tee", SINCE);
     await backfillProductGenders(db(), nothingAlongside);

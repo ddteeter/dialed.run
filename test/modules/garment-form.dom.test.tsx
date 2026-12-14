@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { drawnText, saidText } from "./spoken-text";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { GarmentForm } from "../../src/modules/closet/components/GarmentForm";
@@ -51,9 +52,11 @@ function selectFor(label: string): HTMLSelectElement {
   return element;
 }
 
-function renderForm(overrides: Partial<GarmentFormProps> = {}) {
-  const save: SaveMock = vi.fn(() => Promise.resolve({ id: "01ITEM" }));
-  const props: GarmentFormProps = {
+function formProps(
+  overrides: Partial<GarmentFormProps>,
+  save: SaveMock,
+): GarmentFormProps {
+  return {
     heading: "Add a garment",
     tempUnit: "c",
     save,
@@ -69,6 +72,11 @@ function renderForm(overrides: Partial<GarmentFormProps> = {}) {
     },
     ...overrides,
   };
+}
+
+function renderForm(overrides: Partial<GarmentFormProps> = {}) {
+  const save: SaveMock = vi.fn(() => Promise.resolve({ id: "01ITEM" }));
+  const props = formProps(overrides, save);
   const view = render(<GarmentForm {...props} />);
   return {
     save: (overrides.save ?? save) as SaveMock,
@@ -925,6 +933,11 @@ describe("GarmentForm: the gender choice (design 369 §4)", () => {
     ]);
     expect(named("Gender")).toBe("gender");
     expect(selectFor("Gender")).toHaveValue("");
+  });
+
+  it("is served at none, before the page hydrates", () => {
+    const html = renderToString(<GarmentForm {...formProps({}, vi.fn())} />);
+    expect(html).toContain('<option value="" selected="">None</option>');
   });
 
   it("sits after the model name", () => {

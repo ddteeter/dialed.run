@@ -109,6 +109,21 @@ describe("pageAgreement", () => {
 });
 
 describe("pageAgreement by gender (design 369 §2)", () => {
+  it("does not agree with a product that is not there, for a page that states a gender", async () => {
+    const missing = newUlid();
+    const check = await pageAgreement(db(), missing, {
+      landed: "https://shop.example/womens/rover",
+      name: "Rover Tee",
+      codes: [],
+      gender: "women",
+    });
+    expect(check).toMatchObject({
+      product: { id: missing },
+      agrees: false,
+      isNear: false,
+    });
+  });
+
   it("agrees with a page of the product's own gender", async () => {
     const { productId } = await roverTee("women");
     const check = await pageAgreement(db(), productId, {

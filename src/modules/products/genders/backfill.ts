@@ -69,13 +69,17 @@ export async function backfillProductGenders(
   const cutoff = await genderCutoff(db);
   let after = "";
   for (let read = 0; read < pages; read += 1) {
-    const page = await unfilledPage(db, { cutoff, after, pageSize });
-    const [first, ...rest] = page.flatMap((product) =>
-      fillStatements(db, product, alongside),
-    );
-    if (first === undefined) return;
-    await db.batch([first, ...rest]);
-    after = page.at(-1)?.id ?? after;
+    const [head, ...tail] = await unfilledPage(db, {
+      cutoff,
+      after,
+      pageSize,
+    });
+    if (head === undefined) return;
+    await db.batch([
+      ...fillStatements(db, head, alongside),
+      ...tail.flatMap((product) => fillStatements(db, product, alongside)),
+    ]);
+    after = (tail.at(-1) ?? head).id;
   }
 }
 
@@ -214,5 +218,5 @@ function fillStatements(
     // batch-unguarded -- logged only when the identity is held, which is when the update beside it changed nothing
     db.insert(productMatchDecisions).select(left).onConflictDoNothing(),
     ...alongside(product.id, gender),
-  ];
+  ] as const;
 }

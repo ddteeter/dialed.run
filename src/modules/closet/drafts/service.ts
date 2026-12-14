@@ -379,7 +379,8 @@ function garmentOf(values: LinkFill, productUrl: string): Garment | undefined {
     (option) => option.shape.category.value === values.category,
   );
   if (variant === undefined) return undefined;
-  const { gender } = genderOfName(values.name ?? "");
+  // No name reads as the text "undefined", which has no gender word.
+  const { gender } = genderOfName(String(values.name));
   const fields = Object.entries({
     ...values,
     productUrl,

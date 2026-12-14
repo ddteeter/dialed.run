@@ -162,12 +162,13 @@ export function audienceGender(audience: unknown): ProductGender | undefined {
         ? Reflect.get(audience, "suggestedMinAge")
         : undefined,
     ).data;
+  // A field it does not give reads as the text "undefined", no gender word.
+  const audienceType = String(textAt(audience, "audienceType"));
+  const suggested = localType(String(textAt(audience, "suggestedGender")));
   const isKids =
-    genderOfWord(textAt(audience, "audienceType") ?? "") === "kids" ||
+    genderOfWord(audienceType) === "kids" ||
     (minAge ?? KIDS_BELOW_AGE) < KIDS_BELOW_AGE;
-  return isKids
-    ? "kids"
-    : genderOfWord(localType(textAt(audience, "suggestedGender") ?? ""));
+  return isKids ? "kids" : genderOfWord(suggested);
 }
 
 export const jsonLdExtractor: PageExtractor = {

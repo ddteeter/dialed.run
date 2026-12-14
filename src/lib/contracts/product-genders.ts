@@ -105,8 +105,11 @@ export function agreedGender(
  * `/Women/`, `/youth/`), in any case. A path whose segments disagree, or
  * an address that does not parse, names none.
  */
-export function genderOfPath(url = ""): ProductGender | undefined {
-  const parsed = URL.parse(url);
+export function genderOfPath(
+  url: string | undefined,
+): ProductGender | undefined {
+  // No address is the text "undefined", which parses to nothing.
+  const parsed = URL.parse(String(url));
   return parsed === null
     ? undefined
     : agreedGender(
@@ -118,26 +121,15 @@ export function genderOfPath(url = ""): ProductGender | undefined {
 The gender one path segment names, of the few a shop's path uses.
 */
 function pathSegmentGender(segment: string): ProductGender | undefined {
-  switch (segment.toLowerCase()) {
-    case "men":
-    case "mens": {
-      return "men";
-    }
-    case "women":
-    case "womens": {
-      return "women";
-    }
-    case "unisex": {
-      return "unisex";
-    }
-    case "kids":
-    case "youth": {
-      return "kids";
-    }
-    default: {
-      return undefined;
-    }
-  }
+  return new Map<string, ProductGender>([
+    ["men", "men"],
+    ["mens", "men"],
+    ["women", "women"],
+    ["womens", "women"],
+    ["unisex", "unisex"],
+    ["kids", "kids"],
+    ["youth", "kids"],
+  ]).get(segment.toLowerCase());
 }
 
 /**

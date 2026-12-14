@@ -43,6 +43,8 @@ describe("genderOfWord", () => {
   it("reads a word in any case, with a curly apostrophe, and spaced", () => {
     expect(genderOfWord("WOMEN’S")).toBe("women");
     expect(genderOfWord("  kids’ ")).toBe("kids");
+    expect(genderOfWord("Boys’")).toBe("kids");
+    expect(genderOfWord("m’s")).toBe("men");
   });
 
   it.each(["Mensa", "Boys", "Man", "Tee", "", "Men's Tee"])(
@@ -137,6 +139,7 @@ describe("genderOfPath", () => {
     "https://mens.example.com/p/rover",
     "https://shop.example.com/men/women/rover",
     "not an address",
+    "https://shop.example.com/constructor/rover",
     undefined,
   ])("reads %j as no gender", (url) => {
     expect(genderOfPath(url)).toBeUndefined();

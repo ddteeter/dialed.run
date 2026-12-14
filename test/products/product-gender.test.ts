@@ -131,24 +131,27 @@ describe("createOrGetProduct with a gender", () => {
     ]);
   });
 
-  it("throws a failure that is not the old index's refusal, though a product of the name stands", async () => {
-    const brand = await newBrand();
-    await createOrGetProduct(db(), {
-      brandId: brand.id,
-      name: "Rover Tee",
-      createdBy: newUlid(),
-    });
-    const refusal = new Error("D1 is down");
-    await expect(
-      createOrGetProduct(insertFailing(refusal), {
+  it.each(["D1 is down", "UNIQUE constraint failed: products.id"])(
+    "throws %j, which is not the old index's refusal, though a product of the name stands",
+    async (message) => {
+      const brand = await newBrand();
+      await createOrGetProduct(db(), {
         brandId: brand.id,
         name: "Rover Tee",
-        gender: "men",
         createdBy: newUlid(),
-      }),
-    ).rejects.toBe(refusal);
-    expect(await logOf(brand.id)).toEqual([]);
-  });
+      });
+      const refusal = new Error("Failed query", { cause: new Error(message) });
+      await expect(
+        createOrGetProduct(insertFailing(refusal), {
+          brandId: brand.id,
+          name: "Rover Tee",
+          gender: "men",
+          createdBy: newUlid(),
+        }),
+      ).rejects.toBe(refusal);
+      expect(await logOf(brand.id)).toEqual([]);
+    },
+  );
 
   it("throws the old index's refusal when no product of the name stands", async () => {
     const brand = await newBrand();
