@@ -174,26 +174,29 @@ describe("the page query", () => {
     });
   });
 
+  // Each row builds its cursor when the test runs, not while the file is
+  // collected (#1844).
   it.each([
     [
       "the base64 of something not an id",
-      cursorOf("abcdefghijklmnopqrstuvwxyz"),
+      () => cursorOf("abcdefghijklmnopqrstuvwxyz"),
       "invalid_format",
     ],
-    ["one short", cursorOf(AN_ID).slice(1), "too_small"],
-    ["one long", `${cursorOf(AN_ID)}A`, "too_big"],
+    ["one short", () => cursorOf(AN_ID).slice(1), "too_small"],
+    ["one long", () => `${cursorOf(AN_ID)}A`, "too_big"],
     [
       "base64url's dash first",
-      `-${cursorOf(AN_ID).slice(1)}`,
+      () => `-${cursorOf(AN_ID).slice(1)}`,
       "invalid_format",
     ],
     [
       "base64url's underscore last",
-      `${cursorOf(AN_ID).slice(0, -1)}_`,
+      () => `${cursorOf(AN_ID).slice(0, -1)}_`,
       "invalid_format",
     ],
-    ["padded", `${cursorOf(AN_ID).slice(0, -1)}=`, "invalid_format"],
-  ])("refuses a cursor that is %s, as cursor", (_, cursor, code) => {
+    ["padded", () => `${cursorOf(AN_ID).slice(0, -1)}=`, "invalid_format"],
+  ])("refuses a cursor that is %s, as cursor", (_, cursorFor, code) => {
+    const cursor = cursorFor();
     expect(cursorIssues({ cursor })).toStrictEqual([
       { path: ["cursor"], code },
     ]);

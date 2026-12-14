@@ -93,9 +93,12 @@ import { noPurge } from "../purge-spy";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 /**
  * ACC-9: the purge at the end of a deletion's week. Every assertion is
@@ -683,7 +686,7 @@ function namedAsSeeded(seeded: Seeded) {
  */
 async function r2Left(userId: string): Promise<string[]> {
   await drainOutbox(core, [], {
-    handlers: outboxHandlers,
+    handlers: outboxHandlers(),
     now: nowSeconds() + 86_400,
     kinds: ["photo_delete", "entry_media_delete", "import_file_delete"],
     report: () => {

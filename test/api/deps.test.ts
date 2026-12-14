@@ -17,14 +17,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ROW = tokenOperation({
-  id: "who",
-  path: "/v1/who",
-  params: z.strictObject({}),
-  query: z.strictObject({}),
-  response: ANY_SCOPED,
-  run: ({ holder }) => holder,
-});
+// Built when a test runs, not while the file is collected (#1844).
+const row = () =>
+  tokenOperation({
+    id: "who",
+    path: "/v1/who",
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    response: ANY_SCOPED,
+    run: ({ holder }) => holder,
+  });
 
 describe("apiDeps", () => {
   it("serves the operation table", () => {
@@ -39,7 +41,7 @@ describe("apiDeps", () => {
     const answer = (now: number) =>
       serveApi(apiGet("/v1/who", token), {
         ...apiDeps(now),
-        operations: [ROW],
+        operations: [row()],
         keepAlive: vi.fn(),
       });
     const response = await answer(1999);
@@ -57,7 +59,7 @@ describe("apiDeps", () => {
     const { token } = await liveToken({ expiresAt: nowSeconds() + 3600 });
     const response = await serveApi(apiGet("/v1/who", token), {
       ...apiDeps(),
-      operations: [ROW],
+      operations: [row()],
       keepAlive: vi.fn(),
     });
     expect(response.status).toBe(200);
@@ -68,7 +70,7 @@ describe("apiDeps", () => {
     const served = () =>
       serveApi(apiGet("/v1/who", token), {
         ...apiDeps(1500),
-        operations: [ROW],
+        operations: [row()],
       });
     const first = await served();
     expect(first.status).toBe(401);

@@ -230,8 +230,9 @@ describe("a row's answer", () => {
   });
 });
 
-describe("matchOperation", () => {
-  const rows = [
+// Built when a test runs, not while the file is collected (#1844).
+function matchRows() {
+  return [
     ...operations(),
     openOperation({
       id: "piece",
@@ -242,13 +243,15 @@ describe("matchOperation", () => {
       run: () => "ran",
     }),
   ];
+}
 
+describe("matchOperation", () => {
   it("finds the row a path names, with its parameters", () => {
-    expect(matchOperation("/v1/pieces/01J0ABC", rows)).toMatchObject({
+    expect(matchOperation("/v1/pieces/01J0ABC", matchRows())).toMatchObject({
       operation: { id: "piece" },
       params: { pieceId: "01J0ABC" },
     });
-    expect(matchOperation("/v1/meta", rows)).toMatchObject({
+    expect(matchOperation("/v1/meta", matchRows())).toMatchObject({
       operation: { id: "meta" },
       params: {},
     });
@@ -277,7 +280,7 @@ describe("matchOperation", () => {
       "/v1/pieces/a/b",
       "/x/v1/meta",
     ]) {
-      expect(matchOperation(path, rows)).toBeUndefined();
+      expect(matchOperation(path, matchRows())).toBeUndefined();
     }
   });
 });

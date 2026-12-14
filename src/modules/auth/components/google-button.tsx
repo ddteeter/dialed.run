@@ -15,7 +15,7 @@ import {
   AccessRefused,
   GOOGLE_NOT_LINKED,
   SIGNUP_DISABLED,
-  GOOGLE_REFUSALS,
+  googleRefusals,
   NOT_CREATED,
   type AuthBand,
 } from "../auth-copy";
@@ -70,7 +70,7 @@ const PAGE_KICKED: ReadonlySet<string | undefined> = new Set([
  * The band for a failure Google's round trip brought back, rather than one
  * this page saw happen. Same kicker, same sentence — the runner cannot
  * tell the two apart and should not have to — except for round 28 #9's
- * refusals (`GOOGLE_REFUSALS`): an address with no account, told where
+ * refusals (`googleRefusals()`): an address with no account, told where
  * accounts are made; and, from Au2, a new Google account with no code (or
  * one spent while the runner was at Google).
  */
@@ -78,7 +78,7 @@ function returnedFailure(
   error: string | undefined,
   isSignUp: boolean,
 ): AuthBand {
-  const band = GOOGLE_REFUSALS.get(error) ?? FAILED;
+  const band = googleRefusals().get(error) ?? FAILED;
   // R60·324: the password account's kicker follows the page, NOT CREATED
   // on Au2, where the press was to make an account; and so does an address
   // with no account (round 28 #9; Design 421, owner, 2026-12-09).

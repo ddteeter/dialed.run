@@ -34,6 +34,11 @@ const NOW = 1_800_000_000;
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 
+// Written out rather than drawn while the file is collected (#1844); each
+// test starts from an empty table, so one id serves them all.
+const RUNNER = "01M9RH3V578BMRYX2ADMYA03YV";
+const PRODUCT = "01M9RH3V59NNCGFN43WPBPG6V4";
+
 beforeEach(async () => {
   await db.delete(rateLimits);
 });
@@ -83,9 +88,6 @@ function canSpendProductProxy(now: number): Promise<boolean> {
 function canSpendModel(now: number): Promise<boolean> {
   return canSpendModelCall(db, now);
 }
-
-const RUNNER = newUlid();
-const PRODUCT = newUlid();
 
 describe("the spend counts", () => {
   it.each([

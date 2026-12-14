@@ -558,36 +558,38 @@ describe("every password field's ceiling", () => {
     email,
     inviteCode: "DIAL-7K3P",
   };
+  // Each row names a factory: the schema is built when the test runs, not
+  // while the file is collected (#1844).
   const fields: readonly [
     string,
-    z.ZodType,
+    () => z.ZodType,
     Record<string, unknown>,
     string,
   ][] = [
-    ["sign-in", signInSchema(), { email }, "password"],
-    ["sign-up", signUpSchemaFor(false), signUp, "password"],
-    ["a reset's new password", newPasswordSchema(), {}, "password"],
+    ["sign-in", () => signInSchema(), { email }, "password"],
+    ["sign-up", () => signUpSchemaFor(false), signUp, "password"],
+    ["a reset's new password", () => newPasswordSchema(), {}, "password"],
     [
       "a change's current password",
-      changePasswordSchema(),
+      () => changePasswordSchema(),
       { password: "a".repeat(PASSWORD_MIN_LENGTH) },
       "currentPassword",
     ],
     [
       "a change's new password",
-      changePasswordSchema(),
+      () => changePasswordSchema(),
       { currentPassword: "a" },
       "password",
     ],
     [
       "an email change's current password",
-      changeEmailSchema(),
+      () => changeEmailSchema(),
       { email },
       "currentPassword",
     ],
     [
       "deletion's current password",
-      accountDeletionSchema(),
+      () => accountDeletionSchema(),
       {},
       "currentPassword",
     ],
@@ -599,7 +601,8 @@ describe("every password field's ceiling", () => {
 
   it.each(fields)(
     "takes 128 characters and refuses 129 on %s",
-    (_, schema, rest, field) => {
+    (_, schemaFor, rest, field) => {
+      const schema = schemaFor();
       expect(schema.safeParse({ ...rest, [field]: longest }).success).toBe(
         true,
       );

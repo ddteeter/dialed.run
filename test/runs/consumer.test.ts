@@ -65,9 +65,12 @@ import {
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 function fakeMessage(body: unknown, attempts = 1) {
   let wasAcked = false;
@@ -2215,7 +2218,7 @@ async function expiryOf(userId: string, key: string) {
 
 function drainExpiries(anomalies: string[], now: number) {
   return drainOutbox(primaryCoreDb(), anomalies, {
-    handlers: outboxHandlers,
+    handlers: outboxHandlers(),
     now,
     kinds: ["import_file_expire"],
   });
@@ -2382,7 +2385,7 @@ describe("a read file goes once its run is in the log (D-116)", () => {
     });
 
     await drainOutbox(primaryCoreDb(), [], {
-      handlers: outboxHandlers,
+      handlers: outboxHandlers(),
       now: nowSeconds() + 3600,
       kinds: ["import_file_delete"],
     });

@@ -87,12 +87,15 @@ describe("the hi-viz chip (Design 395.3)", () => {
     );
   });
 
+  // Each row's words are made when its test runs, not while the file is
+  // collected (#1844).
   it.each([
-    ["the miss band's", READ_MISSED, "Couldn't read the page"],
-    ["no reads left's", noReadsLeft("8:00 PM"), "No reads left"],
+    ["the miss band's", () => READ_MISSED, "Couldn't read the page"],
+    ["no reads left's", () => noReadsLeft("8:00 PM"), "No reads left"],
   ])(
     "puts %s kicker on an ink chip, and the sentence on the page",
-    (_, words, kicker) => {
+    (_, wordsOf, kicker) => {
+      const words = wordsOf();
       const { container } = render(
         <ReadMissBand words={words} announce={vi.fn()} />,
       );

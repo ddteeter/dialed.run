@@ -42,10 +42,10 @@ import { reportersToHide } from "../../src/modules/safety/screening/thresholds";
  * from the test config's invented thresholds (design 183), never a
  * hand-written number that would pin production's.
  */
-const autoHideReporterThreshold = reportersToHide(
-  "spam",
-  moderationThresholds(),
-);
+function autoHideReporterThreshold(): number {
+  // Read when a test runs, not while the file is collected (#1844).
+  return reportersToHide("spam", moderationThresholds());
+}
 
 import { noPurge } from "../purge-spy";
 import {
@@ -117,7 +117,7 @@ describe("the distinct-reporter threshold", () => {
     expect(await moderationStatusOf(entryId)).toBe("ok");
 
     const results = [];
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       const reporter = await makeUser();
       results.push(
         await fileReport(
@@ -139,11 +139,11 @@ describe("the distinct-reporter threshold", () => {
       results.map((_, index) => ({
         status: "filed",
         reporterCount: index + 1,
-        hiddenPendingReview: index + 1 === autoHideReporterThreshold,
+        hiddenPendingReview: index + 1 === autoHideReporterThreshold(),
       })),
     );
-    expect(results).toHaveLength(autoHideReporterThreshold);
-    expect(autoHideReporterThreshold).toBeGreaterThan(1);
+    expect(results).toHaveLength(autoHideReporterThreshold());
+    expect(autoHideReporterThreshold()).toBeGreaterThan(1);
     expect(await moderationStatusOf(entryId)).toBe("hidden_pending_review");
     expect(await isQueuedForReview("entry", entryId)).toBe(true);
   });
@@ -179,7 +179,7 @@ describe("the distinct-reporter threshold", () => {
     // someone is actively deciding has never been queued, and invite a
     // second queue row for it.
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await fileReport(
         {
           reporterId: await makeUser(),
@@ -204,7 +204,7 @@ describe("the distinct-reporter threshold", () => {
     const entryId = await reportableEntry();
     const reporter = await makeUser();
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       const result = await fileReport(
         {
           reporterId: reporter,
@@ -235,7 +235,7 @@ describe("the distinct-reporter threshold", () => {
 
     // One short of the bar on `first`, and one more on `second`: together
     // they reach it, so a naive global count would wrongly hide both.
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       const reporter = await makeUser();
       await fileReport(
         {
@@ -250,7 +250,7 @@ describe("the distinct-reporter threshold", () => {
     }
 
     expect(await distinctReporterCount("entry", first)).toBe(
-      autoHideReporterThreshold - 1,
+      autoHideReporterThreshold() - 1,
     );
     expect(await distinctReporterCount("entry", second)).toBe(1);
     expect(await moderationStatusOf(first)).toBe("ok");
@@ -317,7 +317,7 @@ function later(): void {
  * page a reviewer read now.
  */
 async function readPage(entryId: string) {
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await report(entryId, await makeUser(), "explicit");
   }
   await core()
@@ -334,7 +334,7 @@ async function readPage(entryId: string) {
  */
 async function approvedEntry(): Promise<string> {
   const entryId = await reportableEntry();
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await report(entryId, await makeUser(), "explicit");
   }
   const [row] = await pendingReviewQueue();
@@ -359,7 +359,7 @@ describe("after a person approved it", () => {
 
   it("records when it was approved, and keeps it when the row is opened again", async () => {
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     const [row] = await pendingReviewQueue();
@@ -387,7 +387,7 @@ describe("after a person approved it", () => {
   it("records the moment the page was read, and tells only those who reported by then", async () => {
     const entryId = await reportableEntry();
     const early = [];
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       const reporter = await makeUser();
       early.push(reporter);
       await report(entryId, reporter, "explicit");
@@ -436,7 +436,7 @@ describe("after a person approved it", () => {
     ] as const) {
       await resetSafetyTables();
       const entryId = await reportableEntry();
-      for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+      for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
         await report(entryId, await makeUser(), "explicit");
       }
       const [row] = await pendingReviewQueue();
@@ -522,7 +522,7 @@ describe("after a person approved it", () => {
 
   it("records no time for a burst release's Approve, which nobody opened", async () => {
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     const [row] = await pendingReviewQueue();
@@ -542,7 +542,7 @@ describe("after a person approved it", () => {
 
   it("keeps the Approve's time when the row is then removed", async () => {
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     const [row] = await pendingReviewQueue();
@@ -573,7 +573,7 @@ describe("after a person approved it", () => {
   it("hides it again once enough new people report it", async () => {
     const entryId = await approvedEntry();
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
 
@@ -593,9 +593,9 @@ describe("after a person approved it", () => {
   });
 
   it("re-opens and hides nothing when an Approve lands between the count and the hide", async () => {
-    expect(autoHideReporterThreshold).toBeGreaterThan(1);
+    expect(autoHideReporterThreshold()).toBeGreaterThan(1);
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     await core()
@@ -632,7 +632,7 @@ describe("after a person approved it", () => {
 
   it("still hides on a report that is over the bar alone when an Approve lands first", async () => {
     const entryId = await reportableEntry();
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await report(entryId, await makeUser(), "explicit");
     }
     const [row] = await pendingReviewQueue();
@@ -952,7 +952,7 @@ describe("subjects with no moderation column of their own", () => {
   it("queues a reported profile without hiding anything", async () => {
     const subject = await makeVerifiedUser();
 
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       const reporter = await makeUser();
       await fileReport(
         {
@@ -977,7 +977,7 @@ Reports an entry by enough people to hide it, and says what the last report did.
 */
 async function reportedToTheThreshold(entryId: string) {
   let last;
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     last = await fileReport(
       {
         reporterId: await makeUser(),

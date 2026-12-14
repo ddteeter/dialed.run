@@ -13,6 +13,11 @@
  * it is the same from run to run. The minutes swung up to 4.5x between
  * two main runs, so they are reported and never gated.
  *
+ * The same report holds the shard's RuntimeError mutants (#1850). Stryker
+ * leaves one out of the score, so a mutant the suite can only crash on is
+ * green and unmeasured. Each file is held to its pin, 0 by default, and
+ * each one is printed with Stryker's reason.
+ *
  * Pure: the report and the budget in, the findings out. The CLI is
  * `scripts/mutation-shards.ts --static-budget`.
  */
@@ -22,11 +27,17 @@ import { z } from "zod";
 A mutant as the budget reads it from a report. Anything else in it is
 not read.
 */
+const startSchema = z.object({ line: z.number(), column: z.number() });
+
 const mutantSchema = z.object({
   static: z.boolean().optional(),
   status: z.string(),
   duration: z.number().optional(),
+  mutatorName: z.string().optional(),
+  statusReason: z.string().optional(),
+  location: z.object({ start: startSchema }).optional(),
 });
+type Mutant = z.infer<typeof mutantSchema>;
 
 const sourceSchema = z.object({ mutants: z.array(mutantSchema) });
 const reportSchema = z.object({ files: z.record(z.string(), sourceSchema) });
@@ -34,7 +45,8 @@ const reportSchema = z.object({ files: z.record(z.string(), sourceSchema) });
 /**
 The budget file, `scripts/mutation-shards/static-budget.json`: a default
 for every file and every shard, and a pin for each one that was over its
-default when the budget began. A pin only falls.
+default when the budget began. A pin only falls. `runtimeErrors` pins a file's RuntimeError mutants,
+whose default is 0.
 */
 export const budgetSchema = z.strictObject({
   "//": z.string(),
@@ -44,6 +56,7 @@ export const budgetSchema = z.strictObject({
   }),
   files: z.record(z.string(), z.number().int().nonnegative()),
   shards: z.record(z.string(), z.number().int().nonnegative()),
+  runtimeErrors: z.record(z.string(), z.number().int().nonnegative()),
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
@@ -123,6 +136,15 @@ function judge(
   return pin !== undefined && count < pin ? { under: finding } : {};
 }
 
+function verdictOf(
+  judged: readonly { over?: Finding; under?: Finding }[],
+): Verdict {
+  return {
+    over: judged.flatMap(({ over }) => (over ? [over] : [])),
+    under: judged.flatMap(({ under }) => (under ? [under] : [])),
+  };
+}
+
 /**
 Each file in the shard against its pin or the file default, and the
 shard's total against its pin or the shard default.
@@ -138,10 +160,7 @@ export function checkBudget(
     ),
     judge(shard, count.total, budget.shards[shard], budget.defaults.shard),
   ];
-  return {
-    over: judged.flatMap(({ over }) => (over ? [over] : [])),
-    under: judged.flatMap(({ under }) => (under ? [under] : [])),
-  };
+  return verdictOf(judged);
 }
 
 /**
@@ -163,6 +182,89 @@ export function describeVerdict(
     ...verdict.under.map(
       (finding) =>
         `Under its pin: ${finding.subject} has ${String(finding.count)} static mutants; its pin of ${String(finding.limit)} can fall to that.`,
+    ),
+  ];
+}
+
+/**
+A RuntimeError mutant as the job prints it.
+*/
+export interface RuntimeError {
+  /**
+  `file:line:column`, and its mutator when the report names it.
+  */
+  readonly where: string;
+  /**
+  The first line of Stryker's reason, or that it gave none.
+  */
+  readonly reason: string;
+}
+
+function runtimeErrorOf(file: string, mutant: Mutant): RuntimeError {
+  const start = mutant.location?.start;
+  const at =
+    start === undefined
+      ? file
+      : `${file}:${String(start.line)}:${String(start.column)}`;
+  const mutator =
+    mutant.mutatorName === undefined ? "" : ` (${mutant.mutatorName})`;
+  const [reason = ""] = (mutant.statusReason ?? "").split("\n", 1);
+  return {
+    where: `${at}${mutator}`,
+    reason: reason === "" ? "no reason given" : reason,
+  };
+}
+
+/**
+The RuntimeError mutants a report holds, for each file in it, or
+undefined when it is not a report.
+*/
+export function countRuntimeErrors(
+  report: unknown,
+): ReadonlyMap<string, readonly RuntimeError[]> | undefined {
+  const parsed = reportSchema.safeParse(report);
+  if (!parsed.success) return undefined;
+  return new Map(
+    Object.entries(parsed.data.files).map(([file, { mutants }]) => [
+      file,
+      mutants
+        .filter((mutant) => mutant.status === "RuntimeError")
+        .map((mutant) => runtimeErrorOf(file, mutant)),
+    ]),
+  );
+}
+
+/**
+Each file in the report against its RuntimeError pin, or 0.
+*/
+export function checkRuntimeErrors(
+  errors: ReadonlyMap<string, readonly RuntimeError[]>,
+  budget: Budget,
+): Verdict {
+  const judged = [...errors].map(([file, { length }]) =>
+    judge(file, length, budget.runtimeErrors[file], 0),
+  );
+  return verdictOf(judged);
+}
+
+/**
+What the job prints of them: each one over its file's pin with its
+reason, then each pin that can fall.
+*/
+export function describeRuntimeErrors(
+  errors: ReadonlyMap<string, readonly RuntimeError[]>,
+  verdict: Verdict,
+): string[] {
+  return [
+    ...verdict.over.flatMap((finding) => [
+      `RuntimeError: ${finding.subject} has ${String(finding.count)} mutants Stryker could not score, over ${finding.isPinned ? "its pin" : "the default"} of ${String(finding.limit)}. Make the test that catches each fail inside a test, with an error that prints.`,
+      ...(errors.get(finding.subject) ?? []).map(
+        ({ where, reason }) => `  ${where}: ${reason}`,
+      ),
+    ]),
+    ...verdict.under.map(
+      (finding) =>
+        `Under its pin: ${finding.subject} has ${String(finding.count)} RuntimeError mutants; its pin of ${String(finding.limit)} can fall to that.`,
     ),
   ];
 }

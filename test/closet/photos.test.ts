@@ -62,9 +62,12 @@ import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 // `beforeNextWriteBatch` spies on the binding; each test starts clean.
 afterEach(() => {
@@ -605,7 +608,7 @@ async function owedFor(userId: string, itemId: string) {
 async function drainLater(): Promise<string[]> {
   const anomalies: string[] = [];
   await drainOutbox(db(), anomalies, {
-    handlers: outboxHandlers,
+    handlers: outboxHandlers(),
     now: nowSeconds() + OUTBOX_FAST_PATH_GRACE_S,
   });
   return anomalies;

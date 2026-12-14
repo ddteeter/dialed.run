@@ -46,9 +46,12 @@ import {
 } from "../../src/modules/ops/outbox/storage-handlers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 const DIGEST = { cron: "0 12 * * *" } as ScheduledController;
 const NOW = 1_800_000_000;
@@ -107,9 +110,9 @@ Handlers whose `run` is the given mock, with the real context.
 */
 function handlersRunning(run: OutboxHandlers["photo_delete"]["run"]) {
   return {
-    ...outboxHandlers,
-    photo_delete: { run, context: outboxHandlers.photo_delete.context },
-    email: outboxHandlers.email,
+    ...outboxHandlers(),
+    photo_delete: { run, context: outboxHandlers().photo_delete.context },
+    email: outboxHandlers().email,
   } satisfies OutboxHandlers;
 }
 
@@ -322,10 +325,10 @@ describe("drainOutbox", () => {
     const first = await expiring("imports/u1/a.gpx");
     const run = vi.fn().mockResolvedValue(undefined);
     const handlers = {
-      ...outboxHandlers,
+      ...outboxHandlers(),
       import_file_expire: {
         run,
-        context: outboxHandlers.import_file_expire.context,
+        context: outboxHandlers().import_file_expire.context,
       },
     } satisfies OutboxHandlers;
     const quiet: string[] = [];
@@ -577,25 +580,25 @@ describe("the drain's read (D1 bills rows scanned)", () => {
 
 describe("boundHandler", () => {
   it("binds each kind's own context, not another's", () => {
-    const photo = boundHandler(outboxHandlers, {
+    const photo = boundHandler(outboxHandlers(), {
       kind: "photo_delete",
       payload: { userId: "u1", itemId: "i1" },
     });
     expect(photo.context()).toStrictEqual({ userId: "u1", itemId: "i1" });
 
-    const closet = boundHandler(outboxHandlers, {
+    const closet = boundHandler(outboxHandlers(), {
       kind: "photo_delete",
       payload: { userId: "u1" },
     });
     expect(closet.context()).toStrictEqual({ userId: "u1", itemId: "*" });
 
-    const entry = boundHandler(outboxHandlers, {
+    const entry = boundHandler(outboxHandlers(), {
       kind: "entry_media_delete",
       payload: { userId: "u1" },
     });
     expect(entry.context()).toStrictEqual({ userId: "u1", entryId: "*" });
 
-    const upload = boundHandler(outboxHandlers, {
+    const upload = boundHandler(outboxHandlers(), {
       kind: "import_file_delete",
       payload: { userId: "u1", key: "imports/u1/a.gpx" },
     });
@@ -1068,7 +1071,7 @@ describe("reconcileEntryPhotos (task 128)", () => {
       await env.MEDIA.put(key, new Uint8Array([1]));
     }
 
-    await outboxHandlers.entry_media_delete.run(db(), { userId }, "row");
+    await outboxHandlers().entry_media_delete.run(db(), { userId }, "row");
 
     expect(await stored(entryPhotoPrefix(userId))).toStrictEqual([]);
     expect(await stored(someoneElse)).toStrictEqual([someoneElse]);
@@ -1077,13 +1080,13 @@ describe("reconcileEntryPhotos (task 128)", () => {
 
   it("names the runner and the entry — or all of them — for Sentry", () => {
     expect(
-      outboxHandlers.entry_media_delete.context({
+      outboxHandlers().entry_media_delete.context({
         userId: "u1",
         entryId: "e1",
       }),
     ).toStrictEqual({ userId: "u1", entryId: "e1" });
     expect(
-      outboxHandlers.entry_media_delete.context({ userId: "u1" }),
+      outboxHandlers().entry_media_delete.context({ userId: "u1" }),
     ).toStrictEqual({ userId: "u1", entryId: "*" });
   });
 });
@@ -1094,11 +1097,11 @@ describe("the import_file_expire handler (owner, 2026-10-04)", () => {
     const key = `imports/${userId}/${newUlid()}.fit`;
     await env.IMPORTS.put(key, new Uint8Array([1]));
 
-    await outboxHandlers.import_file_expire.run(db(), { userId, key }, "row");
+    await outboxHandlers().import_file_expire.run(db(), { userId, key }, "row");
 
     expect(await env.IMPORTS.head(key)).toBeNull();
     expect(
-      outboxHandlers.import_file_expire.context({ userId: "u1", key: "k" }),
+      outboxHandlers().import_file_expire.context({ userId: "u1", key: "k" }),
     ).toStrictEqual({ userId: "u1", key: "k" });
   });
 });
@@ -1109,16 +1112,16 @@ describe("the import_file_delete handler (task 128)", () => {
     const key = `imports/${userId}/${newUlid()}.gpx`;
     await env.IMPORTS.put(key, new Uint8Array([1]));
 
-    await outboxHandlers.import_file_delete.run(db(), { userId, key }, "row");
+    await outboxHandlers().import_file_delete.run(db(), { userId, key }, "row");
     expect(await env.IMPORTS.head(key)).toBeNull();
     await expect(
-      outboxHandlers.import_file_delete.run(db(), { userId, key }, "row"),
+      outboxHandlers().import_file_delete.run(db(), { userId, key }, "row"),
     ).resolves.toBeUndefined();
   });
 
   it("names the runner and the key for Sentry", () => {
     expect(
-      outboxHandlers.import_file_delete.context({
+      outboxHandlers().import_file_delete.context({
         userId: "u1",
         key: "imports/u1/a.gpx",
       }),
@@ -1146,7 +1149,7 @@ describe("the product link's handler (design 133, D-113 Q1)", () => {
       db(),
       debt,
       {
-        ...outboxHandlers,
+        ...outboxHandlers(),
         product_link: productLinkHandler(link),
       },
       vi.fn(),
@@ -1176,7 +1179,7 @@ describe("the product link's handler (design 133, D-113 Q1)", () => {
       db(),
       debt,
       {
-        ...outboxHandlers,
+        ...outboxHandlers(),
         product_link: productLinkHandler(link),
       },
       vi.fn(),
@@ -1203,7 +1206,7 @@ describe("the product link's handler (design 133, D-113 Q1)", () => {
     const userId = newUlid();
     const debt = oweOutbox({ kind: "product_link", payload: { userId } });
 
-    await settleOutbox(db(), debt, outboxHandlers, report);
+    await settleOutbox(db(), debt, outboxHandlers(), report);
 
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1239,7 +1242,7 @@ function linking(answer: "linked" | "more") {
   return {
     link,
     handlers: {
-      ...outboxHandlers,
+      ...outboxHandlers(),
       product_link: productLinkHandler(link),
     } satisfies OutboxHandlers,
   };
@@ -1345,20 +1348,20 @@ Handlers that record which email kind each send was, and send nothing.
 */
 function recordingMail(sent: string[]): OutboxHandlers {
   return {
-    ...outboxHandlers,
+    ...outboxHandlers(),
     email: {
       run: () => {
         sent.push("email");
         return Promise.resolve();
       },
-      context: outboxHandlers.email.context,
+      context: outboxHandlers().email.context,
     },
     operator_email: {
       run: () => {
         sent.push("operator_email");
         return Promise.resolve();
       },
-      context: outboxHandlers.operator_email.context,
+      context: outboxHandlers().operator_email.context,
     },
   };
 }

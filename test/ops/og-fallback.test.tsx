@@ -48,23 +48,30 @@ const FACES: readonly CardFace[] = [
   { name: "fixture-ar", locale: "ar-AR", slices: [[0x06_00, 0x06_ff]] },
 ];
 
-const OBJECTS: Readonly<Record<string, ArrayBuffer>> = {
-  [sliceKey("fixture-jp", 0)]: kana,
-  [sliceKey("fixture-kr", 0)]: hangul,
-  [sliceKey("fixture-ar", 0)]: arabic,
-  [emojiKey("🏃")]: new TextEncoder().encode(runner).buffer,
-};
+/**
+ * The store's objects by key. Built when a test runs, not while the file
+ * is collected (#1844).
+ */
+function fixtureObjects(): Readonly<Record<string, ArrayBuffer>> {
+  return {
+    [sliceKey("fixture-jp", 0)]: kana,
+    [sliceKey("fixture-kr", 0)]: hangul,
+    [sliceKey("fixture-ar", 0)]: arabic,
+    [emojiKey("🏃")]: new TextEncoder().encode(runner).buffer,
+  };
+}
 
 /**
 A store of the fixtures that records what it was asked for.
 */
 function fixtureStore(): AssetStore & { asked: string[] } {
   const asked: string[] = [];
+  const objects = fixtureObjects();
   return {
     asked,
     get: (key) => {
       asked.push(key);
-      const object = OBJECTS[key];
+      const object = objects[key];
       return Promise.resolve(
         object === undefined
           ? undefined
@@ -181,7 +188,9 @@ describe("the live card's assets", () => {
   });
 });
 
-const CARD_FACES = cardFaces(faceTable);
+function generatedFaces() {
+  return cardFaces(faceTable);
+}
 
 describe("the generated table", () => {
   it("is refused when a row lost its shape", () => {
@@ -195,12 +204,12 @@ describe("the generated table", () => {
   });
 
   it("names each face once", () => {
-    const names = CARD_FACES.map((face) => face.name);
+    const names = generatedFaces().map((face) => face.name);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it("holds each face's slices in order, none overlapping", () => {
-    for (const face of CARD_FACES) {
+    for (const face of generatedFaces()) {
       let previous = -1;
       for (const [first, last] of face.slices) {
         expect(first, face.name).toBeGreaterThan(previous);
@@ -211,7 +220,7 @@ describe("the generated table", () => {
   });
 
   it("has a face for each script satori names", () => {
-    const locales = new Set(CARD_FACES.map((face) => face.locale));
+    const locales = new Set(generatedFaces().map((face) => face.locale));
     for (const locale of [
       "ja-JP",
       "ko-KR",

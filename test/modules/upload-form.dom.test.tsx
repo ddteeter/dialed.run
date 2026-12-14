@@ -338,9 +338,12 @@ async function elapse(ms: number): Promise<void> {
 }
 
 /**
-How long A1 waits between asks, read from its own policy.
-*/
-const POLL_MS = importPollIntervalMs(undefined, 0);
+ * How long A1 waits between asks, read from its own policy when a test
+ * runs, not while the file is collected (#1844).
+ */
+function pollMs(): number {
+  return importPollIntervalMs(undefined, 0);
+}
 
 describe("A1 at rest", () => {
   it("is the drop zone, in the board's words, taking the three file types", async () => {
@@ -870,7 +873,7 @@ describe("A1: sending and reading", () => {
     await firstPoll(getOutcome);
     // A whole poll: the first answer rendered, however it renders, and
     // the next one asked for.
-    await elapse(POLL_MS);
+    await elapse(pollMs());
 
     expect(getOutcome.mock.calls.length).toBeGreaterThan(1);
     expect(well()).toHaveAttribute("data-state", "uploading");
@@ -1130,7 +1133,7 @@ describe("A1: the parsed card", () => {
     expect(screen.queryByText("Conditions · auto-attached")).toBeNull();
 
     // The next poll brings the weather.
-    await elapse(POLL_MS);
+    await elapse(pollMs());
 
     expect(screen.getByText("Conditions · auto-attached")).toBeVisible();
   });
@@ -1985,7 +1988,7 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
     await screen.findByText("Fetching weather");
-    await elapse(POLL_MS);
+    await elapse(pollMs());
     await screen.findByText("Conditions · auto-attached");
     heard.stop();
 
@@ -2264,7 +2267,7 @@ describe("A1 keeps focus where the runner can find it (a11y audit M2)", () => {
     await firstPoll(getOutcome);
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
     elsewhere.focus();
-    await elapse(POLL_MS);
+    await elapse(pollMs());
     await screen.findByText("Parsed · run.gpx");
 
     expect(document.activeElement).toBe(elsewhere);

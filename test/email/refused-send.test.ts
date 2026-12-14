@@ -21,9 +21,12 @@ import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { core, fakeMail, seedUser } from "./helpers";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 /**
  * An owed email whose address the sender refuses (SA-L22, design 244).
@@ -56,7 +59,7 @@ function mailThrowing(error: Error): ReturnType<typeof fakeMail> {
 
 function handlersSendingTo(mail: ReturnType<typeof fakeMail>): OutboxHandlers {
   const email = emailHandler(() => mail);
-  return { ...outboxHandlers, email, operator_email: email };
+  return { ...outboxHandlers(), email, operator_email: email };
 }
 
 /**

@@ -22,10 +22,10 @@ import { reportersToHide } from "../../src/modules/safety/screening/thresholds";
  * from the test config's invented thresholds (design 183), never a
  * hand-written number that would pin production's.
  */
-const autoHideReporterThreshold = reportersToHide(
-  "spam",
-  moderationThresholds(),
-);
+function autoHideReporterThreshold(): number {
+  // Read when a test runs, not while the file is collected (#1844).
+  return reportersToHide("spam", moderationThresholds());
+}
 
 import { noPurge } from "../purge-spy";
 import {
@@ -47,7 +47,7 @@ beforeEach(async () => {
 });
 
 /**
- * An entry with `autoHideReporterThreshold` reports written DIRECTLY,
+ * An entry with `autoHideReporterThreshold()` reports written DIRECTLY,
  * bypassing `fileReport`.
  *
  * That bypass is the whole point: it reproduces the state a worker leaves
@@ -64,7 +64,7 @@ async function reportedButNotHidden(): Promise<string> {
     audience: "runners",
   });
 
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await core()
       .insert(reports)
       .values({
@@ -128,7 +128,7 @@ describe("reconciling reports that crossed the threshold and were never hidden",
       runId,
       audience: "runners",
     });
-    for (let n = 0; n < autoHideReporterThreshold - 1; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold() - 1; n += 1) {
       await core()
         .insert(reports)
         .values({
@@ -171,7 +171,7 @@ describe("reconciling reports that crossed the threshold and were never hidden",
     });
     // The same person reporting several DIFFERENT subjects must not add up
     // to a threshold on any one of them.
-    for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+    for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
       await core().insert(reports).values({
         id: newUlid(),
         reporterId: reporter,
@@ -236,7 +236,7 @@ async function queuedAndClaimed(): Promise<string> {
     runId,
     audience: "runners",
   });
-  for (let n = 0; n < autoHideReporterThreshold; n += 1) {
+  for (let n = 0; n < autoHideReporterThreshold(); n += 1) {
     await fileReport(
       {
         reporterId: await makeUser(),

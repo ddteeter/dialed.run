@@ -272,9 +272,14 @@ describe("setPublicProfile", () => {
   });
 });
 
-describe("a press held to the revision its page saw (design 321, #1403)", () => {
-  const CHANGED = changedSinceLoaded().message;
+/**
+The refusal's words, read when a test runs, not while the file is collected (#1844).
+*/
+function changedMessage(): string {
+  return changedSinceLoaded().message;
+}
 
+describe("a press held to the revision its page saw (design 321, #1403)", () => {
   it("refuses a late duplicate of an earlier on after the profile went off, and leaves it off", async () => {
     const userId = await makeUser();
     const earlierOn = { publicProfile: true, seenRevision: 0 };
@@ -290,7 +295,7 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
         { publicProfile: true, seenRevision: 2 },
         noPurge,
       ),
-    ).rejects.toThrow(CHANGED);
+    ).rejects.toThrow(changedMessage());
     expect(await profileOf(userId)).toMatchObject({
       publicProfile: false,
       publicProfileRevision: 4,
@@ -357,7 +362,7 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
         { publicProfile: true, seenRevision: 1 },
         noPurge,
       ),
-    ).rejects.toThrow(CHANGED);
+    ).rejects.toThrow(changedMessage());
     expect(await profileOf(userId)).toBeUndefined();
   });
 
@@ -389,7 +394,7 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
     await share(userId, "private");
 
     await expect(saveSharing(coreDb(), userId, earlierShared)).rejects.toThrow(
-      CHANGED,
+      changedMessage(),
     );
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "private",
@@ -436,7 +441,7 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
         defaultAudience: "world",
         seenRevision: 0,
       }),
-    ).rejects.toThrow(CHANGED);
+    ).rejects.toThrow(changedMessage());
     expect(await profileOf(userId)).toMatchObject({
       defaultAudience: "private",
     });
@@ -456,7 +461,7 @@ describe("a press held to the revision its page saw (design 321, #1403)", () => 
         defaultAudience: "runners",
         seenRevision: 0,
       }),
-    ).rejects.toThrow(CHANGED);
+    ).rejects.toThrow(changedMessage());
   });
 });
 

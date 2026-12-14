@@ -1851,10 +1851,12 @@ describe("bans are audited", () => {
 describe("unbanUserInput and deletionLinkInput", () => {
   const shown = { userId: "u-1", bannedAt: 40 };
 
+  // The schema is built in the test, not while the file is collected (#1844).
   it.each([
-    ["unbanUserInput", unbanUserInput()],
-    ["deletionLinkInput", deletionLinkInput()],
-  ])("%s takes the account and the closure the page showed", (_, input) => {
+    ["unbanUserInput", unbanUserInput],
+    ["deletionLinkInput", deletionLinkInput],
+  ])("%s takes the account and the closure the page showed", (_, build) => {
+    const input = build();
     expect(input.parse(shown)).toEqual({ userId: "u-1", bannedAt: 40 });
     expect(input.safeParse({ ...shown, userId: "" }).success).toBe(false);
     // Bounded, since it is not always a ULID.

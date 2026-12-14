@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { session, user } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -134,8 +134,9 @@ describe("endOldestSessions", () => {
   });
 });
 
-describe("a sign-in through Better Auth", () => {
-  const auth = createAuth({
+// Built when a test runs, not while the file is collected (#1844).
+function buildAuth() {
+  return createAuth({
     db,
     secret: "test-secret-not-for-production",
     background: inBackground,
@@ -149,18 +150,25 @@ describe("a sign-in through Better Auth", () => {
       },
     },
   });
+}
 
-  function post(path: string, body: unknown, userAgent: string): Request {
-    return new Request(`${ORIGIN}/api/auth/${path}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        origin: ORIGIN,
-        "user-agent": userAgent,
-      },
-      body: JSON.stringify(body),
-    });
-  }
+function post(path: string, body: unknown, userAgent: string): Request {
+  return new Request(`${ORIGIN}/api/auth/${path}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: ORIGIN,
+      "user-agent": userAgent,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("a sign-in through Better Auth", () => {
+  let auth: ReturnType<typeof buildAuth>;
+  beforeAll(() => {
+    auth = buildAuth();
+  });
 
   it("keeps a cut User-Agent, and ends the oldest session past the cap", async () => {
     const email = `runner-${newUlid().toLowerCase()}@example.com`;

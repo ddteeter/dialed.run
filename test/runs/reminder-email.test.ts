@@ -48,9 +48,12 @@ import {
 import { beforeEachWriteBatch } from "../before-write-batch";
 
 /**
-The drains' registry, as production assembles it (no linker).
-*/
-const outboxHandlers = registryWith(undefined);
+ * The drains' registry, as production assembles it (no linker). Built when
+ * a test runs, not while the file is collected (#1844).
+ */
+function outboxHandlers() {
+  return registryWith(undefined);
+}
 
 /**
  * STR-9 (design 140): a run landing on Strava owes one reminder email, 20
@@ -682,7 +685,7 @@ async function drainLater(mail: ReturnType<typeof fakeMail>): Promise<void> {
   await drainOutbox(primaryCoreDb(), [], {
     kinds: ["email"],
     now: nowSeconds() + HOUR,
-    handlers: { ...outboxHandlers, email: emailHandler(() => mail) },
+    handlers: { ...outboxHandlers(), email: emailHandler(() => mail) },
     report: vi.fn(),
   });
 }

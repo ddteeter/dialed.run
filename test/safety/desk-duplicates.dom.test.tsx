@@ -42,19 +42,25 @@ function candidate(
   };
 }
 
-const BOARD = duplicatesReport([
-  candidate("Nike", [
-    ["Pegasus 41", 14],
-    ["Air Zoom Pegasus 41", 5],
-  ]),
-  candidate("Tracksmith", [
-    ["Harrier Long Sleeve", 29],
-    ["Harrier LS", 6],
-    ["Harrier long-sleeve tee", 3],
-  ]),
-]);
+/**
+ * The board as the Desk builds it, when a test renders it rather than
+ * while the file is collected (#1844).
+ */
+function board() {
+  return duplicatesReport([
+    candidate("Nike", [
+      ["Pegasus 41", 14],
+      ["Air Zoom Pegasus 41", 5],
+    ]),
+    candidate("Tracksmith", [
+      ["Harrier Long Sleeve", 29],
+      ["Harrier LS", 6],
+      ["Harrier long-sleeve tee", 3],
+    ]),
+  ]);
+}
 
-function renderReport(report = BOARD) {
+function renderReport(report = board()) {
   return render(<DeskDuplicates report={report} />);
 }
 

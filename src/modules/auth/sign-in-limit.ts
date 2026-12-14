@@ -18,7 +18,7 @@ import { APIError, type createAuthMiddleware } from "better-auth/api";
 import type { drizzle } from "drizzle-orm/d1";
 import { z } from "zod";
 
-import { SIGN_IN_LIMITED_CODE } from "../../lib/contracts/access";
+import { signInLimitedCode } from "../../lib/contracts/access";
 import { claimSignInTry, forgetSignInTries } from "../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
@@ -49,7 +49,7 @@ export const ADDRESS_MAX = 254;
 const addressShape = z.email().max(ADDRESS_MAX);
 
 /**
- * Count the try, or refuse it: 429 with `SIGN_IN_LIMITED_CODE` and
+ * Count the try, or refuse it: 429 with `signInLimitedCode()` and
  * `until`, which the log-in band turns into the owner's sentence.
  *
  * Only an address is counted: a typed string that is not one, or is
@@ -65,7 +65,7 @@ export async function countSignInTry(db: Db, ctx: HookContext): Promise<void> {
   const claim = await claimSignInTry(db, address);
   if (claim.isAllowed) return;
   throw new APIError("TOO_MANY_REQUESTS", {
-    code: SIGN_IN_LIMITED_CODE,
+    code: signInLimitedCode(),
     until: claim.until,
   });
 }

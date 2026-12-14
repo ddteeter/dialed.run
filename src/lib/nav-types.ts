@@ -109,170 +109,176 @@ const TABS = ["/feed", "/closet", "/call", "/feed/me"] as const;
  * → Report / block*, which is already `ReportSheet` — and `panel` is
  * defined as "same physics as Sheet / drawer", so that row is built, just
  * not by the router.
+ *
+ * Built on call, not at load (#1701): a table at module scope makes every
+ * one of its mutants static, so each re-ran every test that imports this
+ * file. A navigation builds it once, about forty small objects.
  */
-const NAV: readonly Edge[] = [
-  // NAV: "Sign in ↔ Sign up" — "Siblings, no hierarchy — neither is
-  // 'forward'."
-  { from: "/auth/login", to: "/auth/signup", type: "swap" },
-  { from: "/auth/signup", to: "/auth/login", type: "swap" },
+function navRows(): readonly Edge[] {
+  return [
+    // NAV: "Sign in ↔ Sign up" — "Siblings, no hierarchy — neither is
+    // 'forward'."
+    { from: "/auth/login", to: "/auth/signup", type: "swap" },
+    { from: "/auth/signup", to: "/auth/login", type: "swap" },
 
-  // NAV: "First load (/) → Sign in", "Sign out → Sign in". First paint and
-  // a session ending; stillness either way.
-  { from: "/", to: "/auth/login", type: "cut" },
+    // NAV: "First load (/) → Sign in", "Sign out → Sign in". First paint and
+    // a session ending; stillness either way.
+    { from: "/", to: "/auth/login", type: "cut" },
 
-  // NAV: "S1 prompt → Verdict (A3)". A push although A3 is a flow step,
-  // because this is the contract ruling on the edge rather than on the
-  // screen: a notification takes you *to* the verdict, it does not resume a
-  // flow you were in. Above the flow rows for that reason.
-  {
-    from: ["/notifications", "/feed/entry/$entryId"],
-    to: "/feed/verdict/$entryId",
-    type: "push",
-  },
+    // NAV: "S1 prompt → Verdict (A3)". A push although A3 is a flow step,
+    // because this is the contract ruling on the edge rather than on the
+    // screen: a notification takes you *to* the verdict, it does not resume a
+    // flow you were in. Above the flow rows for that reason.
+    {
+      from: ["/notifications", "/feed/entry/$entryId"],
+      to: "/feed/verdict/$entryId",
+      type: "push",
+    },
 
-  // NAV: "+ Add (bar launcher) → Log a run (A1…Q)" — note, "Steps inside:
-  // Log flow step". So the router does nothing between steps and
-  // `ui/FlowStep` owns the move; the two would otherwise animate the same
-  // navigation twice.
-  { from: LOG_FLOW_PATHS, to: LOG_FLOW_PATHS, type: "cut" },
+    // NAV: "+ Add (bar launcher) → Log a run (A1…Q)" — note, "Steps inside:
+    // Log flow step". So the router does nothing between steps and
+    // `ui/FlowStep` owns the move; the two would otherwise animate the same
+    // navigation twice.
+    { from: LOG_FLOW_PATHS, to: LOG_FLOW_PATHS, type: "cut" },
 
-  // NAV: "Log flow end (P3) → where you were" — "The drop half of rise."
-  //
-  // **Typed by analogy, and flagged.** NAV's row says the flow drops back
-  // to where you were; this app lands on the thing the flow just created
-  // (the entry, or the run). One rule for the whole class rather than a
-  // row per destination: the flow layer drops away, and what is revealed
-  // is the result. See docs/designs/117-navigation-types.md, question 1.
-  { from: LOG_FLOW_PATHS, to: "*", type: "rise", reversed: true },
+    // NAV: "Log flow end (P3) → where you were" — "The drop half of rise."
+    //
+    // **Typed by analogy, and flagged.** NAV's row says the flow drops back
+    // to where you were; this app lands on the thing the flow just created
+    // (the entry, or the run). One rule for the whole class rather than a
+    // row per destination: the flow layer drops away, and what is revealed
+    // is the result. See docs/designs/117-navigation-types.md, question 1.
+    { from: LOG_FLOW_PATHS, to: "*", type: "rise", reversed: true },
 
-  // NAV: "+ Add (bar launcher) → Log a run" and "Closet C → Add garment
-  // (F)" — "Same rise as Log a run — both are 'put something in the
-  // closet'." A flow is a task laid on top of where you were.
-  { from: "*", to: [...LOG_FLOW_PATHS, "/closet/new"], type: "rise" },
+    // NAV: "+ Add (bar launcher) → Log a run" and "Closet C → Add garment
+    // (F)" — "Same rise as Log a run — both are 'put something in the
+    // closet'." A flow is a task laid on top of where you were.
+    { from: "*", to: [...LOG_FLOW_PATHS, "/closet/new"], type: "rise" },
 
-  // NAV: "Tab bar → Feed / Closet / Call / You" — "Indicator slides. Content
-  // cuts." The tab bar is a destination, not a journey.
-  { from: "*", to: TABS, type: "cut" },
+    // NAV: "Tab bar → Feed / Closet / Call / You" — "Indicator slides. Content
+    // cuts." The tab bar is a destination, not a journey.
+    { from: "*", to: TABS, type: "cut" },
 
-  // NAV: "Strava OAuth return → T2" — "A document load from another origin.
-  // There is no outgoing screen; first-paint rules apply." Nothing to
-  // build; the row exists so nobody later types it as a push.
-  { from: "*", to: "/runs/strava-callback", type: "cut" },
+    // NAV: "Strava OAuth return → T2" — "A document load from another origin.
+    // There is no outgoing screen; first-paint rules apply." Nothing to
+    // build; the row exists so nobody later types it as a push.
+    { from: "*", to: "/runs/strava-callback", type: "cut" },
 
-  // Root is a redirect shim, not a screen: onboarding's last step links to
-  // it ("Take me to the app") and it sends the runner on. Typed `cut` by
-  // analogy to the first-paint rows, because the move that matters belongs
-  // to the screen it redirects to — animating the shim would play one move
-  // over another. Not a NAV row; added under the header's ownership rule.
-  // Desk · Runners (D8) joins it: reached from the Desk rail and re-read
-  // with new search params by its own search and filters, it is a
-  // destination rather than a journey (the tab bar's reasoning), and NAV has
-  // no Desk rows. Added under the header's ownership rule. Desk · Review
-  // too, for the same reason; its old address redirects to it (R-173).
-  // The Desk's kit view (#388) is a Desk page too, opened from Review's
-  // rows: a cut, as every Desk page is. So is Access, which its own page
-  // links re-read with a new `after`.
-  {
-    from: "*",
-    to: [
-      "/",
-      "/desk/runners",
-      "/desk/review",
-      "/desk/kit/$entryId",
-      "/desk/access",
-    ],
-    type: "cut",
-  },
+    // Root is a redirect shim, not a screen: onboarding's last step links to
+    // it ("Take me to the app") and it sends the runner on. Typed `cut` by
+    // analogy to the first-paint rows, because the move that matters belongs
+    // to the screen it redirects to — animating the shim would play one move
+    // over another. Not a NAV row; added under the header's ownership rule.
+    // Desk · Runners (D8) joins it: reached from the Desk rail and re-read
+    // with new search params by its own search and filters, it is a
+    // destination rather than a journey (the tab bar's reasoning), and NAV has
+    // no Desk rows. Added under the header's ownership rule. Desk · Review
+    // too, for the same reason; its old address redirects to it (R-173).
+    // The Desk's kit view (#388) is a Desk page too, opened from Review's
+    // rows: a cut, as every Desk page is. So is Access, which its own page
+    // links re-read with a new `after`.
+    {
+      from: "*",
+      to: [
+        "/",
+        "/desk/runners",
+        "/desk/review",
+        "/desk/kit/$entryId",
+        "/desk/access",
+      ],
+      type: "cut",
+    },
 
-  // The open web's pages (design 163, D-154): `/kit/<id>` and `/@handle`,
-  // linked from each other with `reloadDocument`, since the root reads no
-  // session there. A document load has no outgoing screen, so first-paint
-  // rules apply, as for the Strava return above. Not a NAV row; added
-  // under the header's ownership rule.
-  { from: "*", to: ["/kit/$entryId", "/@{$handle}"], type: "cut" },
+    // The open web's pages (design 163, D-154): `/kit/<id>` and `/@handle`,
+    // linked from each other with `reloadDocument`, since the root reads no
+    // session there. A document load has no outgoing screen, so first-paint
+    // rules apply, as for the Strava return above. Not a NAV row; added
+    // under the header's ownership rule.
+    { from: "*", to: ["/kit/$entryId", "/@{$handle}"], type: "cut" },
 
-  // The pushes. Forward comes from the trailing edge, and back reverses it.
-  // NAV, in order: "Closet C → Garment detail", "Garment detail → Edit
-  // garment", "Feed X / Profile → Post detail", "Feed / Post → Someone's
-  // profile", "Feed → Find runners", "Runs list → Run detail", "Import
-  // status (T2/T3) → Run detail", "Bell → Notifications", "You G → Settings
-  // index → detail", "Settings / Runs list / Onboarding → Strava (T1–T3)",
-  // "Settings → Re-calibrate", "Onboarding O1 → O6".
-  {
-    from: "*",
-    to: [
-      "/closet/$itemId",
-      "/closet/edit/$itemId",
-      // A draft's F (design 319): a page forward from the drafts, as
-      // Garment detail is from the closet. `/closet/$itemId` claims the
-      // drafts themselves, `/closet/drafts`, a push from the closet's add.
-      // Not a NAV row; added under the header's ownership rule.
-      "/closet/drafts/$draftId",
-      "/feed/entry/$entryId",
-      // Change pieces (Round 65 · 380): a page forward from the entry, as
-      // Edit garment is from its detail. Not a NAV row; added under the
-      // header's ownership rule.
-      "/feed/pieces/$entryId",
-      // H, by handle (D-154; FEED-10). `/@handle` is the open web's
-      // profile, reached by a document load, so it has no motion to type.
-      "/feed/u/$handle",
-      "/feed/search",
-      "/runs",
-      // `/runs/$runId` claims `/runs/strava` too — a param segment matches
-      // any one segment, and both are pushes, so listing Strava as well
-      // said nothing the table did not already say. Measured: emptying it
-      // changed no answer. The rows above it that share that shape survive
-      // because they are *earlier* and disagree — `/runs/new` and
-      // `/runs/manual` rise, `/runs/strava-callback` cuts — and first match
-      // wins.
-      "/runs/$runId",
-      "/runs/import/$importId",
-      "/notifications",
-      "/onboarding/name",
-      // Task 126: O0 is the first onboarding step (round 26 #7).
-      "/onboarding/handle",
-      // Task 126 (PR 2): the account's settings pages are settings
-      // details too. Au4 after sign-up, and "Forgot it?" from log-in, are
-      // forward steps out of the auth pair — pushes by analogy, since NAV
-      // has no row for either (a design delta).
-      //
-      // `/account/$section` claims `/account/username`, `/account/check-email`
-      // and `/account/forgot` too — the same shape as `/runs/$runId` above:
-      // a param segment matches any one segment, and all four are pushes,
-      // so listing the three by name said nothing the table did not
-      // already say. Measured: emptying each changed no answer.
-      "/account/$section",
-      // Task 126 (ACC-10): the export row's Download, a file the browser
-      // saves (`reloadDocument download`) — no page is drawn, so no motion
-      // runs; typed with its row's page so the table still covers it.
-      "/account/export/$token",
-      // Task 126 (ACC-5): `/join?code=` is arrived at from outside (an
-      // invite link) and goes straight on to Au2; D7's Copy link is the
-      // one place the app builds it. Typed as Au2's other forward steps.
-      "/join",
-      // Task 126 (ACC-13): the legal texts, from Au2's line, the
-      // signed-out footer and Settings › About — a document opened
-      // forward from wherever it is linked, typed by analogy (NAV has no
-      // row for them: a design delta).
-      "/privacy",
-      "/terms",
-      "/copyright",
-      "/open-source",
-      // #523: How it works, from Settings › Privacy's "How the guides are
-      // made", read forward as the legal texts are.
-      "/how-it-works",
-      // Design 136: the removal request, from the signed-out footer.
-      "/takedown",
-      "/onboarding/calibrate",
-      "/onboarding/taplist",
-      "/onboarding/settings",
-      "/onboarding/settings/$section",
-      "/safety/blocked",
-      "/onboarding/done",
-    ],
-    type: "push",
-  },
-];
+    // The pushes. Forward comes from the trailing edge, and back reverses it.
+    // NAV, in order: "Closet C → Garment detail", "Garment detail → Edit
+    // garment", "Feed X / Profile → Post detail", "Feed / Post → Someone's
+    // profile", "Feed → Find runners", "Runs list → Run detail", "Import
+    // status (T2/T3) → Run detail", "Bell → Notifications", "You G → Settings
+    // index → detail", "Settings / Runs list / Onboarding → Strava (T1–T3)",
+    // "Settings → Re-calibrate", "Onboarding O1 → O6".
+    {
+      from: "*",
+      to: [
+        "/closet/$itemId",
+        "/closet/edit/$itemId",
+        // A draft's F (design 319): a page forward from the drafts, as
+        // Garment detail is from the closet. `/closet/$itemId` claims the
+        // drafts themselves, `/closet/drafts`, a push from the closet's add.
+        // Not a NAV row; added under the header's ownership rule.
+        "/closet/drafts/$draftId",
+        "/feed/entry/$entryId",
+        // Change pieces (Round 65 · 380): a page forward from the entry, as
+        // Edit garment is from its detail. Not a NAV row; added under the
+        // header's ownership rule.
+        "/feed/pieces/$entryId",
+        // H, by handle (D-154; FEED-10). `/@handle` is the open web's
+        // profile, reached by a document load, so it has no motion to type.
+        "/feed/u/$handle",
+        "/feed/search",
+        "/runs",
+        // `/runs/$runId` claims `/runs/strava` too — a param segment matches
+        // any one segment, and both are pushes, so listing Strava as well
+        // said nothing the table did not already say. Measured: emptying it
+        // changed no answer. The rows above it that share that shape survive
+        // because they are *earlier* and disagree — `/runs/new` and
+        // `/runs/manual` rise, `/runs/strava-callback` cuts — and first match
+        // wins.
+        "/runs/$runId",
+        "/runs/import/$importId",
+        "/notifications",
+        "/onboarding/name",
+        // Task 126: O0 is the first onboarding step (round 26 #7).
+        "/onboarding/handle",
+        // Task 126 (PR 2): the account's settings pages are settings
+        // details too. Au4 after sign-up, and "Forgot it?" from log-in, are
+        // forward steps out of the auth pair — pushes by analogy, since NAV
+        // has no row for either (a design delta).
+        //
+        // `/account/$section` claims `/account/username`, `/account/check-email`
+        // and `/account/forgot` too — the same shape as `/runs/$runId` above:
+        // a param segment matches any one segment, and all four are pushes,
+        // so listing the three by name said nothing the table did not
+        // already say. Measured: emptying each changed no answer.
+        "/account/$section",
+        // Task 126 (ACC-10): the export row's Download, a file the browser
+        // saves (`reloadDocument download`) — no page is drawn, so no motion
+        // runs; typed with its row's page so the table still covers it.
+        "/account/export/$token",
+        // Task 126 (ACC-5): `/join?code=` is arrived at from outside (an
+        // invite link) and goes straight on to Au2; D7's Copy link is the
+        // one place the app builds it. Typed as Au2's other forward steps.
+        "/join",
+        // Task 126 (ACC-13): the legal texts, from Au2's line, the
+        // signed-out footer and Settings › About — a document opened
+        // forward from wherever it is linked, typed by analogy (NAV has no
+        // row for them: a design delta).
+        "/privacy",
+        "/terms",
+        "/copyright",
+        "/open-source",
+        // #523: How it works, from Settings › Privacy's "How the guides are
+        // made", read forward as the legal texts are.
+        "/how-it-works",
+        // Design 136: the removal request, from the signed-out footer.
+        "/takedown",
+        "/onboarding/calibrate",
+        "/onboarding/taplist",
+        "/onboarding/settings",
+        "/onboarding/settings/$section",
+        "/safety/blocked",
+        "/onboarding/done",
+      ],
+      type: "push",
+    },
+  ];
+}
 
 /**
 `/closet/$itemId` matches `/closet/abc`; `/@{$handle}` matches `/@maya`;
@@ -351,7 +357,7 @@ function isAnyMatch(
  */
 function rowFor(from: string, to: string, isBack: boolean): Edge | undefined {
   const [start, end] = isBack ? [to, from] : [from, to];
-  return NAV.find(
+  return navRows().find(
     (edge) => isAnyMatch(edge.from, start) && isAnyMatch(edge.to, end),
   );
 }

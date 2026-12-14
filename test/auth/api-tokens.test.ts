@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { confirmTokenHash } from "../../src/lib/confirm-token";
 import {
@@ -12,12 +12,16 @@ import {
  */
 const SECRET = "a-test-secret-for-read-tokens";
 
-// Thirty-two, so every base64url character turns up in some token.
-const minted = await Promise.all(
-  Array.from({ length: 32 }, () => mintApiToken(SECRET)),
-);
-
 describe("a read token's text", () => {
+  // Thirty-two, so every base64url character turns up in some token. Minted
+  // when the tests run, not while the file is collected (#1844).
+  let minted: Awaited<ReturnType<typeof mintApiToken>>[] = [];
+  beforeAll(async () => {
+    minted = await Promise.all(
+      Array.from({ length: 32 }, () => mintApiToken(SECRET)),
+    );
+  });
+
   it("is drn_ and 86 base64url characters, kept only as its SHA-256", async () => {
     for (const { token, hash } of minted) {
       expect(token).toMatch(/^drn_[A-Za-z0-9_-]{86}$/u);

@@ -23,9 +23,13 @@ beforeEach(async () => {
   await resetSafetyTables();
 });
 
-const enough = reportersToHide("spam", moderationThresholds());
-
-const HANDLES = ["ada", "bo", "cy", "dee", "eve"].slice(0, Math.max(enough, 2));
+/**
+ * Built when a test runs, not while the file is collected (#1844).
+ */
+function handles(): string[] {
+  const enough = reportersToHide("spam", moderationThresholds());
+  return ["ada", "bo", "cy", "dee", "eve"].slice(0, Math.max(enough, 2));
+}
 
 /**
  * An entry reported up to the threshold by named runners, and its row.
@@ -38,7 +42,7 @@ async function reported(): Promise<{ entryId: string; queueId: string }> {
     runId,
     audience: "runners",
   });
-  for (const handle of HANDLES) {
+  for (const handle of handles()) {
     await fileReport(
       {
         reporterId: await makeUser({ username: handle }),
@@ -68,7 +72,9 @@ describe("opening WHO REPORTED (D-164, R-66)", () => {
   it("answers each reporter, oldest first, with what they picked", async () => {
     const { queueId } = await reported();
     const reporters = await reportersFor("01OPERATOR", queueId);
-    expect(reporters.map((reporter) => reporter.handle)).toStrictEqual(HANDLES);
+    expect(reporters.map((reporter) => reporter.handle)).toStrictEqual(
+      handles(),
+    );
     expect(reporters[1]?.reason).toBe("harassment");
     expect(reporters[0]?.createdAt).toBeTypeOf("number");
     // What each wrote in "Anything else", or nothing.

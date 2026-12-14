@@ -856,7 +856,7 @@ describe("handleEnrichmentBatch: failures", () => {
   });
 
   it("keeps a failed statement's bound values out of the report and the stored error", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
     const deps = {
       ...depsWith(serving(PAGE)),
       isLandingDenied: async () => {
@@ -1278,8 +1278,11 @@ describe("handleEnrichmentBatch: the model rung", () => {
 /**
  * A product the sweep has stopped re-driving: created more than a day ago,
  * so nothing but an operator's Retry or a fresh paste will try it again.
+ * Read when a test runs, not while the file is collected (#1844).
  */
-const PAST_THE_DAY = { createdAt: nowSeconds() - 25 * 60 * 60 };
+function pastTheDay(): { createdAt: number } {
+  return { createdAt: nowSeconds() - 25 * 60 * 60 };
+}
 
 const DAY = 24 * 60 * 60;
 
@@ -1379,7 +1382,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("lists a refusal past the day at once, with the status in words and the error as detail", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
@@ -1396,7 +1399,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("names the 403 when the shop refused the proxy too", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
@@ -1410,7 +1413,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("adds a try each time a listed product is refused again", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
     const deps = depsWith(serving("blocked", 403));
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
@@ -1428,7 +1431,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("takes a product off the list once a later try succeeds", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
       depsWith(serving("blocked", 403)),
@@ -1483,7 +1486,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("lists a dead letter past the day with the queue's tries, in the batch that fails it", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await handleEnrichmentDlqBatch(
       batchOf("dialed-enrichment-dlq", [jobFor(productId)]),
@@ -1514,7 +1517,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
 
   it("does not list a product a late retry finished", async () => {
     const productId = await pendingProduct({
-      ...PAST_THE_DAY,
+      ...pastTheDay(),
       extractionStatus: "done",
     });
 
@@ -1530,7 +1533,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("leaves a product another message finished during the fetch done, past the day, and lists nothing", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await handleEnrichmentBatch(
       batchOf("dialed-enrichment", [jobFor(productId)]),
@@ -1554,7 +1557,7 @@ describe("the Desk's Gave up (R-119): only what the system stopped retrying", ()
   });
 
   it("does not list a dead letter for a product another message finished after the read", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
     const gap = beforeNextWriteBatch(() => finish(productId));
 
     await handleEnrichmentDlqBatch(
@@ -1906,7 +1909,7 @@ describe("a failure's message is kept short wherever it is stored", () => {
   });
 
   it("lists no more than MAX_RAW_ERROR_LENGTH of it past the day", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await consumeOne(productId, serving(REFRESH_TO_LONG_HOST));
 
@@ -2197,7 +2200,7 @@ describe("handleEnrichmentBatch: a stored page no rung has read", () => {
  */
 async function failedWithUnreadPage(): Promise<string> {
   const productId = await pendingProduct({
-    ...PAST_THE_DAY,
+    ...pastTheDay(),
     extractionStatus: "failed",
   });
   await storedPage(productId, TWO_HOURS_MS, "none");
@@ -2283,7 +2286,7 @@ describe("handleEnrichmentBatch: a person's ask fetches a fresh page", () => {
 
   it("fetches for the Desk's Retry over a page read inside the hour", async () => {
     const productId = await pendingProduct({
-      ...PAST_THE_DAY,
+      ...pastTheDay(),
       extractionStatus: "failed",
     });
     await storedPage(productId, 1000, "text");
@@ -2404,7 +2407,7 @@ describe("handleEnrichmentBatch: a model answer that is not an object", () => {
   });
 
   it("lists it past the product's day with the page's reason and the answer's error", async () => {
-    const productId = await pendingProduct(PAST_THE_DAY);
+    const productId = await pendingProduct(pastTheDay());
 
     await consumeWith(productId, {
       ...depsWith(serving(OPAQUE)),
@@ -2664,23 +2667,24 @@ describe("handleEnrichmentBatch: a stored page's read is the link's", () => {
 });
 
 describe("handleEnrichmentBatch: a page stored in the second its link was added", () => {
+  let added = 0;
+
   beforeEach(async () => {
     await db().delete(rateLimits);
+    added = nowSeconds() - 30;
   });
-
-  const ADDED = nowSeconds() - 30;
 
   async function linkAddedAt(productId: string): Promise<void> {
     await db()
       .update(productLinks)
-      .set({ firstSeenAt: ADDED })
+      .set({ firstSeenAt: added })
       .where(eq(productLinks.productId, productId));
   }
 
   it("fetches again rather than trust a page from that second", async () => {
     const productId = await pendingProduct();
     await linkAddedAt(productId);
-    await storedPageAt(productId, ADDED * 1000 + 999, "text");
+    await storedPageAt(productId, added * 1000 + 999, "text");
     const fetchImpl = serving(PAGE);
 
     // The sweep's send: no askedAt.
@@ -2692,7 +2696,7 @@ describe("handleEnrichmentBatch: a page stored in the second its link was added"
   it("reuses a page stored from the second after", async () => {
     const productId = await pendingProduct();
     await linkAddedAt(productId);
-    await storedPageAt(productId, (ADDED + 1) * 1000, "text");
+    await storedPageAt(productId, (added + 1) * 1000, "text");
     const fetchImpl = serving(PAGE);
 
     await consumeSent([{ type: "enrich", productId }], depsWith(fetchImpl));

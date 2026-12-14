@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { session, user } from "../../src/db/schema-auth";
 import { accountDeletions, termsAcceptances } from "../../src/db/schema-core";
@@ -34,20 +34,30 @@ const PUBLISHED = 3;
 
 const PASSWORD = ["request", "gates", "fixture"].join("-");
 
-const signUp = createAuth({
-  db,
-  secret: env.BETTER_AUTH_SECRET,
-  background: inBackground,
-  baseUrl: env.BETTER_AUTH_URL,
-  passwordScreen: {
-    verdict: () => Promise.resolve("clean" as const),
-    report: () => {
-      // this screen always answers
+// Built when a test runs, not while the file is collected (#1844).
+function buildSignUp() {
+  return createAuth({
+    db,
+    secret: env.BETTER_AUTH_SECRET,
+    background: inBackground,
+    baseUrl: env.BETTER_AUTH_URL,
+    passwordScreen: {
+      verdict: () => Promise.resolve("clean" as const),
+      report: () => {
+        // this screen always answers
+      },
     },
-  },
-  mail: recordingMail(),
-  access: OPEN_ACCESS,
-});
+    mail: recordingMail(),
+    access: OPEN_ACCESS,
+  });
+}
+
+const built: { signUp?: ReturnType<typeof buildSignUp> } = {};
+
+function signUp(): ReturnType<typeof buildSignUp> {
+  built.signUp ??= buildSignUp();
+  return built.signUp;
+}
 
 const AUTH_REQUIRED = { code: "AUTH_REQUIRED" };
 const LEAVING = { code: "ACCOUNT_LEAVING" };
@@ -71,7 +81,7 @@ async function runner(
   }>,
 ): Promise<Runner> {
   const email = `gates-${newUlid().toLowerCase()}@example.test`;
-  const { user: made } = await signUp.api.signUpEmail({
+  const { user: made } = await signUp().api.signUpEmail({
     body: { name: "", email, password: PASSWORD },
   });
   await db
@@ -84,7 +94,7 @@ async function runner(
       .values({ userId: made.id, version: PUBLISHED, acceptedAt: 1 })
       .onConflictDoNothing();
   }
-  const signedIn = await signUp.api.signInEmail({
+  const signedIn = await signUp().api.signInEmail({
     body: { email, password: PASSWORD },
     asResponse: true,
   });
@@ -98,21 +108,34 @@ async function runner(
 }
 
 const nobody = new Headers();
-const confirmed = await runner({ confirmed: true, agreed: true });
-const unconfirmed = await runner({ confirmed: false, agreed: true });
-const behind = await runner({ confirmed: true, agreed: false });
-const leaving = await runner({ confirmed: true, agreed: true, leaving: true });
-// A cookie for a real session, its signature not the app's.
-const forged = await runner({ confirmed: true, agreed: true });
-const unknown = new Headers({
-  cookie: (forged.headers.get("cookie") ?? "").replace(/\.[^.]*$/u, ".forged"),
-});
 
 function gates(headers: Headers) {
   return gatesFor(() => headers, PUBLISHED);
 }
 
 describe("gatesFor — every session gate over a request's headers", () => {
+  // Signed in when the tests run, not while the file is collected (#1844).
+  let confirmed: Runner;
+  let unconfirmed: Runner;
+  let behind: Runner;
+  let leaving: Runner;
+  let unknown: Headers;
+
+  beforeAll(async () => {
+    confirmed = await runner({ confirmed: true, agreed: true });
+    unconfirmed = await runner({ confirmed: false, agreed: true });
+    behind = await runner({ confirmed: true, agreed: false });
+    leaving = await runner({ confirmed: true, agreed: true, leaving: true });
+    // A cookie for a real session, its signature not the app's.
+    const forged = await runner({ confirmed: true, agreed: true });
+    unknown = new Headers({
+      cookie: (forged.headers.get("cookie") ?? "").replace(
+        /\.[^.]*$/u,
+        ".forged",
+      ),
+    });
+  });
+
   it("reads the headers when a gate is asked, not when the gates are made", async () => {
     let current = nobody;
     const made = gatesFor(() => current, PUBLISHED);

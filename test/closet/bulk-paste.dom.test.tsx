@@ -272,8 +272,8 @@ async function renderBulk(
     history: createMemoryHistory({ initialEntries: ["/closet/drafts"] }),
   });
   await router.load();
-  render(<RouterProvider router={router} />);
-  return { list };
+  const { unmount } = render(<RouterProvider router={router} />);
+  return { list, unmount };
 }
 
 const FILLED = draft("d1", "filled", {
@@ -311,6 +311,21 @@ describe("BulkPaste", () => {
     expect(await screen.findByRole("textbox")).toBeVisible();
     expect(screen.queryByRole("heading", { name: /draft/u })).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  // Its query's garbage-collection timer would outlive the file and fail it
+  // after its last test, where Stryker cannot name the mutant (#1850).
+  it("leaves no timer behind when it unmounts", async () => {
+    const { unmount } = await renderBulk([FILLED]);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "1 draft" }),
+    ).toBeVisible();
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("lists each draft with its name, its sub-line and its state, opening it", async () => {

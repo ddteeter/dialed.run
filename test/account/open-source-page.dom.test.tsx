@@ -99,21 +99,26 @@ const TOOLS: LicenceGroup = {
   ],
 };
 
-const NOTICES = parseLegalDoc(
-  [
-    "# Third-party notices",
-    "",
-    "Material this repository vendors.",
-    "",
-    "## Weather data",
-    "",
-    "- **Source:** Visual Crossing Corporation.",
-    "",
-    "## Climate zones",
-    "",
-    "Köppen-Geiger maps.",
-  ].join("\n"),
-);
+/**
+ * Parsed when a test renders it, not while the file is collected (#1844).
+ */
+function notices() {
+  return parseLegalDoc(
+    [
+      "# Third-party notices",
+      "",
+      "Material this repository vendors.",
+      "",
+      "## Weather data",
+      "",
+      "- **Source:** Visual Crossing Corporation.",
+      "",
+      "## Climate zones",
+      "",
+      "Köppen-Geiger maps.",
+    ].join("\n"),
+  );
+}
 
 function bell({
   unreadCount,
@@ -135,7 +140,7 @@ function renderPage({
     <OpenSourcePage
       groups={groups}
       tools={tools}
-      notices={NOTICES}
+      notices={notices()}
       bellState={undefined}
       bell={bell}
     />,
@@ -183,7 +188,7 @@ describe("OpenSourcePage", () => {
       <OpenSourcePage
         groups={[MIT]}
         tools={TOOLS}
-        notices={NOTICES}
+        notices={notices()}
         bellState={{ unreadCount: 4, verdictsWaiting: 1 }}
         bell={bell}
       />,

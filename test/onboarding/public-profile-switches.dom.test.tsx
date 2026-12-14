@@ -674,7 +674,12 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
   });
 });
 
-const CHANGED = changedSinceLoaded().message;
+/**
+The refusal's words, read when a test runs, not while the file is collected (#1844).
+*/
+function changedMessage(): string {
+  return changedSinceLoaded().message;
+}
 
 /**
 A save the server refuses, as a press held to an old revision is.
@@ -747,7 +752,7 @@ describe("the PUBLIC PROFILE switches, held to their revisions (design 321)", ()
 
     await user.click(screen.getByRole("switch", { name: "Public profile" }));
 
-    const cause = await screen.findByText(CHANGED);
+    const cause = await screen.findByText(changedMessage());
     expect(cause.closest("[data-part='failure-band']")).toHaveTextContent(
       /^Not changed/u,
     );
@@ -1119,7 +1124,7 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
   it("keeps NEW RUNS' refusal in its band, and reads nothing again for it, nor for another failure", async () => {
     // A form, as A3 is: a read would start it again and take its band away.
     for (const [failure, cause] of [
-      [changedSinceLoaded(), CHANGED],
+      [changedSinceLoaded(), changedMessage()],
       [new Error("D1 down"), "Our end failed. Nothing changed."],
     ] as const) {
       const user = userEvent.setup();
@@ -1151,7 +1156,7 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     await renderPrivacy({ saves, onStale });
 
     await user.click(profileSwitch());
-    await screen.findByText(CHANGED);
+    await screen.findByText(changedMessage());
     expect(onStale).toHaveBeenCalledTimes(1);
 
     await user.click(totalsSwitch());

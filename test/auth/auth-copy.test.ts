@@ -14,7 +14,7 @@ import {
   AuthRejected,
   GOOGLE_NOT_LINKED,
   GOOGLE_BUSY,
-  GOOGLE_REFUSALS,
+  googleRefusals,
   NOT_CREATED,
   NOT_LOGGED_IN,
   NOT_SENT,
@@ -119,9 +119,9 @@ describe("authFailure", () => {
   });
 });
 
-describe("GOOGLE_REFUSALS", () => {
+describe("googleRefusals()", () => {
   it("offers no Try again for a missing code, and points nowhere", () => {
-    expect(GOOGLE_REFUSALS.get(ACCESS_CODES.missing)).toStrictEqual({
+    expect(googleRefusals().get(ACCESS_CODES.missing)).toStrictEqual({
       kicker: NOT_CREATED,
       message: AUTH_COPY.googleNoCode,
       retry: false,
@@ -131,7 +131,7 @@ describe("GOOGLE_REFUSALS", () => {
   // Round 55 · 177: no band names a page, because the page under it
   // already does ("No code? Request access", "New here? Create an account").
   it("offers no Try again for a refused code, and points nowhere", () => {
-    expect(GOOGLE_REFUSALS.get(ACCESS_CODES.invalid)).toStrictEqual({
+    expect(googleRefusals().get(ACCESS_CODES.invalid)).toStrictEqual({
       kicker: NOT_CREATED,
       message: INVITE_COPY.invalid,
       retry: false,
@@ -139,7 +139,7 @@ describe("GOOGLE_REFUSALS", () => {
   });
 
   it("sends an address whose account has a password to that password, or a reset", () => {
-    expect(GOOGLE_REFUSALS.get(GOOGLE_NOT_LINKED)).toStrictEqual({
+    expect(googleRefusals().get(GOOGLE_NOT_LINKED)).toStrictEqual({
       kicker: NOT_LOGGED_IN,
       message:
         "That address already has an account. Log in with your password, or reset it.",
@@ -149,7 +149,7 @@ describe("GOOGLE_REFUSALS", () => {
   });
 
   it("says a closed address makes no account, with no Try again (SA-L09)", () => {
-    expect(GOOGLE_REFUSALS.get(ADDRESS_CLOSED_CODE)).toStrictEqual({
+    expect(googleRefusals().get(ADDRESS_CLOSED_CODE)).toStrictEqual({
       kicker: NOT_CREATED,
       message: "This address can't be used to make an account.",
       retry: false,
@@ -158,7 +158,7 @@ describe("GOOGLE_REFUSALS", () => {
   });
 
   it("says the hour's Google sign-ins are taken in the Google band, with no Try again", () => {
-    expect(GOOGLE_REFUSALS.get(GOOGLE_BUSY)).toStrictEqual({
+    expect(googleRefusals().get(GOOGLE_BUSY)).toStrictEqual({
       kicker: AUTH_KICKER,
       message:
         "Lots of people are signing in with Google right now. Try again in a few minutes, or use your email.",
@@ -168,7 +168,7 @@ describe("GOOGLE_REFUSALS", () => {
   });
 
   it("offers no Try again for a Google address with no account, and points nowhere", () => {
-    expect(GOOGLE_REFUSALS.get(SIGNUP_DISABLED)).toStrictEqual({
+    expect(googleRefusals().get(SIGNUP_DISABLED)).toStrictEqual({
       kicker: NOT_LOGGED_IN,
       message: AUTH_COPY.googleNoAccount,
       retry: false,

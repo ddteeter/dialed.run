@@ -21,7 +21,7 @@ import { DURATION } from "../../src/ui/motion";
 
 import {
   INVITE_COPY,
-  REGION_BLOCKED_COPY,
+  regionBlockedCopy,
   TURNSTILE_REFUSED,
 } from "../../src/lib/contracts/access";
 import { signUpSchema } from "../../src/lib/contracts";
@@ -584,7 +584,10 @@ describe("Au2 · Google in the invite stage", () => {
   it.each([
     ["INVITE_MISSING", AUTH_COPY.googleNoCode],
     ["INVITE_INVALID", INVITE_COPY.invalid],
-    ["REGION_BLOCKED", REGION_BLOCKED_COPY],
+    [
+      "REGION_BLOCKED",
+      "dialed.run isn't open to new sign-ups from Mississippi or Tennessee. State laws there require ID age checks for every new account, which we don't do.",
+    ],
   ])(
     "says a new Google account's %s from the round trip as round 28 #9 draws it",
     async (error, message) => {
@@ -694,10 +697,10 @@ describe("Au2 · date of birth (design 134)", () => {
       expect(found).not.toBeNull();
       return found;
     });
-    expect(band).toHaveTextContent(`Not created${REGION_BLOCKED_COPY}`);
+    expect(band).toHaveTextContent(`Not created${regionBlockedCopy()}`);
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not created. ${REGION_BLOCKED_COPY}`,
+      `Not created. ${regionBlockedCopy()}`,
     );
   });
 
@@ -742,7 +745,7 @@ describe("Au2 · on load in a closed state (round 39 #69)", () => {
     ).toBeVisible();
     const band = part("failure-band");
     expect(band).toHaveAttribute("data-state", "region-closed");
-    expect(band).toHaveTextContent(`Sign-up closed here${REGION_BLOCKED_COPY}`);
+    expect(band).toHaveTextContent(`Sign-up closed here${regionBlockedCopy()}`);
     expect(band?.closest("[data-part='region-closed']")).not.toBeNull();
     // Nothing to retry: the place is the reason.
     expect(screen.queryByRole("button")).toBeNull();
@@ -760,7 +763,7 @@ describe("Au2 · on load in a closed state (round 39 #69)", () => {
     expect(logIn).toHaveAttribute("href", "/auth/login");
     expect(logIn.closest("p")).toHaveTextContent("Have an account? Log in");
     // The band, then Ask for access, then Log in.
-    const band = screen.getByText(REGION_BLOCKED_COPY);
+    const band = screen.getByText(regionBlockedCopy());
     expect(
       band.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -781,7 +784,7 @@ describe("Au2 · on load in a closed state (round 39 #69)", () => {
       screen.getByRole("form", { name: "The sign-up form" }),
     ).toBeVisible();
     expect(part("region-closed")).toBeNull();
-    expect(screen.queryByText(REGION_BLOCKED_COPY)).toBeNull();
+    expect(screen.queryByText(regionBlockedCopy())).toBeNull();
     expect(screen.queryByRole("heading")).toBeNull();
   });
 

@@ -107,20 +107,17 @@ const PHOTO_KEY = "garment-photo-key";
 /**
  * What refused an upload's batch, to throw once its stored objects are
  * gone, or nothing when it landed. Three things refuse it: a copy of the
- * same press stored its photo first (`PHOTO_KEY`, answered with the
- * copy's), another of the runner's uploads took the last of their held
- * photos' room while this one was being stored, or the garment is no
- * longer theirs to point at the photo.
+ * same press stored its photo first (`PHOTO_KEY`), the garment is no
+ * longer theirs to point at the photo (both `"missed"`, told apart by
+ * the copy's answer), or another of the runner's uploads took the last of
+ * their held photos' room while this one was being stored.
  */
 async function refusalOf(
-  run: () => Promise<
-    { readonly ok: true } | { readonly ok: false; readonly missed: string }
-  >,
-): Promise<Error | typeof PHOTO_KEY | undefined> {
+  run: () => Promise<{ readonly ok: boolean }>,
+): Promise<Error | "missed" | undefined> {
   try {
     const written = await run();
-    if (written.ok) return undefined;
-    return written.missed === PHOTO_KEY ? PHOTO_KEY : itemNotFound();
+    return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
     return new PhotoValidationError(PHOTOS_STILL_HELD);
@@ -307,9 +304,12 @@ export async function uploadItemPhoto(
     // Nothing was written, so the objects just stored go, and a garment
     // still there keeps the photo it had.
     await deleteKeys(env.MEDIA, versionKeys(keyPrefix));
-    if (refused !== PHOTO_KEY) throw refused;
-    // The copy that stored first answers for both.
-    return (await answerOf(db, keyed)) ?? Promise.reject(itemNotFound());
+    if (refused !== "missed") throw refused;
+    // A copy that stored first answers for both. With none, the garment
+    // went: a miss of its guard rolled back this press's key too (#1850).
+    const answer = await answerOf(db, keyed);
+    if (answer === undefined) throw itemNotFound();
+    return answer;
   }
   await settleOutbox(db, debt, storageHandlers, report);
   // A held photo waits for a person, not the classifier.

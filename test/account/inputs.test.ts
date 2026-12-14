@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { newUlid } from "../../src/lib/ids";
 
 import {
@@ -217,7 +217,11 @@ describe("acceptTermsInput (ACC-6)", () => {
 });
 
 describe("claimUsernamePress (#1408)", () => {
-  const idempotencyKey = newUlid();
+  // Minted when the tests run, not while the file is collected (#1844).
+  let idempotencyKey: string;
+  beforeAll(() => {
+    idempotencyKey = newUlid();
+  });
 
   it("takes the handle typed, the one the page showed, and the press's key, stored as typed is", () => {
     expect(

@@ -50,11 +50,17 @@ const early = personalRun({
 });
 const middle = personalRun({ runId: "b-middle", startedAt: T0 + 2 * HOUR });
 
-describe("casesFrom", () => {
-  const cases = casesFrom(historyOf([late, early, middle]), cohort);
+/**
+ * The three runs' cases, built in each test rather than while the file
+ * is collected (#1844).
+ */
+function cases() {
+  return casesFrom(historyOf([late, early, middle]), cohort);
+}
 
+describe("casesFrom", () => {
   it("gives one case per run, oldest first", () => {
-    expect(cases.map((c) => c.caseId)).toEqual([
+    expect(cases().map((c) => c.caseId)).toEqual([
       "c-early",
       "b-middle",
       "a-late",
@@ -62,7 +68,7 @@ describe("casesFrom", () => {
   });
 
   it("never lets a case see its own run or a later one", () => {
-    expect(cases.map((c) => c.request.history.map((r) => r.runId))).toEqual([
+    expect(cases().map((c) => c.request.history.map((r) => r.runId))).toEqual([
       [],
       ["c-early"],
       ["c-early", "b-middle"],
@@ -70,7 +76,7 @@ describe("casesFrom", () => {
     const startOf = new Map(
       [late, early, middle].map((r) => [r.runId, r.startedAt]),
     );
-    for (const replayCase of cases) {
+    for (const replayCase of cases()) {
       for (const earlier of replayCase.request.history) {
         expect(earlier.startedAt).toBeLessThan(
           startOf.get(replayCase.caseId) ?? 0,
@@ -87,7 +93,7 @@ describe("casesFrom", () => {
   });
 
   it("asks for the run's own hour and judged conditions", () => {
-    expect(cases[0]).toEqual({
+    expect(cases()[0]).toEqual({
       caseId: "c-early",
       runnerId: "runner-1",
       origin: "rebuilt",
@@ -109,7 +115,7 @@ describe("casesFrom", () => {
       worn: worn("z-base", "tights"),
       verdict: -1,
     });
-    expect(cases[2]?.request.hourStart).toBe(T0 + 3 * HOUR);
+    expect(cases()[2]?.request.hourStart).toBe(T0 + 3 * HOUR);
   });
 
   it("keeps manual-weather runs in the history but never makes them cases", () => {

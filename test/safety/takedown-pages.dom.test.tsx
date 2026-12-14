@@ -16,7 +16,6 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TURNSTILE_REFUSED } from "../../src/lib/contracts/access";
-import { shortId } from "../../src/ui/short-id";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
 import {
   ATTESTATION,
@@ -387,6 +386,12 @@ describe("/takedown", () => {
 
 const ENTRY = "01JABCDEFGHJKMNPQRSTVWXYZ0";
 
+/**
+ * `ENTRY` as the Desk shortens it, written out: an `it.each` table is built
+ * while the file is collected, so it calls no production code (#1844).
+ */
+const ENTRY_SHORT = "01JA…XYZ0";
+
 function pending(
   overrides: Partial<PendingTakedownRequest> = {},
 ): PendingTakedownRequest {
@@ -573,7 +578,7 @@ describe("Review · removal requests", () => {
     expect(row).toHaveClass("rounded-card", "bg-panel");
     const head = part("request-head");
     expect(head).toHaveTextContent(
-      `entry · ${shortId(ENTRY)} [via /takedown] [hidden]`,
+      `entry · ${ENTRY_SHORT} [via /takedown] [hidden]`,
     );
     expect(head).toHaveAttribute("title", ENTRY);
     const drawn = screen.getByText("Due in 31h");
@@ -694,7 +699,7 @@ describe("Review · removal requests", () => {
     expect(said).toHaveClass("sr-only");
     expect(drawn?.parentElement).toHaveClass("bg-hi-viz", "text-accent-ink");
     expect(part("request-head")).toHaveTextContent(
-      `entry · ${shortId(ENTRY)} · @tomasz_k [via /takedown]`,
+      `entry · ${ENTRY_SHORT} · @tomasz_k [via /takedown]`,
     );
   });
 
@@ -711,7 +716,7 @@ describe("Review · removal requests", () => {
       />,
     );
     expect(part("request-head")).toHaveTextContent(
-      `entry · ${shortId(ENTRY)} · @real_owner [via /takedown]`,
+      `entry · ${ENTRY_SHORT} · @real_owner [via /takedown]`,
     );
     expect(part("request-head")?.textContent).not.toContain("someone_else");
     expectPosterClaim("someone_else");
@@ -790,27 +795,27 @@ describe("Review · removal requests", () => {
     {
       name: "a subject, an owner and a hold",
       overrides: { owner: "tomasz_k", holdState: "held" as const },
-      heard: `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form. Hidden.`,
+      heard: `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form. Hidden.`,
     },
     {
       name: "a subject and a hold, no owner",
       overrides: { holdState: "valve" as const },
-      heard: `entry, ${shortId(ENTRY)}. From the takedown form. Valve shut.`,
+      heard: `entry, ${ENTRY_SHORT}. From the takedown form. Valve shut.`,
     },
     {
       name: "a subject and an owner, no hold",
       overrides: { owner: "tomasz_k", holdState: undefined },
-      heard: `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form.`,
+      heard: `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form.`,
     },
     {
       name: "a subject whose requester typed a handle, which the head never says",
       overrides: { posterUsername: "someone_else", holdState: undefined },
-      heard: `entry, ${shortId(ENTRY)}. From the takedown form.`,
+      heard: `entry, ${ENTRY_SHORT}. From the takedown form.`,
     },
     {
       name: "a subject alone",
       overrides: { holdState: undefined },
-      heard: `entry, ${shortId(ENTRY)}. From the takedown form.`,
+      heard: `entry, ${ENTRY_SHORT}. From the takedown form.`,
     },
     {
       name: "a link with a typed handle and a hold",
@@ -824,7 +829,7 @@ describe("Review · removal requests", () => {
     {
       name: "a subject whose sender has not confirmed",
       overrides: { holdState: "confirm" as const },
-      heard: `entry, ${shortId(ENTRY)}. From the takedown form. Unconfirmed.`,
+      heard: `entry, ${ENTRY_SHORT}. From the takedown form. Unconfirmed.`,
     },
     {
       name: "a link alone",
@@ -1010,7 +1015,7 @@ describe("Review · removal requests", () => {
       .getAllByRole("listitem")
       .filter((row) => row.dataset.part === "removal-request");
     const heads = [
-      `entry, ${shortId(ENTRY)}, @tomasz_k. From the takedown form.`,
+      `entry, ${ENTRY_SHORT}, @tomasz_k. From the takedown form.`,
       "An outside link. From the takedown form.",
     ];
     expect(bars).toHaveLength(heads.length);
