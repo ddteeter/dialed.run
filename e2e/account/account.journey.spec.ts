@@ -113,6 +113,7 @@ const PASSPHRASE = ["an", "account", "demo", "passphrase"].join("-");
 
 test("account settings -> change password -> reminder emails off and on -> sign out everywhere -> export -> delete and keep", async ({
   page,
+  playwright,
 }, testInfo) => {
   testInfo.setTimeout(420_000);
   const email = `account-${String(Date.now())}@example.com`;
@@ -218,6 +219,29 @@ test("account settings -> change password -> reminder emails off and on -> sign 
       .delete(passwordAttempts)
       .where(eq(passwordAttempts.userId, row?.id ?? ""));
   });
+
+  // Design 370 §A3: a session the app signed in for is nobody on the web.
+  // Its bearer, sent to the app's host with no cookie, crosses the
+  // Worker's host switch (which drops Authorization there) to a page
+  // whose loader asks the web's instance, which has no bearer path.
+  const outside = await playwright.request.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    const signedIn = await outside.post("/v1/auth/sign-in/email", {
+      data: { email, password: `${PASSPHRASE}-2` },
+    });
+    expect(signedIn.status()).toBe(200);
+    expect(signedIn.headers()["set-cookie"]).toBeUndefined();
+    const bearer = signedIn.headers()["set-auth-token"] ?? "";
+    expect(bearer).not.toBe("");
+    const asApp = await outside.get("/account/sign-in", {
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+    expect(new URL(asApp.url()).pathname).toBe("/auth/login");
+  } finally {
+    await outside.dispose();
+  }
 
   // Round 29 #11–12: unconfirmed, Change email is refused into "Confirm
   // your email first", which leads with the email change's own sentence
