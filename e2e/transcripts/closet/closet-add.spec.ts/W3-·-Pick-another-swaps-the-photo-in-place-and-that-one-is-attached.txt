@@ -68,6 +68,14 @@ Brand
 combobox, Brand, has popup listbox, not expanded, # control
 Model / name
 textbox, Model / name
+Gender
+combobox, Gender, has popup listbox, not expanded
+option, None, not selected, position 1, set size 5
+option, Men's, men, not selected, position 2, set size 5
+option, Women's, women, not selected, position 3, set size 5
+option, Unisex, unisex, not selected, position 4, set size 5
+option, Kids', kids, not selected, position 5, set size 5
+end of combobox, Gender, has popup listbox, not expanded
 Product link, optional
 textbox, Product link, optional, We'll read the shop's page for what it's made of. Needs a brand and model., placeholder brand.com/product…
 We'll read the shop's page for what it's made of. Needs a brand and model.
