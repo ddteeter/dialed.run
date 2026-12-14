@@ -545,7 +545,6 @@ function idsWhere(
     | typeof outfitEntries
     | typeof entryPhotos
     | typeof wardrobeItems
-    | typeof runs
     | typeof imports,
   id: SQLiteColumn,
   where: SQL,
@@ -558,8 +557,7 @@ The ids of a table's rows that are the runner's, by its `user_id`.
 */
 function idsOfTheirs(
   db: Db,
-  table:
-    typeof outfitEntries | typeof wardrobeItems | typeof runs | typeof imports,
+  table: typeof outfitEntries | typeof wardrobeItems | typeof imports,
   userId: string,
 ) {
   return idsWhere(db, table, table.id, eq(table.userId, userId));
@@ -568,11 +566,13 @@ function idsOfTheirs(
 /**
  * What names the runner's rows from outside them, before those rows go,
  * because they are how these are found: what the screener said about their
- * photos (entry photos and garments), and the jobs the system gave up on
- * for their runs and uploads. And an open review of their profile, settled
- * as removed by its runner, as SAF-3 settles an entry's (a garment photo
- * is never queued). A firing that stops part way does this again next
- * time, for the runs still left.
+ * photos (entry photos and garments). And an open review of their profile,
+ * settled as removed by its runner, as SAF-3 settles an entry's (a garment
+ * photo is never queued). A firing that stops part way does this again
+ * next time, for the entries still left. The jobs given up on for their
+ * runs and uploads are forgotten in the batches that delete those
+ * (`deleteRunsThrough`, `deleteRuns`, `deleteCloset`), so no row written
+ * meanwhile outlives what it names.
  */
 async function forgetWhatNamesTheirs(
   db: PrimaryCoreDb,
@@ -588,8 +588,6 @@ async function forgetWhatNamesTheirs(
     inArray(entryPhotos.entryId, theirEntries),
   );
   const theirGarments = idsOfTheirs(db, wardrobeItems, userId);
-  const theirRuns = idsOfTheirs(db, runs, userId);
-  const theirUploads = idsOfTheirs(db, imports, userId);
   const ofEntryPhotos = and(
     eq(photoScreenings.photoScope, "entry"),
     inArray(photoScreenings.photoId, theirEntryPhotos),
@@ -605,16 +603,13 @@ async function forgetWhatNamesTheirs(
     settleOpenReviews(db, "profile", [userId], userId),
     // A garment's photo is queued by the garment's id (design 157).
     settleOpenReviews(db, "garment", theirGarments, userId),
-    // A Gave up row names the run or upload it gave up on, so it goes
-    // with them.
-    gaveUpClear(db, "weather", theirRuns),
-    gaveUpClear(db, "import", theirUploads),
   ]);
 }
 
 /**
- * The closet, its drafts, and any upload that never became a run: the rows, and the
- * runner's whole garment prefix owed in R2, in one batch, then cleared at
+ * The closet, its drafts, and any upload that never became a run: the rows,
+ * the gave-up rows for those uploads, and the runner's whole garment
+ * prefix owed in R2, in one batch, then cleared at
  * once — one listing of `items/<runner>/`, as their kit photos are one
  * listing of theirs — with the owed row as its retry (the daily drain).
  * The uploads' files are not owed here: `deleteStoredFiles` lists the
@@ -629,6 +624,9 @@ async function deleteCloset(
   const closetTables = [wardrobeItems, closetDrafts, imports] as const;
   await db.batch([
     outboxInsert(db, debt),
+    // Before the uploads go, as the run deletes clear theirs: no gave-up
+    // row outlives the upload it names.
+    gaveUpClear(db, "import", idsOfTheirs(db, imports, userId)),
     ...closetTables.map((table) =>
       // batch-unguarded -- a runner with no pieces, drafts or uploads has none to delete, and the outbox row is owed either way
       db.delete(table).where(eq(table.userId, userId)),

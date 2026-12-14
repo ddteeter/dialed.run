@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
   afterEach,
@@ -2161,17 +2161,9 @@ describe("purgeDueAccounts — the Worker's own wiring", () => {
 describe("purgeAccount — the jobs it gave up on", () => {
   it("forgets the Gave up rows of the runner's runs and uploads, and keeps every other", async () => {
     const runner = await seedAccount();
-    const uploads = await core
-      .select({ id: imports.id })
-      .from(imports)
-      .where(eq(imports.userId, runner.userId));
-    expect(uploads.length).toBeGreaterThan(0);
     const product = await productBy(runner.userId, "Shell");
     const someoneElses = newUlid();
-    const theirs = [
-      ...runner.runIds.map((id) => ["weather", id] as const),
-      ...uploads.map(({ id }) => ["import", id] as const),
-    ];
+    const theirs = await jobsOf(runner);
     const kept = [
       // The same jobs of someone else's run and upload.
       ["weather", someoneElses],
@@ -2191,7 +2183,64 @@ describe("purgeAccount — the jobs it gave up on", () => {
       kept.map(([kind, subject]) => `${kind}:${subject}`),
     );
   });
+
+  it("forgets a row written while it runs, in the batch that deletes what the row names", async () => {
+    const runner = await seedAccount();
+    const theirs = await jobsOf(runner);
+    await claim(runner.userId, nowSeconds() - 1);
+    const deps = livePurgeDeps({ forgetMaker });
+    const written: string[][] = [];
+    let left: (() => Promise<string[]>) | undefined;
+    // After the purge's first batch and before each page of runs goes: a
+    // retry cron or a dead letter landing meanwhile.
+    const late: PurgeDeps = {
+      ...deps,
+      forgetBands: async (runIds) => {
+        left = await seedGaveUp(theirs);
+        written.push(await left());
+        await deps.forgetBands(runIds);
+      },
+    };
+
+    await purgeDueAccounts([], late);
+
+    const every = theirs.map(([kind, subject]) => `${kind}:${subject}`);
+    expect(written).toStrictEqual([every]);
+    expect(await footprint(runner)).toStrictEqual(GONE);
+    expect(await left?.()).toStrictEqual([]);
+  });
+
+  it("forgets the row of an upload that never became a run, with the closet", async () => {
+    const runner = await seedAccount();
+    const loose = await core
+      .select({ id: imports.id })
+      .from(imports)
+      .where(and(eq(imports.userId, runner.userId), isNull(imports.runId)));
+    expect(loose).toHaveLength(1);
+    const left = await seedGaveUp(loose.map(({ id }) => ["import", id]));
+    expect(await left()).toHaveLength(1);
+    await claim(runner.userId, nowSeconds() - 1);
+
+    await purgeDueAccounts([], livePurgeDeps({ forgetMaker }));
+
+    expect(await left()).toStrictEqual([]);
+  });
 });
+
+/**
+The jobs a runner's runs and uploads could be given up as.
+*/
+async function jobsOf(runner: Seeded) {
+  const uploads = await core
+    .select({ id: imports.id })
+    .from(imports)
+    .where(eq(imports.userId, runner.userId));
+  expect(uploads.length).toBeGreaterThan(1);
+  return [
+    ...runner.runIds.map((id) => ["weather", id] as const),
+    ...uploads.map(({ id }) => ["import", id] as const),
+  ];
+}
 
 /**
 A product of a fresh brand, added by `createdBy`.

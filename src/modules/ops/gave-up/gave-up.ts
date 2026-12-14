@@ -39,6 +39,12 @@ export {
  */
 
 /**
+ * A handle with any schema, or none: a clear is a statement for its
+ * caller's batch, whichever module's handle builds it.
+ */
+type AnyD1Database = DrizzleD1Database<Record<string, unknown>>;
+
+/**
  * The most of a failure's own message a row keeps. The Desk shows it as
  * the row's detail, and a message can quote what failed, so it is held to
  * a few lines whatever wrote it.
@@ -95,12 +101,12 @@ export function gaveUpUpsert(
  * Forget a job: a later try succeeded, or the operator dealt with it. A
  * job with no row is a no-op, so a success path can always say it.
  *
- * Or every job of the kind whose subject is in an id subquery: a
- * runner's runs or uploads, before a purge deletes them, so no row on the
- * Desk outlives what it names.
+ * Or every job of the kind whose subject is in an id subquery: runs or
+ * uploads, in the batch that deletes them and ahead of the deletes, so no
+ * row on the Desk outlives what it names.
  */
 export function gaveUpClear(
-  db: DrizzleD1Database,
+  db: AnyD1Database,
   kind: GaveUpKind,
   subject: string | SQLWrapper,
 ) {
@@ -114,7 +120,7 @@ export function gaveUpClear(
 /**
 The delete every clear below is: a kind's rows that `which` picks.
 */
-function clearOfKind(db: DrizzleD1Database, kind: GaveUpKind, which: SQL) {
+function clearOfKind(db: AnyD1Database, kind: GaveUpKind, which: SQL) {
   // batch-unguarded -- forgetting a job that has no row deletes nothing,
   // by design: a success path, a sweep or a runner leaving says it whether
   // or not the job ever failed, and nothing in its batch reads the row

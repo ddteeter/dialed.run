@@ -520,11 +520,15 @@ export async function retryPendingWeather(
     ...toFail
       .filter((c) => !budgetHeld.has(c.id))
       .map((c) =>
-        gaveUpUpsert(db, {
-          kind: "weather",
-          subjectId: c.id,
-          ...giveUpFact(c.age),
-        }),
+        gaveUpUpsert(
+          db,
+          { kind: "weather", subjectId: c.id, ...giveUpFact(c.age) },
+          now,
+          // Only while its run is there: a run deleted since the read has
+          // had its row cleared in the batch that deleted it, and a row
+          // written after that would name nothing.
+          sql`EXISTS (SELECT 1 FROM ${runs} WHERE ${runs.id} = ${c.id})`,
+        ),
       ),
     // batch-unguarded -- the take-back for runs that settled since the read:
     // when every listed run did fail there is nothing to take back

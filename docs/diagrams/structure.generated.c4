@@ -362,6 +362,7 @@ model {
   cf.app.feed.entries -[wiring]-> cf.app.feed.following
   cf.app.feed.entries -[imports]-> cf.app.notifications
   cf.app.feed.entries -[imports]-> cf.app.ops.createKeys
+  cf.app.feed.entries -[imports]-> cf.app.ops.gaveUp
   cf.app.feed.entries -[imports]-> cf.app.ops.limits
   cf.app.feed.entries -[imports]-> cf.app.ops.outbox
   cf.app.feed.entries -[imports]-> cf.app.ops.owedEmail
