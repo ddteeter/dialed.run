@@ -81,6 +81,8 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "auth/functions.ts changeCredentialFn": "pending",
   "auth/functions.ts createApiTokenFn": { webOnly: TOKENS },
   "auth/functions.ts revokeApiTokenFn": { webOnly: TOKENS },
+  "auth/functions.ts sendTokenLinkFn": { webOnly: TOKENS },
+  "auth/functions.ts tokenLinkQuery": { webOnly: TOKENS },
   // ---- call
   "call/functions.ts callTabQuery": "pending",
   // ---- closet
