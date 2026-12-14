@@ -11,6 +11,7 @@
  *   instance that could not be built among them, goes on to the frame,
  *   which reports it as a 500.
  */
+import { isAPIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 
 import { session as sessions } from "../../../db/schema-auth";
@@ -33,6 +34,23 @@ interface Made {
 }
 
 /**
+ * `read`'s answer. A session whose row was deleted between Better Auth's
+ * read and its renewal (a sign-out everywhere, a ban, the cap) throws its
+ * 401; it is read again, and finds none.
+ */
+async function settledRead<S>(
+  read: (headers: Headers) => Promise<S | null>,
+  headers: Headers,
+): Promise<S | null> {
+  try {
+    return await read(headers);
+  } catch (error) {
+    if (!isAPIError(error) || error.status !== "UNAUTHORIZED") throw error;
+    return read(headers);
+  }
+}
+
+/**
  * `read`'s session, held once per request by its bearer; or, for a
  * session made `cap` seconds ago or more, its row ended by `end` and then
  * `read` again, which finds none. Its `createdAt` is the sign-in's, which
@@ -44,7 +62,7 @@ export function cappedSessions<S extends Made>(
   end: (sessionId: string) => Promise<unknown>,
 ): (headers: Headers) => Promise<S | null> {
   return sessionReader("authorization", async (headers) => {
-    const found = await read(headers);
+    const found = await settledRead(read, headers);
     if (
       found === null ||
       Date.now() < capOf(found.session.createdAt, cap).getTime()

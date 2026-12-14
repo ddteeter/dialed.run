@@ -15,7 +15,11 @@ import {
   type ForwardTarget,
 } from "../../src/modules/api/auth-forward";
 import { Refused, WithBearer } from "../../src/modules/api/answers";
-import { openOperation, operationRows } from "../../src/modules/api/operations";
+import {
+  isJsonType,
+  openOperation,
+  operationRows,
+} from "../../src/modules/api/operations";
 import type { ApiDeps } from "../../src/modules/api/serve";
 import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
 import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
@@ -277,6 +281,96 @@ describe("POST /v1/auth/sign-in/email", () => {
     }
     expect(last.status).toBe(429);
     await expect(last.json()).resolves.toMatchObject({ code: "RATE_LIMITED" });
+  });
+});
+
+describe("a body that is not sent as JSON", () => {
+  it("is refused before it is read, and sign-in is never asked", async () => {
+    const { email } = await account();
+    const run = vi.fn(() => Promise.resolve({}));
+    const row = openOperation({
+      id: "sign-in",
+      method: "POST",
+      path: "/v1/auth/sign-in/email",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      body: z.strictObject({ email: z.string(), password: z.string() }),
+      response: z.unknown(),
+      run,
+    });
+    const credentials = JSON.stringify({ email, password: PASSWORD });
+    for (const type of [
+      "text/plain",
+      "text/plain;charset=UTF-8",
+      "application/x-www-form-urlencoded",
+      "multipart/form-data; boundary=x",
+      "application/jsonx",
+    ]) {
+      const answered = await serveApi(
+        new Request(`${API_ORIGIN}/v1/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "content-type": type },
+          body: credentials,
+        }),
+        { ...deps(), operations: [row] },
+      );
+      expect(answered.status, type).toBe(400);
+      await expect(answered.json()).resolves.toMatchObject({
+        code: "INVALID_REQUEST",
+        issues: [{ path: [], code: "invalid_type" }],
+      });
+    }
+    // With no type at all, too.
+    const untyped = await serveApi(
+      new Request(`${API_ORIGIN}/v1/auth/sign-in/email`, {
+        method: "POST",
+        body: new Blob([credentials]),
+      }),
+      { ...deps(), operations: [row] },
+    );
+    expect(untyped.status).toBe(400);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("makes no session through the real row", async () => {
+    const { userId, email } = await account();
+    const answered = await serveApi(
+      new Request(`${API_ORIGIN}/v1/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      }),
+      deps(),
+    );
+    expect(answered.status).toBe(400);
+    expect(answered.headers.get("set-auth-token")).toBeNull();
+    const rows = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, userId));
+    expect(rows).toStrictEqual([]);
+  });
+
+  it("is told apart by its media type alone, in any case, whatever its parameters", () => {
+    for (const type of [
+      "application/json",
+      "Application/JSON",
+      "application/json; charset=utf-8",
+      " application/json ;charset=UTF-8",
+    ]) {
+      expect(isJsonType(type), type).toBe(true);
+    }
+    for (const type of [
+      undefined,
+      "",
+      "text/plain",
+      "application/jsonx",
+      "application/json-patch+json",
+      "text/json",
+      "application/x-json; application/json",
+    ]) {
+      expect(isJsonType(type), String(type)).toBe(false);
+    }
   });
 });
 

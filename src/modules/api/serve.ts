@@ -249,6 +249,7 @@ export async function serveApi(
           params,
           query: rawQueryOf(url.searchParams),
           readBody: () => apiRequestBody(request),
+          bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
         },
         request.headers,

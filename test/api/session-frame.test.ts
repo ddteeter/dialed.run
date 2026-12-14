@@ -397,7 +397,10 @@ describe("a row's body", () => {
       request("/v1/notes/abc", {
         method: "POST",
         body: "{}",
-        headers: { "content-length": String(OTHER_BODY_LIMIT + 1) },
+        headers: {
+          "content-type": "application/json",
+          "content-length": String(OTHER_BODY_LIMIT + 1),
+        },
       }),
     ];
     for (const sent of refusedBodies) {

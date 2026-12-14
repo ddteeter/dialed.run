@@ -1,3 +1,4 @@
+import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -523,6 +524,38 @@ describe("cappedSessions", () => {
       cappedSessions(read, 10, end)(asBearer("a")),
     ).resolves.toBeNull();
     expect(ended).toStrictEqual(["row"]);
+  });
+
+  it("reads again a session ended while it was renewed, and finds none", async () => {
+    let reads = 0;
+    const read = () => {
+      reads += 1;
+      // Better Auth's answer when the row went between its read and its
+      // renewal, then a read that finds none.
+      return reads === 1
+        ? Promise.reject(new APIError("UNAUTHORIZED"))
+        : Promise.resolve(NONE);
+    };
+    await expect(
+      cappedSessions(read, 10, () => Promise.resolve())(asBearer("a")),
+    ).resolves.toBeNull();
+    expect(reads).toBe(2);
+  });
+
+  it("throws anything else a read throws, a 401 that is no APIError among it", async () => {
+    for (const thrown of [
+      new APIError("FORBIDDEN"),
+      new APIError("INTERNAL_SERVER_ERROR"),
+      Object.assign(new Error("not Better Auth's"), { status: "UNAUTHORIZED" }),
+    ]) {
+      await expect(
+        cappedSessions(
+          () => Promise.reject(thrown),
+          10,
+          () => Promise.resolve(),
+        )(asBearer("a")),
+      ).rejects.toBe(thrown);
+    }
   });
 
   it("is held once per request by its bearer", async () => {

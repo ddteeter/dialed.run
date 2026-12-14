@@ -80,13 +80,15 @@ export type BodyReader = () => Promise<Uint8Array | undefined>;
 /**
  * What a row's handler is given: the path's parameters as matched, the
  * raw query, the body's reader, which only a row that takes a body
- * calls, and the address Cloudflare's edge says the request came from
- * (`cf-connecting-ip`), which a caller cannot write.
+ * calls, the body's `Content-Type` as sent, and the address Cloudflare's
+ * edge says the request came from (`cf-connecting-ip`), which a caller
+ * cannot write.
  */
 export interface OperationInput {
   readonly params: Readonly<Record<string, string>>;
   readonly query: RawQuery;
   readonly readBody: BodyReader;
+  readonly bodyType: string | undefined;
   readonly connectingIp: string | undefined;
 }
 
@@ -352,14 +354,34 @@ function jsonOf(bytes: Uint8Array): unknown {
 }
 
 /**
- * The body, read under the ceiling and parsed by `schema`: past the
- * ceiling is `too-large`, and a body that is not JSON, or that the schema
- * refuses, is `invalid` with each issue's path and code, never a value.
+ * Whether a `Content-Type` names JSON: its media type, whatever its
+ * parameters, in any case.
+ */
+export function isJsonType(type = ""): boolean {
+  const media = type.split(";", 1)[0] ?? "";
+  return media.trim().toLowerCase() === "application/json";
+}
+
+/**
+ * A body sent as anything but JSON: answered as a body that is not JSON
+ * is, without reading it.
+ */
+const NOT_JSON = invalid([
+  { path: [], code: "invalid_type", expected: "object", message: "" },
+]);
+
+/**
+ * The body, read under the ceiling and parsed by `schema`. One whose
+ * `Content-Type` is not JSON is `invalid` before a byte is read, so a
+ * form or `text/plain` post is never parsed. Past the ceiling is
+ * `too-large`, and a body that is not JSON, or that the schema refuses,
+ * is `invalid` with each issue's path and code, never a value.
  */
 function bodyStep<Body extends z.core.$ZodLooseShape>(
   schema: StrictObject<Body>,
 ): Step<z.output<StrictObject<Body>>> {
-  return async ({ readBody }) => {
+  return async ({ readBody, bodyType }) => {
+    if (!isJsonType(bodyType)) return { ok: false, result: NOT_JSON };
     const bytes = await readBody();
     if (bytes === undefined) return { ok: false, result: TOO_LARGE };
     const read = schema.safeParse(jsonOf(bytes));

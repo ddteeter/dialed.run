@@ -28,6 +28,7 @@ import {
 import { AUTH_COPY } from "./auth-copy";
 import { CLOSED_AUTH_PATHS } from "./closed-paths";
 import { clearSignInTries, countSignInTry } from "./sign-in-limit";
+import { authErrors, authLogger } from "./auth-logs";
 import { cutUserAgent, endOldestSessions } from "./session-cap";
 import { cappedRenewal, WEB_SESSION, type SessionLife } from "./session-life";
 import { countSocialStart, holdSocialBody } from "./social-body";
@@ -321,6 +322,10 @@ export function createAuth({
   return betterAuth({
     secret: signingSecret(secret),
     telemetry: { enabled: false },
+    // Its lines and its endpoints' errors, without a failed statement's
+    // bound values (`./auth-logs`).
+    logger: authLogger(),
+    onAPIError: authErrors(),
     // Every routed endpoint the app does not call from the browser is
     // answered 404 (`./closed-paths`). Change password among them is ours
     // (`./change-password`, R-124): the per-runner count on tries at the

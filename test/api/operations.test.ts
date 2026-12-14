@@ -63,6 +63,7 @@ describe("the operation table", () => {
       meta?.scheme === "none"
         ? await meta.handle({
             readBody: UNREAD,
+            bodyType: undefined,
             connectingIp: undefined,
             params: {},
             query: {},
@@ -94,6 +95,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: { n: "2", extra: "x" },
@@ -108,6 +110,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: { n: "1" },
@@ -129,6 +132,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: { n: ["1", "2"] },
@@ -154,6 +158,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: { a: "x%20y%2F" },
         query: {},
@@ -166,6 +171,7 @@ describe("the operation table", () => {
       await expect(
         row.handle({
           readBody: UNREAD,
+          bodyType: undefined,
           connectingIp: undefined,
           params: { a },
           query: {},
@@ -186,6 +192,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: {},
@@ -194,6 +201,7 @@ describe("the operation table", () => {
     await expect(
       optional.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: { a: "%zz" },
         query: {},
@@ -203,6 +211,7 @@ describe("the operation table", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: { a: "x", b: "y" },
         query: {},
@@ -220,6 +229,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: { n: "1" },
@@ -229,6 +239,7 @@ describe("the operation table", () => {
     await expect(
       typed.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: { a: "2" },
         query: { n: "2" },
@@ -256,6 +267,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: {},
@@ -278,6 +290,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: {},
@@ -287,6 +300,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: {},
@@ -310,6 +324,7 @@ describe("a row's answer", () => {
     await expect(
       row.handle({
         readBody: UNREAD,
+        bodyType: undefined,
         connectingIp: undefined,
         params: {},
         query: {},

@@ -316,6 +316,7 @@ describe("/v1/pieces/{pieceId}", () => {
       row?.scheme === "apiToken"
         ? await row.handle({
             readBody: UNREAD,
+            bodyType: undefined,
             connectingIp: undefined,
             params: { pieceId: itemId },
             query: {},

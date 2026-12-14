@@ -175,10 +175,14 @@ parameters, then its query, then calling its `run`.
 - **What a handler is handed:** the parsed params, query and body, the
   session its gate read, and (A3) the caller's address, never the
   `Request`. So no path reaches a handler with a body its row did not
-  declare.
+  declare. A body is read only when its `Content-Type` names JSON
+  (`application/json`, with any parameters, in any case); any other, or
+  none, is answered as a body that is not JSON, without a byte read, so a
+  form or `text/plain` post is never parsed.
 - **A third scheme, `session`.** A session row names its gate, one of
   `request-gates.ts`' gates that answer a runner's id (`requireUserId`,
-  `verifiedUserId`, `requireUserIdBeforeTerms`), so
+  `verifiedUserId`, `requireUserIdBeforeTerms`, and A3's
+  `requireUserIdWhileLeaving`, which sign-out names), so
   `verification-class` reads its class as it reads a server function's.
   The frame asks `ApiDeps`' session gate for that gate over the request's
   headers, inside the D1 scope and before the row's parsing. As the token
@@ -221,7 +225,12 @@ parameters, then its query, then calling its `run`.
   `X-D1-Bookmark` header and `minimumAppVersion` arrive with the first
   write operation; a per-session limiter and the anonymous limiter are new
   bindings (the owner's), and land before the first data operation takes a
-  session. A3's three rows are covered by auth's own limits (below).
+  session. Of A3's three rows, sign-in alone is held to a limit: Better
+  Auth's own, per address (below). `GET /v1/session` and sign-out reach
+  the instance through `auth.api`, which Better Auth's router limit does
+  not count, so they have none yet; only a bearer whose signature
+  verifies costs a D1 read, and the per-session limiter lands before the
+  first data row takes a session.
   Nothing design 346's PR 5 adds (the run rows, `ETag`, each row's list of
   problem codes, the v1 contract in `docs/contracts.md`) is touched here.
 
@@ -372,7 +381,12 @@ Design 130's amendment 2 is reworded to say so.
   500, the report names the row and the error's class, and nothing else
   of the exchange: no request or response body (so no password), no
   `Authorization` header, no `set-auth-token` (law 7). A test fails the
-  forwarded call and reads what was reported.
+  forwarded call and reads what was reported. Better Auth's own logger
+  and its endpoints' errors, on both instances, pass every value through
+  `withoutBoundValues` before anything is written
+  (`auth/auth-logs.ts`), and a refusal it answers on purpose is not
+  logged. A session whose row is deleted while Better Auth renews it
+  reads as none, so `AUTH_REQUIRED`.
 - **Before deploy.** `API_SESSION_SECRET` is set with `wrangler secret put`
   before this slice deploys. It is a step in the deploy checklist, named
   in the PR's "Before deploy" section and in what goes to the security
