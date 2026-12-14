@@ -48,7 +48,7 @@ export type TokenLinkSent =
 The page the link opens: API tokens, with the link in its search.
 */
 export function tokenLinkUrl(origin: string, token: string): string {
-  return `${origin}/account/tokens?${new URLSearchParams({ link: token }).toString()}`;
+  return `${origin}/account/tokens?${new URLSearchParams([["link", token]]).toString()}`;
 }
 
 /**
