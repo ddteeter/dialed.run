@@ -284,8 +284,23 @@ Each row of the API's operation table names its method and its credential
 personal token only reads. A request is matched on its path, then its method
 (a 405 names the methods the path has), then asks its row's gate, and only
 then are its parameters, query and body parsed. Only a row that takes a body
-reads one, under `body-cap.ts`' ceiling for `/v1/`. Until the API's own auth
-instance is built (design 370's A3), the session gate refuses every request.
+reads one, under `body-cap.ts`' ceiling for `/v1/`.
+
+**The app's sessions are bearers, on an instance of their own (design 370
+§A3).** `auth/api-sessions` builds a second Better Auth instance for the API's
+host: the bearer plugin with signatures required, no social provider, a 30-day
+session renewed daily and capped at a year from sign-in, and its own secret,
+`API_SESSION_SECRET`, which it refuses to share with the web's or the read
+tokens'. The web's instance never carries the bearer plugin, so neither host's
+credential passes on the other. Both keep their sessions in the one table, so
+whatever ends a runner's sessions on the web (Sign out everywhere, a password
+reset or change, a ban, the start of a deletion, the per-account cap) ends
+their bearers too. The API's sign-in sends that instance a request built in
+`api/auth-forward.ts` (a fixed path, a fixed list of headers, the body written
+again from the parsed fields) and takes back only the user and the bearer. The
+session gate reads only `Authorization` and asks the same request gates the
+web does (`gatesFor`), so a ban, a deletion or unaccepted terms refuse a
+bearer as they refuse a cookie.
 
 Four entry points, all in `modules/auth`, differing only in what they do when
 there is no session:

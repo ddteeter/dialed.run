@@ -19,6 +19,11 @@ const db = primaryCoreDb();
 
 export const PASSWORD = ["api", "sessions", "fixture"].join("-");
 
+/**
+What the accounts' instance sent: a reset's link among it.
+*/
+export const accountMail = recordingMail();
+
 export const makeAccounts = createAuth({
   db,
   secret: env.BETTER_AUTH_SECRET,
@@ -30,7 +35,7 @@ export const makeAccounts = createAuth({
       // this screen always answers
     },
   },
-  mail: recordingMail(),
+  mail: accountMail,
   access: OPEN_ACCESS,
 });
 
@@ -52,17 +57,35 @@ export async function account(): Promise<{ userId: string; email: string }> {
 }
 
 /**
-A runner signed in through the API's instance, holding its bearer.
+A bearer for `email`, signed in through the API's instance.
 */
-export async function signedIn(): Promise<Signed> {
-  const { userId, email } = await account();
+export async function bearerFor(email: string): Promise<string> {
   const answered = await apiAuth().api.signInEmail({
     body: { email, password: PASSWORD },
     returnHeaders: true,
   });
   const bearer = answered.headers.get("set-auth-token");
   if (bearer === null) throw new Error("no set-auth-token");
-  return { userId, email, bearer };
+  return bearer;
+}
+
+/**
+The web's session cookie for `email`, signed in on the web's instance.
+*/
+export async function cookieFor(email: string): Promise<string> {
+  const answered = await makeAccounts.api.signInEmail({
+    body: { email, password: PASSWORD },
+    asResponse: true,
+  });
+  return (answered.headers.get("set-cookie") ?? "").split(";", 1)[0] ?? "";
+}
+
+/**
+A runner signed in through the API's instance, holding its bearer.
+*/
+export async function signedIn(): Promise<Signed> {
+  const { userId, email } = await account();
+  return { userId, email, bearer: await bearerFor(email) };
 }
 
 /**
@@ -70,12 +93,7 @@ The web's cookie for a fresh runner, signed in on the web's instance.
 */
 export async function webCookie(): Promise<{ userId: string; cookie: string }> {
   const { userId, email } = await account();
-  const answered = await makeAccounts.api.signInEmail({
-    body: { email, password: PASSWORD },
-    asResponse: true,
-  });
-  const cookie = (answered.headers.get("set-cookie") ?? "").split(";", 1)[0];
-  return { userId, cookie: cookie ?? "" };
+  return { userId, cookie: await cookieFor(email) };
 }
 
 export const asBearer = (token: string) =>
