@@ -46,9 +46,15 @@ const LINKED = z.union([
  * costs one entry's read however long it is, and a bad entry later in it
  * does not cost the first.
  */
+/**
+A value, or the first of a list of them: JSON-LD writes either.
+*/
+function first(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 function firstOf<T>(schema: z.ZodType<T>, value: unknown): T | undefined {
-  const first: unknown = Array.isArray(value) ? value[0] : value;
-  return schema.safeParse(first).data;
+  return schema.safeParse(first(value)).data;
 }
 
 /**
@@ -130,7 +136,7 @@ function findProduct(value: unknown, depth = 0): object | undefined {
  */
 function productFrom(node: object): ExtractedProduct | undefined {
   const codes = jsonLdCodes(node);
-  const audience = firstOf(z.unknown(), Reflect.get(node, "audience"));
+  const audience = first(Reflect.get(node, "audience"));
   return someExtracted({
     name: textAt(node, "name"),
     brand: firstOf(NAMED, Reflect.get(node, "brand")),
@@ -157,19 +163,20 @@ const KIDS_BELOW_AGE = 13;
  * schema.org address). A boys' cut is kids', whatever its gender says.
  */
 export function audienceGender(audience: unknown): ProductGender | undefined {
-  const minAge = z
+  // A child's age is the whole test, so it is the bound: any other
+  // number, or none, names no kids' cut.
+  const isChildsAge = z
     .number()
+    .lt(KIDS_BELOW_AGE)
     .safeParse(
       typeof audience === "object" && audience !== null
         ? Reflect.get(audience, "suggestedMinAge")
         : undefined,
-    ).data;
+    ).success;
   // A field it does not give reads as the text "undefined", no gender word.
   const audienceType = String(textAt(audience, "audienceType"));
   const suggested = localType(String(textAt(audience, "suggestedGender")));
-  const isKids =
-    genderOfWord(audienceType) === "kids" ||
-    (minAge ?? KIDS_BELOW_AGE) < KIDS_BELOW_AGE;
+  const isKids = genderOfWord(audienceType) === "kids" || isChildsAge;
   return isKids ? "kids" : genderOfWord(suggested);
 }
 
