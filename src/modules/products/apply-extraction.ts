@@ -52,9 +52,10 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  */
 
 /**
- * The ledger: the ladder's full output (`found`, D-31 "raw extras" — name,
- * brand, image, extras, everything a column does not have a home for), the
- * rung that produced it, and `written`, which is the precedence record: the
+ * The ledger: the ladder's full output (`found`, D-31's raw `extracted`
+ * JSON — name, brand, image, and what no column has a home for, such as
+ * the category hint, the product codes and the availability), the rung
+ * that produced it, and `written`, which is the precedence record: the
  * value this module last put in each column, keyed by the column's field.
  *
  * Parsed on the way back in, strictly. A ledger this module cannot read is
