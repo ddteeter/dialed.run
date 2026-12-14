@@ -333,9 +333,9 @@ only `require-user.ts` calls `gatesFor`
     per-runner try count; it refuses `wrong-password` or
     `password-limited`, and a link sent by such an account answers
     `link-run-out`. The decision is `provedPress` in
-    `account/data/proof.ts`, which Delete account reads too; Create
-    passes `isPasswordRequired`, and Delete account's path for an account
-    with no password is unchanged. An account with none gives the
+    `account/data/proof.ts`, which Delete account reads too; for a new
+    token it never takes a fresh sign-in, and Delete account's path for
+    an account with no password is unchanged. An account with none gives the
     emailed link (below): with no link it answers `needs-password`, and a
     link that is spent, run out, another runner's or not one answers
     `link-run-out`. A replay of the key answers first, so a retry after

@@ -22,7 +22,6 @@
  * The terms are never asked (D-103): a runner behind on them still reads.
  */
 import { and, eq, gte, notExists } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 
 import type { PrimaryCoreDb } from "../../../env";
 import {
@@ -225,14 +224,15 @@ async function reportRevokedUse(
   { db, now, report }: GateDeps,
   row: TokenRow,
 ): Promise<void> {
-  const reported = alias(apiTokens, "reported");
+  // The subquery's columns name its own FROM, the innermost scope, so it
+  // reads every token of the runner's, not only the row being claimed.
   const reportedWithinHour = db
-    .select({ id: reported.id })
-    .from(reported)
+    .select({ id: apiTokens.id })
+    .from(apiTokens)
     .where(
       and(
-        eq(reported.userId, row.userId),
-        gte(reported.revokedReportedAt, now - HOUR_S),
+        eq(apiTokens.userId, row.userId),
+        gte(apiTokens.revokedReportedAt, now - HOUR_S),
       ),
     );
   const claimed = await db

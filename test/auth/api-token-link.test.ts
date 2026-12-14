@@ -296,6 +296,7 @@ describe("createApiToken with the emailed link", () => {
     const fx = effectsFor(fakeMail());
     await createApiToken(db, press(userId, link), fx.effects, NOW);
 
+    expect(await tokenLinkState(db, userId, link, NOW)).toBe("run-out");
     expect(
       await createApiToken(db, press(userId, link), fx.effects, NOW),
     ).toStrictEqual({ status: "link-run-out" });
@@ -449,7 +450,7 @@ describe("a link's spend", () => {
   });
 });
 
-describe("provedPress for a new token (isPasswordRequired)", () => {
+describe("provedPress for a new token", () => {
   it("never takes a fresh sign-in for an account with no password: refused as changed", async () => {
     const { userId } = await seedUser();
     const asked = {
@@ -464,7 +465,6 @@ describe("provedPress for a new token (isPasswordRequired)", () => {
     await expect(
       provedPress(db, asked, "api_token", {
         now: NOW,
-        isPasswordRequired: true,
         repeat,
       }),
     ).rejects.toStrictEqual(changedSinceLoaded());
@@ -472,7 +472,6 @@ describe("provedPress for a new token (isPasswordRequired)", () => {
     await expect(
       provedPress(db, asked, "deletion", {
         now: NOW,
-        isPasswordRequired: false,
         repeat,
       }),
     ).resolves.toMatchObject({ status: "proved" });

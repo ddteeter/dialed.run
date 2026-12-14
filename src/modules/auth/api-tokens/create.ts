@@ -319,7 +319,6 @@ async function pressOf(
     if (request.link !== undefined) return LINK_RUN_OUT;
     const press = await provedPress(db, request, "api_token", {
       now,
-      isPasswordRequired: true,
       repeat: replayed,
     });
     return press.status === "proved"

@@ -44,20 +44,21 @@ export type ProofRefusal =
   | { readonly status: "reauth" };
 
 /**
- * `undefined` when the change is proved; otherwise why not. With
- * `isPasswordRequired`, a fresh sign-in is never proof: an account with
- * no password is refused as changed since its caller read that it has
- * one, which is the only way to reach here without one.
+ * `undefined` when `kind`'s change is proved; otherwise why not. For a
+ * new token a fresh sign-in is never proof: an account with no password
+ * is refused as changed since its caller read that it has one, which is
+ * the only way to reach here without one.
  */
 async function proofRefusal(
   db: Db,
   asked: ProofAsked,
-  steps: Readonly<{ now: number; isPasswordRequired: boolean }>,
+  kind: CreateKind,
+  now: number,
 ): Promise<ProofRefusal | undefined> {
   const { hasPassword } = await ownAccountView(db, asked.userId);
   if (!hasPassword) {
-    if (steps.isPasswordRequired) throw changedSinceLoaded();
-    const age = steps.now - asked.signedInAt;
+    if (kind === "api_token") throw changedSinceLoaded();
+    const age = now - asked.signedInAt;
     return age <= FRESH_SIGN_IN_S ? undefined : { status: "reauth" };
   }
   const check = await asked.checkPassword(asked.currentPassword ?? "");
@@ -72,9 +73,9 @@ async function proofRefusal(
  * token's first steps. A press proved and pressed before answers what
  * `repeat` makes of its first press's target, and writes nothing; a
  * repeat is proved again first, as the first press was. A first press
- * goes on with its key. A new token's proof is the password alone
- * (`isPasswordRequired`): an account with none proves with an emailed
- * link instead (owner, 2026-12-11), never a fresh sign-in.
+ * goes on with its key. A new token's proof is the password alone: an
+ * account with none proves with an emailed link instead (owner,
+ * 2026-12-11), never a fresh sign-in.
  */
 export async function provedPress<Repeat>(
   db: PrimaryCoreDb,
@@ -82,7 +83,6 @@ export async function provedPress<Repeat>(
   kind: CreateKind,
   steps: Readonly<{
     now: number;
-    isPasswordRequired: boolean;
     repeat: (
       db: PrimaryCoreDb,
       userId: string,
@@ -101,7 +101,7 @@ export async function provedPress<Repeat>(
       }>;
     }
 > {
-  const refused = await proofRefusal(db, asked, steps);
+  const refused = await proofRefusal(db, asked, kind, steps.now);
   if (refused !== undefined) return refused;
   const keyed = { userId: asked.userId, kind, key: asked.idempotencyKey };
   const answered = await keyedTarget(db, keyed);

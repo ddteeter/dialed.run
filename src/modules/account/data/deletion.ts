@@ -141,7 +141,6 @@ export async function requestAccountDeletion(
 ): Promise<DeletionResult> {
   const press = await provedPress(db, request, "deletion", {
     now,
-    isPasswordRequired: false,
     repeat: repeatedRequest,
   });
   if (press.status !== "proved") return press;
