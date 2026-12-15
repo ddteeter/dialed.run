@@ -55,8 +55,12 @@ What's wrong or missing, where, and why it matters. Facts from the source.
 - **A title** leads with its alias when it has one (`R-74: …`, `Design 139: …`).
 - **A lane may open issues within its own scope** without asking (owner,
   2026-11-06). Closing stays tied to merges: the PR body's `Closes #N`.
-- **Stage unknown:** leave the milestone empty and the status unset (the
-  inbox). Never guess a stage.
+- **Status says whether it can be built; the milestone says at which
+  stage** (owner, 2026-12-14). The two are set apart.
+- **Stage unknown:** leave the milestone empty. Never guess a stage. An
+  issue that is decided and buildable is still Ready: Ready with no
+  milestone means buildable but not yet placed in a stage. An issue not
+  yet triaged has no status (the inbox).
 - **Status:** a `kind:owner-question` is Needs owner, a `kind:design-ask` is
   Needs Design, and anything decided and buildable is Ready.
 
