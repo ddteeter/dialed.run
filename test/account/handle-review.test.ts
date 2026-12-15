@@ -288,6 +288,30 @@ describe("Rename", () => {
     ]);
   });
 
+  it("renames a runner whose row a reviewer has open, and settles it", async () => {
+    const { userId, queueId } = await flaggedRunner();
+    await db
+      .update(reviewQueue)
+      .set({ status: "reviewing" })
+      .where(eq(reviewQueue.id, queueId));
+
+    expect(
+      await reviewFlaggedHandle(db, REVIEWER, {
+        queueId,
+        shown: await shownRowOf(queueId),
+        handle: "quadzilla_69",
+        action: "rename",
+        nameReason: "Advertising",
+      }),
+    ).toStrictEqual({ outcome: "resolved" });
+    const profile = await profileOf(userId);
+    expect(profile?.username).toMatch(/^runner_\d{6}$/u);
+    expect(await queueRow(queueId)).toStrictEqual({
+      status: "removed",
+      resolvedBy: REVIEWER,
+    });
+  });
+
   it("says taken, and leaves the row open, when the drawn placeholder is held", async () => {
     const { userId, queueId } = await flaggedRunner();
     // The placeholder drawn is somebody's old handle: the rename cannot land.
