@@ -25,7 +25,7 @@
     "src/modules/account/terms/legal-markdown.ts": 163,
     "src/modules/account/terms/licence-text.ts": 33,
     "src/modules/account/terms/open-source.ts": 25,
-    "src/modules/auth/access-hook.ts": 58,
+    "src/modules/auth/access-hook.ts": 60,
     "src/modules/auth/breached-password.ts": 29,
     "src/modules/auth/create-auth.ts": 126,
     "src/modules/auth/sign-in-limit.ts": 23,

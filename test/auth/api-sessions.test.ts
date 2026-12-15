@@ -321,6 +321,22 @@ describe("the session gate, over a bearer", () => {
     });
   });
 
+  it("refuses the raw token on an instance built afresh, as well as the isolate's", async () => {
+    // A fresh build, never the isolate's kept one, so this reads the
+    // instance as `buildApiAuth` makes it now.
+    const fresh = buildApiAuth(apiAuthBindings());
+    const runner = await signedIn();
+    const raw = decodeURIComponent(runner.bearer).split(".", 1)[0] ?? "";
+    expect(raw).not.toBe("");
+    const unsigned = await fresh.api.getSession({ headers: asBearer(raw) });
+    expect(unsigned).toBeNull();
+    // The signed bearer it was cut from is a session on the same instance.
+    const signed = await fresh.api.getSession({
+      headers: asBearer(runner.bearer),
+    });
+    expect(signed?.session.token).toBe(raw);
+  });
+
   it("refuses the raw token, unsigned", async () => {
     const runner = await signedIn();
     const raw = decodeURIComponent(runner.bearer).split(".", 1)[0] ?? "";
