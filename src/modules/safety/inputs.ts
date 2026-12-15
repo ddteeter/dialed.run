@@ -594,7 +594,9 @@ const CONFIRM_TOKEN_LENGTH = 64;
  * else is a link nobody sent.
  */
 function confirmTokenSchema() {
-  return textUpTo(CONFIRM_TOKEN_LENGTH).regex(/^[\da-f]{64}$/u);
+  // No anchors: the text is at most 64 characters, so 64 hex digits are
+  // all of it, and an anchor would change nothing.
+  return textUpTo(CONFIRM_TOKEN_LENGTH).regex(/[\da-f]{64}/u);
 }
 
 export function takedownConfirmInput() {
