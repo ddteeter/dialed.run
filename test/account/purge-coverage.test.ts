@@ -192,7 +192,7 @@ type Ender = (...arguments_: never[]) => unknown;
  * is a decision (`D-70`), an issue (`#1055`), or a file and a name its
  * text has (`src/…/purge.ts#forgetRedeemedLabel`). A row that is ended
  * elsewhere names what ends it; where that is a sweep whose deletes are
- * listed (`SWEEPS`), it must delete from the column's table.
+ * listed (`sweeps()`), it must delete from the column's table.
  */
 type Exemption = { readonly cites: string; readonly why: string } & (
   | { readonly class: "not personal" | "kept on purpose" }
@@ -516,19 +516,23 @@ async function stillNaming(runner: string): Promise<string[]> {
  * The sweeps that delete records on a clock, each as the function that
  * runs it, the statements it runs, and the columns its own keep-list
  * reads: a row one of those columns names is not deleted while it does.
+ * Built on call: a test calls it, so its statements are built inside the
+ * test, not while the suite is collected (#1844).
  */
-const SWEEPS = [
-  {
-    run: sweepModerationRecords,
-    deletes: moderationRecordDeletes(core, 0),
-    keepers: actionKeepers(),
-  },
-  {
-    run: forgetAnsweredRequests,
-    deletes: answeredRequestDeletes(core, 0),
-    keepers: [],
-  },
-] as const;
+function sweeps() {
+  return [
+    {
+      run: sweepModerationRecords,
+      deletes: moderationRecordDeletes(core, 0),
+      keepers: actionKeepers(),
+    },
+    {
+      run: forgetAnsweredRequests,
+      deletes: answeredRequestDeletes(core, 0),
+      keepers: [],
+    },
+  ] as const;
+}
 
 /**
  * What ends a row by steps no list here states: its own suite proves what
@@ -686,7 +690,7 @@ function isCited(cites: string): boolean {
  * by one of its deletes, anything else by being proved in its own suite.
  */
 function doesEnd(ender: Ender, column: string): boolean {
-  const sweep = SWEEPS.find((candidate) => candidate.run === ender);
+  const sweep = sweeps().find((candidate) => candidate.run === ender);
   if (sweep === undefined) return ENDERS_PROVED_ELSEWHERE.has(ender);
   const table = column.slice(0, column.indexOf("."));
   return sweep.deletes.some((statement) => deletedFrom(statement) === table);
@@ -965,7 +969,7 @@ describe("the purge's coverage", () => {
 
   it("keeps every row a sweep deletes while another row names it, or says why not", () => {
     const swept = new Set(
-      SWEEPS.flatMap((sweep) =>
+      sweeps().flatMap((sweep) =>
         sweep.deletes.map((statement) => deletedFrom(statement)),
       ),
     );
@@ -978,7 +982,7 @@ describe("the purge's coverage", () => {
         })
         .map((column) => `${table.name}.${column.name}`),
     );
-    const kept = SWEEPS.flatMap((sweep) =>
+    const kept = sweeps().flatMap((sweep) =>
       sweep.keepers.map((column) => columnLabel(column)),
     );
     const unswept = Object.keys(UNSWEPT_REFERENCES);
