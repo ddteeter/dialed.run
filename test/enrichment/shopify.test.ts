@@ -242,6 +242,30 @@ describe("tagsGender: the gender a Shopify product's data names (design 369 §2)
     ).toBe("women");
   });
 
+  it("reads a type as long as a tag, and passes over a longer one", () => {
+    const longest = "Mens".padEnd(TAG_MAX, " ");
+    expect(tagsGender({ product_type: longest })).toBe("men");
+    expect(tagsGender({ product_type: `${longest} ` })).toBeUndefined();
+    expect(tagsGender({ tags: ["Women"], product_type: `${longest} ` })).toBe(
+      "women",
+    );
+  });
+
+  it("passes over a comma list's piece longer than a tag", () => {
+    const longest = "Mens".padEnd(TAG_MAX, " ");
+    expect(tagsGender({ tags: `Sale,${longest}` })).toBe("men");
+    expect(tagsGender({ tags: `Sale,${longest} ` })).toBeUndefined();
+    expect(tagsGender({ tags: `${longest} ,Women` })).toBe("women");
+  });
+
+  it("reads a long type or comma list piece as nothing, at once", () => {
+    const spaces = `a${" ".repeat(100_000)}b`;
+    const started = performance.now();
+    expect(tagsGender({ product_type: spaces })).toBeUndefined();
+    expect(tagsGender({ tags: spaces })).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("reads a comma list as long as a page, and none from a longer one", () => {
     const list = "Mens,".padEnd(MAX_BYTES, " ");
     expect(tagsGender({ tags: list })).toBe("men");
