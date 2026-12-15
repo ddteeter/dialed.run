@@ -52,7 +52,9 @@ import { useSettled } from "../../components/use-settled";
  * Decline's one field — the decision's server input reads the same one
  * (`removalDecisionInput`), so the form says it before the round trip.
  */
-const declineSchema = z.object({ reason: declineReasonField });
+function declineSchema() {
+  return z.object({ reason: declineReasonField() });
+}
 
 /**
  * The request as the row shows it, sent with a decision, which is held to
@@ -878,7 +880,7 @@ function DeclineQuestion({
   const { requestId, shown, decide, onDecided } = deciding;
   const form = useFormSubmit({
     carry: "page",
-    schema: declineSchema,
+    schema: declineSchema(),
     action: (values) =>
       decide({ data: { requestId, outcome: "declined", shown, ...values } }),
     successMessage: decidedSaid("Declined."),

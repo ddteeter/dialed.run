@@ -741,7 +741,7 @@ describe("an operator's decision on a request (design 136)", () => {
 });
 
 function reasonMessages(reason: string): string[] | undefined {
-  return declineReasonField
+  return declineReasonField()
     .safeParse(reason)
     .error?.issues.map((issue) => issue.message);
 }

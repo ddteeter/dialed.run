@@ -632,7 +632,7 @@ export function removalDecisionInput() {
     }),
     removalRequestRef().extend({
       outcome: z.literal("declined"),
-      reason: declineReasonField,
+      reason: declineReasonField(),
       shown: removalShown(),
     }),
   ]);
