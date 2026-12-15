@@ -111,7 +111,7 @@ export async function clearMissingPhoto(
     row.unchanged,
     now,
   );
-  const landed = await clear({
+  return clear({
     db,
     reviewerId,
     subjectId: row.subjectId,
@@ -119,7 +119,6 @@ export async function clearMissingPhoto(
     report,
     now,
   });
-  return outcomeOf(landed);
 }
 
 /**
@@ -167,14 +166,14 @@ async function clearEntryPhoto({
   subjectId,
   claim,
   report,
-}: Clearing): Promise<Landed> {
+}: Clearing): Promise<ResolveOutcome> {
   const stillPending: SQL = eq(entryPhotos.screenStatus, "pending");
   const photo = await entryPhotoWhere(
     db,
     and(eq(entryPhotos.id, subjectId), stillPending),
   );
-  if (photo === undefined) return { ok: false };
-  return commit(
+  if (photo === undefined) return "not_found";
+  const landed = await commit(
     db,
     [
       ...claim,
@@ -187,6 +186,7 @@ async function clearEntryPhoto({
     mediaDebts(photo.ownerId, [photo.entryId]),
     report,
   );
+  return outcomeOf(landed);
 }
 
 /**
@@ -201,7 +201,7 @@ async function clearGarmentPhoto({
   claim,
   report,
   now,
-}: Clearing): Promise<Landed> {
+}: Clearing): Promise<ResolveOutcome> {
   const [item] = await db
     .select({ userId: wardrobeItems.userId, photoKey: wardrobeItems.photoKey })
     .from(wardrobeItems)
@@ -212,12 +212,12 @@ async function clearGarmentPhoto({
       ),
     )
     .limit(1);
-  if (item?.photoKey == undefined) return { ok: false };
+  if (item?.photoKey == undefined) return "not_found";
   const { userId, photoKey } = item;
   if (!isStuck(ulidSeconds(garmentVersionId(photoKey)), now)) {
-    return { ok: false };
+    return "not_found";
   }
-  return commit(
+  const landed = await commit(
     db,
     [
       ...claim,
@@ -239,6 +239,7 @@ async function clearGarmentPhoto({
     ],
     report,
   );
+  return outcomeOf(landed);
 }
 
 /**
@@ -246,7 +247,7 @@ async function clearGarmentPhoto({
  * kit's photo and a garment's. Anything else has none.
  */
 const clearers: Partial<
-  Record<ReviewSubjectType, (clearing: Clearing) => Promise<Landed>>
+  Record<ReviewSubjectType, (clearing: Clearing) => Promise<ResolveOutcome>>
 > = {
   photo: clearEntryPhoto,
   garment: clearGarmentPhoto,
