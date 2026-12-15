@@ -4,6 +4,7 @@ import {
   API_SESSION,
   capOf,
   cappedRenewal,
+  madeOfRenewed,
   WEB_SESSION,
 } from "../../src/modules/auth/session-life";
 
@@ -38,6 +39,19 @@ describe("capOf", () => {
   });
 });
 
+describe("madeOfRenewed", () => {
+  it("is when the session the renewing endpoint read was made", () => {
+    expect(
+      madeOfRenewed({ context: { session: { session: { createdAt: MADE } } } }),
+    ).toBe(MADE);
+  });
+
+  it("is nothing for a write outside an endpoint, or from one that read no session", () => {
+    expect(madeOfRenewed(undefined)).toBeUndefined();
+    expect(madeOfRenewed({ context: {} })).toBeUndefined();
+  });
+});
+
 describe("cappedRenewal", () => {
   const cap = 365 * DAY_S;
   const last = capOf(MADE, cap);
@@ -53,6 +67,12 @@ describe("cappedRenewal", () => {
     expect(cappedRenewal(cap, { expiresAt: last }, MADE)).toBeUndefined();
     const inside = new Date(last.getTime() - 1000);
     expect(cappedRenewal(cap, { expiresAt: inside }, MADE)).toBeUndefined();
+  });
+
+  it("holds an expiry it cannot compare to the cap", () => {
+    expect(
+      cappedRenewal(cap, { expiresAt: new Date(NaN) }, MADE),
+    ).toStrictEqual({ data: { expiresAt: last } });
   });
 
   it("changes nothing with no cap, no session read, or no expiry written", () => {

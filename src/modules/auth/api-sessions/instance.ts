@@ -62,14 +62,22 @@ The isolate's instance, once one has been built.
 const isolate: { auth?: ApiAuth } = {};
 
 /**
+ * What the isolate's bindings hand `buildApiAuth`: the API's secret, the
+ * two keys it may not be, and the deployment's configured origin.
+ */
+export function apiAuthBindings(): ApiAuthBindings {
+  return {
+    secret: env.API_SESSION_SECRET,
+    others: { web: env.BETTER_AUTH_SECRET, token: env.API_TOKEN_SECRET },
+    configuredOrigin: env.BETTER_AUTH_URL,
+  };
+}
+
+/**
  * The API's instance, built on the first request that asks. One that
  * cannot be built throws, every time, and nothing is kept.
  */
 export function apiAuth(): ApiAuth {
-  isolate.auth ??= buildApiAuth({
-    secret: env.API_SESSION_SECRET,
-    others: { web: env.BETTER_AUTH_SECRET, token: env.API_TOKEN_SECRET },
-    configuredOrigin: env.BETTER_AUTH_URL,
-  });
+  isolate.auth ??= buildApiAuth(apiAuthBindings());
   return isolate.auth;
 }

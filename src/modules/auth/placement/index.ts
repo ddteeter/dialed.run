@@ -5,6 +5,5 @@
 export {
   inPlacement,
   requestPlacement,
-  type Placement,
   type SignUpPlacement,
 } from "./scope";

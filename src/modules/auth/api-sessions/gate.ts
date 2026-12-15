@@ -37,6 +37,10 @@ interface Made {
  * `read`'s answer. A session whose row was deleted between Better Auth's
  * read and its renewal (a sign-out everywhere, a ban, the cap) throws its
  * 401; it is read again, and finds none.
+ *
+ * Each read is awaited where it is made: an async function that returns a
+ * promise already rejected adopts it a tick later, which workerd reports
+ * as an unhandled rejection (as `../request-gates` says).
  */
 async function settledRead<S>(
   read: (headers: Headers) => Promise<S | null>,
@@ -46,7 +50,7 @@ async function settledRead<S>(
     return await read(headers);
   } catch (error) {
     if (!isAPIError(error) || error.status !== "UNAUTHORIZED") throw error;
-    return read(headers);
+    return await read(headers);
   }
 }
 
@@ -70,7 +74,7 @@ export function cappedSessions<S extends Made>(
       return found;
     }
     await end(found.session.id);
-    return read(headers);
+    return await read(headers);
   });
 }
 

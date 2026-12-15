@@ -1065,6 +1065,16 @@ describe("signUpKind", () => {
       signUpKind("/sign-in/email", { requestSignUp: true }),
     ).toBeUndefined();
   });
+
+  it("reads a social body that is not the app's press as no sign-up", () => {
+    expect(signUpKind("/sign-in/social", { requestSignUp: true })).toBe(
+      "google",
+    );
+    expect(
+      signUpKind("/sign-in/social", { requestSignUp: "yes" }),
+    ).toBeUndefined();
+    expect(signUpKind("/sign-in/social", "requestSignUp")).toBeUndefined();
+  });
 });
 
 describe("admitSignUp", () => {

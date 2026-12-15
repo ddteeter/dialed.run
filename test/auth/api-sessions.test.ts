@@ -15,6 +15,7 @@ import {
   sessionGateOver,
 } from "../../src/modules/auth/api-sessions/gate";
 import {
+  apiAuthBindings,
   apiAuthOrigin,
   buildApiAuth,
 } from "../../src/modules/auth/api-sessions/instance";
@@ -177,11 +178,15 @@ describe("apiSessionSecret", () => {
 });
 
 describe("the API's instance", () => {
-  const bindings = {
-    secret: env.API_SESSION_SECRET,
-    others: { web: env.BETTER_AUTH_SECRET, token: env.API_TOKEN_SECRET },
-    configuredOrigin: env.BETTER_AUTH_URL,
-  };
+  it("is built on the isolate's bindings, held apart from the other two keys", () => {
+    // The web's key and the read tokens' are what its own is checked
+    // against (`./secret`): a missing one would check against nothing.
+    expect(apiAuthBindings()).toStrictEqual({
+      secret: env.API_SESSION_SECRET,
+      others: { web: env.BETTER_AUTH_SECRET, token: env.API_TOKEN_SECRET },
+      configuredOrigin: env.BETTER_AUTH_URL,
+    });
+  });
 
   it("runs on the API's host, or on a local origin's own", () => {
     expect(apiAuthOrigin("https://dialed.run")).toBe(API_ORIGIN);
@@ -213,6 +218,7 @@ describe("the API's instance", () => {
   });
 
   it("is built on none of the other keys, and not on a short one", () => {
+    const bindings = apiAuthBindings();
     // Keys long enough to be taken, so it is the sameness that refuses.
     const others = { web: "w".repeat(40), token: "t".repeat(40) };
     expect(() =>
@@ -478,9 +484,32 @@ describe("sessionGateOver", () => {
       }),
       "requireUserId",
     );
+    // No bearer at all: the side is handed no Authorization either.
+    await watched(new Headers({ cookie: "c=d" }), "requireUserId");
     expect(seen.map((headers) => Object.fromEntries(headers))).toStrictEqual([
       { authorization: "Bearer a.b" },
+      {},
     ]);
+  });
+
+  it("throws on a session gone between its gate and its id, for the frame to report", async () => {
+    const runner = await signedIn();
+    let reads = 0;
+    const vanishing = sessionGateOver(() => ({
+      // The gate's read finds the session; the next, for its id, a bearer
+      // no session answers.
+      session: (headers) => {
+        reads += 1;
+        return apiAuth().api.getSession({
+          headers: reads === 1 ? headers : new Headers(),
+        });
+      },
+      auth: apiAuth(),
+    }));
+    await expect(
+      vanishing(asBearer(runner.bearer), "requireUserId"),
+    ).rejects.toThrow("a gate held a session that has no id");
+    expect(reads).toBe(2);
   });
 });
 
@@ -489,10 +518,32 @@ const made = (ago: number) => ({
 });
 
 /**
-The instance's own "no session", as a read with no bearer answers it.
-*/
-const NONE = await apiAuth().api.getSession({ headers: new Headers() });
-if (NONE !== null) throw new Error("a session with no bearer");
+ * The instance's own "no session", as a read with no bearer answers it.
+ * Read inside a test, never as the file loads: an instance that will not
+ * build then fails the test rather than the file.
+ */
+async function none() {
+  const found = await apiAuth().api.getSession({ headers: new Headers() });
+  if (found !== null) throw new Error("a session with no bearer");
+  return found;
+}
+
+/**
+ * A read that throws `thrown`, then finds a session inside its cap: a
+ * second read would answer it rather than the throw.
+ */
+function throwsOnce(thrown: Error) {
+  const reads: Headers[] = [];
+  return {
+    reads,
+    read: (headers: Headers) => {
+      reads.push(headers);
+      return reads.length === 1
+        ? Promise.reject(thrown)
+        : Promise.resolve(made(0));
+    },
+  };
+}
 
 describe("cappedSessions", () => {
   it("passes a session inside its cap, and none at all, without ending anything", async () => {
@@ -506,7 +557,7 @@ describe("cappedSessions", () => {
       cappedSessions(() => Promise.resolve(inside), 10, end)(asBearer("a")),
     ).resolves.toBe(inside);
     await expect(
-      cappedSessions(() => Promise.resolve(NONE), 10, end)(asBearer("a")),
+      cappedSessions(none, 10, end)(asBearer("a")),
     ).resolves.toBeNull();
     expect(ended).toStrictEqual([]);
   });
@@ -519,7 +570,7 @@ describe("cappedSessions", () => {
     };
     // The row is there until it is ended, and gone after.
     const read = () =>
-      Promise.resolve(ended.length === 0 ? made(10_000) : NONE);
+      ended.length === 0 ? Promise.resolve(made(10_000)) : none();
     await expect(
       cappedSessions(read, 10, end)(asBearer("a")),
     ).resolves.toBeNull();
@@ -534,7 +585,7 @@ describe("cappedSessions", () => {
       // renewal, then a read that finds none.
       return reads === 1
         ? Promise.reject(new APIError("UNAUTHORIZED"))
-        : Promise.resolve(NONE);
+        : none();
     };
     await expect(
       cappedSessions(read, 10, () => Promise.resolve())(asBearer("a")),
@@ -542,19 +593,17 @@ describe("cappedSessions", () => {
     expect(reads).toBe(2);
   });
 
-  it("throws anything else a read throws, a 401 that is no APIError among it", async () => {
+  it("throws anything else a read throws, a 401 that is no APIError among it, and reads no more", async () => {
     for (const thrown of [
       new APIError("FORBIDDEN"),
       new APIError("INTERNAL_SERVER_ERROR"),
       Object.assign(new Error("not Better Auth's"), { status: "UNAUTHORIZED" }),
     ]) {
+      const once = throwsOnce(thrown);
       await expect(
-        cappedSessions(
-          () => Promise.reject(thrown),
-          10,
-          () => Promise.resolve(),
-        )(asBearer("a")),
+        cappedSessions(once.read, 10, () => Promise.resolve())(asBearer("a")),
       ).rejects.toBe(thrown);
+      expect(once.reads).toHaveLength(1);
     }
   });
 

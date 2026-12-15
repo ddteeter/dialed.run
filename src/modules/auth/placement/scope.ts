@@ -18,7 +18,7 @@ import {
   type BlockedRegion,
 } from "../../../lib/contracts/access";
 
-export interface Placement {
+interface Placement {
   /**
   The blocked state the request came from, or none.
   */

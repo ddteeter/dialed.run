@@ -30,7 +30,12 @@ import { CLOSED_AUTH_PATHS } from "./closed-paths";
 import { clearSignInTries, countSignInTry } from "./sign-in-limit";
 import { authErrors, authLogger } from "./auth-logs";
 import { cutUserAgent, endOldestSessions } from "./session-cap";
-import { cappedRenewal, WEB_SESSION, type SessionLife } from "./session-life";
+import {
+  cappedRenewal,
+  madeOfRenewed,
+  WEB_SESSION,
+  type SessionLife,
+} from "./session-life";
 import { countSocialStart, holdSocialBody } from "./social-body";
 import {
   BREACHED_CODE,
@@ -112,17 +117,18 @@ async function screenPassword(
   const password = newPasswordIn(ctx.path, ctx.body);
   if (password === undefined) return;
   const verdict = await screen.verdict(password);
+  // A clean password, the common answer, reads no further.
+  if (verdict === "clean") return;
   if (verdict === "breached") {
     throw new APIError("BAD_REQUEST", {
       code: BREACHED_CODE,
       message: AUTH_COPY.passwordBreached,
     });
   }
-  if (verdict === "unknown") {
-    screen.report(new Error("password breach screen did not answer"), {
-      path: ctx.path,
-    });
-  }
+  // `unknown`, the one verdict left.
+  screen.report(new Error("password breach screen did not answer"), {
+    path: ctx.path,
+  });
 }
 
 /**
@@ -467,13 +473,7 @@ export function createAuth({
         // session being renewed is the one Better Auth has just read.
         update: {
           before: (data, ctx) =>
-            Promise.resolve(
-              cappedRenewal(
-                life.cap,
-                data,
-                ctx?.context.session?.session.createdAt,
-              ),
-            ),
+            Promise.resolve(cappedRenewal(life.cap, data, madeOfRenewed(ctx))),
         },
       },
       account: {

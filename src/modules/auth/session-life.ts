@@ -46,6 +46,29 @@ export function capOf(createdAt: Date, cap: number): Date {
 }
 
 /**
+ * What Better Auth hands a session-update hook as its context: the
+ * endpoint's, holding the session it read if it read one, or none for a
+ * write made outside any endpoint.
+ */
+interface RenewalContext {
+  readonly context: {
+    readonly session?: {
+      readonly session: { readonly createdAt: Date };
+    } | null;
+  };
+}
+
+/**
+ * When the session being renewed was made: the one the endpoint read, or
+ * `undefined` for a write outside an endpoint or from one that read none.
+ */
+export function madeOfRenewed(
+  ctx: RenewalContext | null | undefined,
+): Date | undefined {
+  return ctx?.context.session?.session.createdAt;
+}
+
+/**
  * A renewal's new expiry, held to the cap: Better Auth's session-update
  * hook is handed the fields it is about to write and, while it renews a
  * session it has just read, that session (`context.session`). No cap, no
@@ -65,5 +88,7 @@ export function cappedRenewal(
   )
     return;
   const last = capOf(made, cap);
-  return data.expiresAt > last ? { data: { expiresAt: last } } : undefined;
+  // Only an expiry at or inside the cap is left as it is: one that cannot
+  // be compared (an invalid date) is held to the cap too.
+  return data.expiresAt <= last ? undefined : { data: { expiresAt: last } };
 }
