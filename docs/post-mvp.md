@@ -89,8 +89,11 @@ nothing precludes this must be re-verified at epic start.
 ## Epic 204 — Platform expansion
 
 Polar/Fitbit adapters behind `RunSource`; Garmin API if the program reopens;
-iOS app (unlocks Apple Health); laundry state (the design's "sleeper feature"
-— the reason a recommendation is sometimes unavailable; pairs with the call).
+laundry state (the design's "sleeper feature" — the reason a recommendation
+is sometimes unavailable; pairs with the call).
+
+The iOS app left this epic. It is Epic 300 (#765), it comes before the
+public launch for the friends build (D-251), and its plan is `docs/ios/`.
 
 ## Standing note
 

@@ -15,6 +15,7 @@ finished it.
 | Launch: legal                         | `docs/launch/legal-readiness-plan.md`                                     |
 | Known defects and postponed decisions | GitHub Issues and the dialed.run Project (`docs/agents/issue-tracker.md`) |
 | Product epics after the MVP           | `docs/post-mvp.md`                                                        |
+| The iOS app (Epic 300, #765)          | `docs/ios/README.md`, and the plan under `docs/ios/workplan/`             |
 | Undrawn surfaces waiting on design    | issues in status Needs Design (the Project's Design batch view)           |
 
 ## Soon: development infrastructure
