@@ -25,7 +25,9 @@ const CLOCK_LENGTH = 5;
  */
 const callTimeSchema = z.union([
   z.literal("now"),
-  textUpTo(CLOCK_LENGTH).regex(/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/u),
+  // No anchors: the pattern is CLOCK_LENGTH characters, all the text may
+  // hold.
+  textUpTo(CLOCK_LENGTH).regex(/(?:[01]\d|2[0-3]):(?:00|15|30|45)/u),
 ]);
 export type CallTime = z.infer<typeof callTimeSchema>;
 
