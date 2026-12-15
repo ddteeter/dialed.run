@@ -245,10 +245,14 @@ views {
     }
     catch 'the Worker stops between the two' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
-      operator -[recovery]-> cf.app.feed.decideRemoval 'decides again: the request is still pending'
-      // source: src/modules/feed/moderation/moderation.ts moderateContent; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
-      cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'finds the subject already gone, and claims the request' {
+      operator -[recovery]-> cf.app.feed.decideRemoval 'decides again with the same key: the request is still pending'
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, wasAnswered; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest, removalOf, isOnRecord
+      cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'finds its own takedown on record, and claims the request' {
         notes '''
+          **Guard: the key.** The press resends the key its first attempt carried, which is the id of the action that takedown recorded. Found on record, the takedown is not run again, though the kit\'s pages are purged again, and the claim lands even if the subject no longer resolves from the request, the requester confirmed since, or the lapse sweep declined the request in between.
+
+          **A fresh press is held to the page.** Without its key on record, a decision lands only while the request is in the hold state and confirmation the page showed; one that moved since is refused, and the page reads it again.
+
           The requester is told once, by the claim\'s batch, and never about a decision that did not happen. A Decline is refused in this state, since the takedown is recorded, so the Desk decides again with Take it down.
         '''
       }

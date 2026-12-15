@@ -296,11 +296,19 @@ views {
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'lists it on the Desk\'s Gave up' {
         notes 'The system has stopped retrying, so a person is told. The daily digest reports it too. At most 100 a firing, oldest first; the rest wait for the next.'
       }
-      // source: src/modules/ops/desk/gave-up.ts retryEnrichment
-      operator -> cf.app.ops.deskRetry 'presses Retry'
-      // source: src/modules/ops/desk/gave-up.ts retryEnrichment, retryFailedEnrichment (claims a failed product whatever its age); src/modules/enrichment/request.ts retryFailedEnrichment
-      cf.app.ops.deskRetry -[recovery]-> cf.app.enrichment.request 'claims it and sends EnrichJob again' {
-        notes 'The Desk can also re-run extraction over the stored page, with no fetch and no queue.'
+      // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryEnrichment; src/modules/ops/inputs.ts gaveUpRetryInput; src/lib/seen-revision.ts changedSinceLoaded
+      operator -> cf.app.ops.deskRetry 'presses Retry, with the tries the row showed' {
+        notes '''
+          **Guard: held to the failure the Desk showed.** A job that gave up again since the page loaded is the same row with more tries, so a press that read fewer is refused, and the page reads the row again.
+        '''
+      }
+      // source: src/modules/ops/desk/gave-up.ts retryEnrichment, wasClaimed, clearAsRead, workingClaim, putBack, retryFailedEnrichment (claims a failed product whatever its age); src/modules/enrichment/request.ts retryFailedEnrichment
+      cf.app.ops.deskRetry -[recovery]-> cf.app.enrichment.request 'takes the Gave up row as read, then claims the product and sends EnrichJob again' {
+        notes '''
+          **Guard: the row, taken before the paid work.** The row is deleted as read before the fetch or the model\'s run, so of two presses one retries and the other finds nothing left to retry. If the work throws, or finds no stored page, the row is put back. An isolate cancelled between the two loses the row: nothing was retried and the failure is no longer listed, the cheaper of the two misses.
+
+          The Desk can also re-run extraction over the stored page, with no fetch and no queue.
+        '''
       }
     }
     opt 'a save left the product to a link\'s read still running' {
