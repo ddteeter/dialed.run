@@ -24,20 +24,27 @@ What the accounts' instance sent: a reset's link among it.
 */
 export const accountMail = recordingMail();
 
-export const makeAccounts = createAuth({
-  db,
-  secret: env.BETTER_AUTH_SECRET,
-  background: inBackground,
-  baseUrl: env.BETTER_AUTH_URL,
-  passwordScreen: {
-    verdict: () => Promise.resolve("clean" as const),
-    report: () => {
-      // this screen always answers
+/**
+The accounts' instance, built afresh each time a test calls it, not while a
+file is collected (#1844). Not kept between calls either: an instance built
+before a mutant is on would never see it.
+*/
+export function makeAccounts() {
+  return createAuth({
+    db,
+    secret: env.BETTER_AUTH_SECRET,
+    background: inBackground,
+    baseUrl: env.BETTER_AUTH_URL,
+    passwordScreen: {
+      verdict: () => Promise.resolve("clean" as const),
+      report: () => {
+        // this screen always answers
+      },
     },
-  },
-  mail: accountMail,
-  access: OPEN_ACCESS,
-});
+    mail: accountMail,
+    access: OPEN_ACCESS,
+  });
+}
 
 export interface Signed {
   readonly userId: string;
@@ -50,7 +57,7 @@ export interface Signed {
 
 export async function account(): Promise<{ userId: string; email: string }> {
   const email = `api-sessions-${newUlid().toLowerCase()}@example.test`;
-  const { user: made } = await makeAccounts.api.signUpEmail({
+  const { user: made } = await makeAccounts().api.signUpEmail({
     body: { name: "", email, password: PASSWORD },
   });
   return { userId: made.id, email };
@@ -73,7 +80,7 @@ export async function bearerFor(email: string): Promise<string> {
 The web's session cookie for `email`, signed in on the web's instance.
 */
 export async function cookieFor(email: string): Promise<string> {
-  const answered = await makeAccounts.api.signInEmail({
+  const answered = await makeAccounts().api.signInEmail({
     body: { email, password: PASSWORD },
     asResponse: true,
   });

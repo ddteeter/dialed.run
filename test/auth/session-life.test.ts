@@ -54,29 +54,30 @@ describe("madeOfRenewed", () => {
 
 describe("cappedRenewal", () => {
   const cap = 365 * DAY_S;
-  const last = capOf(MADE, cap);
+  // Built when a test runs, not while the file is collected (#1844).
+  const last = () => capOf(MADE, cap);
 
   it("holds an expiry past the cap to the cap", () => {
-    const past = new Date(last.getTime() + 1000);
+    const past = new Date(last().getTime() + 1000);
     expect(cappedRenewal(cap, { expiresAt: past }, MADE)).toStrictEqual({
-      data: { expiresAt: last },
+      data: { expiresAt: last() },
     });
   });
 
   it("leaves an expiry at or inside the cap as it is", () => {
-    expect(cappedRenewal(cap, { expiresAt: last }, MADE)).toBeUndefined();
-    const inside = new Date(last.getTime() - 1000);
+    expect(cappedRenewal(cap, { expiresAt: last() }, MADE)).toBeUndefined();
+    const inside = new Date(last().getTime() - 1000);
     expect(cappedRenewal(cap, { expiresAt: inside }, MADE)).toBeUndefined();
   });
 
   it("holds an expiry it cannot compare to the cap", () => {
     expect(
       cappedRenewal(cap, { expiresAt: new Date(NaN) }, MADE),
-    ).toStrictEqual({ data: { expiresAt: last } });
+    ).toStrictEqual({ data: { expiresAt: last() } });
   });
 
   it("changes nothing with no cap, no session read, or no expiry written", () => {
-    const past = new Date(last.getTime() + 1000);
+    const past = new Date(last().getTime() + 1000);
     expect(cappedRenewal(undefined, { expiresAt: past }, MADE)).toBeUndefined();
     expect(cappedRenewal(cap, { expiresAt: past }, undefined)).toBeUndefined();
     expect(cappedRenewal(cap, {}, MADE)).toBeUndefined();

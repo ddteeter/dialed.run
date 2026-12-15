@@ -264,7 +264,7 @@ describe("the web's instance", () => {
 
   it("hands no set-auth-token to a sign-in", async () => {
     const { email } = await account();
-    const answered = await makeAccounts.api.signInEmail({
+    const answered = await makeAccounts().api.signInEmail({
       body: { email, password: PASSWORD },
       asResponse: true,
     });

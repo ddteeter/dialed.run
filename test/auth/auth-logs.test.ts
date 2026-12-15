@@ -89,8 +89,8 @@ describe("an instance createAuth builds", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {
       // kept, not printed
     });
-    makeAccounts.options.logger.log("error", "Failed", failedSelect());
-    makeAccounts.options.onAPIError.onError(failedSelect());
+    makeAccounts().options.logger.log("error", "Failed", failedSelect());
+    makeAccounts().options.onAPIError.onError(failedSelect());
     expect(error).toHaveBeenCalledTimes(2);
     const written = error.mock.calls.flat().map(String).join("\n");
     expect(written).toContain("no such column");
@@ -104,9 +104,9 @@ describe("an instance createAuth builds", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {
       // kept
     });
-    makeAccounts.options.logger.log("warn", "careful");
-    makeAccounts.options.logger.log("info", "noted");
-    makeAccounts.options.logger.log("debug", "traced");
+    makeAccounts().options.logger.log("warn", "careful");
+    makeAccounts().options.logger.log("info", "noted");
+    makeAccounts().options.logger.log("debug", "traced");
     expect(warn.mock.calls).toStrictEqual([["careful"]]);
     expect(log.mock.calls).toStrictEqual([["noted"], ["traced"]]);
   });

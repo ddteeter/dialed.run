@@ -85,20 +85,20 @@ describe("an ending of a runner's sessions on the web", () => {
   it("is Sign out everywhere", async () => {
     const runner = await onBoth();
     await expectEnded(runner, () =>
-      makeAccounts.api.revokeSessions({ headers: runner.headers }),
+      makeAccounts().api.revokeSessions({ headers: runner.headers }),
     );
   });
 
   it("is a password reset", async () => {
     const runner = await onBoth();
     await expectEnded(runner, async () => {
-      await makeAccounts.api.requestPasswordReset({
+      await makeAccounts().api.requestPasswordReset({
         body: { email: runner.email },
       });
       const sent = accountMail.calls.findLast(
         (call) => call.kind === "resetPassword" && call.email === runner.email,
       );
-      await makeAccounts.api.resetPassword({
+      await makeAccounts().api.resetPassword({
         body: { token: sent?.token ?? "", newPassword: NEXT_PASSWORD },
       });
     });
@@ -110,7 +110,7 @@ describe("an ending of a runner's sessions on the web", () => {
       expect(
         await changeOwnPassword(
           {
-            auth: makeAccounts,
+            auth: makeAccounts(),
             db,
             userId: runner.userId,
             headers: runner.headers,
