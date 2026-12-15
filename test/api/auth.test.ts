@@ -21,6 +21,8 @@ import {
   operationRows,
 } from "../../src/modules/api/operations";
 import type { ApiDeps } from "../../src/modules/api/serve";
+import { sessionView } from "../../src/modules/api/session-view";
+import { apiSignedOutSchema } from "../../src/lib/contracts/api-v1/auth";
 import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
 import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
 import { z } from "zod";
@@ -374,6 +376,16 @@ describe("a body that is not sent as JSON", () => {
   });
 });
 
+/**
+An API instance that answers sign-in with `body` as text, at `status`.
+*/
+function answering(body: string, status: number): ForwardTarget {
+  return {
+    handler: () => Promise.resolve(new Response(body, { status })),
+    options: { baseURL: API_ORIGIN },
+  };
+}
+
 describe("the forwarder", () => {
   const target: ForwardTarget = {
     handler: () => Promise.reject(new Error("not sent")),
@@ -477,6 +489,15 @@ describe("the forwarder", () => {
     );
     await expect(thrown).rejects.toThrow("sign-in answered 400");
     await expect(thrown).rejects.not.toThrow(PASSWORD);
+  });
+
+  it("reads a refusal whose body is not JSON by its status alone", async () => {
+    await expect(
+      forwardSignIn(answering("busy", 429), credentials, undefined),
+    ).resolves.toStrictEqual(new Refused("RATE_LIMITED"));
+    await expect(
+      forwardSignIn(answering("<html>", 401), credentials, undefined),
+    ).rejects.toThrow("sign-in answered 401");
   });
 
   it("maps each refusal by status and code", () => {
@@ -603,6 +624,24 @@ describe("GET /v1/session and POST /v1/auth/sign-out", () => {
         takesBody: false,
       },
     ]);
+  });
+
+  it("answers sign-out as signedOut: true, and nothing else", () => {
+    const schema = apiSignedOutSchema();
+    expect(schema.parse({ signedOut: true })).toStrictEqual({
+      signedOut: true,
+    });
+    for (const body of [{ signedOut: false }, {}, { signedOut: true, x: 1 }]) {
+      expect(schema.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
+  });
+
+  it("throws on a session whose account is gone, never answering it", async () => {
+    await expect(
+      sessionView({
+        session: { userId: "no-such-runner", sessionId: "no-such-session" },
+      }),
+    ).rejects.toThrow("a session whose account is gone");
   });
 
   it("signs out the bearer's session alone; the next call is AUTH_REQUIRED", async () => {

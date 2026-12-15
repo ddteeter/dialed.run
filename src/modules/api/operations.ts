@@ -143,8 +143,6 @@ What a row's `run` may answer besides a body: nothing here for this holder.
 */
 export const NOT_FOUND = { answer: "not-found" } as const;
 
-const TOO_LARGE = { answer: "too-large" } as const;
-
 interface Row {
   readonly id: string;
   readonly method: Method;
@@ -335,40 +333,44 @@ function invalid(issues: readonly z.core.$ZodIssue[]): OperationResult {
 /**
 A row with no body asks nothing more, and never reads the body.
 */
-const NO_BODY: Step<undefined> = () =>
-  Promise.resolve({ ok: true, value: undefined });
+function noBody(): ReturnType<Step<undefined>> {
+  return Promise.resolve({ ok: true, value: undefined });
+}
 
 /**
  * `bytes` as JSON, or `undefined` when they are not UTF-8 JSON, which
  * every body schema refuses (an object is required).
  */
 function jsonOf(bytes: Uint8Array): unknown {
+  let value: unknown;
   try {
-    const value: unknown = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-    );
-    return value;
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
-    return undefined;
+    // Not UTF-8 JSON: `value` stays undefined.
   }
+  return value;
 }
 
 /**
  * Whether a `Content-Type` names JSON: its media type, whatever its
  * parameters, in any case.
  */
-export function isJsonType(type = ""): boolean {
-  const media = type.split(";", 1)[0] ?? "";
-  return media.trim().toLowerCase() === "application/json";
+export function isJsonType(type: string | undefined): boolean {
+  // No type at all reads as "undefined", which is no JSON.
+  return String(type)
+    .split(";", 1)
+    .map((media) => media.trim().toLowerCase())
+    .includes("application/json");
 }
 
 /**
  * A body sent as anything but JSON: answered as a body that is not JSON
- * is, without reading it.
+ * is (`invalid` of the issue every body schema raises for it), without
+ * reading it.
  */
-const NOT_JSON = invalid([
-  { path: [], code: "invalid_type", expected: "object", message: "" },
-]);
+function notJson(): OperationResult {
+  return { answer: "invalid", issues: [{ path: [], code: "invalid_type" }] };
+}
 
 /**
  * The body, read under the ceiling and parsed by `schema`. One whose
@@ -381,9 +383,11 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
   schema: StrictObject<Body>,
 ): Step<z.output<StrictObject<Body>>> {
   return async ({ readBody, bodyType }) => {
-    if (!isJsonType(bodyType)) return { ok: false, result: NOT_JSON };
+    if (!isJsonType(bodyType)) return { ok: false, result: notJson() };
     const bytes = await readBody();
-    if (bytes === undefined) return { ok: false, result: TOO_LARGE };
+    if (bytes === undefined) {
+      return { ok: false, result: { answer: "too-large" } };
+    }
     const read = schema.safeParse(jsonOf(bytes));
     return read.success
       ? { ok: true, value: read.data }
@@ -459,7 +463,7 @@ function handlerOf<
   if (takes.body === undefined) {
     const { run } = takes;
     return (input, given) =>
-      answer(spec, input, NO_BODY, response(given), (parsed) =>
+      answer(spec, input, noBody, response(given), (parsed) =>
         run({ ...parsed, ...given }),
       );
   }
@@ -664,7 +668,7 @@ export function operationRows(): readonly Operation[] {
       gate: "requireUserIdWhileLeaving",
       ...noInput(),
       response: apiSignedOutSchema(),
-      run: ({ session }) => signOut(session),
+      run: signOut,
     }),
     // A runner behind on the terms is told who they are; the next row
     // that needs the terms says so.
@@ -675,7 +679,7 @@ export function operationRows(): readonly Operation[] {
       gate: "requireUserIdBeforeTerms",
       ...noInput(),
       response: apiSessionViewSchema(),
-      run: ({ session }) => sessionView(session),
+      run: sessionView,
     }),
   ];
 }

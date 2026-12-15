@@ -100,9 +100,9 @@ export function refusalOf(
   body: unknown,
 ): ForwardRefusal | undefined {
   if (status === 429) return "RATE_LIMITED";
-  const read = upstreamRefusal.safeParse(body);
-  const code = read.success ? (read.data.code ?? "") : "";
-  return REFUSALS[`${String(status)} ${code}`];
+  // No code reads as "undefined", which no refusal is keyed by.
+  const code = upstreamRefusal.safeParse(body).data?.code;
+  return REFUSALS[`${String(status)} ${String(code)}`];
 }
 
 /**
@@ -134,12 +134,13 @@ export function forwardedRequest(
  * this table does not know then throws below, a known one does not care.
  */
 async function bodyOf(response: Response): Promise<unknown> {
+  let body: unknown;
   try {
-    const body: unknown = await response.json();
-    return body;
+    body = await response.json();
   } catch {
-    return undefined;
+    // Not JSON: `body` stays undefined.
   }
+  return body;
 }
 
 /**

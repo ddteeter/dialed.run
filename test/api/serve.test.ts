@@ -597,6 +597,11 @@ describe("an apiToken row", () => {
       userId: "u1",
       tokenId: "t1",
     });
+    // Off a token's row the throw is reported as it was thrown, not by
+    // its class alone as a session's or sign-in's is.
+    expect(report.mock.calls[0]?.[0]).toMatchObject({
+      message: "the operation's own secret detail",
+    });
     const unset = vi.fn();
     const response = await served("/v1/hidden", {
       deps: depsWith({

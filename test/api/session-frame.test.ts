@@ -52,92 +52,98 @@ const SENTINEL = "sentinel-7f3a9c";
 
 const noteSchema = z.strictObject({ text: z.string().max(5) });
 
-const ROWS: readonly Operation[] = [
-  openOperation({
-    id: "note-read",
-    method: "GET",
-    path: "/v1/notes/:noteId",
-    params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: ({ params }) => ({ read: params.noteId }),
-  }),
-  openOperation({
-    id: "note-write",
-    method: "POST",
-    path: "/v1/notes/:noteId",
-    params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
-    query: z.strictObject({ dry: z.literal("1").optional() }),
-    body: noteSchema,
-    response: ANY_BODY,
-    run: ({ params, query, body }) => ({ params, query, body }),
-  }),
-  openOperation({
-    id: "sign",
-    method: "POST",
-    path: "/v1/auth/sign",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    body: z.strictObject({ text: z.string() }),
-    response: ANY_BODY,
-    run: ({ body }) => ({ length: body.text.length }),
-  }),
-  openOperation({
-    id: "ping",
-    method: "POST",
-    path: "/v1/ping",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: () => "pong",
-  }),
-  sessionOperation({
-    id: "mine",
-    method: "POST",
-    gate: "verifiedUserId",
-    path: "/v1/mine/:noteId",
-    params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
-    query: z.strictObject({ dry: z.literal("1").optional() }),
-    body: noteSchema,
-    response: ANY_BODY,
-    run: ({ session, params, query, body }) => ({
-      session,
-      params,
-      query,
-      body,
+/**
+ * Rows for the frame's cases, built in each test: rows built as the file
+ * loads make what they reach static mutants.
+ */
+function rows(): readonly Operation[] {
+  return [
+    openOperation({
+      id: "note-read",
+      method: "GET",
+      path: "/v1/notes/:noteId",
+      params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: ({ params }) => ({ read: params.noteId }),
     }),
-  }),
-  sessionOperation({
-    id: "me",
-    method: "GET",
-    gate: "requireUserIdBeforeTerms",
-    path: "/v1/me",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: ({ session }) => session,
-  }),
-  sessionOperation({
-    id: "me-boom",
-    method: "GET",
-    gate: "requireUserId",
-    path: "/v1/me-boom",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_BODY,
-    run: () => {
-      throw new Error("the operation's own secret detail");
-    },
-  }),
-  tokenOperation({
-    id: "pieces-ish",
-    path: "/v1/token-row",
-    params: z.strictObject({}),
-    query: z.strictObject({}),
-    response: ANY_SCOPED,
-    run: () => "read",
-  }),
-];
+    openOperation({
+      id: "note-write",
+      method: "POST",
+      path: "/v1/notes/:noteId",
+      params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
+      query: z.strictObject({ dry: z.literal("1").optional() }),
+      body: noteSchema,
+      response: ANY_BODY,
+      run: ({ params, query, body }) => ({ params, query, body }),
+    }),
+    openOperation({
+      id: "sign",
+      method: "POST",
+      path: "/v1/auth/sign",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      body: z.strictObject({ text: z.string() }),
+      response: ANY_BODY,
+      run: ({ body }) => ({ length: body.text.length }),
+    }),
+    openOperation({
+      id: "ping",
+      method: "POST",
+      path: "/v1/ping",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => "pong",
+    }),
+    sessionOperation({
+      id: "mine",
+      method: "POST",
+      gate: "verifiedUserId",
+      path: "/v1/mine/:noteId",
+      params: z.strictObject({ noteId: z.string().regex(/^[a-z]+$/u) }),
+      query: z.strictObject({ dry: z.literal("1").optional() }),
+      body: noteSchema,
+      response: ANY_BODY,
+      run: ({ session, params, query, body }) => ({
+        session,
+        params,
+        query,
+        body,
+      }),
+    }),
+    sessionOperation({
+      id: "me",
+      method: "GET",
+      gate: "requireUserIdBeforeTerms",
+      path: "/v1/me",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: ({ session }) => session,
+    }),
+    sessionOperation({
+      id: "me-boom",
+      method: "GET",
+      gate: "requireUserId",
+      path: "/v1/me-boom",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => {
+        throw new Error("the operation's own secret detail");
+      },
+    }),
+    tokenOperation({
+      id: "pieces-ish",
+      path: "/v1/token-row",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_SCOPED,
+      run: () => "read",
+    }),
+  ];
+}
 
 const HELD: SessionAnswer = {
   held: true,
@@ -157,7 +163,7 @@ function refused(
  */
 function depsWith(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return {
-    operations: ROWS,
+    operations: rows(),
     report: vi.fn(),
     gate: vi.fn(() => Promise.reject(new Error("the token gate was asked"))),
     withinLimit: vi.fn(() => Promise.resolve(true)),
@@ -270,7 +276,7 @@ describe("a row's method", () => {
   it("serves every token row as a GET, and every row of the table under its own method", async () => {
     const table = operations();
     expect(table.length).toBeGreaterThan(0);
-    for (const row of [...table, ...ROWS]) {
+    for (const row of [...table, ...rows()]) {
       if (row.scheme !== "apiToken") {
         continue;
       }
@@ -614,7 +620,7 @@ describe("the Worker's own deps", () => {
     ).resolves.toStrictEqual(refused("AUTH_REQUIRED", false));
     const response = await serveApi(request("/v1/me", { bearer: "Bearer s" }), {
       ...deps,
-      operations: ROWS,
+      operations: rows(),
     });
     await problemOf(response, "AUTH_REQUIRED");
     expect(response.headers.get("www-authenticate")).toBe(

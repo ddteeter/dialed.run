@@ -102,10 +102,9 @@ function responseOf(result: OperationResult): Response {
       return sent;
     }
     case "refused": {
-      // Sign-in's 401 refused no bearer: its challenge is a bare one.
-      return result.code === "CREDENTIALS_REFUSED"
-        ? problemResponse(result.code, { hasCredentials: false })
-        : problemResponse(result.code);
+      // Sign-in's refusals refused no bearer, so its 401's challenge is a
+      // bare one. Only a 401 carries a challenge: the 403 and 429 none.
+      return problemResponse(result.code, { hasCredentials: false });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {
@@ -127,8 +126,9 @@ function responseOf(result: OperationResult): Response {
  * scheme in any case, then the token's prefix. Nothing is verified.
  */
 function isApiTokenBearer(headers: Headers): boolean {
+  // No header reads as "null", which is no bearer.
   return new RegExp(`^\\s*bearer\\s+${API_TOKEN_PREFIX}`, "iu").test(
-    headers.get("authorization") ?? "",
+    String(headers.get("authorization")),
   );
 }
 
