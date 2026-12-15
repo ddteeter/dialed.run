@@ -19,14 +19,18 @@ applies to every title, body and comment.
 | area         | label `area:*`: closet, feed, safety, desk, auth, onboarding, shell, weather, ops, docs, infra, runs, legal, testing, a11y | `gh issue edit N --add-label area:feed` |
 | kind         | label `kind:*`: build, decision, design-ask, owner-question, watch                                                         | `gh`                                    |
 | severity     | label `sev:*`: launch-blocker (blocks its milestone's stage), important, minor                                             | `gh`                                    |
-| stage        | milestone: friends, public, soon-after-launch, post-v1; none while unknown                                                 | `gh issue edit N --milestone friends`   |
+| stage        | milestone: friends, public, soon-after-launch, post-v1, ios-foundations, ios-v1; none while unknown                        | `gh issue edit N --milestone friends`   |
+| platform     | label `platform:ios`, on iOS work only; no label means the web app                                                         | `gh`                                    |
 | status       | Project field: Inbox, Needs owner, Needs Design, Ready, In lane, In PR, Done                                               | `npm run track -- status N ready`       |
 | lane or wave | Project field Lane (text)                                                                                                  | `npm run track -- lane N w3-dark`       |
 | trigger      | the body's first line, `**Trigger:** …`                                                                                    |                                         |
 | links        | the body (R-, D-, design and board ids, PRs), and `Closes #N` in PR bodies                                                 |                                         |
 
 Exactly one area, one kind and one severity label per issue. A wave or an
-epic is a parent issue with sub-issues.
+epic is a parent issue with sub-issues. The iOS epic (#765) has one
+parent per phase, and each package of `docs/ios/workplan/` is one issue
+under its phase; `ios-foundations` holds what the friends build stands on,
+`friends` its TestFlight pipeline and screens, and `ios-v1` the rest.
 
 ## Filing one
 
