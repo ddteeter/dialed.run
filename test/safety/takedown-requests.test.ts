@@ -16,7 +16,7 @@ import {
 import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
-import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
+import { limitsOff, limitsOn } from "../limits-posture";
 
 /**
  * `/takedown`'s request (design 136, D-117): it hides what our link names
@@ -46,7 +46,7 @@ function request(overrides: Record<string, unknown> = {}) {
     idempotencyKey: newUlid(),
     attempt: { token: "token" },
     remoteIp: "203.0.113.9",
-    posture: LIMITS_OFF,
+    posture: limitsOff(),
     ...overrides,
   };
 }
@@ -57,7 +57,7 @@ A request filed on a deployment that limits.
 function fileLimited(overrides: Record<string, unknown>, at = NOW) {
   return fileTakedownRequest(
     core(),
-    request({ posture: LIMITS_ON, ...overrides }),
+    request({ posture: limitsOn(), ...overrides }),
     deps,
     at,
   );
@@ -234,7 +234,7 @@ describe("filing a request", () => {
     await fileTakedownRequest(core(), input, deps, NOW);
     const again = await fileTakedownRequest(
       core(),
-      { ...input, email: "SAM@example.com", posture: LIMITS_ON },
+      { ...input, email: "SAM@example.com", posture: limitsOn() },
       deps,
       NOW + 5,
     );
@@ -255,7 +255,7 @@ describe("the limit, on a real deployment", () => {
     }
     const refused = await fileTakedownRequest(
       core(),
-      request({ posture: LIMITS_ON, email: "someone-else@example.com" }),
+      request({ posture: limitsOn(), email: "someone-else@example.com" }),
       deps,
       NOW,
     );
@@ -344,7 +344,7 @@ describe("the limit, on a real deployment", () => {
     const verify = vi.fn(pass);
     const refused = await fileTakedownRequest(
       core(),
-      request({ posture: LIMITS_ON, email: "someone-else@example.com" }),
+      request({ posture: limitsOn(), email: "someone-else@example.com" }),
       { ...deps, verify },
       NOW,
     );
@@ -355,7 +355,7 @@ describe("the limit, on a real deployment", () => {
   it("spends none of the address's receipts on a request Turnstile refuses", async () => {
     const refused = await fileTakedownRequest(
       core(),
-      request({ posture: LIMITS_ON, attempt: { token: "not-turnstile's" } }),
+      request({ posture: limitsOn(), attempt: { token: "not-turnstile's" } }),
       { ...deps, verify: () => Promise.resolve({ ok: false }) },
       NOW,
     );
@@ -378,7 +378,7 @@ describe("the limit, on a real deployment", () => {
         const verify = vi.fn(pass);
         const refused = await fileTakedownRequest(
           core(),
-          request({ posture: LIMITS_ON, attempt: { token } }),
+          request({ posture: limitsOn(), attempt: { token } }),
           { ...deps, verify },
           NOW,
         );
@@ -404,7 +404,7 @@ describe("the limit, on a real deployment", () => {
   it("counts by visitor address, and an unknown one as one visitor", async () => {
     await fileTakedownRequest(
       core(),
-      request({ posture: LIMITS_ON, remoteIp: undefined }),
+      request({ posture: limitsOn(), remoteIp: undefined }),
       deps,
       NOW,
     );

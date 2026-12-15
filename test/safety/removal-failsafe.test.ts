@@ -24,7 +24,7 @@ import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { Uncounted } from "../../src/modules/ops/limits";
-import { LIMITS_OFF } from "../limits-posture";
+import { limitsOff } from "../limits-posture";
 
 /**
 A receipt for a screen the test asks outside any count.
@@ -63,7 +63,7 @@ function takedownOf(location: string) {
     idempotencyKey: newUlid(),
     attempt: { token: "token" },
     remoteIp: "203.0.113.9",
-    posture: LIMITS_OFF,
+    posture: limitsOff(),
   };
 }
 

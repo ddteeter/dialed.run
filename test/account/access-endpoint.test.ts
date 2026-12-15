@@ -10,7 +10,7 @@ import type {
   TurnstileVerdict,
 } from "../../src/modules/ops/edge";
 import { fakeMail } from "../email/helpers";
-import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
+import { limitsOff, limitsOn } from "../limits-posture";
 
 /**
  * `POST /api/access-requests` (round 31, design 187) on real D1: the form
@@ -55,7 +55,7 @@ function depsWith(
   return {
     db,
     verify,
-    posture: isLimited ? LIMITS_ON : LIMITS_OFF,
+    posture: isLimited ? limitsOn() : limitsOff(),
     mail: {
       deps: mail,
       background: {

@@ -28,7 +28,7 @@ import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
-import { LIMITS_OFF } from "../limits-posture";
+import { limitsOff } from "../limits-posture";
 
 /**
  * D-117 (R-145 c): a Review row about an intimate image lists the same
@@ -462,7 +462,7 @@ describe("Review's rows", () => {
       isAttested: true as const,
       attempt: { token: "token" },
       remoteIp: "203.0.113.9",
-      posture: LIMITS_OFF,
+      posture: limitsOff(),
     };
     const deps = {
       verify: () => Promise.resolve({ ok: true }),

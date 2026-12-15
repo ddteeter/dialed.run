@@ -57,7 +57,7 @@ import {
   shownBlockOf,
 } from "./helpers";
 import { revisionOf } from "../feed/helpers";
-import { LIMITS_OFF } from "../limits-posture";
+import { limitsOff } from "../limits-posture";
 
 /**
  * Design 163 step 8, the legal review's ask: every path that takes a kit
@@ -176,7 +176,7 @@ function requestRemoval(
       idempotencyKey: newUlid(),
       attempt: { token: "token" },
       remoteIp: "203.0.113.9",
-      posture: LIMITS_OFF,
+      posture: limitsOff(),
     },
     {
       verify: () => Promise.resolve({ ok: true }),

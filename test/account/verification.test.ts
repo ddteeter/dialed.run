@@ -42,7 +42,7 @@ import {
   seedUser,
 } from "../email/helpers";
 import { Uncounted } from "../../src/modules/ops/limits";
-import { LIMITS_OFF, LIMITS_ON } from "../limits-posture";
+import { limitsOff, limitsOn } from "../limits-posture";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -862,7 +862,9 @@ describe("confirmEmail, moving the account (ACC-8)", () => {
 /**
 A deployment that does not limit (dev, CI): only the address is counted.
 */
-const UNLIMITED = { ip: undefined, posture: LIMITS_OFF } as const;
+function unlimited() {
+  return { ip: undefined, posture: limitsOff() } as const;
+}
 
 describe("resendConfirmation", () => {
   it("sends a new link to an unconfirmed account, and the old one stops working", async () => {
@@ -874,7 +876,7 @@ describe("resendConfirmation", () => {
     expect(
       await resendConfirmation(
         db,
-        { email: email.toUpperCase(), visitor: UNLIMITED },
+        { email: email.toUpperCase(), visitor: unlimited() },
         mail,
         later.background,
         NOW,
@@ -908,7 +910,7 @@ describe("resendConfirmation", () => {
     expect(
       await resendConfirmation(
         db,
-        { email: email, visitor: UNLIMITED },
+        { email: email, visitor: unlimited() },
         mail,
         later.background,
         NOW,
@@ -919,7 +921,7 @@ describe("resendConfirmation", () => {
     expect(
       await resendConfirmation(
         db,
-        { email: "nobody@example.com", visitor: UNLIMITED },
+        { email: "nobody@example.com", visitor: unlimited() },
         mail,
         later.background,
         NOW,
@@ -947,7 +949,7 @@ describe("resendConfirmation", () => {
       expect(
         await resendConfirmation(
           db,
-          { email: address, visitor: UNLIMITED },
+          { email: address, visitor: unlimited() },
           mail,
           later.background,
           NOW,
@@ -974,7 +976,7 @@ describe("resendConfirmation", () => {
     expect(
       await resendConfirmation(
         db,
-        { email: email, visitor: UNLIMITED },
+        { email: email, visitor: unlimited() },
         mail,
         later.background,
         NOW,
@@ -993,7 +995,7 @@ describe("resendConfirmation", () => {
     for (let n = 0; n < 5; n += 1) {
       await resendConfirmation(
         db,
-        { email: "nobody@example.com", visitor: UNLIMITED },
+        { email: "nobody@example.com", visitor: unlimited() },
         mail,
         background,
         NOW,
@@ -1002,7 +1004,7 @@ describe("resendConfirmation", () => {
     expect(keepAlive).toHaveBeenCalledTimes(5);
     await resendConfirmation(
       db,
-      { email: "nobody@example.com", visitor: UNLIMITED },
+      { email: "nobody@example.com", visitor: unlimited() },
       mail,
       background,
       NOW,
@@ -1017,7 +1019,7 @@ describe("resendConfirmation", () => {
     for (let n = 0; n < 5; n += 1) {
       await resendConfirmation(
         db,
-        { email: "nobody@example.com", visitor: UNLIMITED },
+        { email: "nobody@example.com", visitor: unlimited() },
         mail,
         later.background,
         NOW,
@@ -1026,7 +1028,7 @@ describe("resendConfirmation", () => {
     expect(
       await resendConfirmation(
         db,
-        { email: "nobody@example.com", visitor: UNLIMITED },
+        { email: "nobody@example.com", visitor: unlimited() },
         mail,
         later.background,
         NOW + 10,
@@ -1048,7 +1050,7 @@ describe("resendConfirmation", () => {
 
     await resendConfirmation(
       db,
-      { email: email, visitor: UNLIMITED },
+      { email: email, visitor: unlimited() },
       mail,
       later.background,
       NOW,
@@ -1067,7 +1069,7 @@ describe("resendConfirmation", () => {
   it("counts the visitor before the address, whatever addresses they name (SA-M12)", async () => {
     const mail = fakeMail();
     const later = inBackground();
-    const visitor = { ip: "2001:db8:1:2::1", posture: LIMITS_ON };
+    const visitor = { ip: "2001:db8:1:2::1", posture: limitsOn() };
     for (let n = 0; n < RESENDS_PER_VISITOR_PER_HOUR; n += 1) {
       expect(
         await resendConfirmation(
@@ -1123,7 +1125,7 @@ describe("resendConfirmation", () => {
       db,
       {
         email: "nobody@example.org",
-        visitor: { ip: undefined, posture: LIMITS_ON },
+        visitor: { ip: undefined, posture: limitsOn() },
       },
       fakeMail(),
       later.background,
@@ -1142,7 +1144,7 @@ describe("resendConfirmation", () => {
         db,
         {
           email: "not an address",
-          visitor: { ip: "203.0.113.9", posture: LIMITS_ON },
+          visitor: { ip: "203.0.113.9", posture: limitsOn() },
         },
         mail,
         { ...later.background, keepAlive },
@@ -1159,7 +1161,7 @@ describe("resendConfirmation", () => {
       db,
       {
         email: "nobody@example.org",
-        visitor: { ip: "203.0.113.9", posture: LIMITS_OFF },
+        visitor: { ip: "203.0.113.9", posture: limitsOff() },
       },
       fakeMail(),
       later.background,
