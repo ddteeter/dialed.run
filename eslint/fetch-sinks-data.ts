@@ -162,9 +162,10 @@ export const fetchSinks = {
     fetch: "global",
     calls: [
       {
-        names: ["rollupDepsFromEnv"],
+        names: ["rollupDepsFromEnv", "analyticsSqlQuery"],
         uncounted: "cron",
-        bound: "the speed rollup, on its schedule",
+        bound:
+          "the speed rollup and the link opens' rollup, each on its schedule",
       },
     ],
   },

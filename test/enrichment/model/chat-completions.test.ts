@@ -189,7 +189,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("never asks the model a product's gender, which is the page's to say (design 369 §2)", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const { schema } = sentBody(fetchImpl).response_format.json_schema;
     expect(schema.required).not.toContain("gender");
     expect(schema.required).toContain("name");

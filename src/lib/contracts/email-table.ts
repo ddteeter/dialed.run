@@ -188,7 +188,18 @@ type Table = Ruled<{
   // Counted under `verify` on sign-up and Resend, and under `change` on
   // an email change, so one address draws on both windows.
   existing_account: Either<"runner", NoStrings, "verify" | "change">;
-  reset_password: Direct<"runner", { url: "live-token" }, "reset">;
+  // The list is the runner's own tokens, each named in their own words,
+  // to their own address: sent now, so the row may carry typed text.
+  reset_password: Direct<
+    "runner",
+    {
+      url: "live-token";
+      "tokens[].tokenId": "minted-id";
+      "tokens[].name": "typed-text";
+      "tokens[].usedOn": "server-label";
+    },
+    "reset"
+  >;
   email_change: Direct<
     "address",
     { url: "live-token"; newEmail: "address" },
@@ -261,6 +272,8 @@ type Table = Ruled<{
     },
     "api-token-runner"
   >;
+  // Counted under `verify`, the address's link sends, as a Resend is.
+  api_token_link: Direct<"runner", { url: "live-token" }, "verify">;
 }>;
 
 type KindsWhere<C> = {
