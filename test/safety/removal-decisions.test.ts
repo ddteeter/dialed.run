@@ -1155,6 +1155,27 @@ describe("a decision held to the request the page showed", () => {
 });
 
 /**
+`db`, counting the batches sent through it.
+*/
+function countingBatches() {
+  const db = core();
+  let batches = 0;
+  const counted = new Proxy(db, {
+    get(target, key, receiver) {
+      if (key !== "batch") {
+        const value: unknown = Reflect.get(target, key, receiver);
+        return value;
+      }
+      return (...items: Parameters<typeof db.batch>) => {
+        batches += 1;
+        return target.batch(...items);
+      };
+    },
+  });
+  return { db: counted, batches: () => batches };
+}
+
+/**
  * A handle on the core database whose second batch first lets `before`
  * land: the moment between a removal's takedown and its decision.
  */
@@ -1256,6 +1277,41 @@ describe("a removal's own takedown", () => {
     });
     expect(await entryStatus(entryId)).toBeUndefined();
     expect(await emailsToSam()).toHaveLength(1);
+  });
+
+  it("answers a second Decline by the same operator, from a page read before the first, as already decided", async () => {
+    const { id, shown } = await unconfirmed();
+    const press = { shown, outcome: "declined", reason: "Not you" } as const;
+    expect(await decideRemovalRequest(core(), "op-one", id, press, NOW)).toBe(
+      "decided",
+    );
+
+    expect(
+      await decideRemovalRequest(core(), "op-one", id, press, NOW + 5),
+    ).toBe("already_decided");
+    expect(await requestRow(id)).toMatchObject({
+      status: "declined",
+      resolvedAt: NOW,
+    });
+  });
+
+  it("writes nothing after a takedown the page's request refused", async () => {
+    const { entryId, id, shown } = await unconfirmed();
+    await moveRequest(id, { holdState: "held", confirmedAt: NOW });
+    const counted = countingBatches();
+
+    await expectRefusedAndPending(
+      decideRemovalRequest(
+        counted.db,
+        "op-one",
+        id,
+        { shown, outcome: "removed", idempotencyKey: newUlid() },
+        NOW,
+      ),
+      id,
+    );
+    expect(counted.batches()).toBe(1);
+    expect(await entryStatus(entryId)).toBe("ok");
   });
 
   it("holds a press to what the page showed when another press took the subject down", async () => {

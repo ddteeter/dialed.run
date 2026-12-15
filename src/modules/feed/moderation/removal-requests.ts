@@ -108,7 +108,7 @@ export async function decideRemovalRequest(
           actionId: decision.idempotencyKey,
           purge,
         })
-      : "not_here";
+      : undefined;
   if (tookDown === "refused") return answerOf(db, request.id, claim);
   const { reason } = decision;
   // The row as this decision leaves it: only then is the email owed.
@@ -189,12 +189,31 @@ async function removalOf(
     actionId: string | undefined;
     purge: PurgeTags;
   }>,
-): Promise<"refused" | "here" | "not_here"> {
+): Promise<TookDown> {
   const { subject } = press;
-  if (subject !== undefined) return takeDownAsShown(db, { ...press, subject });
+  return subject === undefined
+    ? ownRecord(db, press)
+    : takeDownAsShown(db, { ...press, subject });
+}
+
+/**
+ * What a press did to its subject: refused by the request having moved
+ * since the page read it (`refused`), its own takedown on record (`here`),
+ * or neither (`undefined`): a Decline, a press under no key, or one whose
+ * key another press's takedown never carried.
+ */
+type TookDown = "refused" | "here" | undefined;
+
+/**
+`here` when the takedown a press's key names is on record, for its request.
+*/
+async function ownRecord(
+  db: Db,
+  press: Readonly<{ requestId: string; actionId: string | undefined }>,
+): Promise<TookDown> {
   return (await isOnRecord(db, press.requestId, press.actionId))
     ? "here"
-    : "not_here";
+    : undefined;
 }
 
 /**
@@ -226,7 +245,7 @@ async function isOnRecord(
  * showed it as it lands (`stillPendingHold`): `refused` when it was not,
  * and otherwise whether this press's own takedown is on record (`here`),
  * by the key it was sent with, a repeat's included. Another press's
- * takedown of the subject is not this one's (`not_here`).
+ * takedown of the subject is not this one's (`undefined`).
  */
 async function takeDownAsShown(
   db: Db,
@@ -238,7 +257,7 @@ async function takeDownAsShown(
     actionId: string | undefined;
     purge: PurgeTags;
   }>,
-): Promise<"refused" | "here" | "not_here"> {
+): Promise<TookDown> {
   const heldTo = stillPendingHold(db, press.requestId, press.asShown);
   try {
     await moderateContent(
@@ -260,12 +279,7 @@ async function takeDownAsShown(
     if (heldTo.refused(error)) return "refused";
     throw error;
   }
-  if (press.actionId === undefined) return "not_here";
-  const [own] = await db
-    .select({ id: moderationActions.id })
-    .from(moderationActions)
-    .where(eq(moderationActions.id, press.actionId));
-  return own === undefined ? "not_here" : "here";
+  return ownRecord(db, press);
 }
 
 /**

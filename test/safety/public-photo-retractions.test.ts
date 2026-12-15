@@ -601,6 +601,36 @@ describe("a removal request naming a public copy's URL", () => {
 });
 
 describe("a public copy's removal whose first attempt ended after its takedown", () => {
+  it("holds a press under a fresh key to the page, once the photo another attempt took down is gone", async () => {
+    const copy = await copied();
+    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    await requestRemoval(location, noPurge, "me@example.com");
+    const request = await requestFor(location);
+    const shown = await shownRequestOf(request.id);
+    await moderateContent(core(), {
+      actorId: "op-one",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: copy.photoId,
+      reason: "intimate",
+      notice: removalRequestNotice(request.id),
+      actionId: newUlid(),
+    });
+    await confirmTakedownRequest(core(), await confirmTokenFor(request.id), {
+      oweWhere: oweInCoreWhere,
+      purge: noPurge,
+    });
+
+    await expect(
+      decideRemovalRequest(core(), "op-one", request.id, {
+        shown,
+        outcome: "removed",
+        idempotencyKey: newUlid(),
+      }),
+    ).rejects.toHaveProperty("message", "This changed since the page loaded.");
+    expect(await requestFor(location)).toMatchObject({ status: "pending" });
+  });
+
   it("decides it on a repeat of the press once the requester has confirmed, and tells them", async () => {
     const email = "me@example.com";
     for (let sent = 0; sent < 2; sent += 1) {
