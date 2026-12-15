@@ -12,7 +12,7 @@ import {
   reviewQueue,
   takedownRequests,
 } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { ControlRefusal } from "../../src/lib/control-refusal";
 import { newUlid } from "../../src/lib/ids";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -29,6 +29,7 @@ import {
 import { releaseHolds } from "../../src/modules/safety/review/release";
 import { nowSeconds } from "../../src/lib/now";
 import { HIDDEN_NOTICE } from "../../src/modules/safety/notices/notice-copy";
+import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
@@ -1540,5 +1541,46 @@ describe("a Decline a Block by the same operator got to first, in the same secon
       resolvedBy: "op-one",
     });
     expect(await emailsToSam()).toStrictEqual([]);
+  });
+});
+
+/**
+ * What SQLite plans for a statement Block sent, its parameters bound as
+ * nulls: an equality on a null plans as one on any value.
+ */
+async function planOf(statement: string): Promise<string[]> {
+  const nulls = Array.from(statement.matchAll(/\?/gu), () => NOT_SET);
+  const plan = await env.DIALED_CORE.prepare(`EXPLAIN QUERY PLAN ${statement}`)
+    .bind(...nulls)
+    .all<{ detail: string }>();
+  return plan.results.map((row) => row.detail);
+}
+
+describe("Block's reads of a requester's set (owner, 2026-12-12)", () => {
+  it("counts the open set twice and looks for what moved since the page, each a search of its own copy of the table by a key's index", async () => {
+    const entryId = await sharedEntry();
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+    const shown = await shownBlockOf(id);
+
+    const { prepared } = await queriesDuring(() =>
+      blockAndDeclineAll(core(), "op-one", { requestId: id, shown }, NOW),
+    );
+    const plans = await Promise.all(
+      prepared.map((statement) => planOf(statement)),
+    );
+
+    // The set's reads name their own copy of `takedown_requests`, so the
+    // press's own row and its requester's set are never read as one.
+    // These are SQLite's plans: an upgrade of SQLite or D1 can move one
+    // without the code being wrong. Then read the new plan, and if each
+    // read is still a search of its own copy by a key's index, record it
+    // here. Do not delete the test: it holds the names and the searches.
+    expect(
+      plans.flat().filter((row) => row.startsWith("SEARCH requester_")),
+    ).toStrictEqual([
+      "SEARCH requester_open USING INDEX takedown_requests_ip_status (ip_key=? AND status=?)",
+      "SEARCH requester_open USING INDEX takedown_requests_ip_status (ip_key=? AND status=?)",
+      "SEARCH requester_moved USING INDEX takedown_requests_ip_status (ip_key=?)",
+    ]);
   });
 });

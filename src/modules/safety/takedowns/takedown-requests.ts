@@ -1152,8 +1152,8 @@ function noneMovedSince(
  * as filed, itself among them while it is pending. With either key
  * missing, it alone. `of` is a request read (Block's) or the listed row's
  * own columns (Review's), so both count one set. Each count is a search
- * of `takedown_requests_requester_status`: a flood is read once per row
- * it lists.
+ * by one of its keys' indexes (`takedown_requests_ip_status` as SQLite
+ * plans it): a flood is read once per row it lists.
  */
 function requesterOpenOf(
   of: Readonly<{ requesterKey: unknown; ipKey: unknown; createdAt: unknown }>,
