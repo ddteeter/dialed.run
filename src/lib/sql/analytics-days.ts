@@ -15,11 +15,14 @@ import { z } from "zod";
 import { listUpTo, textUpTo } from "../sized";
 
 /**
- * A UTC day, `YYYY-MM-DD`. The only thing ever put into the SQL text, so
- * it is checked before it is: a query is a string, not a prepared
- * statement.
+ * Whether `day` is a UTC day, `YYYY-MM-DD`. The only thing ever put into
+ * the SQL text, so it is checked before it is: a query is a string, not a
+ * prepared statement. The pattern is built on call, not at module scope,
+ * so its mutants are not static ones (design 363).
  */
-const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+function isDay(day: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/u.test(day);
+}
 
 export class BadDayError extends Error {
   constructor(day: string) {
@@ -32,7 +35,7 @@ export class BadDayError extends Error {
  * The day after `day`, `YYYY-MM-DD`.
  */
 export function nextDay(day: string): string {
-  if (!DAY.test(day)) throw new BadDayError(day);
+  if (!isDay(day)) throw new BadDayError(day);
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);

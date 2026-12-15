@@ -321,6 +321,9 @@ describe("garminPicker", () => {
     const { answer, reported } = await picker([...good, corrupt]);
     expect(answer?.status === "ready" ? answer.rows.length : 0).toBe(9);
     expect(reported.seen).toHaveLength(1);
+    expect(reported.seen[0]?.error).toStrictEqual(
+      new Error("Garmin listed summaries the picker can't read"),
+    );
     expect(reported.seen[0]?.context).toStrictEqual({
       surface: "garmin-list",
       userId,

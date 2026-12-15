@@ -195,6 +195,8 @@ describe("the page's search", () => {
       `1..01JABCDEFGHJKMNPQRSTVWXYZ0`,
       `1.${String(NOW)}.01jabcdefghjkmnpqrstvwxyz0`,
       `1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0 or 1=1`,
+      // Trailing text short enough to fit AFTER_MAX: only the anchor drops it.
+      `0.1.01JABCDEFGHJKMNPQRSTVWXYZ0x`,
       `x1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0`,
       `1.${"9".repeat(17)}.01JABCDEFGHJKMNPQRSTVWXYZ0`,
       7,
