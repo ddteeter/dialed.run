@@ -92,9 +92,10 @@ const START_TIME_LENGTH = 19;
 // number holds exactly.
 const activitySchema = z.object({
   activityId: z.number().int().positive().lte(PROVIDER_ID_MAX),
-  // "yyyy-MM-dd HH:mm:ss", in UTC, with no offset written.
+  // "yyyy-MM-dd HH:mm:ss", in UTC, with no offset written. No anchors:
+  // the pattern is START_TIME_LENGTH characters, all the text may hold.
   startTimeGMT: textUpTo(START_TIME_LENGTH).regex(
-    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u,
+    /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/u,
   ),
   distance: z.number().nonnegative().lte(RUN_METERS_MAX),
   duration: z.number().positive().lte(RUN_SECONDS_MAX),

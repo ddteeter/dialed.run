@@ -147,8 +147,10 @@ export function colorClass(name: ColorName): "neutral" | "chromatic" {
  */
 export const HEX_ASK = "Use a six-digit hex like #1f2a44.";
 
+// No anchors: the text is at most 7 characters, so a `#` and six digits
+// is all of it, and an anchor would change nothing.
 export const colorHexSchema = textUpTo(7, HEX_ASK).regex(
-  /^#[0-9a-f]{6}$/,
+  /#[0-9a-f]{6}/,
   HEX_ASK,
 );
 

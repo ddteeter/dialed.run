@@ -78,6 +78,8 @@ describe("the hex field", () => {
     expect(colorHexSchema.safeParse("#abc").success).toBe(false);
     expect(colorHexSchema.safeParse("1f2a44").success).toBe(false);
     expect(colorHexSchema.safeParse("#1F2A44").success).toBe(false);
+    expect(colorHexSchema.safeParse("##1f2a44").success).toBe(false);
+    expect(colorHexSchema.safeParse("#1f2a44#").success).toBe(false);
   });
 
   it("says what to do when it is wrong, in the schema", () => {
