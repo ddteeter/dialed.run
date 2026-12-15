@@ -41,16 +41,16 @@ this cut first, and the API grows one loop at a time.
 Each phase is a parent issue under #765, and each package in the plan is one
 issue under its phase.
 
-| phase | what                                     | milestone         | plan file                                                                                                                         |
-| ----- | ---------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| P1    | The app's API, in the web code           | `ios-foundations` | `workplan/02-api.md`, `workplan/05-testing.md`                                                                                    |
-| P2    | Swift gates                              | `ios-foundations` | `workplan/04-swift-gates.md`                                                                                                      |
-| P3    | Repo, toolchain and the agent loop       | `ios-foundations` | `workplan/06-repo.md`, `workplan/05-testing.md`, `workplan/03-platform.md`                                                        |
-| P4    | Design track and the Swift design system | `ios-foundations` | `workplan/07-design.md`, `workplan/05-testing.md`                                                                                 |
-| P5    | Platform adapters                        | `ios-foundations` | `workplan/03-platform.md`, `workplan/05-testing.md`                                                                               |
-| P6    | Proof slice and the TestFlight pipeline  | `friends`         | `workplan/05-testing.md`, `workplan/03-platform.md`, `workplan/06-repo.md`, `workplan/04-swift-gates.md`, `workplan/07-design.md` |
-| P7    | Friends features                         | `friends`         | `workplan/08-screens.md`                                                                                                          |
-| P8    | Everything after the friends build       | `ios-v1`          | every file; packages marked `ios-v1` or `later`                                                                                   |
+| phase      | what                                     | milestone         | plan file                                                                                                                         |
+| ---------- | ---------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| P1 (#1899) | The app's API, in the web code           | `ios-foundations` | `workplan/02-api.md`, `workplan/05-testing.md`                                                                                    |
+| P2 (#1900) | Swift gates                              | `ios-foundations` | `workplan/04-swift-gates.md`                                                                                                      |
+| P3 (#1901) | Repo, toolchain and the agent loop       | `ios-foundations` | `workplan/06-repo.md`, `workplan/05-testing.md`, `workplan/03-platform.md`                                                        |
+| P4 (#1902) | Design track and the Swift design system | `ios-foundations` | `workplan/07-design.md`, `workplan/05-testing.md`                                                                                 |
+| P5 (#1903) | Platform adapters                        | `ios-foundations` | `workplan/03-platform.md`, `workplan/05-testing.md`                                                                               |
+| P6 (#1904) | Proof slice and the TestFlight pipeline  | `friends`         | `workplan/05-testing.md`, `workplan/03-platform.md`, `workplan/06-repo.md`, `workplan/04-swift-gates.md`, `workplan/07-design.md` |
+| P7 (#1905) | Friends features                         | `friends`         | `workplan/08-screens.md`                                                                                                          |
+| P8 (#1906) | Everything after the friends build       | `ios-v1`          | every file; packages marked `ios-v1` or `later`                                                                                   |
 
 `workplan/09-order.md` has the order, the friends cut as a list, and what waits
 on the owner.
