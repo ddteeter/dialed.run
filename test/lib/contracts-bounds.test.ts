@@ -24,7 +24,6 @@ import {
   VITAL_METRICS,
   vitalMetricSchema,
 } from "../../src/lib/contracts/vitals";
-import { newUlid } from "../../src/lib/ids";
 
 /**
  * Each schema states its sizes where it is built: the largest value it
@@ -107,7 +106,7 @@ describe("a garment", () => {
 });
 
 describe("a tap-list selection", () => {
-  const idempotencyKey = newUlid();
+  const idempotencyKey = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
 
   it("takes a thousand keys in one press, and no more", () => {
     const keys = Array.from({ length: 1000 }, (_, at) => `key-${String(at)}`);
@@ -268,19 +267,20 @@ describe("mail's recipient", () => {
   });
 });
 
+const problem = () => ({
+  type: problemType("NOT_FOUND"),
+  title: "Not found",
+  status: 404,
+  code: "NOT_FOUND",
+});
+
 describe("a problem body, as a caller reads it", () => {
-  const problem = {
-    type: problemType("NOT_FOUND"),
-    title: "Not found",
-    status: 404,
-    code: "NOT_FOUND",
-  };
   const issue = { path: ["limit"], code: "too_big" };
 
   it("takes each member at its largest", () => {
     expect(
       doesTake(apiProblemSchema, {
-        ...problem,
+        ...problem(),
         type: `https://api.dialed.run/${"p".repeat(2048 - 23)}`,
         title: "t".repeat(200),
         status: 599,
@@ -291,7 +291,9 @@ describe("a problem body, as a caller reads it", () => {
         })),
       }),
     ).toBe(true);
-    expect(doesTake(apiProblemSchema, { ...problem, status: 100 })).toBe(true);
+    expect(doesTake(apiProblemSchema, { ...problem(), status: 100 })).toBe(
+      true,
+    );
   });
 
   it.each([
@@ -306,7 +308,7 @@ describe("a problem body, as a caller reads it", () => {
     ["issues", [{ ...issue, path: ["p".repeat(201)] }]],
     ["issues", [{ ...issue, path: Array.from({ length: 33 }, () => "p") }]],
   ])("refuses %s past its bound", (member, value) => {
-    expect(doesTake(apiProblemSchema, { ...problem, [member]: value })).toBe(
+    expect(doesTake(apiProblemSchema, { ...problem(), [member]: value })).toBe(
       false,
     );
   });

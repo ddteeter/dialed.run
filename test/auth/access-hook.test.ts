@@ -1492,8 +1492,9 @@ const stateMarked = (serverContext: Record<string, unknown>) => ({
 });
 
 describe("the create hook's age check on Google's callback", () => {
-  const create = claimInvite({ ...OPEN_ACCESS, checksAge: true });
   const callback: HookRequest = { path: "/callback/google" };
+  const create = (user: Parameters<ReturnType<typeof claimInvite>>[0]) =>
+    claimInvite({ ...OPEN_ACCESS, checksAge: true })(user, callback);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1504,7 +1505,7 @@ describe("the create hook's age check on Google's callback", () => {
       stateMarked({ ageChecked: true }),
     );
     await expect(
-      create({ email: "marked@example.test" }, callback),
+      create({ email: "marked@example.test" }),
     ).resolves.toMatchObject({
       data: { email: "marked@example.test", name: "" },
     });
@@ -1515,7 +1516,7 @@ describe("the create hook's age check on Google's callback", () => {
       stateMarked({}),
     );
     await expect(
-      create({ email: "unmarked@example.test" }, callback),
+      create({ email: "unmarked@example.test" }),
     ).rejects.toMatchObject({ body: { code: "AGE_MISSING" } });
   });
 });

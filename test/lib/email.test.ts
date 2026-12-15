@@ -462,7 +462,7 @@ describe("an email's sizes", () => {
       isHidden: true,
       confirmRequestId: id,
       confirmToken: "t".repeat(128),
-      about: { kind: "kit", entryId: newUlid() },
+      about: { kind: "kit", entryId: "01J0ABCDEFGHJKMNPQRSTVWXYZ" },
     },
     takedown_valve: {
       perHour: most,

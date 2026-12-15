@@ -1029,7 +1029,7 @@ describe("opening WHO REPORTED", () => {
 });
 
 describe("a time a page showed, or asks from", () => {
-  const userId = newUlid();
+  const userId = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
 
   it.each([
     [
