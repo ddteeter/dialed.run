@@ -678,11 +678,88 @@ above.
    that read weather list `UPSTREAM_UNAVAILABLE` (503); and each scope's
    piece schema carries a name (zod `meta({ id })`, through a registry
    the document builds, since schemas are built on call) that the
-   piece answers reference rather than repeat. _Tested by_
-   `test/api/{piece-runs,runs,bands,etag,query-plans}.test.ts` and
-   `test/lib/api-v1.test.ts`. _Done when_ 130 §Test plan's cases for these
-   endpoints pass as rewritten below, and every statement plans as an
-   index `SEARCH`. Closes #438.
+   piece answers reference rather than repeat. §PR 5, as planned says
+   how. _Tested by_
+   `test/api/{piece-runs,runs,run-shape,bands,etag,query-plans}.test.ts`,
+   `test/lib/api-v1-{reads,runs,bands}.test.ts` and
+   `test/lib/temperature.test.ts`. _Done when_ 130 §Test plan's cases for
+   these endpoints pass as rewritten below, and every statement plans as
+   an index `SEARCH`. Closes #438.
+
+### PR 5, as planned (wave 31)
+
+What the entry above leaves open, settled before the code. A line marked
+_guess_ is built as written and waits on the coordinator.
+
+- **Files.** `lib/contracts/api-v1/runs.ts` (a run per scope, the two
+  pages, the run queries and their cursor, the verdict's wire words) and
+  `bands.ts` (the band list, a band's id, `/v1/bands`' answer);
+  `modules/api/runs.ts` (the statements and the two pages),
+  `run-shape.ts` (a row, its kit and its conditions as a run; pure),
+  `bands.ts` and `etag.ts`. `operations.ts` and `serve.ts` gain lines and
+  lose none (the session rows of design 370 land in the same files).
+- **A row names its own problems.** Each row carries `problems`: the
+  codes it can answer besides its frame's (the gate's, the limiter's, a
+  refused query, an unexpected throw). Two codes can be a row's own:
+  `NOT_FOUND`, for a row whose path names a thing, and
+  `UPSTREAM_UNAVAILABLE`, for one that reads weather. The list is held
+  true by the frame, not by a second copy: a `run` that answers
+  `NOT_FOUND`, or throws the weather read's failure, on a row that does
+  not name the code is a reported 500; and a test holds every row with a
+  path parameter to `NOT_FOUND`.
+- **A weather read that fails** throws `UpstreamUnavailable` with its
+  cause; the frame reports the cause (law 7: the operation, the runner
+  and the token, never the request) and answers 503. The token is still
+  marked used.
+- **Names for the document.** `apiSchemaNames()` makes a zod registry
+  (`{ id }`), never the global one. `operationRows(names)` hands it to
+  the contract's builders, which build each scope's piece once
+  (`PieceEverything`, `PieceSharedAndPublic`) and each scope's run once
+  (`RunEverything`, `RunSharedAndPublic`), add each to the registry, and
+  build the answers that hold them over those same schemas. So
+  `z.toJSONSchema(answer, { metadata: names })` writes a `$ref` to
+  `#/$defs/<id>` where the piece or the run stands. With no registry
+  handed in, a row's schemas are as before. The run is named for the
+  reason the piece is: two answers hold it.
+- **`ETag`** is on every 200 a token's row answers, and on no other
+  response: `"` + the body's SHA-256 in base64url + `"`. `If-None-Match`
+  is read as a list, each member compared weakly, and `*` matches. A
+  match is a 304 with the `ETag`, `private, no-store` and no body.
+- **A run's instants and measures.** `startedAt` is written in
+  `timeZone` with its offset (`2026-03-03T06:42:00-05:00`), or in UTC
+  (`Z`) when `timeZone` is `null`. `distance` is `{ mi, km }` to two
+  places; `elevation` is `{ m, ft }` in whole units, or `null`;
+  `verdict` is design 130's wire word (`way_cold`, `a_bit_cold`,
+  `dialed`, `a_bit_warm`, `way_warm`) or `null`, from a
+  `Record<VerdictValue, …>`; `kit` is in the order the pieces were put
+  on it, as the kit's page reads it, and `[]` for a run with no kit.
+- **A band's id** is `<floorC>-<ceilingC>c` (`0-5c`, `-5-0c`,
+  `-20--15c`). `/v1/bands` answers `{ data, scope }`, coldest first,
+  each band `id`, `floorC`, `ceilingC`, `labelC`, `labelF` (`bandLabel`'s
+  text), `guidePublished` and `guideUrl` (`null` until a guide exists).
+  _Guess:_ the list runs from −60 °C to 60 °C, wider than the twelve
+  bands R2b offers, because an observed feels-like is not held to those
+  (a winter run at −25 °C is one), and a run's `band.id` must be an id
+  the list holds. A reading outside the list has no band (`null`).
+- **The run queries.** `asOf` and `to` take a date (through the end of
+  that UTC day) or an instant (through it); `since` and `from` take a
+  date (from the start of that UTC day) or an instant. `/v1/runs` with
+  both `from` and `since` starts at the later. `cursor` is the sort key
+  of the following page's first run, `started_at` then `id`, in
+  base64url; `limit` is as on `/v1/pieces`.
+- **The statements.** A piece's runs: the piece by id, owner and scope
+  (PR 4's read, so a piece outside the scope is a made-up id's 404),
+  the page from `entry_items_item` through each kit to its run, and the
+  runner's zone, in one batch. The window: `runs_user_started`, each
+  run's kit by `entries_run`. Both order by `started_at` then `id`,
+  newest first, and take the scope, the `garmin` clause, the dates and
+  the cursor in SQL. Then the page's kits (chunked by entry) and the
+  weather's two reads, joined in code.
+- **No new journey step.** The token's journey step (PR 4) already
+  crosses the gate and `server.ts`'s switch; the run reads are held by
+  the worker tests, and by the HTTP acceptance driver when design 371's
+  B3 hosts them.
+- **Nothing to deploy:** no binding, secret, migration or owner step.
 
 ## Contract touches
 
