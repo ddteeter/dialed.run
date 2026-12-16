@@ -182,6 +182,24 @@ describe("recentRuns", () => {
       "list: unexpected shape",
     ],
     [
+      "a start time's year is short",
+      {
+        "/personalapitoken-service": tokenAnswer,
+        "/activitylist-service": () =>
+          Response.json([summary({ startTimeGMT: "26-10-23 12:34:56" })]),
+      },
+      "list: unexpected shape",
+    ],
+    [
+      "a start time's seconds are short",
+      {
+        "/personalapitoken-service": tokenAnswer,
+        "/activitylist-service": () =>
+          Response.json([summary({ startTimeGMT: "2026-10-23 12:34:5" })]),
+      },
+      "list: unexpected shape",
+    ],
+    [
       "the list fails",
       {
         "/personalapitoken-service": tokenAnswer,
