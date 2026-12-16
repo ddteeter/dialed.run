@@ -44,10 +44,12 @@ views {
       '''
       navigateTo exportRecovery
     }
-    // source: src/modules/account/data/data-exports.ts requestExport, rowState
-    runner <- cf.app.account.request 'answers: preparing' {
+    // source: src/modules/account/data/data-exports.ts requestExport, rowState, canRequest, exportRowState
+    runner <- cf.app.account.request 'answers what the row shows: preparing, for a new export' {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.
+
+        A repeat of the key, or a request the daily limit refuses, writes nothing and answers the export as it stands: ready with its link, failed and waiting, too large, or preparing.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch; src/modules/account/data/export-queue.ts exportConsumers; src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size (1), max_retries (3)
@@ -104,14 +106,14 @@ views {
         **If a file went missing since the listing:** its bytes are written as zeros so the upload ends at its promised length, then the ZIP is deleted and the build throws. The queue retries it.
       '''
     }
-    // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied), exportKeyFor; src/lib/sql/queue-batch.ts consumeEach (message.retry); src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
+    // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied, imports.delete), exportKeyFor; src/lib/sql/queue-batch.ts consumeEach (message.retry); src/modules/account/data/data-exports.ts failExport; src/modules/account/export-build/export-sweep.ts forgetFailures, FINISHED_UNBUILT; src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
     cf.app.account.exportBuild.consumer -> cf.coreDb 'marks it ready for 7 days, and owes the email, in one batch' {
       notes '''
         **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, and the email is owed only if it did, so one export sends one email.
 
-        **If the claim was taken over,** or the row failed or went while this built: nothing is owed, and the build deletes the ZIP it wrote.
+        **If the claim was taken over,** or the row failed or went while this built: nothing is owed, and the build deletes the ZIP it wrote. That delete is outside the build\'s error handling, so if it fails the job is retried, and a retry that finds the export still building takes the claim from the build that holds it. The ZIP it could not delete stays under a claim no row names, for the `exports/` bucket rule.
 
-        **If the batch fails:** the queue retries and the next build claims afresh. This build\'s ZIP is left behind, and only the `exports/` bucket rule (or an account purge) removes it.
+        **If the batch fails:** the queue retries and the next build claims afresh. If a later build claims the export, only the `exports/` bucket rule (or an account purge) removes this build\'s ZIP. If this was the last try, the row is marked failed with this build\'s claim still on it, and the hourly sweep deletes the ZIP with the failed row once 7 days have passed since the request.
       '''
     }
     // source: src/modules/account/export-build/export-build.ts buildExport (deps.settle), liveBuildDeps; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/outbox/outbox.ts settleOutbox

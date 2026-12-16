@@ -42,14 +42,6 @@ views {
       '''
       navigateTo outboxRecovery
     }
-    opt 'the fast path fails' {
-      // source: src/modules/ops/outbox/outbox.ts settleOutbox (surface outbox-fast-path); src/modules/ops/sentry/sentry.ts exceptionReporter, captureException; src/modules/ops/sentry/repeats.ts REPEAT_WINDOW_MS (60 s)
-      cf.app.ops.outbox -> sentry 'reports the failure, with the row\'s ids' {
-        notes '''
-          One event for one kind of error a minute in an isolate: a repeat inside the minute is a console line. The row, not the report, carries the debt.
-        '''
-      }
-    }
     // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
     cf.app.ops.outbox -> cf.mediaBucket 'deletes what the photo\'s prefix holds beyond what its row names' {
       notes '''
@@ -65,6 +57,14 @@ views {
       notes '''
         **Guard: the row\'s own id.** A row a newer write took over while this ran is that writer\'s to settle, and stays.
       '''
+    }
+    opt 'the fast path fails' {
+      // source: src/modules/ops/outbox/outbox.ts settleOutbox (surface outbox-fast-path); src/modules/ops/sentry/sentry.ts exceptionReporter, captureException; src/modules/ops/sentry/repeats.ts REPEAT_WINDOW_MS (60 s)
+      cf.app.ops.outbox -> sentry 'reports the failure, with the row\'s ids' {
+        notes '''
+          One event for one kind of error a minute in an isolate: a repeat inside the minute is a console line. The row, not the report, carries the debt.
+        '''
+      }
     }
     // source: src/modules/closet/photos.ts removeItemPhoto
     runner <- cf.app.closet.removePhoto 'answers' {
