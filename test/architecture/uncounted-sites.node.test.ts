@@ -37,7 +37,9 @@ const SITES: Readonly<Record<string, string>> = {
   "src/modules/feed/moderation/moderation.ts moderateContent operator":
     "the Desk's Remove, takedown and quarantine, its purge's default",
   "src/modules/feed/moderation/removal-requests.ts decideRemovalRequest operator":
-    "the Desk's decision on a removal request",
+    "the Desk's decision on a removal request, its notice to the requester",
+  "src/modules/feed/moderation/removal-requests.ts decideRemovalRequest operator (2)":
+    "the Desk's decision on a removal request, its purge's default",
   "src/modules/safety/functions.ts banUserAction operator":
     "the Desk's ban, behind requireAdmin",
   "src/modules/safety/runners/bans.ts banEmail operator":
@@ -50,8 +52,7 @@ const SITES: Readonly<Record<string, string>> = {
     "the owner's four-brand eval, its page",
   "eval/match/four-brands.ts main owner only (2)":
     "the owner's four-brand eval, its proxy",
-  "eval/match/name-guide.ts askProduction owner only":
-    "the owner's name guide",
+  "eval/match/name-guide.ts askProduction owner only": "the owner's name guide",
 };
 
 const NAMED = new Set(["operator", "owner only"]);
@@ -72,7 +73,9 @@ function declarationOf(node: ts.Node): string {
     const [first] = top.declarationList.declarations;
     return first?.name.getText() ?? "(module scope)";
   }
-  return ts.isFunctionDeclaration(top) || ts.isClassDeclaration(top) ? top.name?.text ?? "(default export)" : "(module scope)";
+  return ts.isFunctionDeclaration(top) || ts.isClassDeclaration(top)
+    ? (top.name?.text ?? "(default export)")
+    : "(module scope)";
 }
 
 function isUncounted(node: ts.Node): node is ts.NewExpression {
@@ -130,7 +133,10 @@ function scan(file: string, source: string): Scan {
 }
 
 function sourceFiles(dir: string): string[] {
-  return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
+  return readdirSync(path.join(ROOT, dir), {
+    recursive: true,
+    encoding: "utf8",
+  })
     .filter((file) => /\.tsx?$/u.test(file))
     .map((file) => path.join(dir, file));
 }
@@ -160,9 +166,7 @@ describe("an operator's or the owner's uncounted call", () => {
     const owners = Object.keys(SITES).filter((site) =>
       site.includes(" owner only"),
     );
-    expect(owners.filter((site) => site.startsWith("src/"))).toStrictEqual(
-      [],
-    );
+    expect(owners.filter((site) => site.startsWith("src/"))).toStrictEqual([]);
     expect(owners).toHaveLength(5);
   });
 

@@ -78,7 +78,7 @@ export async function decideRemovalRequest(
   requestId: string,
   decision: RemovalDecision,
   now = nowSeconds(),
-  purge: PurgeTags = purgePublicPages,
+  purge: PurgeTags = purgePublicPages(new Uncounted("operator")),
 ): Promise<RemovalDecisionResult> {
   const request = await firstRowWhere(
     db,
