@@ -1001,31 +1001,6 @@ function ShowMore({
 }
 
 /**
- * A run below the desk is a card, as S1 draws a prompt; from the desk up
- * it is a table row on a hairline. **The picked row takes the tint**
- * (Round 55 · 236), which is what lets the rail's "Selected" card go.
- */
-const ROW_RESTING_CLASS =
-  "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
-/**
- * The picked row: the tint, and over it the Accessibility Contract's
- * focus ring, 2px in the text colour, inset (Round 62 · 353.1). The tint
- * alone was about 1.05:1 in dark, so a keyboard runner could not see
- * which run "3" would judge. When the row also has focus, `ui/a11y.css`'s
- * ring takes the outline, outside it.
- */
-const ROW_PICKED_CLASS =
-  "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0 desk:outline-2 desk:-outline-offset-2 desk:outline-ink";
-/**
- * The failure mark is **border weight, not hue** — the Form Contract's own
- * rule, one layer out from a field: "pink is action, never failure", and a
- * field error is marked by border weight and a hi-viz band. A row cannot
- * carry a band, so it carries the weight.
- */
-const ROW_FAILED_CLASS =
-  "row-press flex flex-wrap gap-2 rounded-card border-2 border-ink bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
-
-/**
  * A row's day: a body line on a card, the mono date column at the desk,
  * where the picked row's is set at 600 (Round 62 · 353.1).
  */
@@ -1034,9 +1009,29 @@ const DAY_CLASS =
 const DAY_PICKED_CLASS =
   "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-semibold desk:uppercase";
 
+/**
+ * A run below the desk is a card, as S1 draws a prompt; from the desk up
+ * it is a table row on a hairline. **The picked row takes the tint**
+ * (Round 55 · 236), which is what lets the rail's "Selected" card go.
+ */
 function rowClass(isPicked: boolean, hasFailed: boolean): string {
-  if (hasFailed) return ROW_FAILED_CLASS;
-  return isPicked ? ROW_PICKED_CLASS : ROW_RESTING_CLASS;
+  // The failure mark is **border weight, not hue** — the Form Contract's
+  // own rule, one layer out from a field: "pink is action, never failure",
+  // and a field error is marked by border weight and a hi-viz band. A row
+  // cannot carry a band, so it carries the weight.
+  const failedClass =
+    "row-press flex flex-wrap gap-2 rounded-card border-2 border-ink bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
+  if (hasFailed) return failedClass;
+  const restingClass =
+    "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
+  // The picked row: the tint, and over it the Accessibility Contract's
+  // focus ring, 2px in the text colour, inset (Round 62 · 353.1). The tint
+  // alone was about 1.05:1 in dark, so a keyboard runner could not see
+  // which run "3" would judge. When the row also has focus, `ui/a11y.css`'s
+  // ring takes the outline, outside it.
+  const pickedClass =
+    "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-tint desk:p-0 desk:outline-2 desk:-outline-offset-2 desk:outline-ink";
+  return isPicked ? pickedClass : restingClass;
 }
 
 /**
