@@ -44,7 +44,7 @@
  * (`docs/architecture.md`): the deletion statements are feed's, and safety
  * imports nothing from feed.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -65,8 +65,11 @@ import {
 import { kitCacheTags, type PurgeTags } from "../../../lib/cache-tags";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { guarded } from "../../../lib/sql/batch-guard";
 import { emailDebt } from "../../email";
 import { notificationInsert } from "../../notifications";
+import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { oweOutbox } from "../../ops/outbox";
 import { purgePublicPages } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
@@ -80,6 +83,7 @@ import {
   type ResolveOutcome,
 } from "../../safety/review";
 import {
+  isRecordedAs,
   moderationActionInsert,
   isCopyrightTakedown,
   removalNotice,
@@ -152,11 +156,18 @@ export interface ModerateInput {
    * `refused` says whether an error is that failure.
    */
   heldTo?: HeldTo | undefined;
+  /**
+   * The audit row's id, when the press drew it: a form's key (law 8b), so
+   * a repeat of the press finds the record it made and takes nothing down
+   * again. Minted here otherwise.
+   */
+  actionId?: string | undefined;
 }
 
 /**
- * `already_removed`: the subject is gone and the Desk took it down before —
- * a repeat, answered without writing anything.
+ * `already_removed`: the subject is gone and the Desk took it down before,
+ * or this press's own take-down is on record (`wasAnswered`) — a repeat,
+ * answered without writing anything.
  */
 export type ModerateOutcome = "removed" | "already_removed" | "not_found";
 
@@ -375,6 +386,7 @@ async function takeDownPlanOf(
         keepsBytes: false,
         // Where in the batch does not matter: a refusal fails all of it.
         statements: () => [
+          ...stillThere(db, input),
           ...deletions(db, input, target),
           ...hold.whileNotKept,
         ],
@@ -384,6 +396,29 @@ async function takeDownPlanOf(
       return { keepsBytes: true, statements: hold.statements };
     }
   }
+}
+
+/**
+ * A write that changes nothing, guarded: the subject's row as the batch
+ * runs, ahead of its delete. One taken since the plan's read (by a second
+ * Remove that read it too) fails the batch, which records nothing, and
+ * the press answers `already_removed`.
+ */
+function stillThere(
+  db: Db,
+  input: Pick<ModerateInput, "subjectType" | "subjectId">,
+) {
+  const touch =
+    input.subjectType === "photo"
+      ? db
+          .update(entryPhotos)
+          .set({ id: sql`${entryPhotos.id}` })
+          .where(eq(entryPhotos.id, input.subjectId))
+      : db
+          .update(outfitEntries)
+          .set({ id: sql`${outfitEntries.id}` })
+          .where(eq(outfitEntries.id, input.subjectId));
+  return guarded(db, touch, "subject-there");
 }
 
 /**
@@ -497,10 +532,17 @@ export async function moderateContent(
   report: Report = captureException,
   purge: PurgeTags = purgePublicPages,
 ): Promise<ModerateOutcome> {
+  const isRepeat = await wasAnswered(db, input);
   const target = await targetOf(db, input.subjectType, input.subjectId);
+  if (isRepeat) {
+    // The first press may have died between its batch and its purge: the
+    // purge is idempotent, so a copy runs it again before its answer.
+    if (target !== undefined) purgeTakenDown(target, purge);
+    return "already_removed";
+  }
   if (target === undefined) {
     return (await wasModerated(db, input.subjectType, input.subjectId))
-      ? "already_removed"
+      ? answeredWithoutRecord(db, input)
       : "not_found";
   }
   const plan = await takeDownPlanOf(db, input, target);
@@ -509,6 +551,79 @@ export async function moderateContent(
   );
   purgeTakenDown(target, purge);
   return outcome;
+}
+
+/**
+ * Whether a press that drew its action's id was answered before (law 8b):
+ * that action is on record, as this take-down, or its key is kept as
+ * answered with another's (`answeredWithoutRecord`). A repeat is answered
+ * from it even after what it took down is back, so a late copy of a
+ * takedown whose case was restored opens no second case. Refused when the
+ * id recorded something else: the form that sent it is behind.
+ */
+async function wasAnswered(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+): Promise<boolean> {
+  if (input.actionId === undefined) return false;
+  const isSame = await isRecordedAs(db, input.actionId, {
+    action: input.action,
+    subjectType: input.subjectType,
+    subjectId: input.subjectId,
+    reason: recordedReason(input),
+  });
+  if (isSame === undefined) return wasKeptAsAnswered(db, input, input.actionId);
+  if (!isSame) throw changedSinceLoaded();
+  return true;
+}
+
+/**
+ * Whether the press's key is kept as answered without a record: for this
+ * subject, a repeat; for another, a form that is behind, refused.
+ */
+async function wasKeptAsAnswered(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+  key: string,
+): Promise<boolean> {
+  const subjectId = await keyedTarget(db, {
+    userId: input.actorId,
+    kind: "takedown",
+    key,
+  });
+  if (subjectId === undefined) return false;
+  if (subjectId !== input.subjectId) throw changedSinceLoaded();
+  return true;
+}
+
+/**
+ * A press answered `already_removed` because another take-down recorded
+ * its subject: it writes no record of its own, so its key is kept, and a
+ * copy of it answers the same even once that take-down's case is
+ * restored and the subject is back.
+ */
+async function answeredWithoutRecord(
+  db: PrimaryCoreDb,
+  input: ModerateInput,
+): Promise<ModerateOutcome> {
+  if (input.actionId !== undefined) {
+    await keyRow(db, {
+      userId: input.actorId,
+      kind: "takedown",
+      key: input.actionId,
+      targetId: input.subjectId,
+      while: sql`1`,
+    });
+  }
+  return "already_removed";
+}
+
+/**
+ * The audit row's reason: the rule's statement, then a takedown's notice.
+ */
+function recordedReason(input: ModerateInput): string {
+  const words = removalStatements[input.reason];
+  return input.notice === undefined ? words : `${words} — ${input.notice}`;
 }
 
 /**
@@ -549,13 +664,12 @@ async function landTakeDown(
   report: Report,
   whenHeld: (error: unknown) => Promise<ModerateOutcome>,
 ): Promise<ModerateOutcome> {
-  const actionId = newUlid();
+  const actionId = input.actionId ?? newUlid();
   const kept =
     input.action === "quarantine"
       ? await preservation(db, target, input, actionId)
       : undefined;
   const told = await noticesOf(db, input, target, report);
-  const words = removalStatements[input.reason];
   const audit = moderationActionInsert(db, {
     id: actionId,
     actorId: input.actorId,
@@ -563,7 +677,7 @@ async function landTakeDown(
     subjectType: input.subjectType,
     subjectId: input.subjectId,
     subjectOwnerId: target.ownerId,
-    reason: input.notice === undefined ? words : `${words} — ${input.notice}`,
+    reason: recordedReason(input),
     preservedKey: kept?.preservedKey,
     // Read before the delete, in `targetOf`: once the batch lands the
     // entry is gone, and this is how its author's run still finds it.
@@ -594,9 +708,12 @@ async function landTakeDown(
     // A guard in the plan missed (#1605, #1606): the subject went, or
     // another take-down recorded it, between the read and this batch, so
     // nothing was written.
-    if (!landed.ok) return "already_removed";
+    if (!landed.ok) return await answeredWithoutRecord(db, input);
   } catch (error: unknown) {
     if (isHeldRefusal(error)) return whenHeld(error);
+    // A copy of the press landed between this one's read and its batch,
+    // which the id they share then refused.
+    if (await wasAnswered(db, input)) return "already_removed";
     await passedOn(
       db,
       error,
@@ -695,7 +812,7 @@ export async function decideReview(
   }
   // A missing file's Clear photo (D-157): no verdict, so not safety's.
   if (decision.action === "clear") {
-    return clearMissingPhoto(db, reviewerId, queueId);
+    return clearMissingPhoto(db, reviewerId, queueId, shown);
   }
   // Only a row still open, and as the page showed it, is acted on; any
   // other is answered by safety's own writer below, which says why.

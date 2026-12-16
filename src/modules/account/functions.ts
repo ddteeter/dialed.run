@@ -50,14 +50,13 @@ import {
   keepMyAccountInput,
   keepPlaceholderInput,
   confirmInput,
-  deskRowInput,
   exportRequestInput,
   legalPageInput,
   newInviteInput,
   requestAccessInput,
   resendInput,
   codeRevisionInput,
-  declineRequestInput,
+  shownRequestInput,
   themeInput,
 } from "./inputs";
 import {
@@ -364,13 +363,14 @@ export const createInviteCodeFn = createServerFn({ method: "POST" })
 D7's Send invite, on a request.
 */
 export const inviteFromRequestFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => deskRowInput.parse(data))
+  .validator((data: unknown) => shownRequestInput.parse(data))
   .handler(async ({ data }) =>
     inviteFromRequest(
       primaryCoreDb(),
       {
         operatorId: requireAdmin(await verifiedUserId()),
         requestId: data.id,
+        updatedAt: data.updatedAt,
       },
       {
         keepAlive: waitUntil,
@@ -384,7 +384,7 @@ export const inviteFromRequestFn = createServerFn({ method: "POST" })
 D7's Decline, on a request.
 */
 export const declineRequestFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => declineRequestInput.parse(data))
+  .validator((data: unknown) => shownRequestInput.parse(data))
   .handler(async ({ data }) => {
     requireAdmin(await verifiedUserId());
     await declineRequest(primaryCoreDb(), data);

@@ -7,11 +7,10 @@
  * marks their own status (`db/gave-up.ts`). This file reads it and
  * acts on it; it never writes a failure.
  */
-import { desc, eq, getTableColumns, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, lte } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { sql } from "drizzle-orm";
 
-import { gaveUpClear } from "../gave-up";
 import {
   brands,
   gaveUp,
@@ -26,6 +25,8 @@ import { coreDb, env, type PrimaryCoreDb, primaryCoreDb } from "../../../env";
 import { chunked, IN_LIST_CHUNK } from "../../../lib/chunked";
 import type { GaveUpKind } from "../../../lib/contracts/gave-up";
 import { clockLabel, monthDayLabel } from "../../../lib/dates";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { heldDelete, didTakeAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { reextract, retryFailedEnrichment } from "../../enrichment";
 import {
@@ -34,7 +35,7 @@ import {
   type ReminderJob,
 } from "../../runs";
 import { retryFailedImport, retryFailedWeather } from "../../runs/writes";
-import type { GaveUpRetry } from "../inputs";
+import type { GaveUpDrop, GaveUpRetry } from "../inputs";
 import { ownerHandles } from "./owner-handles";
 import { enrichmentDeps } from "./queues";
 import { captureException } from "../sentry";
@@ -305,23 +306,78 @@ export type RetryOutcome = "retried" | "gone" | "no-page";
 type Row = typeof gaveUp.$inferSelect;
 
 /**
+ * The row as the retry read it: its id, at the tries it read. A failure
+ * recorded since is the same row with more tries, which this leaves.
+ */
+function asRead(row: Row) {
+  return and(eq(gaveUp.id, row.id), eq(gaveUp.tries, row.tries));
+}
+
+/**
+ * The row gone as the retry read it, as a statement: in the batch that
+ * moves the job back, or alone once the job is sent.
+ */
+function clearAsRead(db: DrizzleD1Database, row: Row) {
+  // batch-unguarded -- a row gone already or failed again since is left as it
+  // is: the job's own move in the batch holds to its subject, not to this row
+  return db.delete(gaveUp).where(asRead(row));
+}
+
+/**
+ * The row taken as read, before the work it stands for: of two presses
+ * that read it, one takes it and the other finds nothing left to retry.
+ */
+async function wasClaimed(db: DrizzleD1Database, row: Row): Promise<boolean> {
+  const taken = await clearAsRead(db, row).returning({ id: gaveUp.id });
+  return taken.length > 0;
+}
+
+/**
+ * A claimed row put back as it was read, when the work it was claimed for
+ * did not happen. A failure recorded since keeps its own row.
+ */
+async function putBack(db: DrizzleD1Database, row: Row): Promise<void> {
+  await db.insert(gaveUp).values(row).onConflictDoNothing();
+}
+
+/**
+ * The work a claimed row stands for, with the row put back when it
+ * throws, or when it answers that it did nothing (`undefined`). An
+ * isolate cancelled between the claim and the put-back (the request
+ * dropped mid-work) runs neither, and the row is lost: the failure is no
+ * longer listed, though nothing was retried. The paid work is why the
+ * claim comes first; a lost row is the cheaper of the two misses.
+ */
+async function workingClaim<T>(
+  db: DrizzleD1Database,
+  row: Row,
+  work: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  try {
+    const done = await work();
+    if (done === undefined) await putBack(db, row);
+    return done;
+  } catch (error) {
+    await putBack(db, row);
+    throw error;
+  }
+}
+
+/**
  * Enrichment's two retries (D6: "re-fetch starts over; re-run extraction
- * reuses the stored page"). Re-fetch is `retryFailedEnrichment`, which claims
- * the product from `failed` and sends `enrich`; a product no longer
- * `failed` claims nothing, and the row goes either way, because there is
- * nothing left to retry.
+ * reuses the stored page"). Each claims the row before its work: the
+ * model's run is paid, and a send is a fetch, so two presses do either
+ * once. Re-run extraction writes no row of its own when it fails, so a
+ * throw or no stored page puts the row back. Re-fetch is
+ * `retryFailedEnrichment`, which claims the product from `failed` and
+ * sends `enrich`; a product no longer `failed` claims nothing, and the
+ * row goes either way, because there is nothing left to retry.
  */
 async function retryEnrichment(
   row: Row,
   step: GaveUpRetry["step"],
   deps: RetryDeps,
 ): Promise<RetryOutcome> {
-  if (step === "extract") {
-    const report = await deps.reextract(row.subjectId);
-    if (report === undefined) return "no-page";
-    await gaveUpClear(deps.db, "enrichment", row.subjectId);
-    return "retried";
-  }
   const product = await firstColumnWhere(
     deps.db,
     products,
@@ -329,24 +385,33 @@ async function retryEnrichment(
     eq(products.id, row.subjectId),
   );
   if (product === undefined) {
-    await gaveUpClear(deps.db, "enrichment", row.subjectId);
+    await clearAsRead(deps.db, row);
     return "gone";
   }
-  await retryFailedEnrichment(deps.db, row.subjectId, {
-    queue: deps.enrichmentQueue,
-    captureException,
-  });
-  await gaveUpClear(deps.db, "enrichment", row.subjectId);
+  if (!(await wasClaimed(deps.db, row))) return "gone";
+  if (step === "extract") {
+    const report = await workingClaim(deps.db, row, () =>
+      deps.reextract(row.subjectId),
+    );
+    return report === undefined ? "no-page" : "retried";
+  }
+  await workingClaim(deps.db, row, () =>
+    retryFailedEnrichment(deps.db, row.subjectId, {
+      queue: deps.enrichmentQueue,
+      captureException,
+    }),
+  );
   return "retried";
 }
 
 /**
  * Weather goes back to `pending` (`runs`' `retryFailedWeather`), with the
- * row settled in its batch.
+ * row settled as read in its batch: the batch is the claim, and the
+ * hourly cron's own failure lists the run again.
  */
 function retryWeather(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
   return retryFailedWeather(deps.db, row.subjectId, () =>
-    gaveUpClear(deps.db, "weather", row.subjectId),
+    clearAsRead(deps.db, row),
   );
 }
 
@@ -357,7 +422,7 @@ function retryWeather(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
  */
 function retryImport(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
   return retryFailedImport(deps.db, row.subjectId, {
-    settle: () => gaveUpClear(deps.db, "import", row.subjectId),
+    settle: () => clearAsRead(deps.db, row),
     queue: deps.importsQueue,
     importFileExists: deps.importFileExists,
     report: captureException,
@@ -367,14 +432,16 @@ function retryImport(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
 /**
  * A reminder is sent again as the job it was — the row is the only record
  * of it, so the send comes first and the row goes only once it is on the
- * queue. A send that fails throws and the row stays, for the operator to
- * press again. Sending twice is harmless: the consumer's claim and the
- * notification's UNIQUE key make a second delivery write nothing.
+ * queue, as read: a failure recorded since keeps its row. A send that
+ * fails throws and the row stays, for the operator to press again.
+ * Sending twice is harmless: the consumer's claim and the notification's
+ * UNIQUE key make a second delivery write nothing. The queue's send takes
+ * no idempotency key.
  */
 async function retryReminder(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
   const job = reminderFromSubject(row.subjectId);
   if (job !== undefined) await deps.importsQueue.send(job);
-  await gaveUpClear(deps.db, "reminder", row.subjectId);
+  await clearAsRead(deps.db, row);
   return job === undefined ? "gone" : "retried";
 }
 
@@ -382,6 +449,10 @@ async function retryReminder(row: Row, deps: RetryDeps): Promise<RetryOutcome> {
  * The operator's Retry (D6: "A retry leaves the row at once and goes back
  * to the queue; if it fails again it returns here with the new reason").
  * Safe to press twice: the second finds no row.
+ *
+ * Held to the failure the Desk showed: a job that gave up again since
+ * the page loaded is the same row with more tries and a new reason, so
+ * a press that read fewer is refused, and the page reads the row again.
  */
 export async function retryGaveUp(
   input: GaveUpRetry,
@@ -389,6 +460,7 @@ export async function retryGaveUp(
 ): Promise<RetryOutcome> {
   const row = await firstRowWhere(deps.db, gaveUp, eq(gaveUp.id, input.id));
   if (row === undefined) return "gone";
+  if (row.tries !== input.tries) throw changedSinceLoaded();
   switch (row.kind) {
     case "enrichment": {
       return retryEnrichment(row, input.step, deps);
@@ -409,7 +481,16 @@ export async function retryGaveUp(
  * The operator's Drop (D6: "Drop is quiet on purpose: it removes the row
  * and the job, nothing else"). The row is all that is left of the job, so
  * removing it is removing both; the subject keeps its `failed`.
+ *
+ * Held to the failure the Desk showed, as the retry is: the row goes
+ * only at the tries the page read. A row already gone is done; one that
+ * gave up again since is refused.
  */
-export async function dropGaveUp(id: string, db: Db = coreDb()): Promise<void> {
-  await db.delete(gaveUp).where(eq(gaveUp.id, id));
+export async function dropGaveUp(
+  shown: GaveUpDrop,
+  db: Db = coreDb(),
+): Promise<void> {
+  const theRow = eq(gaveUp.id, shown.id);
+  const asShown = and(theRow, eq(gaveUp.tries, shown.tries));
+  didTakeAsShown(await heldDelete(db, gaveUp, { asShown, stands: theRow }));
 }

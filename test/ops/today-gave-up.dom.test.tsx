@@ -11,9 +11,11 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { Today, lastTryOf } from "../../src/modules/ops/desk/components/Today";
 import type { DeskToday } from "../../src/modules/ops/desk/desk";
 import type { GaveUpJob } from "../../src/modules/ops/desk/gave-up";
@@ -366,7 +368,9 @@ describe("Gave up, on Today", () => {
     await waitFor(() => {
       expect(onChanged).toHaveBeenCalledTimes(1);
     });
-    expect(retry).toHaveBeenCalledWith({ data: { id: "p", step: "extract" } });
+    expect(retry).toHaveBeenCalledWith({
+      data: { id: "p", step: "extract", tries: 3 },
+    });
   });
 
   it("re-fetches an enrichment job's page", async () => {
@@ -375,7 +379,9 @@ describe("Gave up, on Today", () => {
     fireEvent.click(screen.getByRole("button", { name: /Re-fetch page/u }));
 
     await waitFor(() => {
-      expect(retry).toHaveBeenCalledWith({ data: { id: "p", step: "again" } });
+      expect(retry).toHaveBeenCalledWith({
+        data: { id: "p", step: "again", tries: 3 },
+      });
     });
   });
 
@@ -387,7 +393,9 @@ describe("Gave up, on Today", () => {
     await waitFor(() => {
       expect(onChanged).toHaveBeenCalledTimes(1);
     });
-    expect(retry).toHaveBeenCalledWith({ data: { id: "w", step: "again" } });
+    expect(retry).toHaveBeenCalledWith({
+      data: { id: "w", step: "again", tries: 3 },
+    });
     expect(drop).not.toHaveBeenCalled();
   });
 
@@ -399,7 +407,7 @@ describe("Gave up, on Today", () => {
     await waitFor(() => {
       expect(onChanged).toHaveBeenCalledTimes(1);
     });
-    expect(drop).toHaveBeenCalledWith({ data: { id: "w" } });
+    expect(drop).toHaveBeenCalledWith({ data: { id: "w", tries: 3 } });
     expect(retry).not.toHaveBeenCalled();
   });
 
@@ -497,9 +505,86 @@ describe("Gave up, on Today", () => {
       expect(onChanged).toHaveBeenCalledTimes(1);
     });
     expect(retry).toHaveBeenLastCalledWith({
-      data: { id: "b", step: "again" },
+      data: { id: "b", step: "again", tries: 3 },
     });
   });
+});
+
+/**
+ * Today over jobs that a reload replaces: `onChanged` reads `reloaded`
+ * in, as the route's own reload reads the list again.
+ */
+function Reloading({
+  loaded,
+  reloaded,
+  handlers,
+}: Readonly<{
+  loaded: readonly GaveUpJob[];
+  reloaded: readonly GaveUpJob[];
+  handlers: Pick<Parameters<typeof Today>[0], "retry" | "drop">;
+}>) {
+  const [jobs, setJobs] = useState(loaded);
+  return (
+    <Today
+      today={desk(jobs.length, jobs[0]?.firstFailedAt)}
+      gaveUp={jobs}
+      onChanged={() => {
+        setJobs(reloaded);
+        return Promise.resolve();
+      }}
+      {...handlers}
+    />
+  );
+}
+
+describe("a press on a job that gave up again since the page loaded", () => {
+  it.each([
+    ["Retry", /^Retry/u, { id: "w", step: "again" }],
+    ["Drop", /^Drop/u, { id: "w" }],
+  ] as const)(
+    "reads the page again when %s is refused, so the next press carries the tries it then shows",
+    async (_, name, sent) => {
+      const press = vi
+        .fn<() => Promise<unknown>>()
+        .mockRejectedValueOnce(changedSinceLoaded())
+        .mockResolvedValue("retried");
+      await renderWithRouter(
+        <Reloading
+          loaded={[job({ id: "w", tries: 3 })]}
+          reloaded={[job({ id: "w", tries: 4 })]}
+          handlers={{ retry: press, drop: press }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name }));
+
+      const [row] = rows();
+      expect(
+        await within(row ?? document.body).findByText(
+          "This changed since the page loaded.",
+        ),
+      ).toBeInTheDocument();
+      expect(press).toHaveBeenLastCalledWith({ data: { ...sent, tries: 3 } });
+      expect(
+        await within(row ?? document.body).findByText(/^4 tries/u),
+      ).toBeInTheDocument();
+
+      // A refusal offers no Try again: the row is pressed afresh.
+      expect(
+        within(row ?? document.body).queryByRole("button", {
+          name: "Try again",
+        }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name }));
+
+      await waitFor(() => {
+        expect(press).toHaveBeenLastCalledWith({
+          data: { ...sent, tries: 4 },
+        });
+      });
+      expect(press).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 describe("lastTryOf", () => {

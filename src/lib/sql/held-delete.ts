@@ -3,6 +3,8 @@ import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
+import { changedSinceLoaded } from "../seen-revision";
+
 type Handle = DrizzleD1Database<Record<string, unknown>>;
 
 /**
@@ -43,4 +45,14 @@ export async function heldDelete(
   ]);
   if (deleted.length > 0) return "deleted";
   return left.length > 0 ? "changed" : "gone";
+}
+
+/**
+ * A held delete as a press's answer: whether it took the row. `false` is
+ * a row an earlier press took, which a press reads as done. A row that
+ * changed since the page loaded is refused, so the page reads it again.
+ */
+export function didTakeAsShown(outcome: HeldDelete): boolean {
+  if (outcome === "changed") throw changedSinceLoaded();
+  return outcome === "deleted";
 }

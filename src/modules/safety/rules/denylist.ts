@@ -25,6 +25,7 @@ import { nowSeconds } from "../../../lib/now";
 
 import { keyRow } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { didTakeAsShown, heldDelete } from "../../../lib/sql/held-delete";
 import { isPublicSuffix, PublicSuffixError } from "./public-suffix";
 
 type Db = ReturnType<typeof drizzle>;
@@ -227,12 +228,21 @@ export async function denyDomain(
  * cannot delete a newer denial of the same domain. Nothing references
  * the row, and every surface asks `deniedLinksOf` at each read, so a link
  * the denial hid shows again at its next read.
+ *
+ * Held to the row as shown (`heldDelete`): a denial already gone is done,
+ * and a newer denial of the domain standing where the press looked is
+ * refused, so the page reads it again.
  */
 export async function undenyDomain(
   domain: string,
   createdAt: number,
 ): Promise<void> {
-  await db().delete(domainDenylist).where(denialAt(domain, createdAt));
+  didTakeAsShown(
+    await heldDelete(db(), domainDenylist, {
+      asShown: denialAt(domain, createdAt),
+      stands: eq(domainDenylist.domain, domain),
+    }),
+  );
 }
 
 // The row a denial is: its domain, and when it was added.

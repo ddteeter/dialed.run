@@ -18,6 +18,7 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   isNull,
   like,
   lt,
@@ -29,7 +30,11 @@ import {
 import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle, DrizzleD1Database } from "drizzle-orm/d1";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import {
+  alias,
+  type SQLiteColumn,
+  type SQLiteTable,
+} from "drizzle-orm/sqlite-core";
 
 import {
   entryPhotos,
@@ -41,6 +46,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import {
+  BLOCKED_REASON,
   removalRequestNotice,
   takedownSubjectNamed,
 } from "../../../lib/contracts/takedown";
@@ -50,9 +56,11 @@ import type {
 } from "../../../lib/contracts/takedown";
 import type { OutboxMessage } from "../../../lib/sql/outbox";
 import type { PurgeTags } from "../../../lib/cache-tags";
+import type { HoldState } from "../../../lib/contracts/hold-states";
 import { readInChunks } from "../../../lib/chunked";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { columnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
 import { qualified } from "../../../lib/sql/qualified";
 import { operatorEmailMessage } from "../../../lib/sql/outbox";
@@ -79,7 +87,6 @@ import {
   blockedSql,
   confirmTokenHash,
   filedInHourBesidesSql,
-  type HoldState,
   holdStateSql,
   newConfirmToken,
   TAKEDOWN_ALERTS_PER_HOUR,
@@ -776,7 +783,9 @@ export function requestDecidedWrite(
     .update(takedownRequests)
     .set({
       status: decision.outcome,
-      declineReason: decision.reason,
+      // None for a removal, over a lapse's that its claim takes
+      // (`lapsedBySweep`).
+      declineReason: decision.reason ?? sql`null`,
       resolvedAt: decision.now,
       resolvedBy: decision.actorId,
     })
@@ -785,12 +794,13 @@ export function requestDecidedWrite(
 
 /**
  * The takedown's hold on the request (`moderateContent`'s `heldTo`): it
- * fails the takedown's batch when the request is no longer pending as it
- * lands, setting its status, which may not be empty, to nothing.
- * `refused` reads that failure.
+ * fails the takedown's batch when the request is no longer pending, or no
+ * longer as the page showed it (`asShown`), as it lands, setting its
+ * status, which may not be empty, to nothing. `refused` reads that
+ * failure.
  */
-export function stillPendingHold(db: Db, requestId: string) {
-  const status = sql<"pending">`(case when ${takedownRequests.status} = 'pending' then ${takedownRequests.status} else null end)`;
+export function stillPendingHold(db: Db, requestId: string, asShown: SQL) {
+  const status = sql<"pending">`(case when ${takedownRequests.status} = 'pending' and ${asShown} then ${takedownRequests.status} else null end)`;
   return {
     statement: db
       .update(takedownRequests)
@@ -1059,9 +1069,9 @@ export interface PendingTakedownRequest {
   */
   readonly holdState: HoldState | undefined;
   /**
-  The other open requests listed that share both its keys: those Block and decline all declines with it.
+  Its requester's open set (`requesterOpenOf`), across every page: what Block and decline all declines with it, and is held to.
   */
-  readonly relatedIds: readonly string[];
+  readonly requesterOpen: RequesterOpen;
   /**
   Whether its receipt's link was pressed, so its address is proved and a block reaches it.
   */
@@ -1088,24 +1098,101 @@ export interface PendingTakedownRequest {
 }
 
 /**
- * What Review reads of a pending request: what it shows, the two keys
- * that link a requester's others, and whether it was confirmed. Not the
- * confirm token's hash.
+ * A requester's open set as Review shows it and Block and decline all is
+ * held to (owner, 2026-12-12): how many requests are in it, and when the
+ * newest was filed. Counted across every page, so the question's "all N"
+ * is the number the press declines.
  */
-const LISTED_COLUMNS = {
-  id: takedownRequests.id,
-  requesterEmail: takedownRequests.requesterEmail,
-  signature: takedownRequests.signature,
-  location: takedownRequests.location,
-  description: takedownRequests.description,
-  posterUsername: takedownRequests.posterUsername,
-  createdAt: takedownRequests.createdAt,
-  dueAt: takedownRequests.dueAt,
-  holdState: takedownRequests.holdState,
-  requesterKey: takedownRequests.requesterKey,
-  ipKey: takedownRequests.ipKey,
-  confirmedAt: takedownRequests.confirmedAt,
-};
+export interface RequesterOpen {
+  readonly count: number;
+  readonly newestAt: number;
+  /**
+  When the page read it: a press is refused once a request of the set was filed or settled since (`noneMovedSince`).
+  */
+  readonly readAt: number;
+}
+
+/**
+The open set's rows, read beside the request they belong to.
+*/
+const OPEN_SET = "requester_open";
+
+/**
+The requests of a set read for what moved since the page, beside the press's own.
+*/
+const MOVED_SET = "requester_moved";
+
+/**
+ * No request with both the pressed request's keys filed or settled in a
+ * second after the one the page read its open set in: a count and a
+ * newest time alone match a set whose members changed, one settled and
+ * another filed. The settled half is what does the work: a filing after
+ * the read raises the newest time already, and its half stays only so
+ * the guard reads as what it means. Within the read's own second the
+ * count and newest time still hold the press, since a request is filed
+ * and read in one second as a matter of course. A pending request is never deleted (retention
+ * takes only resolved ones, by `resolved_at`), so none leaves the set
+ * unseen. With either key missing, `=` is never true, and the set is the
+ * request alone, held by its own pending claim.
+ */
+function noneMovedSince(
+  request: Readonly<{ requesterKey: string | null; ipKey: string | null }>,
+  readAt: number,
+): SQL {
+  const moved = alias(takedownRequests, MOVED_SET);
+  const column = (
+    name: "requesterKey" | "ipKey" | "createdAt" | "resolvedAt",
+  ) => qualified(moved, moved[name]);
+  return sql`not exists (select 1 from ${takedownRequests} as ${sql.identifier(MOVED_SET)} where ${column("requesterKey")} = ${request.requesterKey} and ${column("ipKey")} = ${request.ipKey} and (${column("createdAt")} > ${readAt} or ${column("resolvedAt")} > ${readAt}))`;
+}
+
+/**
+ * A request's open set (design 137), counted: the pending requests Block
+ * and decline all declines with it, which are those sharing both its keys
+ * as filed, itself among them while it is pending. With either key
+ * missing, it alone. `of` is a request read (Block's) or the listed row's
+ * own columns (Review's), so both count one set. Each count is a search
+ * by one of its keys' indexes (`takedown_requests_ip_status` as SQLite
+ * plans it): a flood is read once per row it lists.
+ */
+function requesterOpenOf(
+  of: Readonly<{ requesterKey: unknown; ipKey: unknown; createdAt: unknown }>,
+) {
+  const open = alias(takedownRequests, OPEN_SET);
+  const alone = sql`(${of.requesterKey} is null or ${of.ipKey} is null)`;
+  const from = sql`${takedownRequests} as ${sql.identifier(OPEN_SET)} where ${qualified(open, open.requesterKey)} = ${of.requesterKey} and ${qualified(open, open.status)} = 'pending' and ${qualified(open, open.ipKey)} = ${of.ipKey}`;
+  return {
+    openCount: sql<number>`(case when ${alone} then 1 else (select count(*) from ${from}) end)`,
+    openNewestAt: sql<number>`(case when ${alone} then ${of.createdAt} else (select max(${qualified(open, open.createdAt)}) from ${from}) end)`,
+  };
+}
+
+/**
+ * What Review reads of a pending request: what it shows, whether it has
+ * a network key, whether it was confirmed, and its requester's open set.
+ * Not the confirm token's hash. Built on call, so its SQL is not made at
+ * module load.
+ */
+function listedColumns() {
+  return {
+    id: takedownRequests.id,
+    requesterEmail: takedownRequests.requesterEmail,
+    signature: takedownRequests.signature,
+    location: takedownRequests.location,
+    description: takedownRequests.description,
+    posterUsername: takedownRequests.posterUsername,
+    createdAt: takedownRequests.createdAt,
+    dueAt: takedownRequests.dueAt,
+    holdState: takedownRequests.holdState,
+    ipKey: takedownRequests.ipKey,
+    confirmedAt: takedownRequests.confirmedAt,
+    ...requesterOpenOf({
+      requesterKey: qualified(takedownRequests, takedownRequests.requesterKey),
+      ipKey: qualified(takedownRequests, takedownRequests.ipKey),
+      createdAt: qualified(takedownRequests, takedownRequests.createdAt),
+    }),
+  };
+}
 
 /**
 Whether a request waits on its confirm: 1, after those that may act (0).
@@ -1140,7 +1227,7 @@ function pendingFrom(after: string | undefined, side: ">" | "<="): SQL {
  */
 function listedRows(db: Db, limit: number, after: string | undefined) {
   return db
-    .select(LISTED_COLUMNS)
+    .select(listedColumns())
     .from(takedownRequests)
     .where(pendingFrom(after, ">"))
     .orderBy(WAITS, asc(takedownRequests.dueAt), asc(takedownRequests.id))
@@ -1216,11 +1303,6 @@ async function describedRows(
   rows: Awaited<ReturnType<typeof listedRows>>,
   now: number,
 ): Promise<PendingTakedownRequest[]> {
-  // Counted among the rows already read rather than by a query per row:
-  // the list is at most `limit` long, and a requester past it is still
-  // one whose other requests show once these are decided.
-  const keyOf = (row: (typeof rows)[number]) =>
-    row.requesterKey ?? requesterKey(row.requesterEmail);
   const subjects = await requestSubjectsOf(db, rows);
   const photoKeys = await subjectPhotoKeysOf(db, subjects);
   const listed = rows.map((row, index) => ({ row, subject: subjects[index] }));
@@ -1251,15 +1333,11 @@ async function describedRows(
     dueAt: row.dueAt,
     due: removalDueLabel(row.dueAt, now),
     holdState: row.holdState ?? undefined,
-    relatedIds: rows
-      .filter(
-        (other) =>
-          other.id !== row.id &&
-          row.ipKey !== null &&
-          other.ipKey === row.ipKey &&
-          keyOf(other) === keyOf(row),
-      )
-      .map((other) => other.id),
+    requesterOpen: {
+      count: row.openCount,
+      newestAt: row.openNewestAt,
+      readAt: now,
+    },
     isConfirmed: row.confirmedAt !== null,
     hasNetworkKey: row.ipKey !== null,
   }));
@@ -1278,14 +1356,27 @@ export async function pendingTakedownCount(db: Db): Promise<number> {
 }
 
 /**
+ * A request the lapse sweep declined (`declineLapsedRequests`): for its
+ * lapsed confirm, by no operator. A removal whose own takedown landed
+ * before the sweep still claims it, so the requester is told.
+ */
+export function lapsedBySweep(): SQL {
+  return sql`(${takedownRequests.status} = 'declined' and ${takedownRequests.declineReason} = ${LAPSED_REASON} and ${takedownRequests.resolvedBy} is null)`;
+}
+
+/**
  * A request still waiting on its confirm once its 48 hours are past is
  * declined, with no operator and no email: its link has lapsed, and it
- * hid nothing, so it gives nothing back. Re-runnable (law 1).
+ * hid nothing, so it gives nothing back. Re-runnable (law 1). Not one
+ * whose Take it down is on record (`takedownOnRecord`): its decision is
+ * still to be claimed, by a repeat of that press or a fresh one, and the
+ * requester told.
  */
 export async function declineLapsedRequests(
   db: Db,
   now = nowSeconds(),
 ): Promise<void> {
+  const undecided = notExists(takedownOnRecord(db));
   await db
     .update(takedownRequests)
     .set({ status: "declined", declineReason: LAPSED_REASON, resolvedAt: now })
@@ -1294,7 +1385,25 @@ export async function declineLapsedRequests(
         eq(takedownRequests.status, "pending"),
         eq(takedownRequests.holdState, "confirm"),
         lt(takedownRequests.dueAt, now),
+        undecided,
       ),
+    );
+}
+
+/**
+ * A Take it down recorded for the request a statement reads: an audit row
+ * on the subject the request stored, whose reason carries its notice
+ * (`removalRequestNotice`). By `moderation_actions_subject`, so a seek.
+ * A request that stored no subject has none.
+ */
+function takedownOnRecord(db: Db) {
+  const request = (column: SQLiteColumn) => qualified(takedownRequests, column);
+  const action = (column: SQLiteColumn) => qualified(moderationActions, column);
+  return db
+    .select({ one: sql`1` })
+    .from(moderationActions)
+    .where(
+      sql`${action(moderationActions.action)} = 'takedown' and ${action(moderationActions.subjectType)} = ${request(takedownRequests.subjectType)} and ${action(moderationActions.subjectId)} = ${request(takedownRequests.subjectId)} and ${action(moderationActions.reason)} like '%' || ${removalRequestNotice("")} || ${request(takedownRequests.id)}`,
     );
 }
 
@@ -1325,6 +1434,12 @@ async function ownersOf(
   );
 }
 
+/**
+ * What Review showed of a request when Block and decline all was pressed
+ * on it: whether it was confirmed, and its requester's open set.
+ */
+export type BlockShown = Readonly<{ isConfirmed: boolean }> & RequesterOpen;
+
 export type BlockResult =
   | {
       readonly status: "blocked";
@@ -1353,17 +1468,23 @@ export type BlockResult =
  * on its subject. A request a Take it down was recorded for is declined
  * by none of them. The answer is
  * read back, so it counts what the batch declined.
+ *
+ * **Held to what the page showed** (`shown`): whether the request was
+ * confirmed, which decides whether its address is blocked, and its
+ * requester's open set (`RequesterOpen`), which is what the question
+ * named. A press after either moved declines and blocks nothing, and is
+ * refused as changed, so the page reloads and asks again.
  */
 export async function blockAndDeclineAll(
   db: PrimaryCoreDb,
   actorId: string,
-  requestId: string,
+  pressed: Readonly<{ requestId: string; shown: BlockShown }>,
   now = nowSeconds(),
 ): Promise<BlockResult> {
   const request = await firstRowWhere(
     db,
     takedownRequests,
-    eq(takedownRequests.id, requestId),
+    eq(takedownRequests.id, pressed.requestId),
   );
   if (request === undefined) return { status: "not_found" };
   // A request no longer pending declines nothing below, and so answers
@@ -1386,8 +1507,20 @@ export async function blockAndDeclineAll(
   // The pressed request declined by this batch's own first statement:
   // what every other statement is held to.
   const pressedOpen = and(eq(takedownRequests.id, request.id), declinedHere);
-  // `=` against a missing network key is never true, so with none the
-  // pressed request is declined alone.
+  // The rest of the open set as it stands; the pressed request's decline
+  // is held to the set still being the one the page showed.
+  const open = requesterOpenOf(request);
+  const asShown = and(
+    sql`${open.openCount} = ${pressed.shown.count}`,
+    sql`${open.openNewestAt} = ${pressed.shown.newestAt}`,
+    pressed.shown.isConfirmed
+      ? isNotNull(takedownRequests.confirmedAt)
+      : isNull(takedownRequests.confirmedAt),
+    noneMovedSince(request, pressed.shown.readAt),
+  );
+  // The rest of the open set, by its keys as filed. `=` against a
+  // missing network key is never true, so with none the pressed request
+  // is declined alone.
   const others = await db
     .select()
     .from(takedownRequests)
@@ -1395,7 +1528,7 @@ export async function blockAndDeclineAll(
       and(
         ne(takedownRequests.id, request.id),
         eq(takedownRequests.status, "pending"),
-        eq(takedownRequests.requesterKey, keyOf.email),
+        sql`${takedownRequests.requesterKey} = ${request.requesterKey}`,
         sql`${takedownRequests.ipKey} = ${request.ipKey}`,
       ),
     );
@@ -1454,7 +1587,7 @@ export async function blockAndDeclineAll(
     // no take-down recorded for it; the declines, blocks and give-backs after
     // it each ask that this one landed, and the read after the batch says which
     // did
-    decline(others.length),
+    decline(others.length, asShown),
     // batch-unguarded -- each of the requester's other requests is declined
     // only while it is still pending, has no take-down recorded and the pressed
     // one's decline landed (`stillOpen`); one decided in between stays as
@@ -1473,13 +1606,39 @@ export async function blockAndDeclineAll(
     ),
   );
   const declinedIds = ids.filter((id) => landed.includes(id));
-  if (!declinedIds.includes(request.id)) return { status: "decided" };
+  if (!declinedIds.includes(request.id)) {
+    return movedSince(db, request.id, asShown);
+  }
   return {
     status: "blocked",
     declined: declinedIds.length,
     declinedIds,
     keysBlocked,
   };
+}
+
+/**
+ * Why a block whose pressed request did not decline acted on nothing: the
+ * request is still pending but no longer as the page showed it (refused,
+ * so the page reloads), or a decision settled it first.
+ */
+async function movedSince(
+  db: Db,
+  requestId: string,
+  asShown: SQL | undefined,
+): Promise<BlockResult> {
+  const moved = await columnWhere(
+    db,
+    takedownRequests,
+    takedownRequests.id,
+    and(
+      eq(takedownRequests.id, requestId),
+      eq(takedownRequests.status, "pending"),
+      sql`not ${asShown}`,
+    ),
+  );
+  if (moved.length > 0) throw changedSinceLoaded();
+  return { status: "decided" };
 }
 
 /**
@@ -1500,11 +1659,6 @@ function notTakenDown(
     like(moderationActions.reason, `%${removalRequestNotice(requestId)}`),
   )})`;
 }
-
-/**
-The reason a block-and-decline records; no email carries it.
-*/
-export const BLOCKED_REASON = "Blocked as abuse";
 
 /**
 The reason a request recorded when its confirm link lapsed unpressed; no email carries it.

@@ -47,6 +47,8 @@ const UNCOUNTED: Readonly<Record<string, string>> = {
     "a cron that finishes the hide a report owed",
   "feed/moderation/moderation.ts moderateContent":
     "its default: the Desk's Remove, takedown and quarantine",
+  "feed/moderation/removal-requests.ts decideRemovalRequest":
+    "its default: the Desk's Take it down on a removal request, passed to its takedown",
 };
 
 const NAMES_UNCOUNTED = /\bpurgePublicPages\b/u;

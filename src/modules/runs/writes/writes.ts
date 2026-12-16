@@ -49,6 +49,10 @@ export interface ImportRetryDeps {
  * the stalled-import sweep re-dispatches, so the send's failure is
  * reported rather than thrown. A retry that fails again re-owes the
  * deletion, as every failure does.
+ *
+ * The job is sent only when this retry moved the import off `failed`
+ * (#1771): a second press finds it moved already, sends nothing, and
+ * answers that nothing was left to retry.
  */
 export async function retryFailedImport(
   db: PrimaryCoreDb,
@@ -80,7 +84,7 @@ export async function retryFailedImport(
     eq(outbox.dedupeKey, expiry),
   );
   const job = importJob(importRow.id);
-  await db.batch([
+  const [moved] = await db.batch([
     // batch-unguarded -- an import no longer `failed` has nothing to retry: the
     // expiry cancelled beside it is owed only while it is failed, and the
     // consumer's claim absorbs a second send
@@ -91,10 +95,12 @@ export async function retryFailedImport(
         failureReason: sql`NULL`,
         claimedBy: job.claimId,
       })
-      .where(stillFailed),
+      .where(stillFailed)
+      .returning({ id: imports.id }),
     db.delete(outbox).where(owedExpiry),
     deps.settle(),
   ]);
+  if (moved.length === 0) return "gone";
   try {
     await deps.queue.send(job);
   } catch (error) {

@@ -42,6 +42,7 @@ import {
 } from "../../src/modules/account/access/invites";
 import type { InviteAnswer } from "../../src/modules/account/access/invites";
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { fakeMail, ORIGIN, owedTo } from "../email/helpers";
 
 /**
@@ -541,7 +542,7 @@ describe("Desk D7", () => {
     const later = owedTo(mail);
     const first = await inviteFromRequest(
       db,
-      { operatorId: "op", requestId },
+      { operatorId: "op", requestId, updatedAt: 1 },
       later.owed,
       9,
     );
@@ -563,7 +564,7 @@ describe("Desk D7", () => {
     const again = owedTo(mail);
     const second = await inviteFromRequest(
       db,
-      { operatorId: "op", requestId },
+      { operatorId: "op", requestId, updatedAt: 1 },
       again.owed,
       10,
     );
@@ -655,7 +656,7 @@ describe("Desk D7", () => {
     expect(
       await inviteFromRequest(
         db,
-        { operatorId: "op", requestId },
+        { operatorId: "op", requestId, updatedAt: 1 },
         { ...later.owed, settle },
       ),
     ).toStrictEqual({ code: "DIAL-AAAA" });
@@ -682,13 +683,144 @@ describe("Desk D7", () => {
       });
       const { owed } = owedTo(fakeMail());
       await expect(
-        inviteFromRequest(db, { operatorId: "op", requestId }, owed),
+        inviteFromRequest(
+          db,
+          { operatorId: "op", requestId, updatedAt: 1 },
+          owed,
+        ),
       ).rejects.toThrow();
       // The batch failed whole: no email is owed for a code never stored.
       expect(await db.select().from(outbox)).toStrictEqual([]);
     } finally {
       random.mockRestore();
     }
+  });
+
+  it("refuses a late Send invite after the address asked again, and mints and emails nothing", async () => {
+    const requestId = newUlid();
+    await db.insert(accessRequests).values({
+      id: requestId,
+      email: "again@x.test",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    // Declined, and the address asks again: the same row, pending, from
+    // second 9.
+    await declineRequest(db, { id: requestId, updatedAt: 1 }, 7);
+    await db
+      .update(accessRequests)
+      .set({ status: "pending", updatedAt: 9 })
+      .where(eq(accessRequests.id, requestId));
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    await expect(
+      inviteFromRequest(
+        db,
+        { operatorId: "op", requestId, updatedAt: 1 },
+        later.owed,
+        10,
+      ),
+    ).rejects.toThrow("This changed since the page loaded.");
+    await later.settled();
+    expect(await db.select().from(inviteCodes)).toStrictEqual([]);
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(accessRequests)).toMatchObject([
+      { status: "pending", updatedAt: 9 },
+    ]);
+    // The press that read the new ask invites it.
+    const again = owedTo(mail);
+    const answer = await inviteFromRequest(
+      db,
+      { operatorId: "op", requestId, updatedAt: 9 },
+      again.owed,
+      11,
+    );
+    await again.settled();
+    expect(mail.sent).toHaveLength(1);
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { code: codeOf(answer), requestId },
+    ]);
+  });
+
+  it("mints and marks nothing when the address asks again between the press's read and its writes", async () => {
+    const requestId = newUlid();
+    await db.insert(accessRequests).values({
+      id: requestId,
+      email: "between@x.test",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    // Another operator declines and the address asks again, after this
+    // press read the request and before its batch.
+    const reasked = beforeNextWriteBatch(() =>
+      db
+        .update(accessRequests)
+        .set({ updatedAt: 9 })
+        .where(eq(accessRequests.id, requestId)),
+    );
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    try {
+      await expect(
+        inviteFromRequest(
+          db,
+          { operatorId: "op", requestId, updatedAt: 1 },
+          later.owed,
+          10,
+        ),
+      ).rejects.toThrow("This changed since the page loaded.");
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(reasked.fired()).toBe(true);
+    await later.settled();
+    expect(await db.select().from(inviteCodes)).toStrictEqual([]);
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(accessRequests)).toMatchObject([
+      { status: "pending", updatedAt: 9 },
+    ]);
+  });
+
+  it("owes no email for a code somebody else holds, when the ask moved on and the code drawn matches it", async () => {
+    const random = forceCode(4); // -> "DIAL-6666-6666"
+    const requestId = newUlid();
+    await seedCode("DIAL-6666-6666");
+    await db.insert(accessRequests).values({
+      id: requestId,
+      email: "moved@x.test",
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    // The ask moves on after this press read it, so its insert stores
+    // nothing and never meets the other code.
+    beforeNextWriteBatch(() =>
+      db
+        .update(accessRequests)
+        .set({ updatedAt: 9 })
+        .where(eq(accessRequests.id, requestId)),
+    );
+    const mail = fakeMail();
+    const later = owedTo(mail);
+    try {
+      await expect(
+        inviteFromRequest(
+          db,
+          { operatorId: "op", requestId, updatedAt: 1 },
+          later.owed,
+        ),
+      ).rejects.toThrow("This changed since the page loaded.");
+    } finally {
+      vi.restoreAllMocks();
+      random.mockRestore();
+    }
+    await later.settled();
+    expect(await db.select().from(outbox)).toStrictEqual([]);
+    expect(mail.sent).toStrictEqual([]);
+    expect(await db.select().from(inviteCodes)).toMatchObject([
+      { code: "DIAL-6666-6666", requestId: NOTHING },
+    ]);
   });
 
   it("mints nothing for a request that is not pending", async () => {
@@ -707,7 +839,7 @@ describe("Desk D7", () => {
       expect(
         await inviteFromRequest(
           db,
-          { operatorId: "op", requestId },
+          { operatorId: "op", requestId, updatedAt: 1 },
           later.owed,
         ),
       ).toBeUndefined();
@@ -742,7 +874,7 @@ describe("Desk D7", () => {
       expect(
         await inviteFromRequest(
           db,
-          { operatorId: "op", requestId },
+          { operatorId: "op", requestId, updatedAt: 1 },
           later.owed,
         ),
       ).toBeUndefined();
@@ -1723,7 +1855,11 @@ describe("D7 and a request's tag", () => {
     const mail = fakeMail();
     const later = owedTo(mail);
     expect(
-      await inviteFromRequest(db, { operatorId: "op", requestId }, later.owed),
+      await inviteFromRequest(
+        db,
+        { operatorId: "op", requestId, updatedAt: 1 },
+        later.owed,
+      ),
     ).toStrictEqual({
       refused: "No invite while sign-up is closed in Mississippi.",
     });
@@ -1748,7 +1884,7 @@ describe("D7 and a request's tag", () => {
     const later = owedTo(fakeMail());
     const answer = await inviteFromRequest(
       db,
-      { operatorId: "op", requestId },
+      { operatorId: "op", requestId, updatedAt: 1 },
       later.owed,
     );
     await later.settled();
@@ -1769,7 +1905,7 @@ describe("D7 and a request's tag", () => {
     const reports: Record<string, string>[] = [];
     const answer = await inviteFromRequest(
       db,
-      { operatorId: "op", requestId },
+      { operatorId: "op", requestId, updatedAt: 1 },
       {
         ...later.owed,
         report: (_error, context) => {

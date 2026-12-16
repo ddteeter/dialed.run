@@ -13,9 +13,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { TURNSTILE_REFUSED } from "../../src/lib/contracts/access";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
+import { ulidSchema } from "../../src/lib/ids";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
 import {
   ATTESTATION,
@@ -408,7 +410,7 @@ function pending(
     dueAt: 2,
     due: "Due in 31h",
     holdState: "held",
-    relatedIds: [],
+    requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
     isConfirmed: false,
     hasNetworkKey: true,
     otherPhotos: { photos: [], total: 0, handle: undefined },
@@ -418,6 +420,23 @@ function pending(
 }
 
 type DecideFn = Parameters<typeof RemovalRequests>[0]["decide"];
+
+/**
+ * What each decision sent, a removal's key read only as whether it is
+ * one: it is minted, so its value is nobody's to pin.
+ */
+function removalsSent(decide: Mock<DecideFn>) {
+  return decide.mock.calls.map(([{ data }]) =>
+    data.outcome === "removed"
+      ? {
+          ...data,
+          idempotencyKey: ulidSchema.safeParse(data.idempotencyKey).success
+            ? "a key"
+            : "not a key",
+        }
+      : data,
+  );
+}
 
 type BlockFn = Parameters<typeof RemovalRequests>[0]["block"];
 
@@ -949,10 +968,82 @@ describe("Review · removal requests", () => {
     });
     expect(part("removal-request")).toHaveTextContent("Other Asker");
     expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
-    expect(decide).toHaveBeenCalledWith({
-      data: { requestId: "01JREQUEST0000000000000001", outcome: "removed" },
-    });
+    expect(removalsSent(decide)).toStrictEqual([
+      {
+        requestId: "01JREQUEST0000000000000001",
+        outcome: "removed",
+        shown: { holdState: "held", isConfirmed: false },
+        idempotencyKey: "a key",
+      },
+    ]);
     expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("says a request changed since the page loaded, keeps it listed, and reads the page again", async () => {
+    const decide = vi.fn<DecideFn>().mockRejectedValue(changedSinceLoaded());
+    const onChanged = vi.fn();
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={onChanged}
+        asOf={0}
+        requests={[pending({ holdState: "confirm", isConfirmed: true })]}
+        decide={decide}
+        block={vi.fn<BlockFn>()}
+      />,
+    );
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Take it down" }));
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    expect(part("removal-request")).not.toBeNull();
+    expect(screen.getByText("Removal requests · 1")).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(removalsSent(decide)).toStrictEqual([
+      {
+        requestId: "01JREQUEST0000000000000001",
+        outcome: "removed",
+        shown: { holdState: "confirm", isConfirmed: true },
+        idempotencyKey: "a key",
+      },
+    ]);
+  });
+
+  it("sends a Take it down's retry under the key it was first sent with", async () => {
+    const decide = vi
+      .fn<DecideFn>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ outcome: "decided" });
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={vi.fn()}
+        asOf={0}
+        requests={[pending()]}
+        decide={decide}
+        block={vi.fn<BlockFn>()}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Take it down" }));
+    const band = await waitFor(() => {
+      const found = part("failure-band");
+      expect(found).not.toBeNull();
+      return found;
+    });
+    await user.click(
+      within(band ?? document.body).getByRole("button", { name: "Try again" }),
+    );
+
+    expect(await screen.findByText("Removed.")).toBeInTheDocument();
+    const keys = decide.mock.calls.map(([{ data }]) =>
+      data.outcome === "removed" ? data.idempotencyKey : undefined,
+    );
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+    expect(removalsSent(decide)[0]).toMatchObject({ idempotencyKey: "a key" });
   });
 
   it("draws its decisions as one bar, Take it down first, and Block's question in its place (round 44)", async () => {
@@ -1132,6 +1223,7 @@ describe("Review · removal requests", () => {
         requestId: "01JREQUEST0000000000000001",
         outcome: "declined",
         reason: "Not theirs to ask about",
+        shown: { holdState: "held", isConfirmed: false },
       },
     });
   });
@@ -1188,6 +1280,7 @@ describe("Review · removal requests", () => {
         requestId: "01JREQUEST0000000000000001",
         outcome: "declined",
         reason: "shoes",
+        shown: { holdState: "held", isConfirmed: false },
       },
     });
   });
@@ -1247,7 +1340,9 @@ describe("Review · removal requests", () => {
       <RemovalRequests
         onChanged={vi.fn()}
         asOf={0}
-        requests={[pending({ relatedIds: ["a", "b"] })]}
+        requests={[
+          pending({ requesterOpen: { count: 3, newestAt: 9, readAt: 10 } }),
+        ]}
         decide={vi.fn<DecideFn>()}
         block={vi.fn<BlockFn>()}
       />,
@@ -1257,27 +1352,43 @@ describe("Review · removal requests", () => {
 
   it.each([
     {
-      shown: { isConfirmed: true, hasNetworkKey: true, relatedIds: [] },
+      shown: {
+        isConfirmed: true,
+        hasNetworkKey: true,
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
+      },
       asks: "Block this address and network and decline this request? Anything they hid comes back, and nothing is sent to them.",
     },
     {
       shown: {
         isConfirmed: true,
         hasNetworkKey: true,
-        relatedIds: ["01JABCDEFGHJKMNPQRSTVWXYZ2"],
+        requesterOpen: { count: 2, newestAt: 1, readAt: 10 },
       },
       asks: "Block this address and network and decline all 2 of these requests? Anything they hid comes back, and nothing is sent to them.",
     },
     {
-      shown: { isConfirmed: false, hasNetworkKey: true, relatedIds: [] },
+      shown: {
+        isConfirmed: false,
+        hasNetworkKey: true,
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
+      },
       asks: "Block this network and decline this request? The address is not blocked: nobody confirmed it.",
     },
     {
-      shown: { isConfirmed: false, hasNetworkKey: false, relatedIds: [] },
+      shown: {
+        isConfirmed: false,
+        hasNetworkKey: false,
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
+      },
       asks: "Decline this request as abuse? Nothing else is blocked: nobody confirmed the address.",
     },
     {
-      shown: { isConfirmed: true, hasNetworkKey: false, relatedIds: [] },
+      shown: {
+        isConfirmed: true,
+        hasNetworkKey: false,
+        requesterOpen: { count: 1, newestAt: 1, readAt: 10 },
+      },
       asks: "Block this address and decline this request? Anything they hid comes back, and nothing is sent to them.",
     },
   ])("asks what the block will reach: $asks", async ({ shown, asks }) => {
@@ -1340,11 +1451,11 @@ describe("Review · removal requests", () => {
         requests={[
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-            relatedIds: ["01JABCDEFGHJKMNPQRSTVWXYZ2"],
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ2",
-            relatedIds: ["01JABCDEFGHJKMNPQRSTVWXYZ1"],
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ3",
@@ -1407,7 +1518,51 @@ describe("Review · removal requests", () => {
     });
     expect(part("removal-request")).toHaveTextContent("Someone Else");
     expect(block).toHaveBeenCalledWith({
-      data: { requestId: "01JABCDEFGHJKMNPQRSTVWXYZ1" },
+      data: {
+        requestId: "01JABCDEFGHJKMNPQRSTVWXYZ1",
+        shown: { isConfirmed: false, count: 2, newestAt: 5, readAt: 10 },
+      },
+    });
+  });
+
+  it("says the requester's requests changed since the page loaded, keeps the row, and reads the page again", async () => {
+    const block = vi.fn<BlockFn>().mockRejectedValue(changedSinceLoaded());
+    const onChanged = vi.fn();
+    await renderWithRouter(
+      <RemovalRequests
+        onChanged={onChanged}
+        asOf={0}
+        requests={[
+          pending({
+            id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
+            isConfirmed: true,
+            requesterOpen: { count: 4, newestAt: 70, readAt: 80 },
+          }),
+        ]}
+        decide={vi.fn<DecideFn>()}
+        block={block}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Block and decline all" }),
+    );
+    await user.click(
+      within(part("block") ?? document.body).getByRole("button", {
+        name: "Block and decline all",
+      }),
+    );
+
+    expect(
+      await screen.findByText("This changed since the page loaded."),
+    ).toBeInTheDocument();
+    expect(part("removal-request")).not.toBeNull();
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(block).toHaveBeenCalledWith({
+      data: {
+        requestId: "01JABCDEFGHJKMNPQRSTVWXYZ1",
+        shown: { isConfirmed: true, count: 4, newestAt: 70, readAt: 80 },
+      },
     });
   });
 
@@ -1848,12 +2003,12 @@ describe("Review · removal requests, past the page", () => {
         requests={[
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ1",
-            relatedIds: ["01JABCDEFGHJKMNPQRSTVWXYZ2"],
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
           pending({
             id: "01JABCDEFGHJKMNPQRSTVWXYZ2",
             signature: "Same Network",
-            relatedIds: ["01JABCDEFGHJKMNPQRSTVWXYZ1"],
+            requesterOpen: { count: 2, newestAt: 5, readAt: 10 },
           }),
         ]}
         decide={vi.fn<DecideFn>()}

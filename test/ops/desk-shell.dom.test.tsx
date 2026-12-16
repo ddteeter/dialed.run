@@ -667,7 +667,7 @@ describe("DeskTodayPage", () => {
     await waitFor(() => {
       expect(invalidate).toHaveBeenCalledTimes(1);
     });
-    expect(drop).toHaveBeenCalledWith({ data: { id: "g1" } });
+    expect(drop).toHaveBeenCalledWith({ data: { id: "g1", tries: 5 } });
   });
 });
 

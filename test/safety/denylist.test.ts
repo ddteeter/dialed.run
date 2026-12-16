@@ -592,7 +592,7 @@ describe("undenying a domain (#1166)", () => {
     expect(await isDeniedLink("https://shop.spam.example/x")).toBe(true);
   });
 
-  it("leaves a newer denial of the same domain, which a retried Undeny did not see", async () => {
+  it("refuses a retried Undeny that did not see a newer denial of the domain, and leaves it", async () => {
     // The first Undeny went through; another operator denied the domain
     // again since, for a new reason. The retry names the old row.
     await core()
@@ -604,10 +604,24 @@ describe("undenying a domain (#1166)", () => {
         createdAt: 500,
       });
 
-    await undenyDomain("spam.example", 400);
+    await expect(undenyDomain("spam.example", 400)).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
 
     expect(await isDeniedLink("https://spam.example/x")).toBe(true);
     await undenyDomain("spam.example", 500);
+    expect(await isDeniedLink("https://spam.example/x")).toBe(false);
+  });
+
+  it("answers a second Undeny of the same row as done", async () => {
+    await denyDomain("spam.example", await makeUser(), "spam");
+    const listedAt = await spamListedAt();
+    await undenyDomain("spam.example", listedAt);
+
+    await expect(
+      undenyDomain("spam.example", listedAt),
+    ).resolves.toBeUndefined();
+
     expect(await isDeniedLink("https://spam.example/x")).toBe(false);
   });
 });

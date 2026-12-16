@@ -7,6 +7,7 @@ import {
   removalDecisionInput,
 } from "../../src/modules/safety";
 import {
+  blockRequesterInput,
   denyDomainPress,
   unblockRequesterInput,
   unblockRunnerInput,
@@ -29,9 +30,11 @@ import {
   reportersInput,
 } from "../../src/modules/safety/inputs";
 import { isoDayOf } from "../../src/lib/contracts/age";
+import { HOLD_STATES } from "../../src/lib/contracts/hold-states";
 import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
 import { nowSeconds } from "../../src/lib/now";
 import { declineReasonField } from "../../src/modules/safety/rules/contracts";
+import { BLOCKED_REASON } from "../../src/lib/contracts/takedown";
 
 /**
 Not reported yet, as Review shows it: the column's null.
@@ -220,6 +223,54 @@ describe("Review's takedown Unblock (#1405)", () => {
     expect(
       unblockRequesterInput().safeParse({ key: "a@example.com" }).success,
     ).toBe(false);
+  });
+});
+
+/**
+Whether Block and decline all's press takes a requester's set of `count`.
+*/
+function isCountTaken(count: number): boolean {
+  return blockRequesterInput().safeParse({
+    requestId: newUlid(),
+    shown: { isConfirmed: false, count, newestAt: 1, readAt: 2 },
+  }).success;
+}
+
+describe("Block and decline all's press", () => {
+  const requestId = "01JB0CKREQ0000000000000000";
+  const shown = {
+    isConfirmed: true,
+    count: 3,
+    newestAt: 1_800_000_000,
+    readAt: 1_800_000_060,
+  };
+
+  it("takes the request and what the page showed of its requester's requests", () => {
+    expect(blockRequesterInput().parse({ requestId, shown })).toStrictEqual({
+      requestId,
+      shown,
+    });
+    expect(blockRequesterInput().safeParse({ requestId }).success).toBe(false);
+    expect(
+      blockRequesterInput().safeParse({
+        requestId,
+        shown: { count: 3, newestAt: 1, readAt: 2 },
+      }).success,
+    ).toBe(false);
+    expect(
+      blockRequesterInput().safeParse({
+        requestId,
+        shown: { isConfirmed: true, count: 3, newestAt: 1 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes a set of one up to a million, and refuses none, a part, or more", () => {
+    expect(isCountTaken(1)).toBe(true);
+    expect(isCountTaken(1_000_000)).toBe(true);
+    expect(isCountTaken(1_000_001)).toBe(false);
+    expect(isCountTaken(0)).toBe(false);
+    expect(isCountTaken(1.5)).toBe(false);
   });
 });
 
@@ -535,18 +586,27 @@ describe("a /takedown request on the wire (design 136)", () => {
 
 describe("an operator's decision on a request (design 136)", () => {
   const requestId = "01JREQVEST0000000000000000";
+  const shown = { holdState: "held", isConfirmed: false } as const;
+  const idempotencyKey = "01JDEC1S1ENKEY000000000000";
 
   it("takes a removal with no reason, and keeps none it is sent", () => {
     expect(
-      removalDecisionInput().parse({ requestId, outcome: "removed" }),
-    ).toStrictEqual({ requestId, outcome: "removed" });
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "removed",
+        shown,
+        idempotencyKey,
+      }),
+    ).toStrictEqual({ requestId, outcome: "removed", shown, idempotencyKey });
     expect(
       removalDecisionInput().parse({
         requestId,
         outcome: "removed",
         reason: "ignored",
+        shown,
+        idempotencyKey,
       }),
-    ).toStrictEqual({ requestId, outcome: "removed" });
+    ).toStrictEqual({ requestId, outcome: "removed", shown, idempotencyKey });
   });
 
   it("takes a decline only with a reason, trimmed", () => {
@@ -555,30 +615,133 @@ describe("an operator's decision on a request (design 136)", () => {
         requestId,
         outcome: "declined",
         reason: "  shoes ",
+        shown,
       }),
-    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes" });
+    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes", shown });
     expect(
-      removalDecisionInput().safeParse({ requestId, outcome: "declined" })
-        .success,
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        shown,
+      }).success,
     ).toBe(false);
+  });
+
+  it("refuses Block's own reason as a decline's, padded or not", () => {
+    for (const reason of [BLOCKED_REASON, ` ${BLOCKED_REASON} `]) {
+      const parsed = removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        reason,
+        shown,
+      });
+
+      expect(parsed.error?.issues[0]?.message).toBe(
+        "That is Block's reason. Say why in other words.",
+      );
+    }
   });
 
   it("refuses an outcome it does not know, or no request", () => {
     expect(
-      removalDecisionInput().safeParse({ requestId, outcome: "maybe" }).success,
-    ).toBe(false);
-    expect(
-      removalDecisionInput().safeParse({ outcome: "removed" }).success,
-    ).toBe(false);
-    expect(
-      removalDecisionInput().safeParse({ requestId: "x", outcome: "removed" })
+      removalDecisionInput().safeParse({ requestId, outcome: "maybe", shown })
         .success,
     ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({ outcome: "removed", shown }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId: "x",
+        outcome: "removed",
+        shown,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes what the page showed of the request, none for a link not ours, and refuses a decision without it", () => {
+    expect(
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+        shown: { isConfirmed: true },
+      }),
+    ).toStrictEqual({
+      requestId,
+      outcome: "declined",
+      reason: "shoes",
+      shown: { isConfirmed: true },
+    });
+    for (const holdState of HOLD_STATES) {
+      expect(
+        removalDecisionInput().parse({
+          requestId,
+          outcome: "removed",
+          shown: { holdState, isConfirmed: false },
+          idempotencyKey,
+        }).shown,
+      ).toStrictEqual({ holdState, isConfirmed: false });
+    }
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        idempotencyKey,
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown: { holdState: "hidden", isConfirmed: false },
+        idempotencyKey,
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown: { holdState: "held" },
+        idempotencyKey,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes a removal only with its key, and a decline without one", () => {
+    expect(
+      removalDecisionInput().safeParse({ requestId, outcome: "removed", shown })
+        .success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().safeParse({
+        requestId,
+        outcome: "removed",
+        shown,
+        idempotencyKey: "not-a-key",
+      }).success,
+    ).toBe(false);
+    expect(
+      removalDecisionInput().parse({
+        requestId,
+        outcome: "declined",
+        reason: "shoes",
+        shown,
+        idempotencyKey,
+      }),
+    ).toStrictEqual({ requestId, outcome: "declined", reason: "shoes", shown });
   });
 });
 
 function reasonMessages(reason: string): string[] | undefined {
-  return declineReasonField
+  return declineReasonField()
     .safeParse(reason)
     .error?.issues.map((issue) => issue.message);
 }

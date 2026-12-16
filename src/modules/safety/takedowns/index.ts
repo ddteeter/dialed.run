@@ -20,6 +20,7 @@ export {
 export { requestSubjectOf } from "./request-subject";
 export {
   declineLapsedRequests,
+  lapsedBySweep,
   mintReceiptConfirmToken,
   releaseHoldWrites,
   requestDecidedWrite,

@@ -18,7 +18,7 @@
  * reconcile is owed anyway, because a part of the upload may have landed.
  */
 import type { PrimaryCoreDb } from "../../../env";
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import { entryPhotos, wardrobeItems } from "../../../db/schema-core";
@@ -30,9 +30,11 @@ import { notificationRaise } from "../../notifications";
 import { clearedPhoto } from "../../closet";
 import { oweOutbox } from "../../ops/outbox";
 import { captureException } from "../../ops/sentry";
+import type { ReviewActionValues } from "../../safety";
 import {
   openRow as openReviewRow,
   type ResolveOutcome,
+  reviewResolution,
   type ReviewSubjectType,
 } from "../../safety/review";
 import { garmentPhotoForgotten, isStuck } from "../../safety/screening";
@@ -65,9 +67,19 @@ interface Clearing {
   db: PrimaryCoreDb;
   reviewerId: string;
   subjectId: string;
+  /**
+   * The row settled by this reviewer, first in the batch, while it is
+   * still open as the page showed it; a miss rolls the batch back.
+   */
+  claim: ReturnType<typeof guarded>;
   report: Report;
   now: number;
 }
+
+/**
+The label of the claim on the row, so a miss answers as settled.
+*/
+const ROW_SETTLED = "missing-photo-row";
 
 /**
  * Clears the photo a `missing_file` row is about. `resolved` when it came
@@ -75,27 +87,55 @@ interface Clearing {
  * is no longer the stuck one (screened since, or a garment's photo
  * replaced within the day), and safety's answer for a row already settled
  * or gone.
+ *
+ * Held to the row the page showed (`shown`): a row settled and opened
+ * again since is about another photo, and is answered as settled.
  */
 export async function clearMissingPhoto(
   db: PrimaryCoreDb,
   reviewerId: string,
   queueId: string,
+  shown: ReviewActionValues["shown"],
   report: Report = captureException,
   now: number = nowSeconds(),
 ): Promise<ResolveOutcome> {
-  const row = await openReviewRow(queueId);
+  const row = await openReviewRow(queueId, shown);
   if (typeof row === "string") return row;
   const clear = clearers[row.subjectType];
   if (clear === undefined || row.source !== "missing_file") return "not_found";
-  const hasCleared = await clear({
+  const claim = reviewResolution(
+    db,
+    queueId,
+    reviewerId,
+    "removed",
+    row.unchanged,
+    now,
+  );
+  return clear({
     db,
     reviewerId,
     subjectId: row.subjectId,
+    claim: guarded(db, claim, ROW_SETTLED),
     report,
     now,
   });
-  return hasCleared ? "resolved" : "not_found";
 }
+
+/**
+ * The answer to a clear: `resolved` when its batch landed; settled when
+ * the row was decided or opened again before it ran; otherwise the photo
+ * is not the stuck one the row is about.
+ */
+function outcomeOf(landed: Landed): ResolveOutcome {
+  if (landed.ok) return "resolved";
+  return landed.missed === ROW_SETTLED ? "already_resolved" : "not_found";
+}
+
+/**
+What a clearer's batch did: landed, or which guard stopped it.
+*/
+type Landed =
+  { readonly ok: true } | { readonly ok: false; readonly missed?: string };
 
 /**
  * The owner's bell row, raised rather than inserted: a garment can lose a
@@ -117,29 +157,36 @@ function reuploadNotice(
 
 /**
  * A kit's photo: its row and the entry it is on, while it is still
- * pending — a photo screened since is no longer the one the row is about.
+ * pending — a photo screened since is no longer the one the row is about,
+ * whether the screening lands before the read or before the batch.
  */
-async function wasEntryPhotoCleared({
+async function clearEntryPhoto({
   db,
   reviewerId,
   subjectId,
+  claim,
   report,
-}: Clearing): Promise<boolean> {
+}: Clearing): Promise<ResolveOutcome> {
+  const stillPending: SQL = eq(entryPhotos.screenStatus, "pending");
   const photo = await entryPhotoWhere(
     db,
-    and(eq(entryPhotos.id, subjectId), eq(entryPhotos.screenStatus, "pending")),
+    and(eq(entryPhotos.id, subjectId), stillPending),
   );
-  if (photo === undefined) return false;
-  await commit(
+  if (photo === undefined) return "not_found";
+  const landed = await commit(
     db,
     [
-      ...photoDeletion(db, subjectId, reviewerId),
+      ...claim,
+      ...photoDeletion(db, subjectId, reviewerId, {
+        where: stillPending,
+        label: "missing-photo-pending",
+      }),
       reuploadNotice(db, photo.ownerId, "photo", subjectId),
     ],
     mediaDebts(photo.ownerId, [photo.entryId]),
     report,
   );
-  return true;
+  return outcomeOf(landed);
 }
 
 /**
@@ -147,13 +194,14 @@ async function wasEntryPhotoCleared({
  * version uploaded within the day is the owner adding it again, which the
  * row is not about and this must not take off.
  */
-async function wasGarmentPhotoCleared({
+async function clearGarmentPhoto({
   db,
   reviewerId,
   subjectId,
+  claim,
   report,
   now,
-}: Clearing): Promise<boolean> {
+}: Clearing): Promise<ResolveOutcome> {
   const [item] = await db
     .select({ userId: wardrobeItems.userId, photoKey: wardrobeItems.photoKey })
     .from(wardrobeItems)
@@ -164,12 +212,15 @@ async function wasGarmentPhotoCleared({
       ),
     )
     .limit(1);
-  if (item?.photoKey == undefined) return false;
+  if (item?.photoKey == undefined) return "not_found";
   const { userId, photoKey } = item;
-  if (!isStuck(ulidSeconds(garmentVersionId(photoKey)), now)) return false;
+  if (!isStuck(ulidSeconds(garmentVersionId(photoKey)), now)) {
+    return "not_found";
+  }
   const landed = await commit(
     db,
     [
+      ...claim,
       // Held to the photo still being the version read: on a miss nothing
       // here is written, and the answer is that it is not the stuck one.
       ...guarded(
@@ -188,7 +239,7 @@ async function wasGarmentPhotoCleared({
     ],
     report,
   );
-  return landed.ok;
+  return outcomeOf(landed);
 }
 
 /**
@@ -196,8 +247,8 @@ async function wasGarmentPhotoCleared({
  * kit's photo and a garment's. Anything else has none.
  */
 const clearers: Partial<
-  Record<ReviewSubjectType, (clearing: Clearing) => Promise<boolean>>
+  Record<ReviewSubjectType, (clearing: Clearing) => Promise<ResolveOutcome>>
 > = {
-  photo: wasEntryPhotoCleared,
-  garment: wasGarmentPhotoCleared,
+  photo: clearEntryPhoto,
+  garment: clearGarmentPhoto,
 };

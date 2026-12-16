@@ -85,7 +85,7 @@ import {
   garmentMatchActionInput,
   removalDecisionInput,
   reviewActionInput,
-  takedownInput,
+  takedownPress,
 } from "../safety";
 import { requireAdmin } from "../safety/rules";
 import { unitsFor } from "./conditions";
@@ -466,7 +466,7 @@ export const decideGarmentMatchAction = createServerFn({ method: "POST" })
 A copyright takedown from the Desk (SAF-6).
 */
 export const takedownAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => takedownInput().parse(input))
+  .validator((input: unknown) => takedownPress().parse(input))
   .handler(async ({ data }) => {
     const actorId = requireAdmin(await verifiedUserId());
     return {
@@ -477,6 +477,7 @@ export const takedownAction = createServerFn({ method: "POST" })
         subjectId: data.subjectId,
         reason: "copyright",
         notice: data.notice,
+        actionId: data.idempotencyKey,
       }),
     };
   });

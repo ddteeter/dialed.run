@@ -19,14 +19,20 @@ import {
   SubmitButton,
   TextField,
   useFormSubmit,
+  useIdempotencyKey,
   useReturnFocus,
   ACTION_BAR,
   shortId,
 } from "../../../../ui";
 import type { FormShell } from "../../../../ui";
+import { whileFresh } from "../../../../lib/seen-revision";
 import { blockRequesterInput } from "../../inputs";
-import type { HoldState } from "../takedown-limits";
-import type { BlockResult, PendingTakedownRequest } from "../takedown-requests";
+import type { HoldState } from "../../../../lib/contracts/hold-states";
+import type {
+  BlockResult,
+  BlockShown,
+  PendingTakedownRequest,
+} from "../takedown-requests";
 import { DueClock } from "../../components/DueClock";
 import { StatutoryLine } from "../../components/StatutoryLine";
 import {
@@ -46,12 +52,25 @@ import { useSettled } from "../../components/use-settled";
  * Decline's one field — the decision's server input reads the same one
  * (`removalDecisionInput`), so the form says it before the round trip.
  */
-const declineSchema = z.object({ reason: declineReasonField });
+function declineSchema() {
+  return z.object({ reason: declineReasonField() });
+}
+
+/**
+ * The request as the row shows it, sent with a decision, which is held to
+ * it: what filing decided, and whether the receipt's link was pressed.
+ */
+type Shown = Pick<PendingTakedownRequest, "holdState" | "isConfirmed">;
 
 type Decide = (input: {
   data:
-    | { requestId: string; outcome: "removed" }
-    | { requestId: string; outcome: "declined"; reason: string };
+    | {
+        requestId: string;
+        outcome: "removed";
+        shown: Shown;
+        idempotencyKey: string;
+      }
+    | { requestId: string; outcome: "declined"; reason: string; shown: Shown };
 }) => Promise<{ outcome: "decided" | "already_decided" | "not_found" }>;
 
 /**
@@ -82,6 +101,7 @@ const ALREADY_DECIDED = "Someone already decided this request.";
  */
 type Deciding = Readonly<{
   requestId: string;
+  shown: Shown;
   decide: Decide;
   onDecided: () => void;
 }>;
@@ -90,7 +110,9 @@ function requestId(request: PendingTakedownRequest): string {
   return request.id;
 }
 
-type Block = (input: { data: { requestId: string } }) => Promise<BlockResult>;
+type Block = (input: {
+  data: { requestId: string; shown: BlockShown };
+}) => Promise<BlockResult>;
 
 /**
  * Block and decline all's answer, as the page says it: how many it
@@ -190,6 +212,11 @@ export function RemovalRequests({
 }>): JSX.Element | undefined {
   // A decided request leaves the list, as a decided review row does.
   const { remaining, settle } = useSettled(requests, requestId);
+  // A press refused because the request changed since the page was read
+  // reads the page again, so the row shows the request as it is now.
+  const press: Decide = (input) => whileFresh(() => decide(input), onChanged);
+  const pressBlock: Block = (input) =>
+    whileFresh(() => block(input), onChanged);
   // Round 37 #59f: after a block, focus goes to the next request left.
   const [focusId, setFocusId] = useState<string>();
   // Back from a kit, the request it was opened from is focused (round 52
@@ -210,7 +237,7 @@ export function RemovalRequests({
             key={request.id}
             request={request}
             asOf={asOf}
-            actions={{ decide, block, decideMatch }}
+            actions={{ decide: press, block: pressBlock, decideMatch }}
             hasFocus={focusId === request.id}
             onFocused={() => {
               setFocusId(undefined);
@@ -483,9 +510,10 @@ function RemovalRequestRow(props: RowProps): JSX.Element {
             >
               {request.requesterEmail}
             </span>
-            {request.relatedIds.length === 0 ? undefined : (
+            {request.requesterOpen.count === 1 ? undefined : (
               <span data-part="related" className="text-micro text-ink">
-                {String(request.relatedIds.length)} more from this requester
+                {String(request.requesterOpen.count - 1)} more from this
+                requester
               </span>
             )}
           </span>
@@ -535,7 +563,11 @@ function RequestActions({
   }>;
 }>): JSX.Element {
   const { decide, block, onDecided, onBlocked } = acts;
-  const deciding = { requestId: request.id, decide, onDecided };
+  const shown = {
+    holdState: request.holdState,
+    isConfirmed: request.isConfirmed,
+  };
+  const deciding = { requestId: request.id, shown, decide, onDecided };
   const [asking, setAsking] = useState<"decline" | "block" | undefined>();
   const [reason, setReason] = useState("");
   const declinedFrom = useReturnFocus();
@@ -543,7 +575,10 @@ function RequestActions({
   if (asking === "block") {
     return (
       <BlockQuestion
-        requestId={request.id}
+        pressed={{
+          requestId: request.id,
+          shown: { isConfirmed: request.isConfirmed, ...request.requesterOpen },
+        }}
         asks={blockAsked(request)}
         acts={{
           block,
@@ -675,11 +710,11 @@ export function QuestionInPlace({
 
 /**
  * Block and decline all's question, as the server will answer it: the
- * request and those sharing both its keys (`relatedIds`), its network
+ * request and those sharing both its keys (`requesterOpen`), its network
  * when it has one, and its address only once confirmed.
  */
 function blockAsked(request: PendingTakedownRequest): string {
-  const count = request.relatedIds.length + 1;
+  const { count } = request.requesterOpen;
   const which =
     count === 1 ? "this request" : `all ${String(count)} of these requests`;
   if (request.isConfirmed) {
@@ -696,11 +731,14 @@ function blockAsked(request: PendingTakedownRequest): string {
  * review row's own parts, placeholder words (design deltas).
  */
 function BlockQuestion({
-  requestId,
+  pressed,
   asks,
   acts,
 }: Readonly<{
-  requestId: string;
+  /**
+  The request, and what the page showed of it, which the block is held to.
+  */
+  pressed: Readonly<{ requestId: string; shown: BlockShown }>;
   /**
   What the question says the block will reach (`blockAsked`).
   */
@@ -721,7 +759,7 @@ function BlockQuestion({
     action: (values) => block({ data: values }),
     successMessage: blockedSaid,
     onSuccess: (result) => {
-      onBlocked(goneAfter(result, requestId));
+      onBlocked(goneAfter(result, pressed.requestId));
     },
   });
   return (
@@ -729,7 +767,7 @@ function BlockQuestion({
       form={form}
       dataPart="block"
       onSubmit={() => {
-        void form.submit({ requestId });
+        void form.submit(pressed);
       }}
       answer={{
         label: "Block and decline all",
@@ -786,11 +824,17 @@ function RemoveForm({
   deciding,
   children,
 }: Readonly<{ deciding: Deciding; children: ReactNode }>): JSX.Element {
-  const { requestId, decide, onDecided } = deciding;
+  const { requestId, shown, decide, onDecided } = deciding;
+  // One key for every try of this Take it down: the row leaves the list
+  // once it is decided, so it never needs another.
+  const { idempotencyKey } = useIdempotencyKey();
   const form = useFormSubmit({
     carry: "page",
     schema: z.object({}),
-    action: () => decide({ data: { requestId, outcome: "removed" } }),
+    action: () =>
+      decide({
+        data: { requestId, outcome: "removed", shown, idempotencyKey },
+      }),
     successMessage: decidedSaid("Removed."),
     onSuccess: onDecided,
   });
@@ -833,12 +877,12 @@ function DeclineQuestion({
   reason: Readonly<{ value: string; onChange: (next: string) => void }>;
   onCancel: () => void;
 }>): JSX.Element {
-  const { requestId, decide, onDecided } = deciding;
+  const { requestId, shown, decide, onDecided } = deciding;
   const form = useFormSubmit({
     carry: "page",
-    schema: declineSchema,
+    schema: declineSchema(),
     action: (values) =>
-      decide({ data: { requestId, outcome: "declined", ...values } }),
+      decide({ data: { requestId, outcome: "declined", shown, ...values } }),
     successMessage: decidedSaid("Declined."),
     onSuccess: onDecided,
   });

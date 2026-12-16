@@ -18,7 +18,10 @@ import {
   userProfiles,
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import { kitCacheTags } from "../../src/lib/cache-tags";
 import { isoDayOf } from "../../src/lib/contracts/age";
+import { removalRequestNotice } from "../../src/lib/contracts/takedown";
+import { decideRemovalRequest } from "../../src/modules/feed/moderation/removal-requests";
 import { entryPhotoKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -56,7 +59,7 @@ import {
 } from "../../src/modules/safety/takedowns/copyright-holds";
 import { removalsOnRun } from "../../src/modules/safety/takedowns/run-removals";
 
-import { noPurge } from "../purge-spy";
+import { noPurge, purgeSpy } from "../purge-spy";
 import {
   firstBatchAfter,
   makeEntry,
@@ -180,6 +183,13 @@ async function holdStatusesOf(subjectId: string) {
 async function holdStatus(subjectId: string) {
   const hold = await holdOf(subjectId);
   return hold.status;
+}
+
+/**
+Where a subject stands: an entry's moderation status, a photo's screening.
+*/
+function standingOf(subjectType: "entry" | "photo", subjectId: string) {
+  return subjectType === "entry" ? entryStatus(subjectId) : screenOf(subjectId);
 }
 
 async function holdIdOf(subjectId: string) {
@@ -649,6 +659,37 @@ describe("a restore gives back only the holds it restored itself", () => {
     expect(await screenOf(photoId)).toBe("removed");
     expect(await holdStatusesOf(photoId)).toStrictEqual(["hidden", "restored"]);
   });
+
+  it.each([
+    ["an entry", "entry" as const],
+    ["a photo", "photo" as const],
+  ])(
+    "leaves %s a new takedown has hidden, when the sweep restores another hold in the same second",
+    async (_name, subjectType) => {
+      const { entryId, photoId } = await posted();
+      const subjectId = subjectType === "entry" ? entryId : photoId;
+      await takeDown(subjectType, subjectId);
+      const { id } = await inCourt(subjectId);
+      await restoreAfterCase(core(), "op", id, 5000);
+      await takeDown(subjectType, subjectId);
+      // Another runner's hold, whose restore day has come.
+      const other = await posted();
+      await takeDown("entry", other.entryId);
+      await core()
+        .update(copyrightHolds)
+        .set({ restoreAt: 4000 })
+        .where(eq(copyrightHolds.subjectId, other.entryId));
+
+      await restoreDueHolds(core(), 5000);
+
+      expect(await entryStatus(other.entryId)).toBe("ok");
+      expect(await standingOf(subjectType, subjectId)).toBe("removed");
+      expect(await holdStatusesOf(subjectId)).toStrictEqual([
+        "hidden",
+        "restored",
+      ]);
+    },
+  );
 });
 
 describe("Case over: restore, twice at once", () => {
@@ -1076,16 +1117,16 @@ function heldSentence(noun: string): string {
 }
 
 /**
-The sentence a delete was refused with, failing unless it was a ControlRefusal.
+The sentence a write was refused with, failing unless it was a ControlRefusal.
 */
-async function refusalOf(attempt: Promise<void>): Promise<string> {
+async function refusalOf(attempt: Promise<unknown>): Promise<string> {
   try {
     await attempt;
   } catch (error: unknown) {
     expect(error).toBeInstanceOf(ControlRefusal);
     return error instanceof Error ? error.message : "";
   }
-  throw new Error("the delete was not refused");
+  throw new Error("it was not refused");
 }
 
 describe("the runner's own delete of what a hold names (SA-L09)", () => {
@@ -1219,13 +1260,17 @@ async function reported(subjectType: "entry" | "photo", subjectId: string) {
 }
 
 /**
-A pending removal request naming the kit, in the hold state given.
+A pending removal request naming the kit, in the hold state given: its id.
 */
-async function requested(subjectId: string, holdState: "held" | "confirm") {
+async function requested(
+  subjectId: string,
+  holdState: "held" | "confirm",
+): Promise<string> {
+  const id = newUlid();
   await core()
     .insert(takedownRequests)
     .values({
-      id: newUlid(),
+      id,
       requesterEmail: "sam@example.com",
       signature: "Sam Runner",
       location: `https://dialed.run/kit/${subjectId}`,
@@ -1236,6 +1281,7 @@ async function requested(subjectId: string, holdState: "held" | "confirm") {
       idempotencyKey: newUlid(),
       holdState,
     });
+  return id;
 }
 
 async function openRows() {
@@ -2106,6 +2152,283 @@ describe("a subject that goes while its take-down is in flight (#1605, #1606)", 
     expect(await removeWith(core(), "entry", entryId)).toBe("removed");
 
     expect(await takenDown()).toHaveLength(2);
+  });
+});
+
+/**
+The Desk form's takedown of a photo, as a press that drew `key` sends it.
+*/
+function press(
+  db: ReturnType<typeof core>,
+  key: string,
+  photoId: string,
+  over: Partial<Parameters<typeof moderateContent>[1]> = {},
+) {
+  return moderateContent(
+    db,
+    {
+      actorId: "desk",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: photoId,
+      reason: "copyright",
+      notice: "Acme Photo Co, ref 7",
+      actionId: key,
+      ...over,
+    },
+    quiet,
+  );
+}
+
+/**
+How many actions and holds are on record, over every subject.
+*/
+async function recorded() {
+  const [actions, holds] = await core().batch([
+    core().select({ id: moderationActions.id }).from(moderationActions),
+    core().select({ id: copyrightHolds.id }).from(copyrightHolds),
+  ]);
+  return { actions: actions.length, holds: holds.length };
+}
+
+/**
+ * A press that another takedown beat to its subject, answered
+ * already removed with no record of its own.
+ */
+async function beaten() {
+  const { author, photoId } = await posted();
+  const key = newUlid();
+  const raced = racedBy(async () => {
+    expect(await press(core(), newUlid(), photoId)).toBe("removed");
+  });
+  expect(await press(raced, key, photoId)).toBe("already_removed");
+  return { author, photoId, key };
+}
+
+describe("a takedown's press names the action it records (law 8b)", () => {
+  it("records the takedown under the key its press drew", async () => {
+    const { photoId } = await posted();
+    const key = newUlid();
+
+    expect(await press(core(), key, photoId)).toBe("removed");
+
+    expect(
+      await core()
+        .select({ id: moderationActions.id })
+        .from(moderationActions)
+        .where(eq(moderationActions.subjectId, photoId)),
+    ).toStrictEqual([{ id: key }]);
+    expect(await holdOf(photoId)).toMatchObject({
+      moderationActionId: key,
+      status: "hidden",
+    });
+  });
+
+  it.each([
+    ["an entry", "entry" as const, "ok"],
+    ["a photo", "photo" as const, "pending"],
+  ])(
+    "answers a copy of the press as already removed once the case over %s is restored, and opens no second case",
+    async (_name, subjectType, restored) => {
+      const { author, entryId, photoId } = await posted();
+      const subjectId = subjectType === "entry" ? entryId : photoId;
+      const key = newUlid();
+      await press(core(), key, photoId, { subjectType, subjectId });
+      const { id } = await inCourt(subjectId);
+      await restoreAfterCase(core(), "op", id, 5000);
+
+      expect(
+        await press(core(), key, photoId, { subjectType, subjectId }),
+      ).toBe("already_removed");
+
+      expect(await standingOf(subjectType, subjectId)).toBe(restored);
+      expect(await holdStatusesOf(subjectId)).toStrictEqual(["restored"]);
+      expect(await actionsOn(subjectId)).toStrictEqual(["takedown"]);
+      expect(await noticesAbout(subjectId)).toStrictEqual(["content_removed"]);
+      // Only the fresh one: the copy was no strike.
+      expect(await strikesWithOneMore(author)).toBe(1);
+    },
+  );
+
+  it("purges the kit's pages again on a copy of a press that died before its purge", async () => {
+    const { author, entryId, photoId } = await posted();
+    const key = newUlid();
+    const takedown = {
+      actorId: "desk",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: photoId,
+      reason: "copyright",
+      notice: "Acme Photo Co, ref 7",
+      actionId: key,
+    } as const;
+    // Its batch lands, and the Worker goes before the purge runs.
+    await expect(
+      moderateContent(core(), takedown, quiet, () => {
+        throw new Error("the Worker went");
+      }),
+    ).rejects.toThrow("the Worker went");
+    const spy = purgeSpy();
+
+    expect(await moderateContent(core(), takedown, quiet, spy.purge)).toBe(
+      "already_removed",
+    );
+
+    expect(spy.calls).toStrictEqual([kitCacheTags(author, entryId)]);
+    expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+  });
+
+  it("purges a held kit's pages on a removal's repeat whose first attempt ended before its purge", async () => {
+    const { author, entryId } = await posted();
+    await takeDown("entry", entryId);
+    const requestId = await requested(entryId, "held");
+    const key = newUlid();
+    // Its takedown's batch lands, and the Worker goes before the purge
+    // and the decision's claim.
+    await expect(
+      moderateContent(
+        core(),
+        {
+          actorId: "op-one",
+          action: "takedown",
+          subjectType: "entry",
+          subjectId: entryId,
+          reason: "intimate",
+          notice: removalRequestNotice(requestId),
+          actionId: key,
+        },
+        quiet,
+        () => {
+          throw new Error("the Worker went");
+        },
+      ),
+    ).rejects.toThrow("the Worker went");
+    const spy = purgeSpy();
+
+    expect(
+      await decideRemovalRequest(
+        core(),
+        "op-one",
+        requestId,
+        {
+          outcome: "removed",
+          idempotencyKey: key,
+          shown: { holdState: "held", isConfirmed: false },
+        },
+        nowSeconds(),
+        spy.purge,
+      ),
+    ).toBe("decided");
+
+    expect(spy.calls).toStrictEqual([kitCacheTags(author, entryId)]);
+  });
+
+  it("takes it down again on a press of its own, after the restore", async () => {
+    const { photoId } = await posted();
+    await press(core(), newUlid(), photoId);
+    const { id } = await inCourt(photoId);
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await press(core(), newUlid(), photoId)).toBe("removed");
+
+    expect(await holdStatusesOf(photoId)).toStrictEqual(["hidden", "restored"]);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown", "takedown"]);
+  });
+
+  it.each([
+    ["another photo", (other: string) => ({ subjectId: other })],
+    ["an id nothing has", () => ({ subjectId: newUlid() })],
+    ["a kit", () => ({ subjectType: "entry" as const })],
+    ["another notice", () => ({ notice: "Acme Photo Co, ref 8" })],
+    ["a Remove", () => ({ action: "remove" as const })],
+  ])(
+    "refuses a press for %s under a key that recorded a takedown, and takes nothing down",
+    async (_name, differing) => {
+      const { photoId } = await posted();
+      const other = await posted();
+      const key = newUlid();
+      await press(core(), key, photoId);
+      const { id } = await inCourt(photoId);
+      await restoreAfterCase(core(), "op", id, 5000);
+
+      const copy = press(core(), key, photoId, differing(other.photoId));
+
+      expect(await refusalOf(copy)).toBe("This changed since the page loaded.");
+
+      expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+      expect(await screenOf(photoId)).toBe("pending");
+      expect(await screenOf(other.photoId)).toBe("pass");
+    },
+  );
+
+  it("answers already removed to a copy of the press that lands beside it", async () => {
+    const { photoId } = await posted();
+    const key = newUlid();
+    const raced = racedBy(async () => {
+      expect(await press(core(), key, photoId)).toBe("removed");
+    });
+
+    expect(await press(raced, key, photoId)).toBe("already_removed");
+
+    expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+    expect(await holdStatus(photoId)).toBe("hidden");
+    expect(await noticesAbout(photoId)).toStrictEqual(["content_removed"]);
+  });
+
+  it("refuses a press whose key another takedown took beside it", async () => {
+    const { photoId } = await posted();
+    const other = await posted();
+    const key = newUlid();
+    const raced = racedBy(async () => {
+      expect(await press(core(), key, other.photoId)).toBe("removed");
+    });
+
+    expect(await refusalOf(press(raced, key, photoId))).toBe(
+      "This changed since the page loaded.",
+    );
+
+    expect(await recorded()).toStrictEqual({ actions: 1, holds: 1 });
+    expect(await screenOf(photoId)).toBe("pass");
+  });
+
+  it("answers a copy of a press another takedown beat as already removed once that case is restored, and opens no case", async () => {
+    const { author, photoId, key } = await beaten();
+    const { id } = await inCourt(photoId);
+    await restoreAfterCase(core(), "op", id, 5000);
+
+    expect(await press(core(), key, photoId)).toBe("already_removed");
+
+    expect(await screenOf(photoId)).toBe("pending");
+    expect(await holdStatusesOf(photoId)).toStrictEqual(["restored"]);
+    expect(await actionsOn(photoId)).toStrictEqual(["takedown"]);
+    expect(await strikesWithOneMore(author)).toBe(1);
+  });
+
+  it("refuses the key of a press another takedown beat on another subject", async () => {
+    const { key } = await beaten();
+    const other = await posted();
+
+    const copy = press(core(), key, other.photoId);
+
+    expect(await refusalOf(copy)).toBe("This changed since the page loaded.");
+
+    expect(await screenOf(other.photoId)).toBe("pass");
+  });
+
+  it("keeps the key of a press on a subject already taken down and gone", async () => {
+    const { photoId } = await posted();
+    const other = await posted();
+    expect(await takeDown("photo", photoId, "intimate")).toBe("removed");
+    const key = newUlid();
+    expect(await press(core(), key, photoId, { reason: "intimate" })).toBe(
+      "already_removed",
+    );
+
+    const copy = press(core(), key, other.photoId);
+
+    expect(await refusalOf(copy)).toBe("This changed since the page loaded.");
+
+    expect(await screenOf(other.photoId)).toBe("pass");
   });
 });
 

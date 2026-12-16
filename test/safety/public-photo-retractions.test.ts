@@ -53,6 +53,8 @@ import {
   makeRun,
   makeVerifiedUser,
   resetSafetyTables,
+  shownRequestOf,
+  shownBlockOf,
 } from "./helpers";
 import { revisionOf } from "../feed/helpers";
 
@@ -439,6 +441,7 @@ describe("a public copy's request whose Take it down's takedown has landed", () 
     const request = await takenDownUnclaimed();
     expect(
       await decideRemovalRequest(core(), "op-one", request.id, {
+        shown: await shownRequestOf(request.id),
         outcome: "declined",
         reason: "Not you",
       }),
@@ -450,7 +453,10 @@ describe("a public copy's request whose Take it down's takedown has landed", () 
   it("is declined by no block, though its photo no longer reads", async () => {
     const request = await takenDownUnclaimed();
     expect(
-      await blockAndDeclineAll(core(), "op-one", request.id),
+      await blockAndDeclineAll(core(), "op-one", {
+        requestId: request.id,
+        shown: await shownBlockOf(request.id),
+      }),
     ).toStrictEqual({ status: "decided" });
     const after = await requestFor(request.location);
     expect(after.status).toBe("pending");
@@ -520,6 +526,7 @@ describe("a removal request naming a public copy's URL", () => {
     const { copy, request } = await filedByCopyUrl();
 
     await decideRemovalRequest(core(), "op-one", request.id, {
+      shown: await shownRequestOf(request.id),
       outcome: "removed",
     });
 
@@ -535,10 +542,14 @@ describe("a removal request naming a public copy's URL", () => {
     const blocked = await filedByCopyUrl();
 
     await decideRemovalRequest(core(), "op-one", declined.request.id, {
+      shown: await shownRequestOf(declined.request.id),
       outcome: "declined",
       reason: "it is a photo of shoes",
     });
-    await blockAndDeclineAll(core(), "op-one", blocked.request.id);
+    await blockAndDeclineAll(core(), "op-one", {
+      requestId: blocked.request.id,
+      shown: await shownBlockOf(blocked.request.id),
+    });
 
     expect(await photoStatus(declined.copy.photoId)).toBe("pending");
     expect(await photoStatus(blocked.copy.photoId)).toBe("pending");
@@ -586,5 +597,89 @@ describe("a removal request naming a public copy's URL", () => {
     expect(await photoStatus(copy.photoId)).toBe("hidden_pending_review");
     expect(await env.PUBLIC_PHOTOS.head(copy.key)).toBeNull();
     expect(wired.calls).toStrictEqual([kitTags(copy)]);
+  });
+});
+
+describe("a public copy's removal whose first attempt ended after its takedown", () => {
+  it("holds a press under a fresh key to the page, once the photo another attempt took down is gone", async () => {
+    const copy = await copied();
+    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    await requestRemoval(location, noPurge, "me@example.com");
+    const request = await requestFor(location);
+    const shown = await shownRequestOf(request.id);
+    await moderateContent(core(), {
+      actorId: "op-one",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: copy.photoId,
+      reason: "intimate",
+      notice: removalRequestNotice(request.id),
+      actionId: newUlid(),
+    });
+    await confirmTakedownRequest(core(), await confirmTokenFor(request.id), {
+      oweWhere: oweInCoreWhere,
+      purge: noPurge,
+    });
+
+    await expect(
+      decideRemovalRequest(core(), "op-one", request.id, {
+        shown,
+        outcome: "removed",
+        idempotencyKey: newUlid(),
+      }),
+    ).rejects.toHaveProperty("message", "This changed since the page loaded.");
+    expect(await requestFor(location)).toMatchObject({ status: "pending" });
+  });
+
+  it("decides it on a repeat of the press once the requester has confirmed, and tells them", async () => {
+    const email = "me@example.com";
+    for (let sent = 0; sent < 2; sent += 1) {
+      const other = await copied();
+      await requestRemoval(
+        `https://dialed.run/kit/${other.entryId}`,
+        noPurge,
+        email,
+      );
+    }
+    const copy = await copied();
+    const location = publicPhotoUrl(PUBLIC_PHOTOS_ORIGIN, copy.key);
+    await requestRemoval(location, noPurge, email);
+    const request = await requestFor(location);
+    const shown = await shownRequestOf(request.id);
+    const idempotencyKey = newUlid();
+    // The first attempt's takedown lands, and the Worker goes before its
+    // claim.
+    await moderateContent(core(), {
+      actorId: "op-one",
+      action: "takedown",
+      subjectType: "photo",
+      subjectId: copy.photoId,
+      reason: "intimate",
+      notice: removalRequestNotice(request.id),
+      actionId: idempotencyKey,
+    });
+    await confirmTakedownRequest(core(), await confirmTokenFor(request.id), {
+      oweWhere: oweInCoreWhere,
+      purge: noPurge,
+    });
+
+    expect(
+      await decideRemovalRequest(core(), "op-one", request.id, {
+        shown,
+        outcome: "removed",
+        idempotencyKey,
+      }),
+    ).toBe("decided");
+
+    expect(await requestFor(location)).toMatchObject({
+      status: "removed",
+      resolvedBy: "op-one",
+    });
+    expect(
+      await core()
+        .select({ id: outbox.id })
+        .from(outbox)
+        .where(eq(outbox.dedupeKey, `removal_request_decided:${request.id}`)),
+    ).toHaveLength(1);
   });
 });

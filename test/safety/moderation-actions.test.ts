@@ -7,6 +7,7 @@ import {
   shownRowOf,
 } from "./helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { deletionLinksOf } from "../../src/modules/account/data/deletion-link";
 import { maskedAddress } from "../../src/modules/email";
 
@@ -53,7 +54,6 @@ import { forceRename, usernameOf } from "../../src/modules/account/handles";
 import { ACCOUNTS_PAGE } from "../../src/modules/account/access/accounts";
 import { claimUsername } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
-import { takedownInput } from "../../src/modules/safety";
 import { openSubject } from "../../src/modules/safety/review";
 import {
   isCopyrightTakedown,
@@ -90,6 +90,8 @@ import {
   runnersFilterInput,
   unbanUserInput,
   deletionLinkInput,
+  takedownInput,
+  takedownPress,
 } from "../../src/modules/safety/inputs";
 
 import { moderationActionInsertWhere } from "../../src/modules/safety/rules/moderation-actions";
@@ -214,6 +216,37 @@ async function queueStatus(id: string) {
     .from(reviewQueue)
     .where(eq(reviewQueue.id, id));
   return row;
+}
+
+/**
+ * A quarantine pressed on a page that showed the row before it was
+ * opened again for another cause: what it answers, and that the kit's
+ * photo, the record and the row are as they were.
+ */
+async function lateQuarantineOf(subjectType: "entry" | "photo") {
+  const { entryId, photoId } = await postedPhoto();
+  const subjectId = subjectType === "entry" ? entryId : photoId;
+  const queueId = await queued(subjectType, subjectId);
+  const shown = await shownRowOf(queueId);
+
+  const outcome = await decideReview(core(), "rev", {
+    queueId,
+    shown: { ...shown, source: "fingerprint" },
+    action: "quarantine",
+    reason: "intimate",
+  });
+
+  expect(
+    await core()
+      .select({ id: entryPhotos.id })
+      .from(entryPhotos)
+      .where(eq(entryPhotos.id, photoId)),
+  ).toStrictEqual([{ id: photoId }]);
+  expect(await auditFor(subjectId)).toStrictEqual([]);
+  expect(await core().select().from(quarantinedContent)).toStrictEqual([]);
+  const row = await queueStatus(queueId);
+  expect(row?.status).toBe("reviewing");
+  return outcome;
 }
 
 async function profileOf(userId: string) {
@@ -512,6 +545,35 @@ describe("moderateContent: Remove deletes (SAF-5)", () => {
     expect(await noticesFor(author)).toHaveLength(1);
     expect(await owedEmails()).toHaveLength(1);
   });
+
+  it.each([
+    ["a photo", "photo"],
+    ["a kit", "entry"],
+  ] as const)(
+    "records one Remove of %s that two read together, and answers the other already removed",
+    async (_name, subjectType) => {
+      const { author, entryId, photoId } = await postedPhoto();
+      const remove = {
+        action: "remove",
+        subjectType,
+        subjectId: subjectType === "photo" ? photoId : entryId,
+        reason: "spam",
+      } as const;
+      beforeNextWriteBatch(async () => {
+        expect(
+          await moderateContent(core(), { ...remove, actorId: "first" }, quiet),
+        ).toBe("removed");
+      });
+
+      expect(
+        await moderateContent(core(), { ...remove, actorId: "second" }, quiet),
+      ).toBe("already_removed");
+
+      expect(await auditFor(remove.subjectId)).toHaveLength(1);
+      expect(await noticesFor(author)).toHaveLength(1);
+      expect(await owedEmails()).toHaveLength(1);
+    },
+  );
 });
 
 /**
@@ -1172,6 +1234,30 @@ describe("takedown (SAF-6)", () => {
       }).error?.issues[0]?.message,
     ).toBe("Keep it under 500 characters.");
   });
+
+  it("parses a press as the form and its key, a ULID (law 8b)", () => {
+    const form = {
+      subjectType: "photo",
+      subjectId: newUlid(),
+      notice: "Acme, ref 114",
+    };
+    const idempotencyKey = newUlid();
+
+    expect(takedownPress().parse({ ...form, idempotencyKey })).toStrictEqual({
+      ...form,
+      idempotencyKey,
+    });
+    expect(takedownPress().safeParse(form).success).toBe(false);
+    expect(
+      takedownPress().safeParse({ ...form, idempotencyKey: "a-key" }).error
+        ?.issues[0]?.message,
+    ).toBe("not a ULID");
+    // The form's own rules still hold.
+    expect(
+      takedownPress().safeParse({ ...form, notice: " ", idempotencyKey }).error
+        ?.issues[0]?.message,
+    ).toBe("Say who sent the notice and its reference.");
+  });
 });
 
 /**
@@ -1253,6 +1339,14 @@ describe("decideReview: the queue's Remove really deletes", () => {
     ).toStrictEqual([{ id: photoId }]);
     const row = await queueStatus(queueId);
     expect(row?.status).toBe("reviewing");
+  });
+
+  it("quarantines nothing of a kit on a row re-opened since the page showed it", async () => {
+    expect(await lateQuarantineOf("entry")).toBe("already_resolved");
+  });
+
+  it("quarantines nothing of a photo on a row re-opened since the page showed it", async () => {
+    expect(await lateQuarantineOf("photo")).toBe("already_resolved");
   });
 
   it("takes nothing down when the row is decided between its read and the takedown's batch", async () => {
@@ -2297,6 +2391,30 @@ describe("forceRename (round 27 #16), through account's rules", () => {
     const profile = await profileOf(runner);
     expect(profile?.username).toBe("picked_since");
     expect(await historyOf("picked_since")).toStrictEqual([]);
+    expect(await auditFor(runner)).toStrictEqual([]);
+  });
+
+  it("renames nothing on a late duplicate from a page that showed another handle than the runner holds now", async () => {
+    const runner = await makeUser({ username: "holds_now" });
+    const db = core();
+
+    const late = await forceRename(db, {
+      userId: runner,
+      shown: "showed_then",
+      typed: "runner_0006",
+      reason: "Offensive or sexual",
+      recordedAs: renameRecord(db, {
+        userId: runner,
+        actorId: "op",
+        reason: "Offensive or sexual",
+      }),
+    });
+
+    expect(late).toStrictEqual({ kind: "moved", username: "holds_now" });
+    const profile = await profileOf(runner);
+    expect(profile?.username).toBe("holds_now");
+    expect(await historyOf("holds_now")).toStrictEqual([]);
+    expect(await historyOf("runner_0006")).toStrictEqual([]);
     expect(await auditFor(runner)).toStrictEqual([]);
   });
 });

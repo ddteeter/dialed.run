@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import decisions from "../../docs/decisions.md?raw";
 import {
+  classOf,
   declarationsIn,
-  isInstrumented,
-  repoPath,
+  routeHandlersIn,
   serverFunctionsIn,
   withoutComments,
 } from "./source-text";
@@ -52,55 +53,6 @@ const routeSources: Record<string, string> = import.meta.glob(
 
 type VerificationClass =
   "verified" | "admin" | "verified-viewer" | "unconfirmed" | "sessionless";
-
-const SIGNED_IN_GATES =
-  /\b(?:requireUserId|requireUserIdBeforeTerms|requireSignedInSince|requireUserIdWhileLeaving|checkCurrentPassword)\b/u;
-
-/**
- * The class a body's text says it is. A route handler's session read
- * (`sessionFromRequest`) counts as signed-in unless it is only an optional
- * one (`optionalUserIdFrom`).
- */
-function classOf(body: string): string {
-  const isVerified = /\bverifiedUserId\b/u.test(body);
-  if (/\brequireAdmin\(/u.test(body)) {
-    return isVerified ? "admin" : "admin-unconfirmed";
-  }
-  if (isVerified) return "verified";
-  if (/\boptionalVerifiedUserId\(/u.test(body)) return "verified-viewer";
-  const hasSessionRead =
-    /\bsessionFromRequest\(/u.test(body) &&
-    !/\boptionalUserIdFrom\(/u.test(body);
-  return hasSessionRead || SIGNED_IN_GATES.test(body)
-    ? "unconfirmed"
-    : "sessionless";
-}
-
-const HANDLER_START = /^(?=[ \t]+(?:GET|POST|PUT|PATCH|DELETE):)/mu;
-const HANDLER_METHOD = /^[ \t]+(GET|POST|PUT|PATCH|DELETE):/u;
-
-/**
- * Each `server.handlers` entry in a route file, by file and method
- * (`routes/api/auth/$.ts POST`), with its own text up to the next one.
- */
-function routeHandlers(): { name: string; body: string }[] {
-  return Object.entries(routeSources)
-    .filter(
-      ([path, source]) =>
-        !isInstrumented(source) &&
-        !path.endsWith("routeTree.gen.ts") &&
-        source.includes("handlers:"),
-    )
-    .flatMap(([path, source]) => {
-      const file = repoPath(path).replace("src/", "");
-      const code = withoutComments(source);
-      const handlers = code.slice(code.indexOf("handlers:"));
-      return handlers.split(HANDLER_START).flatMap((body) => {
-        const method = HANDLER_METHOD.exec(body)?.[1];
-        return method === undefined ? [] : { name: `${file} ${method}`, body };
-      });
-    });
-}
 
 /**
  * Every server function and route handler, and the class the owner's
@@ -414,11 +366,14 @@ function byName(left: string, right: string): number {
 }
 
 describe("every server function and route has a verification class (D-113)", () => {
-  const found = [...serverFunctionsIn(functionSources), ...routeHandlers()];
+  const found = [
+    ...serverFunctionsIn(functionSources),
+    ...routeHandlersIn(routeSources),
+  ];
 
   it("finds the functions and routes it checks", () => {
     expect(found.length).toBeGreaterThan(100);
-    expect(routeHandlers().length).toBeGreaterThan(10);
+    expect(routeHandlersIn(routeSources).length).toBeGreaterThan(10);
   });
 
   it("refuses any function or route nobody has classified", () => {
@@ -483,7 +438,12 @@ describe("the classes, read from the text", () => {
  *   parses that schema, and it, or a schema it is built from, declares
  *   the key.
  * - `seen`: the input carries the state the press saw, and the write is
- *   held to it. Checked as `key` is, for the field named.
+ *   held to it. Checked as `key` is, for the field named. A field can be
+ *   declared and never read, so a Desk action's row (an admin POST's)
+ *   names its `stale` tests as well: each test in which a press carrying
+ *   a stale value is refused, by file and title, one for each way the
+ *   action can go. The Desk decides about someone else, from a page that
+ *   may be behind.
  * - `claim`: a compare-and-swap, an insert-once on a natural key, or a
  *   single-use token's spend: a duplicate finds the claim taken.
  * - `idempotent`: none of those, and why a duplicate after a different
@@ -493,12 +453,28 @@ describe("the classes, read from the text", () => {
  *
  * `claim`, `idempotent` and `open` are reviewed rows: what makes each one
  * true is in the service, not the text this can read.
+ *
+ * **A Desk action that is not held to a row the page showed cites the
+ * decision that says why**, a row of `docs/decisions.md`: `{ claim }`
+ * for one its own write holds, `unseen` beside a `key` or an
+ * `idempotent` reason for one with no shown row.
  */
+type StaleTest = readonly [file: string, title: string];
+
+/**
+A row of `docs/decisions.md`, by its id.
+*/
+type Decision = `D-${number}`;
+
 type Replay =
   | "claim"
-  | { readonly key: string }
-  | { readonly seen: readonly [schema: string, field: string] }
-  | { readonly idempotent: string }
+  | { readonly claim: Decision }
+  | { readonly key: string; readonly unseen?: Decision }
+  | {
+      readonly seen: readonly [schema: string, field: string];
+      readonly stale?: readonly [StaleTest, ...StaleTest[]];
+    }
+  | { readonly idempotent: string; readonly unseen?: Decision }
   | { readonly open: number };
 
 const inputSources: Record<string, string> = import.meta.glob(
@@ -546,16 +522,45 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "account/functions.ts requestEmailChangeFn": { key: "changeEmailPress" },
   "account/functions.ts requestAccessFn": { key: "requestAccessInput" },
   "account/functions.ts confirmAccessFn": "claim",
-  "account/functions.ts createInviteCodeFn": { key: "newInviteInput" },
-  "account/functions.ts inviteFromRequestFn": "claim",
+  "account/functions.ts createInviteCodeFn": {
+    key: "newInviteInput",
+    unseen: "D-247",
+  },
+  "account/functions.ts inviteFromRequestFn": {
+    seen: ["shownRequestInput", "updatedAt"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Send invite after the address asked again, and mints and emails nothing",
+      ],
+    ],
+  },
   "account/functions.ts declineRequestFn": {
-    seen: ["declineRequestInput", "updatedAt"],
+    seen: ["shownRequestInput", "updatedAt"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Decline after the address asked again (#1406)",
+      ],
+    ],
   },
   "account/functions.ts revokeInviteCodeFn": {
     seen: ["codeRevisionInput", "revision"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "refuses a late Revoke after an Undo, and leaves the code working (#1406)",
+      ],
+    ],
   },
   "account/functions.ts restoreInviteCodeFn": {
     seen: ["codeRevisionInput", "revision"],
+    stale: [
+      [
+        "test/account/invites.test.ts",
+        "restores only the revoke the press made, even in the same second (#1347, #1418)",
+      ],
+    ],
   },
   "account/functions.ts requestExportFn": { key: "exportRequestInput" },
   "account/functions.ts requestDeletionFn": { key: "accountDeletionPress" },
@@ -660,13 +665,64 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "feed/functions.ts decideReviewAction": {
     seen: ["reviewActionInput", "shown"],
+    stale: [
+      [
+        "test/safety/moderation-actions.test.ts",
+        "approves nothing on a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "takes nothing down from a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "quarantines nothing of a kit on a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "quarantines nothing of a photo on a row re-opened since the page showed it",
+      ],
+      [
+        "test/safety/stuck-photos.test.ts",
+        "clears nothing on a row opened again since the page showed it, for another photo",
+      ],
+      [
+        "test/safety/stuck-photos.test.ts",
+        "clears nothing when the row is settled as the clear's batch runs",
+      ],
+    ],
   },
   "feed/functions.ts decideGarmentMatchAction": {
     seen: ["garmentMatchActionInput", "photoKey"],
+    stale: [
+      [
+        "test/safety/garment-remove.test.ts",
+        "refuses a match decision on a photo its owner has replaced since, and touches nothing (#1406)",
+      ],
+    ],
   },
-  "feed/functions.ts takedownAction": "claim",
-  "feed/functions.ts caseOverDeleteAction": "claim",
-  "feed/functions.ts decideRemovalRequestAction": "claim",
+  "feed/functions.ts takedownAction": {
+    key: "takedownPress",
+    unseen: "D-247",
+  },
+  "feed/functions.ts caseOverDeleteAction": { claim: "D-246" },
+  "feed/functions.ts decideRemovalRequestAction": {
+    seen: ["removalDecisionInput", "shown"],
+    stale: [
+      [
+        "test/safety/removal-decisions.test.ts",
+        "takes nothing down from a request confirmed since the page showed it",
+      ],
+      [
+        "test/safety/removal-decisions.test.ts",
+        "declines nothing on a request confirmed since the page showed it",
+      ],
+      [
+        "test/safety/removal-decisions.test.ts",
+        "marks nothing removed on a link not ours confirmed since the page showed it",
+      ],
+    ],
+  },
   // ---- notifications
   "notifications/functions.ts markAllNotificationsReadFn": {
     seen: ["markAllReadInput", "through"],
@@ -699,19 +755,56 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
     seen: ["nameGarmentInput", "shown"],
   },
   // ---- ops
+  // A job that gives up again is the same row with more tries, so each
+  // is held to the tries the Desk showed.
   "ops/functions.ts retryGaveUpAction": {
-    idempotent:
-      "acts on the row id the Desk showed, which the retry deletes; a new failure is a new id",
+    seen: ["gaveUpRetryInput", "tries"],
+    stale: [
+      [
+        "test/ops/gave-up.test.ts",
+        "refuses a retry of a job that gave up again since the page showed it, and sends nothing",
+      ],
+      [
+        "test/ops/gave-up.test.ts",
+        "keeps a failure recorded between a reminder's send and its clear",
+      ],
+      [
+        "test/ops/gave-up.test.ts",
+        "runs extraction once for two presses that read the row together",
+      ],
+    ],
   },
   "ops/functions.ts dropGaveUpAction": {
-    idempotent: "deletes by id; a new failure is a new id",
+    seen: ["gaveUpDropInput", "tries"],
+    stale: [
+      [
+        "test/ops/gave-up.test.ts",
+        "refuses to drop a job that gave up again since the page showed it, and keeps the row",
+      ],
+    ],
   },
   // ---- products
   // Its key outlives the waiting row's (design 325), so a late copy
   // after a refile files nothing.
   "products/functions.ts fileCorrectionFn": { key: "fileCorrectionInput" },
-  "products/functions.ts applyCorrectionFn": "claim",
-  "products/functions.ts declineCorrectionFn": "claim",
+  "products/functions.ts applyCorrectionFn": {
+    seen: ["correctionKeyInput", "value"],
+    stale: [
+      [
+        "test/products/corrections.test.ts",
+        "writes nothing once the runner has filed again (SA-L11)",
+      ],
+    ],
+  },
+  "products/functions.ts declineCorrectionFn": {
+    seen: ["declineCorrectionInput", "value"],
+    stale: [
+      [
+        "test/products/corrections.test.ts",
+        "declines only a row still waiting on the declined value",
+      ],
+    ],
+  },
   // ---- runs
   "runs/functions.ts submitManualRun": { key: "manualRunInput" },
   "runs/functions.ts startFileImport": { key: "importUploadFields" },
@@ -737,39 +830,143 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "safety/functions.ts takedownRequestFn": { key: "takedownRequestInput" },
   "safety/functions.ts confirmTakedownFn": "claim",
-  "safety/functions.ts blockTakedownRequesterAction": "claim",
+  "safety/functions.ts blockTakedownRequesterAction": {
+    seen: ["blockRequesterInput", "shown"],
+    stale: [
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when the requester filed another since the page showed them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when one of the requester's requests was decided since the page showed them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when as many requests are open but a newer one is among them",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks nothing when one request was decided and another filed since, though the count and the newest match",
+      ],
+      [
+        "test/safety/takedown-abuse.test.ts",
+        "blocks no address when the request was confirmed since the page showed it",
+      ],
+    ],
+  },
   "safety/functions.ts unblockTakedownRequesterAction": {
     seen: ["unblockRequesterInput", "createdAt"],
+    stale: [
+      [
+        "test/safety/takedown-blocks.test.ts",
+        "refuses a late Unblock after the key was blocked again, and keeps the new block (#1405)",
+      ],
+    ],
   },
   "safety/functions.ts recordNcmecReportAction": {
     seen: ["ncmecReportInput", "seenReportedAt"],
+    stale: [
+      [
+        "test/safety/ncmec-report.test.ts",
+        "refuses a late duplicate after the number was corrected, keeping the correction (#1406)",
+      ],
+    ],
   },
-  "safety/functions.ts releaseHoldsAction": "claim",
-  "safety/functions.ts banUserAction": { seen: ["banUserInput", "seenAt"] },
-  "safety/functions.ts denyDomainAction": { key: "denyDomainPress" },
+  "safety/functions.ts releaseHoldsAction": {
+    seen: ["releaseHoldsInput", "since"],
+    stale: [
+      [
+        "test/safety/release.test.ts",
+        "leaves a hold opened after the page was read, and does not count it",
+      ],
+    ],
+  },
+  "safety/functions.ts banUserAction": {
+    seen: ["banUserInput", "seenAt"],
+    stale: [
+      [
+        "test/safety/bans.test.ts",
+        "closes nothing on a late duplicate that arrives after a Reopen (#1286)",
+      ],
+    ],
+  },
+  "safety/functions.ts denyDomainAction": {
+    key: "denyDomainPress",
+    unseen: "D-247",
+  },
   "safety/functions.ts undenyDomainAction": {
     seen: ["undenyDomainInput", "createdAt"],
+    stale: [
+      [
+        "test/safety/denylist.test.ts",
+        "refuses a retried Undeny that did not see a newer denial of the domain, and leaves it",
+      ],
+    ],
   },
   "safety/functions.ts unbanUserAction": {
     seen: ["unbanUserInput", "bannedAt"],
+    stale: [
+      [
+        "test/safety/bans.test.ts",
+        "lifts nothing on a late duplicate after the account was closed again (#1346)",
+      ],
+    ],
   },
   "safety/functions.ts sendDeletionLinkAction": {
     seen: ["deletionLinkInput", "bannedAt"],
+    stale: [
+      [
+        "test/account/deletion-link.test.ts",
+        "sends nothing for a press made under an earlier closure",
+      ],
+    ],
   },
   "safety/functions.ts keepAccountAction": {
     seen: ["keepAccountInput", "flaggedAt"],
+    stale: [
+      [
+        "test/safety/account-flags.test.ts",
+        "clears nothing, and records nothing, when a removal flagged the account after the page was read",
+      ],
+    ],
   },
   "safety/functions.ts reviewHandleAction": {
     seen: ["handleReviewInput", "shown"],
+    stale: [
+      [
+        "test/account/handle-review.test.ts",
+        "keeps nothing on a row re-opened since the page showed it",
+      ],
+      [
+        "test/account/handle-review.test.ts",
+        "renames nothing on a row re-opened since the page showed it",
+      ],
+      [
+        "test/account/handle-review.test.ts",
+        "renames nothing, locks nothing and records nothing once a Keep settled the row before its batch",
+      ],
+    ],
   },
   "safety/functions.ts forceRenameAction": {
     seen: ["forceRenameInput", "shown"],
+    stale: [
+      [
+        "test/account/handle-review.test.ts",
+        "takes away only the handle shown: one the runner left since is locked, and nothing is renamed",
+      ],
+      [
+        "test/safety/moderation-actions.test.ts",
+        "renames nothing on a late duplicate from a page that showed another handle than the runner holds now",
+      ],
+    ],
   },
-  "safety/functions.ts counterNoticeAction": "claim",
-  "safety/functions.ts courtActionAction": "claim",
-  "safety/functions.ts caseOverRestoreAction": "claim",
+  "safety/functions.ts counterNoticeAction": { claim: "D-246" },
+  "safety/functions.ts courtActionAction": { claim: "D-246" },
+  "safety/functions.ts caseOverRestoreAction": { claim: "D-246" },
   "safety/functions.ts reportersAction": {
     idempotent: "appends a view record and decides nothing",
+    unseen: "D-247",
   },
 
   // ---- server routes
@@ -803,18 +1000,34 @@ function posts(): { name: string; body: string }[] {
     ...serverFunctionsIn(functionSources).filter(({ body }) =>
       POST_FUNCTION.test(body),
     ),
-    ...routeHandlers().filter(({ name }) => name.endsWith(" POST")),
+    ...routeHandlersIn(routeSources).filter(({ name }) =>
+      name.endsWith(" POST"),
+    ),
   ];
 }
 
 /**
-Each input declaration's text, by its bare name.
+A re-export under another name, `export { schema as input } from "…"`.
 */
+const RENAMED_EXPORT = /export\s*\{\s*(\w+)\s+as\s+(\w+)\s*\}\s*from/gu;
+
+/**
+ * Each input declaration's text, by its bare name. A schema re-exported
+ * under another name is declared as the name it re-exports, so the check
+ * follows it as it follows a schema built from another.
+ */
 function inputDeclarations(): Map<string, string[]> {
   const declared = new Map<string, string[]>();
-  for (const { name, body } of declarationsIn(inputSources)) {
-    const bare = name.slice(name.lastIndexOf(" ") + 1);
+  const add = (bare: string, body: string) => {
     declared.set(bare, [...(declared.get(bare) ?? []), body]);
+  };
+  for (const { name, body } of declarationsIn(inputSources)) {
+    add(name.slice(name.lastIndexOf(" ") + 1), body);
+  }
+  for (const source of Object.values(inputSources)) {
+    for (const [, from, as] of source.matchAll(RENAMED_EXPORT)) {
+      if (from !== undefined && as !== undefined) add(as, from);
+    }
   }
   return declared;
 }
@@ -960,6 +1173,7 @@ describe("the replay text check", () => {
       "seenInput declares no bannedAt",
     ],
     ["anything", "claim", undefined],
+    ["anything", { claim: "D-1" }, undefined],
     ["anything", { open: 1 }, undefined],
     ["anything", { idempotent: "why" }, undefined],
   ])("reads %s as %j: %s", (body, replay, expected) => {
@@ -997,5 +1211,276 @@ describe("the replay text check", () => {
     ]);
     expect(doesDeclare(chain, "b", "idempotencyKey")).toBe(true);
     expect(doesDeclare(chain, "a", "idempotencyKey")).toBe(false);
+  });
+});
+
+/**
+ * Every test file, as text, read only when a row names it: a `stale`
+ * cell is held to a test that is there.
+ */
+const testSources = import.meta.glob<string>("../**/*.test.{ts,tsx}", {
+  import: "default",
+  query: "?raw",
+});
+
+/**
+ * What is wrong with a `stale` cell, or `undefined`: the file is a test
+ * file, and it declares a test with that title that runs: `it(` or
+ * `test(` itself, outside a comment, so a title that is only planned,
+ * skipped or commented out is no test.
+ */
+async function staleRefusal(
+  sources: Readonly<Record<string, () => Promise<string>>>,
+  [file, title]: StaleTest,
+): Promise<string | undefined> {
+  const read = sources[file.replace(/^test\//u, "../")];
+  if (read === undefined) return `${file} is not a test file`;
+  const source = withoutComments(await read());
+  const quoted = JSON.stringify(title).replaceAll(
+    /[.*+?^${}()|[\]\\]/gu,
+    String.raw`\$&`,
+  );
+  const declared = new RegExp(String.raw`\b(?:it|test)\(\s*${quoted}`, "u");
+  return declared.test(source) ? undefined : `${file} has no test "${title}"`;
+}
+
+/**
+The tests a row names, none for a row that names none.
+*/
+function staleTestsOf(replay: Replay): readonly StaleTest[] {
+  return typeof replay === "object" && "seen" in replay
+    ? (replay.stale ?? [])
+    : [];
+}
+
+describe("every Desk action held to what the page showed names a test that refuses a stale press", () => {
+  const found = posts().flatMap(({ name, body }) => {
+    const replay = REPLAYS[name];
+    return replay === undefined
+      ? []
+      : { name, replay, isAdmin: classOf(body) === "admin" };
+  });
+
+  it("finds the Desk's seen-state rows", () => {
+    const desk = found.filter(
+      ({ replay, isAdmin }) =>
+        isAdmin && typeof replay === "object" && "seen" in replay,
+    );
+    expect(desk.length).toBeGreaterThan(10);
+  });
+
+  it("refuses a Desk row that names no test", () => {
+    const unnamed = found
+      .filter(
+        ({ replay, isAdmin }) =>
+          isAdmin &&
+          typeof replay === "object" &&
+          "seen" in replay &&
+          staleTestsOf(replay).length === 0,
+      )
+      .map(({ name }) => name);
+    expect(unnamed).toStrictEqual([]);
+  });
+
+  it("finds each test a row names", async () => {
+    const named = found.flatMap(({ name, replay }) =>
+      staleTestsOf(replay).map((test) => ({ name, test })),
+    );
+    const refused: string[] = [];
+    for (const { name, test } of named) {
+      const said = await staleRefusal(testSources, test);
+      if (said !== undefined) refused.push(`${name}: ${said}`);
+    }
+    expect(refused).toStrictEqual([]);
+  });
+});
+
+describe("the stale-test check", () => {
+  const sources = {
+    "../area/thing.test.ts": () =>
+      Promise.resolve(
+        [
+          'it("refuses a late press", () => {});',
+          'test(\n  "refuses a late (stale) press?",\n  () => {});',
+          'it.todo("refuses a press nobody wrote");',
+          'it.skip("refuses a press nobody runs", () => {});',
+          'describe("refuses a press as a group", () => {});',
+          '// it("refuses a press only a comment names", () => {});',
+          '/* it("refuses a press a block comment names", () => {}); */',
+        ].join("\n"),
+      ),
+  };
+
+  it.each<[StaleTest, string | undefined]>([
+    [["test/area/thing.test.ts", "refuses a late press"], undefined],
+    [["test/area/thing.test.ts", "refuses a late (stale) press?"], undefined],
+    [
+      ["test/area/thing.test.ts", "refuses a late .stale. press?"],
+      'test/area/thing.test.ts has no test "refuses a late .stale. press?"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press nobody wrote"],
+      'test/area/thing.test.ts has no test "refuses a press nobody wrote"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press nobody runs"],
+      'test/area/thing.test.ts has no test "refuses a press nobody runs"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press as a group"],
+      'test/area/thing.test.ts has no test "refuses a press as a group"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press only a comment names"],
+      'test/area/thing.test.ts has no test "refuses a press only a comment names"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a press a block comment names"],
+      'test/area/thing.test.ts has no test "refuses a press a block comment names"',
+    ],
+    [
+      ["test/area/thing.test.ts", "refuses a late"],
+      'test/area/thing.test.ts has no test "refuses a late"',
+    ],
+    [
+      ["test/area/other.test.ts", "refuses a late press"],
+      "test/area/other.test.ts is not a test file",
+    ],
+    [
+      ["area/thing.test.ts", "refuses a late press"],
+      "area/thing.test.ts is not a test file",
+    ],
+  ])("reads %j: %s", async (test, expected) => {
+    expect(await staleRefusal(sources, test)).toBe(expected);
+  });
+
+  it("reads the test files a row can name", () => {
+    expect(Object.keys(testSources)).toContain("../safety/bans.test.ts");
+  });
+
+  it.each<[Replay, readonly StaleTest[]]>([
+    ["claim", []],
+    [{ key: "input" }, []],
+    [{ seen: ["input", "at"] }, []],
+    [
+      { seen: ["input", "at"], stale: [["test/a.test.ts", "refuses"]] },
+      [["test/a.test.ts", "refuses"]],
+    ],
+  ])("reads the tests %j names: %j", (replay, expected) => {
+    expect(staleTestsOf(replay)).toStrictEqual(expected);
+  });
+});
+
+/**
+ * The decision a row cites for not being held to a shown row, if it
+ * cites one.
+ */
+function decisionOf(replay: Replay): Decision | undefined {
+  if (typeof replay === "string") return undefined;
+  if ("claim" in replay) return replay.claim;
+  return "unseen" in replay ? replay.unseen : undefined;
+}
+
+/**
+ * Whether a Desk action's row says how a stale press is answered: held to
+ * a shown row (`seen`), whose test the stale-test check finds, or not
+ * held to one for a decision it cites.
+ */
+function isAccountedFor(replay: Replay): boolean {
+  const isSeen = typeof replay === "object" && "seen" in replay;
+  return isSeen || decisionOf(replay) !== undefined;
+}
+
+/**
+Whether `id` is a row of the decisions table: its id opens a table row.
+*/
+function isDecided(table: string, id: Decision): boolean {
+  return table.includes(`\n| ${id} |`);
+}
+
+describe("a Desk action not held to a shown row cites the decision that says why", () => {
+  const cited = posts().flatMap(({ name, body }) => {
+    const replay = REPLAYS[name];
+    const decision = replay === undefined ? undefined : decisionOf(replay);
+    return decision === undefined
+      ? []
+      : { name, decision, isAdmin: classOf(body) === "admin" };
+  });
+
+  it("finds the rows that cite one", () => {
+    expect(cited.length).toBeGreaterThan(5);
+  });
+
+  it("finds each decision cited in docs/decisions.md", () => {
+    expect(
+      cited
+        .filter(({ decision }) => !isDecided(decisions, decision))
+        .map(({ name, decision }) => `${name}: ${decision}`),
+    ).toStrictEqual([]);
+  });
+
+  it("refuses a Desk action held to no shown row that cites no decision", () => {
+    const uncited = posts()
+      .filter(({ name, body }) => {
+        const replay = REPLAYS[name];
+        return (
+          replay !== undefined &&
+          classOf(body) === "admin" &&
+          !isAccountedFor(replay)
+        );
+      })
+      .map(({ name }) => name);
+    expect(uncited).toStrictEqual([]);
+  });
+
+  it("is cited by Desk actions only: the decisions are about the Desk", () => {
+    expect(
+      cited.filter(({ isAdmin }) => !isAdmin).map(({ name }) => name),
+    ).toStrictEqual([]);
+  });
+});
+
+describe("the decision check", () => {
+  it.each<[Replay, Decision | undefined]>([
+    ["claim", undefined],
+    [{ claim: "D-2" }, "D-2"],
+    [{ key: "input" }, undefined],
+    [{ key: "input", unseen: "D-3" }, "D-3"],
+    [{ idempotent: "why" }, undefined],
+    [{ idempotent: "why", unseen: "D-4" }, "D-4"],
+    [{ seen: ["input", "at"] }, undefined],
+    [{ open: 1 }, undefined],
+  ])("reads the decision %j cites: %s", (replay, expected) => {
+    expect(decisionOf(replay)).toBe(expected);
+  });
+
+  const table = "| id | decision |\n| D-24 | one |\n| D-246 | another |\n";
+
+  it.each<[Decision, boolean]>([
+    ["D-24", true],
+    ["D-246", true],
+    // Not the start of a longer id, and not an id named inside a row.
+    ["D-2", false],
+    ["D-46", false],
+    ["D-247", false],
+  ])("finds %s among the decisions: %s", (id, expected) => {
+    expect(isDecided(table, id)).toBe(expected);
+  });
+
+  it.each<[Replay, boolean]>([
+    ["claim", false],
+    [{ claim: "D-2" }, true],
+    [{ key: "input" }, false],
+    [{ key: "input", unseen: "D-3" }, true],
+    [{ idempotent: "why" }, false],
+    [{ idempotent: "why", unseen: "D-4" }, true],
+    [{ open: 1 }, false],
+    [{ seen: ["input", "at"] }, true],
+  ])("takes %j as a Desk row that says why: %s", (replay, expected) => {
+    expect(isAccountedFor(replay)).toBe(expected);
+  });
+
+  it("does not take a decision named inside another's text for a row", () => {
+    expect(isDecided("\n| D-1 | see D-9 | D-9 |\n", "D-9")).toBe(false);
   });
 });

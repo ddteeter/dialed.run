@@ -193,6 +193,27 @@ describe("releaseHolds", () => {
     expect(await statusesOf()).toStrictEqual(["reviewing"]);
   });
 
+  it("leaves a hold opened after the page was read, and does not count it", async () => {
+    // The page was read a minute ago: its day began a day before that.
+    const readAt = nowSeconds() - 60;
+    await heldPhoto(readAt);
+    const late = await heldPhoto(readAt + 1);
+
+    const outcome = await releaseHolds(
+      "fingerprint",
+      readAt - RELEASE_WINDOW_S,
+      "op",
+    );
+
+    expect(outcome).toStrictEqual({ released: 1, hasMore: false });
+    const [photo] = await core()
+      .select({ screenStatus: entryPhotos.screenStatus })
+      .from(entryPhotos)
+      .where(eq(entryPhotos.id, late));
+    expect(photo?.screenStatus).toBe("hidden_pending_review");
+    expect(await statusesOf()).toStrictEqual(["approved", "pending"]);
+  });
+
   it("releases a bounded batch a call, oldest first, and says more wait", async () => {
     await opened("fingerprint", RELEASE_BATCH, since);
     await opened("fingerprint", 1, since + 1);
@@ -251,7 +272,12 @@ describe("what a release may reach (SA-L12)", () => {
     const photoId = await heldPhoto(nowSeconds() - RELEASE_WINDOW_S - 60);
     await heldPhoto(nowSeconds() - RELEASE_WINDOW_S + 60);
 
-    const outcome = await releaseHolds("fingerprint", 0, "op");
+    // A page read two minutes ago, whose day began before the reach.
+    const outcome = await releaseHolds(
+      "fingerprint",
+      nowSeconds() - RELEASE_WINDOW_S - 120,
+      "op",
+    );
 
     expect(outcome).toStrictEqual({ released: 1, hasMore: false });
     const [photo] = await core()

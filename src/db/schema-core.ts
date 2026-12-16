@@ -1535,6 +1535,10 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "deletion",
         // A read token's Create; its target is the token (design 346).
         "api_token",
+        // A takedown press; its target is the subject. Kept only for a
+        // press answered without a record of its own, which a copy of it
+        // then answers the same way.
+        "takedown",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

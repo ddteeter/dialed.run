@@ -21,6 +21,7 @@ import { z } from "zod";
 import { turnstileTokenSchema } from "../../lib/contracts/access";
 import { isoDayOf } from "../../lib/contracts/age";
 import { HOLD_CAUSES, REVIEW_SOURCES } from "../../lib/contracts/hold-causes";
+import { HOLD_STATES } from "../../lib/contracts/hold-states";
 import { EMAIL_MAX_LENGTH, usernameSchema } from "../../lib/contracts/garments";
 import { takedownRequestSchema } from "../../lib/contracts/takedown";
 import {
@@ -284,6 +285,18 @@ export function counterNoticeInputFor(hiddenAt: number) {
 }
 
 /**
+ * A Desk field the operator must fill: trimmed, at least a character, at
+ * most 500. The empty-field copy is the form's own.
+ */
+function requiredDeskNote(whenEmpty: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, whenEmpty)
+    .max(500, "Keep it under 500 characters.");
+}
+
+/**
  * A copyright takedown from the Desk (SAF-6): a named photo or entry, and
  * the notice it answers — kept on the audit row, "who, what and why".
  */
@@ -293,11 +306,18 @@ export function takedownInput() {
       error: "Pick a photo or an entry.",
     }),
     subjectId: ulidSchema,
-    notice: z
-      .string()
-      .trim()
-      .min(1, "Say who sent the notice and its reference.")
-      .max(500, "Keep it under 500 characters."),
+    notice: requiredDeskNote("Say who sent the notice and its reference."),
+  });
+}
+
+/**
+ * The takedown as its press sends it (law 8b): the form's fields and the
+ * form's key, which names the action the press records. A repeat of the
+ * press finds that record and takes nothing down again.
+ */
+export function takedownPress() {
+  return takedownInput().extend({
+    idempotencyKey: ulidSchema,
   });
 }
 
@@ -394,11 +414,9 @@ export function banUserInput() {
      * does to a person and the notice quotes this back to them, so "no
      * reason given" is not an acceptable state for it to be in.
      */
-    reason: z
-      .string()
-      .trim()
-      .min(1, "Say why — the ban notice quotes this back to them.")
-      .max(500, "Keep it under 500 characters."),
+    reason: requiredDeskNote(
+      "Say why — the ban notice quotes this back to them.",
+    ),
     /**
      * The rule it breaks, which the notice names (C8, D-145), or suspected
      * CSAM, whose notice names none.
@@ -445,11 +463,7 @@ export function denyDomainInput() {
      * Required (owner, 2026-11-29): an undeny reads it first, and it is the
      * only record of why the domain was denied.
      */
-    reason: z
-      .string()
-      .trim()
-      .min(1, "Say why.")
-      .max(500, "Keep it under 500 characters."),
+    reason: requiredDeskNote("Say why."),
   });
 }
 
@@ -495,10 +509,34 @@ function removalRequestRef() {
 }
 
 /**
-Block and decline all (design 137): the request whose requester it is.
-*/
+ * What the page showed of a request when the operator decided it: what
+ * filing decided (none for a link that is not ours), and whether its
+ * receipt's link was pressed. The decision is held to both, so a press
+ * from before a confirm, a block or the valve acts on nothing.
+ */
+function removalShown() {
+  return z.object({
+    holdState: z.enum(HOLD_STATES).optional(),
+    isConfirmed: z.boolean(),
+  });
+}
+
+/**
+ * Block and decline all (design 137): the request whose requester it is,
+ * and what the page showed when it asked (`BlockShown`): whether the
+ * request was confirmed, and its requester's open set. The count's cap
+ * only bounds the parse; it is far past any set filing's limits can
+ * build.
+ */
 export function blockRequesterInput() {
-  return removalRequestRef();
+  return removalRequestRef().extend({
+    shown: z.object({
+      isConfirmed: z.boolean(),
+      count: z.number().int().positive().max(1_000_000),
+      newestAt: seenTimeSchema,
+      readAt: seenTimeSchema,
+    }),
+  });
 }
 
 /**
@@ -585,10 +623,17 @@ export function removalRequestsSearch() {
 
 export function removalDecisionInput() {
   return z.discriminatedUnion("outcome", [
-    removalRequestRef().extend({ outcome: z.literal("removed") }),
+    removalRequestRef().extend({
+      outcome: z.literal("removed"),
+      shown: removalShown(),
+      // The takedown's id (law 8b): one per Take it down, so a repeat
+      // of the press knows the takedown it recorded.
+      idempotencyKey: ulidSchema,
+    }),
     removalRequestRef().extend({
       outcome: z.literal("declined"),
-      reason: declineReasonField,
+      reason: declineReasonField(),
+      shown: removalShown(),
     }),
   ]);
 }

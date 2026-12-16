@@ -11,6 +11,7 @@ import {
   spanSaid,
   timeOfDay,
 } from "../../../../lib/dates";
+import { whileFresh } from "../../../../lib/seen-revision";
 import {
   Bracketed,
   ControlFailureBand,
@@ -187,17 +188,21 @@ const PILL_UNAVAILABLE =
 const BARE = "cursor-pointer py-2 text-muted";
 
 type Retry = (input: {
-  data: { id: string; step: "again" | "extract" };
+  data: { id: string; step: "again" | "extract"; tries: number };
 }) => Promise<unknown>;
-type Drop = (input: { data: { id: string } }) => Promise<unknown>;
+type Drop = (input: {
+  data: { id: string; tries: number };
+}) => Promise<unknown>;
 
 /**
  * One press on a row: which row and which control, so its label breathes
- * and its band shows under that row only.
+ * and its band shows under that row only, and the tries the row showed
+ * as it was pressed.
  */
 interface Press {
   readonly id: string;
   readonly control: "again" | "extract" | "drop";
+  readonly tries: number;
 }
 
 function JobControl({
@@ -341,6 +346,11 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
  * section is one line. A retry or a drop waits for the server (never
  * optimistic, round 23 #9) and then reloads the page's data, which is
  * what takes the row away.
+ *
+ * A press carries the tries its row shows, so the server can hold it to
+ * the failure the operator read. One it refuses reads the page again
+ * (`whileFresh`), so the next press of the row carries what it then
+ * shows.
  */
 interface GaveUpProps {
   readonly jobs: readonly GaveUpJob[];
@@ -365,13 +375,20 @@ function GaveUp({
   const [pressed, setPressed] = useState<Press>();
   const action = useControlAction<[Press]>({
     kicker: "Still here",
-    action: async (press) => {
-      await (press.control === "drop"
-        ? drop({ data: { id: press.id } })
-        : retry({ data: { id: press.id, step: press.control } }));
+    action: async ({ id, control, tries }) => {
+      await whileFresh(
+        () =>
+          control === "drop"
+            ? drop({ data: { id, tries } })
+            : retry({ data: { id, step: control, tries } }),
+        () => {
+          void onChanged();
+        },
+      );
       await onChanged();
     },
   });
+
   const shown = isExpanded ? jobs : jobs.slice(0, FIRST_SHOWN);
   const more = count - shown.length;
   return (
@@ -413,7 +430,7 @@ function GaveUp({
                 ) : undefined
               }
               onPress={(control) => {
-                const press = { id: job.id, control };
+                const press = { id: job.id, control, tries: job.tries };
                 setPressed(press);
                 void action.run(press);
               }}

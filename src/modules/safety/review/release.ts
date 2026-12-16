@@ -15,7 +15,17 @@
  * says whether more wait; the operator presses again. Each row is a few
  * statements, and a request has a ceiling on how many it may make.
  */
-import { and, asc, count, eq, gte, inArray, ne, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  type SQL,
+} from "drizzle-orm";
 
 import { reviewQueue } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
@@ -73,13 +83,20 @@ export interface ReleaseOutcome {
 
 /**
  * One more than a press releases, oldest first, so the caller can tell
- * whether more wait without a second count.
+ * whether more wait without a second count: of those opened from `since`
+ * up to `until`.
  */
-function oldestWaiting(cause: HoldCause, since: number) {
+function oldestWaiting(cause: HoldCause, since: number, until: number) {
   return coreDb()
     .select({ id: reviewQueue.id })
     .from(reviewQueue)
-    .where(openSince(since, eq(reviewQueue.source, cause)))
+    .where(
+      openSince(
+        since,
+        eq(reviewQueue.source, cause),
+        lte(reviewQueue.openedAt, until),
+      ),
+    )
     .orderBy(asc(reviewQueue.openedAt), asc(reviewQueue.id))
     .limit(RELEASE_BATCH + 1);
 }
@@ -88,6 +105,12 @@ function oldestWaiting(cause: HoldCause, since: number) {
  * Approves the oldest `RELEASE_BATCH` waiting holds of `cause` opened at
  * or after `since`, as `reviewerId`. A row another tab holds a claim on,
  * or decided in the meantime, is left to it, and not counted.
+ *
+ * **Held to the page that counted them** (owner, 2026-12-12): `since` is
+ * where the page's day began (`burstsToRelease`), so the page was read
+ * `RELEASE_WINDOW_S` after it, and only holds opened by then are released.
+ * A hold that went in front of a person after the page was read waits for
+ * a page that shows it, however many presses that page makes.
  */
 export async function releaseHolds(
   cause: HoldCause,
@@ -99,7 +122,7 @@ export async function releaseHolds(
   // later than the page counted from, which leaves a row waiting, not
   // released.
   const from = Math.max(since, nowSeconds() - RELEASE_WINDOW_S);
-  const waiting = await oldestWaiting(cause, from);
+  const waiting = await oldestWaiting(cause, from, since + RELEASE_WINDOW_S);
   let released = 0;
   for (const { id } of waiting.slice(0, RELEASE_BATCH)) {
     // Claimed first (law 2), and only while it is still of this cause: a

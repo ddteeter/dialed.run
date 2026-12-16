@@ -61,12 +61,12 @@ views {
         '''
       }
     }
-    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING, SUMMARY_NAMES_AT_MOST; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests
+    // source: src/modules/dispatch/scheduled.ts runCron, oweRemovalReminders, declineLapsedRequests; src/modules/ops/daily/removal-reminders.ts oweRemovalReminders, summaryOwed, REQUEST_REMINDERS_PER_FIRING, SUMMARY_NAMES_AT_MOST; src/modules/safety/reports/removal-reminders.ts undecidedRemovalsDue, REMOVAL_REMINDER_LEAD_SECONDS; src/modules/safety/takedowns/takedown-requests.ts declineLapsedRequests, takedownOnRecord
     cf.app.cronHourly00 -> cf.coreDb 'owes the Desk a reminder 8 hours before a request is due' {
       notes '''
         **Guard: one reminder a request a person**, by its dedupe key, for a request that alerted one by one, up to the firing\'s number (`REQUEST_REMINDERS_PER_FIRING`), soonest due first. The rest come in one summary a person a firing, keyed by the firing, which names them (up to `SUMMARY_NAMES_AT_MOST`) and counts them.
 
-        Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing.
+        Nothing ends a hold on a timer. The due time is a clock for the Desk: the subject stays hidden until a person decides. A request still waiting on its confirm when it is due is declined, since it held nothing, unless a Take it down of it is on record: that one waits for its decision, so the requester is told.
       '''
     }
     // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount
@@ -94,7 +94,7 @@ views {
     opt 'Take it down' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
       operator -> cf.app.feed.decideRemoval 'presses Take it down'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, stillThere, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
       cf.app.feed.decideRemoval -> cf.coreDb 'deletes the subject, keeps its fingerprint, tells its author and owes its bytes, in one batch' {
         notes '''
           **Guard: held to the request.** The batch fails, and takes nothing down, unless the request is still pending as it lands. The Desk is told it was already decided.
@@ -104,6 +104,8 @@ views {
           If a live copyright hold keeps the subject, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
 
           **Guard: no live hold as the batch runs.** The delete carries a statement that fails the batch if a hold keeping the subject opened since the read. Then nothing lands, and the take-down is planned again and recorded as held.
+
+          **Guard: the subject is still there as the batch runs.** A second take-down that read it at the same time lands nothing, and answers that it was already removed.
 
           **Guard: one record a held subject.** The record lands only while no other take-down has recorded the subject. Two decisions planned together write one: the second batch writes nothing, and the Desk is told it was already removed.
         '''
@@ -116,12 +118,12 @@ views {
         '''
         navigateTo outboxRecovery
       }
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch, outboxInsertWhere, claimable), wasClaimedHere; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch, outboxInsertWhere, claimable), wasClaimedHere, removalOf, isOnRecord; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, lapsedBySweep
       cf.app.feed.decideRemoval -> cf.coreDb 'claims the request as removed, and owes the requester\'s answer, in one batch' {
         notes '''
-          **Guard: only a pending request is claimed**, and the answer is owed only where the claim landed, so the requester is told once. The Desk is told it is decided only when the row reads back as this claim left it.
+          **Guard: only a pending request is claimed**, or one the lapse sweep declined after this press\'s own takedown landed, and the answer is owed only where the claim landed, so the requester is told once. The Desk is told it is decided only when the row reads back as this claim left it.
 
-          **Not atomic with the takedown.** If this batch is lost, the request stays pending, and deciding again finds the subject already gone and claims.
+          **Not atomic with the takedown.** If this batch is lost, the request stays pending, and deciding again with the same key finds its takedown on record and claims, even when the subject no longer resolves from the request or the requester confirmed since.
         '''
         navigateTo removalRecovery
       }
@@ -158,8 +160,12 @@ views {
         description 'The copyright_holds row is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts takedownAction; src/modules/feed/moderation/moderation.ts moderateContent; src/modules/safety/rules/contracts.ts isCopyrightTakedown
-    operator -> cf.app.feed.copyrightTakedown 'takes a kit or a photo down on a copyright notice'
+    // source: src/modules/feed/functions.ts takedownAction; src/modules/safety/inputs.ts takedownPress; src/modules/feed/moderation/moderation.ts moderateContent, wasAnswered, wasKeptAsAnswered, answeredWithoutRecord; src/modules/ops/create-keys/create-keys.ts keyRow, keyedTarget; src/modules/safety/rules/moderation-actions.ts isRecordedAs; src/modules/safety/rules/contracts.ts isCopyrightTakedown
+    operator -> cf.app.feed.copyrightTakedown 'takes a kit or a photo down on a copyright notice, with an idempotency key' {
+      notes '''
+        **Guard: the idempotency key.** The form\'s key is the id of the action the takedown records. A repeat finds that record and answers already removed, whatever has happened to the case since, and writes nothing; it runs the purge of the kit\'s pages again first, in case the first press ended before its own. A press answered already removed because another takedown recorded the subject first keeps its key, as a takedown key naming the subject, so a copy of it answers the same after that case is restored. A key that recorded something else, or was kept for another subject, is refused.
+      '''
+    }
     // source: src/modules/safety/takedowns/copyright-holds.ts copyrightHoldWrites, hideWriters, failsWhileHeld, COPYRIGHT_HOLD_SECONDS; src/modules/feed/moderation/moderation.ts landTakeDown; src/modules/feed/entries/retract.ts commit, batchUnlessHeld; src/modules/account/purge/purge.ts liveHold
     cf.app.feed.copyrightTakedown -> cf.coreDb 'opens the hold, hides the subject, records the action and tells the author, in one batch' {
       notes '''
@@ -239,10 +245,14 @@ views {
     }
     catch 'the Worker stops between the two' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
-      operator -[recovery]-> cf.app.feed.decideRemoval 'decides again: the request is still pending'
-      // source: src/modules/feed/moderation/moderation.ts moderateContent; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
-      cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'finds the subject already gone, and claims the request' {
+      operator -[recovery]-> cf.app.feed.decideRemoval 'decides again with the same key: the request is still pending'
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, wasAnswered; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest, removalOf, isOnRecord
+      cf.app.feed.decideRemoval -[recovery]-> cf.coreDb 'finds its own takedown on record, and claims the request' {
         notes '''
+          **Guard: the key.** The press resends the key its first attempt carried, which is the id of the action that takedown recorded. Found on record, the takedown is not run again, though the kit\'s pages are purged again, and the claim lands even if the subject no longer resolves from the request, the requester confirmed since, or the lapse sweep declined the request in between.
+
+          **A fresh press is held to the page.** Without its key on record, a decision lands only while the request is in the hold state and confirmation the page showed; one that moved since is refused, and the page reads it again.
+
           The requester is told once, by the claim\'s batch, and never about a decision that did not happen. A Decline is refused in this state, since the takedown is recorded, so the Desk decides again with Take it down.
         '''
       }

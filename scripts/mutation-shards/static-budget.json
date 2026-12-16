@@ -50,7 +50,7 @@
     "src/modules/runs/garmin/api.ts": 25,
     "src/modules/runs/inputs.ts": 33,
     "src/modules/safety/review/components/ReviewQueue.tsx": 27,
-    "src/modules/safety/rules/contracts.ts": 55,
+    "src/modules/safety/rules/contracts.ts": 50,
     "src/modules/safety/runners/components/DeskRunners.tsx": 53,
     "src/ui/form.tsx": 45,
     "src/ui/use-form-submit.ts": 38

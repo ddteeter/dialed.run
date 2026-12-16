@@ -7,7 +7,7 @@
  * knows how to build. What lives here is only the part feed has no reason
  * to know about: clearing task 106's own tables.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import {
@@ -23,6 +23,7 @@ import {
   reports,
   reviewQueue,
   moderationActions,
+  takedownRequests,
   outbox,
   publicPhotos,
   quarantinedContent,
@@ -30,6 +31,10 @@ import {
 } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { quarantineKeyFor } from "../../src/lib/entry-photo-key";
+import {
+  pendingTakedownRequests,
+  type BlockShown,
+} from "../../src/modules/safety/takedowns/takedown-requests";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import type {
@@ -194,6 +199,53 @@ export async function shownRowOf(queueId: string): Promise<ShownRow> {
     .from(reviewQueue)
     .where(eq(reviewQueue.id, queueId));
   return row === undefined ? anyShownRow : { ...row, readAt: nowSeconds() };
+}
+
+/**
+ * A removal request as a page that read it now would show it, which its
+ * decision sends back: what filing decided, and whether it was confirmed.
+ */
+export async function shownRequestOf(requestId: string) {
+  const [row] = await primaryCoreDb()
+    .select({
+      holdState: takedownRequests.holdState,
+      confirmedAt: takedownRequests.confirmedAt,
+    })
+    .from(takedownRequests)
+    .where(eq(takedownRequests.id, requestId));
+  return {
+    holdState: row?.holdState ?? undefined,
+    isConfirmed: typeof row?.confirmedAt === "number",
+  };
+}
+
+/**
+ * What Review shows of a request for Block and decline all, which the
+ * press sends back: whether it was confirmed, and its requester's open
+ * set. A request not pending shows as alone. Read on the test's own
+ * clock, never the wall's: at the latest time any request was filed or
+ * settled so far, so a test whose requests are dated ahead of today
+ * reads the same whenever it runs.
+ */
+export async function shownBlockOf(requestId: string): Promise<BlockShown> {
+  const readAt = await latestRequestTime();
+  const listed = await pendingTakedownRequests(primaryCoreDb(), readAt, 500);
+  const row = listed.find((request) => request.id === requestId);
+  return row === undefined
+    ? { isConfirmed: false, count: 1, newestAt: 0, readAt }
+    : { isConfirmed: row.isConfirmed, ...row.requesterOpen };
+}
+
+/**
+The latest time any request was filed or settled, or 0 with none.
+*/
+async function latestRequestTime(): Promise<number> {
+  const [row] = await primaryCoreDb()
+    .select({
+      at: sql<number>`max(coalesce(max(${takedownRequests.createdAt}), 0), coalesce(max(${takedownRequests.resolvedAt}), 0))`,
+    })
+    .from(takedownRequests);
+  return row?.at ?? 0;
 }
 
 /**

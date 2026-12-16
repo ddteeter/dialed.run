@@ -17,6 +17,6 @@ export {
   garmentMatchActionInput,
   removalDecisionInput,
   reviewActionInput,
-  takedownInput,
+  takedownPress,
 } from "./inputs";
 export { NoticeBand } from "./notices/components/NoticeBand";

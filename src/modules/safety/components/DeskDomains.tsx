@@ -4,6 +4,7 @@ import type { JSX } from "react";
 
 import { monthDayLabel } from "../../../lib/dates";
 import { typedSite } from "../../../lib/domain";
+import { whileFresh } from "../../../lib/seen-revision";
 import {
   ControlFailureBand,
   DeskForm,
@@ -295,6 +296,15 @@ export function DeskDomains({
   // mounts it again, and the ref focuses it as it mounts.
   const [undenies, setUndenies] = useState(0);
   const focusHeading = useFocusWhen(undenies > 0);
+  // A refused Undeny reads the list again, so the row shows the denial
+  // that stands now, and the next press is held to it.
+  const press: Undeny = (input) =>
+    whileFresh(
+      () => undeny(input),
+      () => {
+        void router.invalidate();
+      },
+    );
   return (
     <section aria-labelledby="desk-domains" className="flex flex-col gap-4">
       <h1
@@ -331,7 +341,7 @@ export function DeskDomains({
           <DomainRow
             key={row.domain}
             row={row}
-            undeny={undeny}
+            undeny={press}
             onUndenied={async (domain) => {
               await router.invalidate();
               const sentence = `${domain} undenied.`;
