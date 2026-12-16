@@ -65,17 +65,16 @@ const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none
 const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
 
 /**
- * Resting, or chosen and wearing its verdict's T2 hue.
+ * A chosen slot, wearing its verdict's T2 hue.
  *
- * A resting slot is `--quiet` rather than `--muted`, which is the board's
- * own off state. The hue is read from the value's sign by `verdictHue`, so
+ * A resting slot (`SLOT_RESTING`) is `--quiet` rather than `--muted`, which
+ * is the board's own off state. The hue is read from the value's sign by
+ * `verdictHue`, so
  * both cold steps are pink and both warm steps grey — round 16: *"hue
  * follows T2 and **position carries the degree**, as AB1 says it must."*
  */
-function slotClass(value: VerdictValue, isChosen: boolean): string {
-  return isChosen
-    ? `${SLOT_BASE} font-bold ${verdictHue(value)}`
-    : SLOT_RESTING;
+function slotChosen(value: VerdictValue): string {
+  return `${SLOT_BASE} font-bold ${verdictHue(value)}`;
 }
 
 /**
@@ -311,9 +310,9 @@ function VerdictSlotButton({
       // `target` at the site rather than inside `SLOT_BASE`: the 44px hit
       // area is the button's and belongs where a reviewer — and
       // `targets-and-focus`, which reads one level of constant and not a
-      // function call — can see it. The treatment is what `slotClass`
-      // decides.
-      className={`target ${slotClass(slot.value, isChosen)}`}
+      // function call — can see it. The treatment is `slotChosen`'s or
+      // `SLOT_RESTING`.
+      className={`target ${isChosen ? slotChosen(slot.value) : SLOT_RESTING}`}
     >
       {/* At the desk every segment holds the longest word unseen, so the
           five are one width, as 236a draws them (R2-RUNS-05): the table
@@ -1006,7 +1005,7 @@ function ShowMore({
  * it is a table row on a hairline. **The picked row takes the tint**
  * (Round 55 · 236), which is what lets the rail's "Selected" card go.
  */
-const ROW_CLASS =
+const ROW_RESTING_CLASS =
   "row-press flex flex-wrap gap-2 rounded-card border border-hairline bg-panel p-4 desk:table-row desk:rounded-none desk:border-x-0 desk:border-t-0 desk:last:border-b-0 desk:bg-transparent desk:p-0";
 /**
  * The picked row: the tint, and over it the Accessibility Contract's
@@ -1037,7 +1036,7 @@ const DAY_PICKED_CLASS =
 
 function rowClass(isPicked: boolean, hasFailed: boolean): string {
   if (hasFailed) return ROW_FAILED_CLASS;
-  return isPicked ? ROW_PICKED_CLASS : ROW_CLASS;
+  return isPicked ? ROW_PICKED_CLASS : ROW_RESTING_CLASS;
 }
 
 /**

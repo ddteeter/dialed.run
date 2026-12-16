@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   OPENING_MS,
@@ -292,10 +292,14 @@ describe("spokenLines", () => {
 });
 
 describe("voicedPlan", () => {
-  const plan = recordingPlan(
-    [story(THREE)],
-    [story([step("asks"), step("waits")], { hash: "h2" })],
-  );
+  // Built inside each test, so the test is what covers it (#1844).
+  let plan: ReturnType<typeof recordingPlan>;
+  beforeEach(() => {
+    plan = recordingPlan(
+      [story(THREE)],
+      [story([step("asks"), step("waits")], { hash: "h2" })],
+    );
+  });
   const lines = new Map([
     [
       "Changed: A story. 1 of 2 steps new or changed, 1 fewer.",

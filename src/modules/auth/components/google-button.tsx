@@ -52,7 +52,7 @@ export interface GoogleSignIn extends ControlAction<[]> {
 /**
 Every other failure of the attempt: Au6's sentence.
 */
-const FAILED: AuthBand = {
+const FAILED_BAND: AuthBand = {
   kicker: AUTH_KICKER,
   message: AUTH_COPY.google,
 };
@@ -78,7 +78,7 @@ function returnedFailure(
   error: string | undefined,
   isSignUp: boolean,
 ): AuthBand {
-  const band = googleRefusals().get(error) ?? FAILED;
+  const band = googleRefusals().get(error) ?? FAILED_BAND;
   // R60·324: the password account's kicker follows the page, NOT CREATED
   // on Au2, where the press was to make an account; and so does an address
   // with no account (round 28 #9; Design 421, owner, 2026-12-09).
@@ -181,7 +181,7 @@ export function useGoogleSignIn({
   const failed =
     control.failure === undefined
       ? undefined
-      : onThePage(refusal ?? FAILED, isSignUp);
+      : onThePage(refusal ?? FAILED_BAND, isSignUp);
   // A closed account's return is the page's notice, not this button's band.
   const isClosed = showsReturned && returnedError === ACCOUNT_CLOSED_CODE;
   const failure =

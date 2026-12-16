@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { newUlid } from "../../src/lib/ids";
 import { COUNT_MAX } from "../../src/lib/sized";
 
@@ -229,7 +229,7 @@ describe("acceptTermsInput (ACC-6)", () => {
 describe("claimUsernamePress (#1408)", () => {
   // Minted when the tests run, not while the file is collected (#1844).
   let idempotencyKey: string;
-  beforeAll(() => {
+  beforeEach(() => {
     idempotencyKey = newUlid();
   });
 

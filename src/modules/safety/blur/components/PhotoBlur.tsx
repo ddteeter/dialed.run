@@ -842,11 +842,15 @@ function blurFieldProps(name: string) {
  * same arrow. The verdict's photos and the garment's go through the one
  * step.
  */
-export const photoBlurStep: PhotoStep = (file, onReady, announce, cancel) => (
-  <PhotoBlur
-    file={file}
-    onReady={onReady}
-    onCancel={cancel}
-    onAnnounce={announce}
-  />
-);
+export function photoBlurStep(
+  ...[file, onReady, announce, cancel]: Parameters<PhotoStep>
+): ReturnType<PhotoStep> {
+  return (
+    <PhotoBlur
+      file={file}
+      onReady={onReady}
+      onCancel={cancel}
+      onAnnounce={announce}
+    />
+  );
+}

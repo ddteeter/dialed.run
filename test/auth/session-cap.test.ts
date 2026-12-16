@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { session, user } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -166,7 +166,7 @@ function post(path: string, body: unknown, userAgent: string): Request {
 
 describe("a sign-in through Better Auth", () => {
   let auth: ReturnType<typeof buildAuth>;
-  beforeAll(() => {
+  beforeEach(() => {
     auth = buildAuth();
   });
 

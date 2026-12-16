@@ -48,7 +48,7 @@ export type OnGarminImport = (started: {
   resend: () => void;
 }) => void;
 
-const NOT_LOADED: ControlFailure = {
+const NOT_LOADED_BAND: ControlFailure = {
   kicker: "Not loaded",
   message: "Garmin didn't answer.",
 };
@@ -153,7 +153,7 @@ function usePicker(readPicker: GarminImportActions["picker"]) {
 }
 
 function notLoaded(error: unknown): ControlFailure {
-  return { ...NOT_LOADED, message: classifyFailure(error).message };
+  return { ...NOT_LOADED_BAND, message: classifyFailure(error).message };
 }
 
 interface Tap {
@@ -250,7 +250,7 @@ function PickerBody({
     );
   }
   if (picker.status === "unreachable") {
-    return <ControlFailureBand failure={NOT_LOADED} onRetry={onRetryList} />;
+    return <ControlFailureBand failure={NOT_LOADED_BAND} onRetry={onRetryList} />;
   }
   if (picker.rows.length === 0) {
     return <p className="m-0 text-small text-muted">No runs on Garmin yet.</p>;

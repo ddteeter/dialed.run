@@ -172,8 +172,11 @@ export function historyFrom(
 ): PersonalRun[] {
   const worn = wornByRun(pieces);
   const history: PersonalRun[] = [];
+  // One schema for the request, not one a row: building it costs more
+  // than parsing with it (design 373).
+  const schema = judged;
   for (const row of counted) {
-    const parsed = judged.safeParse(row);
+    const parsed = schema.safeParse(row);
     if (parsed.success) {
       history.push({
         runId: row.runId,

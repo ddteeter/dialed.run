@@ -131,7 +131,7 @@ function AcceptOrLeave({
     accepting.status && `${accepting.status} ${NOTHING_RECORDED}`;
   // A stale Accept is announced like a failed one (rule 08): the band's
   // words, through the screen's one status region.
-  const staleStatus = isStale ? `${NOT_ACCEPTED}. ${STALE}` : "";
+  const staleStatus = isStale ? `${NOT_ACCEPTED}. ${STALE_NOTICE}` : "";
 
   return (
     <div data-part="landing" data-state="ask" className="flex flex-col gap-6">
@@ -150,7 +150,7 @@ function AcceptOrLeave({
         </p>
       )}
       {isStale ? (
-        <FailureBand state="stale" kicker={NOT_ACCEPTED} message={STALE} />
+        <FailureBand state="stale" kicker={NOT_ACCEPTED} message={STALE_NOTICE} />
       ) : undefined}
       <div data-part="accept" className="flex">
         <ActionPill
@@ -274,5 +274,5 @@ const INLINE_BUTTON =
  * Accept pressed after the terms changed again under the page: nothing was
  * recorded, and the page now shows the newer version.
  */
-export const STALE =
+export const STALE_NOTICE =
   "The terms changed again while this page was open. Read them once more.";

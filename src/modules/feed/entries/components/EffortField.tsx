@@ -43,7 +43,7 @@ const SOURCE_ID = "verdict-effort-source";
 const EFFORT_CHIP_BASE =
   "relative flex h-8 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
 
-const EFFORT_CHIP_CLASS = {
+const EFFORT_CHIP_CLASSES = {
   chosen: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground`,
   chosenLive: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground ${INK_HOVER_CLASS}`,
   resting: `${EFFORT_CHIP_BASE} border-hairline text-quiet`,
@@ -60,8 +60,8 @@ const EFFORT_RADIO =
   "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
 
 function effortChipClass(isChosen: boolean, isReadOnly: boolean): string {
-  if (!isChosen) return EFFORT_CHIP_CLASS.resting;
-  return isReadOnly ? EFFORT_CHIP_CLASS.chosen : EFFORT_CHIP_CLASS.chosenLive;
+  if (!isChosen) return EFFORT_CHIP_CLASSES.resting;
+  return isReadOnly ? EFFORT_CHIP_CLASSES.chosen : EFFORT_CHIP_CLASSES.chosenLive;
 }
 
 /**

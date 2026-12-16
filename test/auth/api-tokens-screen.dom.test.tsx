@@ -408,15 +408,18 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
   });
 
   it.each([
-    [{ status: "wrong-password" }, "Your password", CREATE_WORDS.passwordWrong],
+    // The table names the words: reading them here would run production
+    // code while the file is collected (#1844).
+    [{ status: "wrong-password" }, "Your password", "passwordWrong"],
     [
       { status: "expiry-not-after-today" },
       "Expires · optional",
-      CREATE_WORDS.expiresRefused,
+      "expiresRefused",
     ],
   ] as const)(
     "lands %o on its field, and the next press sends the same key",
-    async (result, label, words) => {
+    async (result, label, key) => {
+      const words = CREATE_WORDS[key];
       const { user, create } = await page();
       create.mockResolvedValueOnce(result);
       const sheet = await openCreate(user);
@@ -451,14 +454,15 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
   });
 
   it.each([
-    [{ status: "held-max" }, CREATE_WORDS.heldMax],
-    [{ status: "day-limit" }, CREATE_WORDS.dayLimit],
+    [{ status: "held-max" }, "heldMax"],
+    [{ status: "day-limit" }, "dayLimit"],
     // The link's refusals: spent or run out, none sent, and the proof's
     // ask for a fresh sign-in, which Create never makes.
-    [{ status: "link-run-out" }, CREATE_WORDS.linkRunOut],
-    [{ status: "needs-password" }, CREATE_WORDS.linkRunOut],
-    [{ status: "reauth" }, CREATE_WORDS.linkRunOut],
-  ] as const)("bands %o in the sheet's own words", async (result, words) => {
+    [{ status: "link-run-out" }, "linkRunOut"],
+    [{ status: "needs-password" }, "linkRunOut"],
+    [{ status: "reauth" }, "linkRunOut"],
+  ] as const)("bands %o in the sheet's own words", async (result, key) => {
+    const words = CREATE_WORDS[key];
     const { user, create } = await page();
     create.mockResolvedValueOnce(result);
     const sheet = await openCreate(user);

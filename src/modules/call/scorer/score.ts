@@ -3,10 +3,10 @@ import { bandFloorC, precipClassOf } from "../../../lib/contracts/temperature";
 import {
   hasKit,
   type CallRequest,
+  type CallResult,
   type ClosetPiece,
   type PersonalRun,
   type ScoredPiece,
-  type Scorer,
 } from "../contract";
 import { confidenceOf } from "./confidence";
 import { feelAtEffortC } from "./effort";
@@ -175,7 +175,7 @@ function kitFrom(
  * A runner below the verdict threshold is still ranked, so the teaser can
  * show a line, and is offered no kit (owner, 2026-11-27, #1102).
  */
-export const score: Scorer = (request) => {
+export function score(request: CallRequest): CallResult {
   const reading = readingOf(request);
   const runs = scopedRuns(request.history, reading?.scope);
   const counted: Counted = {
@@ -208,4 +208,4 @@ export const score: Scorer = (request) => {
     kit: hasKit(confidence) ? kitFrom(ranking, counted) : [],
     ranking,
   };
-};
+}

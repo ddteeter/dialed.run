@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { closetDrafts, wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -30,7 +30,7 @@ import { uniqueName } from "../unique-name";
 const PIECES = 30;
 // Read when the tests run, not while the file is collected (#1844).
 const clock = { now: 0 };
-beforeAll(() => {
+beforeEach(() => {
   clock.now = nowSeconds();
 });
 

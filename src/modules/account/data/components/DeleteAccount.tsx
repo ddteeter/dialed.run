@@ -144,7 +144,7 @@ export function DeleteAccount({
  * A refusal the server gave, where `useFormSubmit` lands a field's issue
  * — as ChangeEmail does. Two fields can be refused: the current password,
  * and for an account with none the Google sign-in that stands in for it
- * (`REAUTH`). Either way the submission is over and nothing was
+ * (`REAUTH_FIELD`). Either way the submission is over and nothing was
  * scheduled, so the status says "Nothing saved", never "scheduled".
  */
 class Refused extends Error {
@@ -160,7 +160,7 @@ class Refused extends Error {
  * holds "Continue with Google" (round 27 #14: "the field is replaced by
  * 'Continue with Google'"). Named, so the refusal focuses it.
  */
-const REAUTH = "reauth";
+const REAUTH_FIELD = "reauth";
 
 function DeleteSheet({
   hasPassword,
@@ -201,7 +201,7 @@ function DeleteSheet({
         throw new Refused("currentPassword", currentPasswordLimited(clock));
       }
       if (result.status === "reauth") {
-        throw new Refused(REAUTH, DELETION_NEEDS_GOOGLE);
+        throw new Refused(REAUTH_FIELD, DELETION_NEEDS_GOOGLE);
       }
       return result;
     },
@@ -250,17 +250,17 @@ function DeleteSheet({
             error={form.fieldErrors.currentPassword}
           />
         ) : undefined}
-        {form.fieldErrors[REAUTH] === undefined ? undefined : (
+        {form.fieldErrors[REAUTH_FIELD] === undefined ? undefined : (
           // A group, not a control: `tabIndex` lets the refusal's focus
           // land on it, with its message and the Google button inside.
           <fieldset
-            name={REAUTH}
+            name={REAUTH_FIELD}
             tabIndex={-1}
             data-state="reauth"
-            aria-describedby={`${REAUTH}-message`}
+            aria-describedby={`${REAUTH_FIELD}-message`}
             className="m-0 flex flex-col gap-3 border-0 p-0"
           >
-            <FieldMessage name={REAUTH} error={form.fieldErrors[REAUTH]} />
+            <FieldMessage name={REAUTH_FIELD} error={form.fieldErrors[REAUTH_FIELD]} />
             {reauth}
           </fieldset>
         )}

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   idempotencyKeys,
@@ -49,7 +49,7 @@ async function runner(): Promise<string> {
 // Read when the tests run, not while the file is collected (#1844), and
 // once, so a replayed key carries the same draft.
 const clock = { now: 0 };
-beforeAll(() => {
+beforeEach(() => {
   clock.now = nowSeconds();
 });
 

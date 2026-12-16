@@ -126,7 +126,7 @@ export function holdState(hold: CopyrightHoldSummary): string {
   return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt)}`;
 }
 
-const COUNTER_NOTICE: Readonly<
+const COUNTER_NOTICE_SAID: Readonly<
   Record<CounterNoticeOutcome["outcome"], string>
 > = {
   recorded: "Counter-notice recorded.",
@@ -135,7 +135,7 @@ const COUNTER_NOTICE: Readonly<
   gone: "This hold is settled: put back or deleted.",
 };
 
-const COURT_ACTION: Readonly<Record<CourtActionOutcome["outcome"], string>> = {
+const COURT_ACTION_SAID: Readonly<Record<CourtActionOutcome["outcome"], string>> = {
   recorded: "Court action recorded. It stays hidden until the case is over.",
   already: "A court action is already recorded.",
   no_counter_notice: "Record the counter-notice first.",
@@ -264,7 +264,7 @@ function HoldRow({
               values={{ holdId: held.id }}
               schema={copyrightHoldInput()}
               label="Court action filed"
-              sentences={COURT_ACTION}
+              sentences={COURT_ACTION_SAID}
               act={courtAction}
               onRecorded={recorded}
               onSaid={setSaid}
@@ -371,7 +371,7 @@ function CounterNotice({
       values={{ holdId: held.id, receivedOn }}
       schema={counterNoticeInputFor(held.hiddenAt)}
       label="Counter-notice received"
-      sentences={COUNTER_NOTICE}
+      sentences={COUNTER_NOTICE_SAID}
       act={act}
       onRecorded={onRecorded}
       onSaid={onSaid}

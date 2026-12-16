@@ -108,7 +108,7 @@ function piecesHeading(count: number): string {
  * dashed row across the grid, "+ Add a piece", and an empty closet ends
  * the same way.
  */
-const ADD_CLASS =
+const ADD_CELL_CLASS =
   "target flex h-full items-center justify-center gap-2 rounded-tile border border-dashed border-hairline-2 p-3 text-body font-bold text-ink no-underline";
 
 /**
@@ -136,7 +136,7 @@ function AddTile({
     <li data-part="add" className={addClass(isRow, isEmptying)}>
       <Link
         to="/closet/new"
-        className={isRow ? `${ADD_CLASS} min-h-14` : ADD_CLASS}
+        className={isRow ? `${ADD_CELL_CLASS} min-h-14` : ADD_CELL_CLASS}
       >
         <Icon name="add" />
         Add a piece

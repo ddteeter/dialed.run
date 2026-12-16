@@ -159,7 +159,7 @@ function weatherShown(run: RowRun): WeatherShown {
  * screen, and the runner's focus is elsewhere. In the row's own words where
  * it has them. A treadmill run has no weather to wait for, so nothing.
  */
-const WEATHER_SAID: Readonly<Record<WeatherShown, string | undefined>> = {
+const WEATHER_SENTENCE: Readonly<Record<WeatherShown, string | undefined>> = {
   attached: "Weather found.",
   fetching: "Fetching weather.",
   indoor: undefined,
@@ -167,7 +167,7 @@ const WEATHER_SAID: Readonly<Record<WeatherShown, string | undefined>> = {
 };
 
 export function weatherSaid(run: RowRun): string | undefined {
-  return WEATHER_SAID[weatherShown(run)];
+  return WEATHER_SENTENCE[weatherShown(run)];
 }
 
 /**
