@@ -237,11 +237,27 @@ model {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: records a copyright counter-notice and sets the restore day'
     }
+    courtAction = inRequest 'courtActionAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: records that a copyright claimant has gone to court, which cancels the restore'
+    }
+    caseOverRestore = inRequest 'caseOverRestoreAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Case over: restore. Claims the hold restored and gives its subject back'
+    }
+    blockRequester = inRequest 'blockTakedownRequesterAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Block and decline all. Declines a requester\'s open requests, gives back what they hid, and blocks them'
+    }
   }
   extend cf.app.feed {
     decideRemoval = inRequest 'decideRemovalRequestAction' {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: Take it down or Decline a removal request'
+    }
+    caseOverDelete = inRequest 'caseOverDeleteAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Case over: delete. Claims the hold purging and deletes the held material'
     }
     copyrightTakedown = inRequest 'takedownAction' {
       technology 'in the request: one attempt, the operator is waiting'
