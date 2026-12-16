@@ -64,15 +64,14 @@ function doesTakeAnyString(checker: ts.TypeChecker, use: Use): boolean {
 }
 
 /**
- * The return type the function declares: the constant's annotation, or
- * its literal type where a use needs it, since a function that returns
- * one string literal is inferred to return `string`.
+ * The literal return type an unannotated constant's function declares
+ * where a use needs it, since a function that returns one string literal
+ * is inferred to return `string`. An annotation is left where it stands,
+ * and becomes the return type.
  */
-function returnTypeOf(checker: ts.TypeChecker, change: Change): string {
-  const { declaration } = change;
-  if (declaration.type !== undefined) return `: ${declaration.type.getText()}`;
-  const initializer = declaration.initializer;
-  if (initializer === undefined) return "";
+function literalReturnOf(checker: ts.TypeChecker, change: Change): string {
+  const { type, initializer } = change.declaration;
+  if (type !== undefined || initializer === undefined) return "";
   const literal = literalType(
     isScalarAssertion(initializer) ? initializer.expression : initializer,
   );
@@ -94,6 +93,14 @@ function doesStartOnANewLine(node: ts.Node): boolean {
     .includes("\n");
 }
 
+/**
+ * `const NAME: T = value;` becomes `function name(): T { return value; }`.
+ * The annotation and the value are not rewritten here, only what stands
+ * around them, so a use inside either gets its own edit.
+ *
+ * A class string keeps a variable for the Tailwind lint to read:
+ * `function name() { const classes: T = value; return classes; }`.
+ */
 function valueEdits(checker: ts.TypeChecker, change: Change): Edit[] {
   const { declaration, builder } = change;
   const initializer = declaration.initializer;
@@ -102,21 +109,27 @@ function valueEdits(checker: ts.TypeChecker, change: Change): Edit[] {
   const value = isScalarAssertion(initializer)
     ? initializer.expression
     : initializer;
-  const returns = returnTypeOf(checker, change);
+  const opening = `function ${builder}()${literalReturnOf(checker, change)}`;
+  const start = declaration.parent.getStart();
+  const nameEnd = declaration.name.end;
+  if (CLASS_NAME.test(change.name) && !/\bclasses\b/u.test(value.getText())) {
+    return [
+      { start, end: nameEnd, text: `${opening} {\n  const classes` },
+      { start: value.end, end: statement.end, text: ";\n  return classes;\n}" },
+    ];
+  }
   const [open, close] = doesStartOnANewLine(value) ? ["(", ")"] : ["", ""];
-  const isClasses =
-    CLASS_NAME.test(change.name) && !/\bclasses\b/u.test(value.getText());
-  const head = isClasses
-    ? `function ${builder}()${returns} {\n  const classes${returns} = ${open}`
-    : `function ${builder}()${returns} {\n  return ${open}`;
-  const tail = isClasses ? `${close};\n  return classes;\n}` : `${close};\n}`;
+  const body = { end: value.getFullStart(), text: ` {\n  return ${open}` };
+  const head: Edit[] =
+    declaration.type === undefined
+      ? [{ start, end: body.end, text: `${opening}${body.text}` }]
+      : [
+          { start, end: nameEnd, text: opening },
+          { start: declaration.type.end, ...body },
+        ];
   return [
-    {
-      start: declaration.parent.getStart(),
-      end: value.getFullStart(),
-      text: head,
-    },
-    { start: value.end, end: statement.end, text: tail },
+    ...head,
+    { start: value.end, end: statement.end, text: `${close};\n}` },
   ];
 }
 

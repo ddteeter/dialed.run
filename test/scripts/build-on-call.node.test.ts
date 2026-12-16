@@ -235,11 +235,29 @@ describe("#2021 · the codemod builds a module-scope value on call", () => {
     ).toBe(
       squashed(`
         function rowClass() { const classes = "grid gap-2"; return classes; }
-        function toneClasses(): Record<string, string> {
+        function toneClasses() {
           const classes: Record<string, string> = { a: "text-ink" };
           return classes;
         }
         export function row(): string { return rowClass() + toneClasses().a; }
+      `),
+    );
+  });
+
+  it("rewrites a use inside another constant's annotation or value", () => {
+    expect(
+      converted(`
+        const KINDS = ["a", "b"];
+        export const LABELS: Record<(typeof KINDS)[number], string> = {
+          [KINDS[0] ?? "a"]: "A",
+        };
+      `),
+    ).toBe(
+      squashed(`
+        function kinds() { return ["a", "b"]; }
+        export function labels(): Record<(ReturnType<typeof kinds>)[number], string> { return {
+          [kinds()[0] ?? "a"]: "A",
+        }; }
       `),
     );
   });
