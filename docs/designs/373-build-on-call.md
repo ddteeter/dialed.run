@@ -54,14 +54,27 @@ a finding with its file, line and name. It needs no type checker, so it
 is fast. Until the last PR it skips the shards not yet converted, by a
 list that only shrinks; then it allows no site.
 
-**Sites that need one instance** are written so their initializer is
-inert: `createContext<boolean | undefined>(undefined)` with the default
-read where it is used; a `WeakMap` or `AsyncLocalStorage` built with no
-argument. Two need project code: the auth instance
-(`auth/instance.ts`) and the request caches (`auth/terms-gate.ts`). Each
-becomes a function over a module-scope `let` with no initializer, and
-the check names those holders in a short list with the reason. Their
-builders' mutants are killed by tests that build an instance themselves.
+**Sites that need one instance**, and how each one's mutants are killed:
+
+- **A context** (`createContext` in `PhoneBell.tsx`, `DeskDetail.tsx`,
+  the three refusal providers) stays at module scope with an inert
+  argument. `createContext(false)` becomes `createContext<boolean |
+undefined>(undefined)` and the default is read where the context is
+  (`useContext(InDrawer) ?? false`), inside a function, so its mutant is
+  covered by the tests that render the reader.
+- **A built-in store** (`og/render.ts`'s `WeakMap`,
+  `d1-session.ts`'s `AsyncLocalStorage`) is built with no argument: it
+  holds no mutant, and the code that reads and fills it is in functions.
+- **The auth instance** (`auth/instance.ts`) and **the two request
+  caches** (`auth/terms-gate.ts`) call project code, so each becomes a
+  function over a module-scope `let` with no initializer, built the
+  first time it is asked for. The check names these holders in a short
+  list with the reason. A holder credits a file's first test only, so
+  their builders (`createAuth`, `requestCache`) are killed by the tests
+  that build one themselves inside a test (`test/auth/`, `d1-session`'s
+  own tests), not through the holder.
+- **The `/g` regex** (`return-path.ts`) is only passed to `replaceAll`,
+  which keeps no `lastIndex`, so it is built on call like any other.
 
 **The test side** (the measured comment on #2021): code is also static
 when a test file runs it outside a test. `collection-calls.node.test.ts`
@@ -194,8 +207,8 @@ checks and the garment table.
 
 ## Open questions
 
-- **Owner:** the garment table above (#1707).
-- Proceeding on: camelCase names for converted constants (`THEME_KEY`
-  becomes `themeKey()`), as #1890 named `navRows()` and `regionCopy()`;
-  arithmetic constants become functions like the rest, not precomputed
-  numbers.
+- **Owner, 2026-12-15: yes** to the garment table (#1707), and **yes**
+  to camelCase names for converted constants (`THEME_KEY` becomes
+  `themeKey()`), as #1890 named `navRows()` and `regionCopy()`.
+- Proceeding on: arithmetic constants become functions like the rest,
+  not precomputed numbers.
