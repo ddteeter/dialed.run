@@ -11,39 +11,63 @@ views {
         description 'The review_queue row is the durable marker'
       }
 
-    // source: src/routes/desk/review.tsx ReviewPage; src/modules/safety/functions.ts reviewQueueQuery
+    // source: src/routes/desk/review.tsx ReviewPage; src/routes/desk/route.tsx Route (beforeLoad); src/modules/safety/functions.ts reviewQueueQuery, requireAdmin
     operator -> cf.app.safety.reviewQuery 'opens Review on the Desk' {
       notes '''
+        **Guard: an operator\'s.** Review is behind the Desk\'s door, and its read is for an operator only.
+
         One page holds every kind of row: photos the screener or reports held, copies of removed images, flagged handles and products. This flow follows a kit photo.
       '''
     }
-    // source: src/modules/safety/review/review.ts pendingReviewQueue, readAt, ShownRow
-    cf.app.safety.reviewQuery -> cf.coreDb 'reads the open rows, and when it read them' {
+    // source: src/modules/safety/review/review.ts pendingReviewQueue, waitingOnReview, ownerNotClosed, readAt, ShownRow, copiesOrUnchecked, copiesOf; src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS (48 hours); src/modules/safety/review/components/ReviewQueue.tsx COPIES_UNCHECKED
+    cf.app.safety.reviewQuery -> cf.coreDb 'reads the 100 oldest open rows, every row on the removal clock, and when it read them' {
       notes '''
+        A row on the 48-hour removal clock is read whatever the limit cut, so a deadline is never off the page. A row about a closed account\'s things is left out, unless it is on the clock.
+
         Each row goes to the page with when it last went in front of a person, why, and when the page was read. A decision sends all three back.
+
+        **Degrade, don\'t fail.** The search for copies of a row\'s subject is read on its own. If it fails, it is reported, every row is still listed, and a row that would show copies says they couldn\'t be checked.
       '''
+    }
+    opt 'the operator opens WHO REPORTED' {
+      // source: src/modules/safety/functions.ts reportersAction, requireAdmin
+      operator -> cf.app.safety.reporters 'opens WHO REPORTED on a row'
+      // source: src/modules/safety/review/review-audit.ts reportersFor (db.batch)
+      cf.app.safety.reporters -> cf.coreDb 'records the look in review_audit and reads the reporters, in one batch' {
+        notes '''
+          **Guard: the record is in the read\'s batch.** A batch commits whole or not at all, so no names are read without the record. The author never learns who reported; the record is of the operator looking.
+        '''
+      }
     }
     // source: src/routes/desk/review-photo.$.tsx Route; src/modules/feed/entries/photos.ts reviewerPhotoResponse, isReviewablePhotoKey
     operator -> cf.app.feed.entries.reviewPhoto 'opens the held photo' {
       notes '''
-        Its own route, because every photo here is hidden from the public read. Anyone but an operator, and any key that is not a photo\'s, gets not found.
+        Its own route, because its rule is the operator\'s: most photos here are hidden from the public read, though one the screener put in its review band is public while it waits. Anyone but an operator, and any key that is not a photo\'s, gets not found.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts reviewerPhotoResponse, bytesResponse
-    cf.app.feed.entries.reviewPhoto -> cf.mediaBucket 'reads the photo\'s bytes'
-    // source: src/modules/feed/functions.ts decideReviewAction; src/modules/safety/inputs.ts reviewActionInput; src/modules/feed/moderation/moderation.ts decideReview
+    // source: src/modules/feed/entries/photos.ts reviewerPhotoResponse, bytesResponse, SERVED_PHOTO_TYPES
+    cf.app.feed.entries.reviewPhoto -> cf.mediaBucket 'reads the photo\'s bytes' {
+      notes '''
+        **If it fails:** an object that is gone, or stored as anything but JPEG or WebP, is not found.
+      '''
+    }
+    // source: src/modules/feed/functions.ts decideReviewAction, requireAdmin; src/modules/safety/inputs.ts reviewActionInput; src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (reasonless)
     operator -> cf.app.feed.decideReview 'presses Approve, Remove or Quarantine, with the row as the page showed it' {
       notes '''
-        **Guard: held to the row as shown.** A row decided or re-opened since the page was read is not acted on.
+        **Guard: an operator\'s, held to the row as shown.** The decision is for an operator only. A row decided or re-opened since the page was read is not acted on.
 
-        A row for a missing file has a fourth answer, Clear photo. A garment\'s photo takes the same three answers; its Remove and Quarantine have their own writer.
+        A row for a missing file is offered one answer instead, Clear photo, held to the row as shown too. A garment\'s photo takes the same three answers; its Remove and Quarantine have their own writer.
       '''
       navigateTo deskReviewDecision
     }
-    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome
-    operator <- cf.app.feed.decideReview 'answers: resolved, or already resolved' {
+    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome, openRow; src/modules/safety/review/components/ReviewQueue.tsx Decision, CLEAR_REFUSED_LINE; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision
+    operator <- cf.app.feed.decideReview 'answers: resolved, already resolved, or not found' {
       notes '''
         **Timing boundary: the request ends here.** Review reloads and shows the row as it is now.
+
+        A Clear photo answered not found is not a failure: the photo is no longer the stuck one, so the row stays on the page with a line that nothing changed, and no Try again.
+
+        **If it fails:** the row stays on the page with the failure band and Try again. The operator is its only re-drive.
       '''
       navigateTo deskReviewRecovery
     }
@@ -144,6 +168,25 @@ views {
           **Degrade, don\'t fail.** A failure is reported, the quarantine stands, and the next daily backup deletes the copies.
         '''
         navigateTo deskReviewRecovery
+      }
+    }
+    opt 'Clear photo, on a missing file\'s row' {
+      // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/feed/moderation/missing-photo.ts clearMissingPhoto, ROW_SETTLED; src/modules/safety/review/review.ts openRow
+      operator -> cf.app.feed.decideReview 'presses Clear photo'
+      // source: src/modules/feed/moderation/missing-photo.ts clearMissingPhoto, clearEntryPhoto, clearGarmentPhoto, reuploadNotice, MISSING_PHOTO_NOTICE, outcomeOf; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts
+      cf.app.feed.decideReview -> cf.coreDb 'deletes the photo, settles the row and raises the owner\'s bell row, with the media\'s reconcile owed, in one batch' {
+        notes '''
+          **Guard: held to the row as shown, still a missing file\'s, with its photo still pending.** The row\'s kind and the photo are read before the batch, and the row and the photo\'s pending are held again in it. A row settled since answers already resolved. A photo screened since, or a garment\'s photo added again within the day, answers not found, and nothing is written.
+
+          Not a moderation verdict: there was no photo to judge. So it writes no moderation action and sends no email. The owner is asked, in the bell, to add the photo again.
+        '''
+      }
+      // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos
+      cf.app.feed.decideReview -> cf.app.ops.outbox 'reconciles the kit\'s media now: the fast path' {
+        notes '''
+          **Degrade, don\'t fail.** Usually there is nothing in storage to delete; the reconcile is owed in case part of the upload landed. A failure is reported and the debt stays for the drains.
+        '''
+        navigateTo outboxRecovery
       }
     }
   }

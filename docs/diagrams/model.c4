@@ -108,6 +108,20 @@ model {
       description 'Logs a run\'s verdict, its kit\'s audience, tags and flags'
     }
   }
+  // A city saved on Conditions: the place, then its zone after the response.
+  extend cf.app.onboarding {
+    findCity = inRequest 'lookUpCityFn' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'Find: the cities by a name, each stamped; saves nothing'
+    }
+    saveCity = inRequest 'saveConditionsCityAction' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'Use this on Conditions: saves a city Find stamped as the runner\'s place, with no zone yet'
+    }
+    zoneFill = module 'fillZoneInBackground' {
+      description 'Looks up a saved place\'s time zone and writes it while the place is unchanged'
+    }
+  }
   extend cf.app.ops.publicWeb {
     purge = module 'purgePublicPages' {
       description 'What every writer that changes a public page calls: purges its tags from the edge, and asks for its photos to be synced'
@@ -199,6 +213,10 @@ model {
   }
 
   extend cf.app.closet {
+    photoUpload = inRequest 'uploadPhotoFn' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'Adds or replaces a garment\'s photo: stores its versions, points the garment at them, screens it inline'
+    }
     removePhoto = inRequest 'removePhotoFn' {
       technology 'in the request: one attempt, the runner is waiting'
       description 'Removes a garment\'s photo: clears the row and owes the bytes\' delete'
@@ -219,11 +237,27 @@ model {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: records a copyright counter-notice and sets the restore day'
     }
+    courtAction = inRequest 'courtActionAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: records that a copyright claimant has gone to court, which cancels the restore'
+    }
+    caseOverRestore = inRequest 'caseOverRestoreAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Case over: restore. Claims the hold restored and gives its subject back'
+    }
+    blockRequester = inRequest 'blockTakedownRequesterAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Block and decline all. Declines a requester\'s open requests, gives back what they hid, and blocks them'
+    }
   }
   extend cf.app.feed {
     decideRemoval = inRequest 'decideRemovalRequestAction' {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: Take it down or Decline a removal request'
+    }
+    caseOverDelete = inRequest 'caseOverDeleteAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: Case over: delete. Claims the hold purging and deletes the held material'
     }
     copyrightTakedown = inRequest 'takedownAction' {
       technology 'in the request: one attempt, the operator is waiting'
@@ -237,11 +271,15 @@ model {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: reads Review, each row as the page will show it'
     }
+    reporters = inRequest 'reportersAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: opens WHO REPORTED, recording the look in the batch that reads the names'
+    }
   }
   extend cf.app.feed {
     decideReview = inRequest 'decideReviewAction' {
       technology 'in the request: one attempt, the operator is waiting'
-      description 'Desk: Approve, Remove or Quarantine a Review row'
+      description 'Desk: Approve, Remove or Quarantine a Review row, or Clear photo for a missing file'
     }
   }
   extend cf.app.feed.entries {

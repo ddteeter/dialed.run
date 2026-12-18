@@ -11,14 +11,16 @@ views {
         description 'The photo\'s pending status is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts uploadPhotoAction; src/modules/feed/entries/photos.ts uploadPhoto, uploadPhotoAnswer, idempotencyKey; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-pipeline.ts photoRefusal; src/modules/closet/photos.ts uploadItemPhoto
+    // source: src/modules/feed/functions.ts uploadPhotoAction, requireUserId; src/modules/feed/entries/photos.ts uploadPhoto, ownEntry, uploadPhotoAnswer, UPLOAD_REFUSALS, idempotencyKey; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-pipeline.ts photoRefusal; src/modules/ops/limits/rate-limit.ts claimLimit; src/lib/photo-constraints.ts PHOTO_UPLOADS_PER_DAY (50), PHOTO_LIMIT_REACHED; src/modules/feed/attach/components/AttachKit.tsx NOT_SENT
     runner -> cf.app.feed.photoUpload 'adds a photo to a kit, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** A repeat answers the photo the first one stored, and takes no second place in the kit. The key has its own row, which outlives the photo, so a repeat after Delete photo puts nothing back.
 
-        The type, the size and the pixel count are read from the header before anything decodes the file.
+        **Guard: the runner\'s own kit.** Signed in, and the kit is theirs; anyone else is refused before anything is stored.
 
-        A garment\'s photo takes the same path from the closet, and is screened from the original bytes the runner sent.
+        **Bounded.** The type, the size and the pixel count are read from the header before anything decodes the file. Each upload then counts one of the runner\'s 50 photo uploads a day, kit and garment alike, as a write of its own: after the repeat check, so a retry is not counted again, and before anything is stored.
+
+        Two refusals reach the photo row in their own words: the day\'s 50 are used up, or the runner\'s last 10 photos are still being checked. Every other refusal shows the row\'s Not sent line.
       '''
     }
     // source: src/modules/feed/entries/photos.ts uploadPhoto (env.MEDIA.put), reencoded, entryPhotoKeyFor
@@ -27,16 +29,18 @@ views {
         **Not atomic with the row.** R2 and D1 are two systems.
 
         **If the row fails:** the upload errors and the runner sends it again. What is left is an object under a random key nothing names.
+
+        **If the row has no room:** a full kit, the runner\'s held photos at their limit, a kit retracted meanwhile, or a copy of this upload that stored first, the object just stored is deleted, so a refused upload leaves nothing. A held copy\'s Review row and notice were in the refused batch, and went with it. A copy that stored first is the answer.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts storeRow, insertWhileRoom, stillOpen, whyRefused, isHeldAsRemovedCopy, MAX_PHOTOS_PER_ENTRY (4); src/modules/ops/create-keys/create-keys.ts keyRow
-    cf.app.feed.photoUpload -> cf.coreDb 'writes the photo\'s row: pending, while the kit has room' {
+    // source: src/modules/feed/entries/photos.ts storeRow, insertWhileRoom, stillOpen, whyRefused, hasHeldPhotoRoom, isHeldAsRemovedCopy, MAX_PHOTOS_PER_ENTRY (4); src/modules/safety/review/held-photos.ts photosHeldBelowLimit; src/lib/photo-constraints.ts PHOTOS_HELD_AT_ONCE (10), PHOTOS_STILL_HELD; src/modules/safety/review/removed-fingerprints.ts isHeldAsRemovedCopy; src/modules/safety/limits/breakers.ts FINGERPRINT_HOLDS_PER_HOUR (5); src/modules/ops/create-keys/create-keys.ts keyRow
+    cf.app.feed.photoUpload -> cf.coreDb 'writes the photo\'s row: pending, while the kit and the runner\'s held photos have room' {
       notes '''
-        **Guard: the count and the insert are one statement**, so uploads racing for one kit cannot make a fifth photo. The key\'s row is in the same batch, guarded: a copy of this upload that stored first makes the batch write nothing, and this one answers the copy\'s photo. A kit retracted while the photo was encoded takes no row either: the upload says the kit is gone, and its object is deleted.
+        **Guard: the counts and the insert are one statement**, so uploads racing for one kit cannot make a fifth photo, and uploads racing for the runner\'s last held place cannot all take it. The runner may have fewer than 10 photos the classifier holds or that still wait to be screened, read from the primary before anything is stored and counted again in the insert. At the limit the runner reads that their last 10 photos are still being checked. The key\'s row is in the same batch, guarded: a copy of this upload that stored first makes the batch write nothing, and this one answers the copy\'s photo. A kit retracted while the photo was encoded takes no row either: the upload says the kit is gone, and its object is deleted.
 
         **This row is the recovery marker.** `pending` shows the photo to its owner and to nobody else: every public read needs a pass.
 
-        A copy of an image removed as intimate is written hidden instead, with its Review row and its uploader\'s notice in the same batch. It waits for a person, not the classifier.
+        A copy of an image removed as intimate is written hidden instead, with its Review row and its uploader\'s notice in the same batch. It waits for a person, not the classifier. The match is read from the primary, and holds only while the fingerprint breaker has room: a runner who already has a fingerprint hold this hour is held, and one with none is held until 5 runners have one that hour. Past that the photo is written `pending` for the classifier like any other.
       '''
     }
     // source: src/modules/feed/entries/photos.ts uploadPhoto (screenPhoto, classifierFromEnv); src/modules/safety/screening/screening.ts screenPhoto, configuredHolds, deferOnFailure
@@ -45,6 +49,8 @@ views {
         Inline, so a photo that passes is visible at once rather than appearing and then vanishing for its own author.
 
         **Degrade, don\'t fail.** Screening never throws: with no key, no thresholds, a slow or dead upstream, or a database write that fails, the photo stays `pending` and the save goes through. A failure that is not the classifier\'s is reported, by the photo\'s id.
+
+        A photo waiting to be screened counts against the runner\'s 10 held photos, so while the classifier is out a runner can add 10 and is then refused until the sweep clears them.
       '''
       navigateTo screeningRecovery
     }
@@ -79,10 +85,26 @@ views {
         **Timing boundary: the request ends here.** The owner sees their photo whatever the verdict.
       '''
     }
-    // source: src/modules/dispatch/scheduled.ts runCron, runScreeningRetry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *); src/modules/safety/screening/retry.ts retryPendingScreenings
+    opt 'a garment\'s photo, from the closet' {
+      // source: src/modules/closet/functions.ts uploadPhotoFn; src/modules/closet/photos.ts uploadPhotoFromForm, uploadItemPhoto, answerOf, visibilityWhileRoom, refusalOf, versionKeys; src/modules/safety/screening/screening.ts garmentPhotoForgotten
+      runner -> cf.app.closet.photoUpload 'adds or replaces a garment\'s photo, with an idempotency key' {
+        notes '''
+          The same guards as a kit\'s: the key, the runner\'s own garment, the day\'s 50, the 10 held photos and the fingerprint hold. What differs is the write. Every upload is a new version of the garment\'s photo, and one batch points the garment at it, forgets the replaced photo\'s verdicts, settles its open review and owes the replaced objects\' delete. A refused batch deletes the objects it just stored.
+        '''
+      }
+      // source: src/modules/closet/photos.ts uploadItemPhoto (screenPhoto); src/modules/safety/screening/screening.ts screenPhoto, holdNoticeFor
+      cf.app.closet.photoUpload -> cf.app.safety.screening 'screens its re-encoded full-size original before answering' {
+        notes '''
+          The full-size original, re-encoded as the upload stores it, not a resized copy. A flag hides the garment\'s photo and tells nobody: it is its owner\'s alone.
+        '''
+      }
+    }
+    // source: src/modules/dispatch/scheduled.ts runCron, runScreeningRetry, handleScheduled, eachStep; src/server.ts scheduled (captureException); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *); src/modules/safety/screening/retry.ts retryPendingScreenings
     cf.app.cronHourly15 -[recovery]-> cf.app.safety.screening 'screens every photo still pending' {
       notes '''
         **Timing boundary: up to an hour later.** Every hour at quarter past, for as long as a photo is `pending`.
+
+        Each firing writes its heartbeat row and opens a Sentry check-in. A step that throws leaves the firing\'s other steps to run, then closes the check-in as an error and is reported. Nothing retries a firing: the next hour\'s is the retry.
       '''
       navigateTo screeningRecovery
     }
@@ -97,8 +119,10 @@ views {
       }
 
     try {
-      // source: src/modules/feed/entries/photos.ts uploadPhoto (screenPhoto); src/modules/closet/photos.ts uploadItemPhoto
+      // source: src/modules/feed/entries/photos.ts uploadPhoto (screenPhoto)
       cf.app.feed.photoUpload -> cf.app.safety.screening 'screens the photo on upload'
+      // source: src/modules/closet/photos.ts uploadItemPhoto (screenPhoto)
+      cf.app.closet.photoUpload -> cf.app.safety.screening 'or a garment\'s photo on upload'
       // source: src/modules/safety/screening/classifier/moderation.ts classifyImage
       cf.app.safety.screening -> openai 'asks the moderation model'
     }

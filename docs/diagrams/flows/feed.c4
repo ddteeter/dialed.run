@@ -11,12 +11,12 @@ views {
         description 'Entries, runs, follows and the rows a card shows'
       }
 
-    // source: src/routes/feed/index.tsx Route (beforeLoad, loader, followingFeedQuery); src/modules/feed/redirect.ts requireSignedIn; src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
+    // source: src/routes/feed/index.tsx Route (beforeLoad, loader, followingFeedQuery), viewerUnitsQuery, unjudgedRunCountQuery, bellStateFn, feedConditionsQuery, ownAccountQuery; src/modules/feed/redirect.ts requireSignedIn; src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
     runner -> cf.app.feed.followingQuery 'opens the Following feed' {
       notes '''
         **Guard: a signed-in runner\'s.** A signed-out visitor is sent to log in, and comes back to the feed after.
 
-        The page\'s own reads are reads: opening it again reads it again, and writes nothing. The compact line it starts may spend one of the viewer\'s weather calls and store the reading for the hour, under the guards the consensus story draws.
+        The page\'s own reads are reads: opening it again reads it again, and writes nothing. Beside the feed the loader makes five more at once: the viewer\'s units, the count of runs waiting for a verdict, the bell, the saved place Conditions starts from, and the account. Any one of them failing fails the page\'s load. The compact line it starts may spend one of the viewer\'s weather calls and store the reading for the hour, under the guards the consensus story draws.
 
         A page is 20 entries. The same request counts how many runners the reader follows: a reader who follows nobody opens on Conditions instead.
       '''
@@ -115,10 +115,12 @@ views {
         An object that is missing, or stored as anything but JPEG or WebP, is not found.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts photoResponse, notFound
+    // source: src/modules/feed/entries/photos.ts photoResponse, notFound; src/modules/feed/entries/components/PhotoSlot.tsx PhotoSlot, askAgainIfFailedEarly, onError
     runner <- cf.app.feed.entries.photo 'answers the photo, or not found' {
       notes '''
         **Timing boundary: the request ends here.** Every refusal is not found rather than forbidden, so a viewer learns nothing about whether a photo they may not see exists.
+
+        **If it fails:** the browser draws the slot hatched, saying the photo didn\'t load. An image that failed before the page hydrated is asked for once more. Nothing else asks again until the page is loaded again.
       '''
     }
   }
@@ -135,13 +137,14 @@ views {
         description 'Entries, and the copy of each run\'s conditions'
       }
 
-    // source: src/routes/feed/index.tsx FeedPage (yourConditionsQuery); src/modules/feed/functions.ts yourConditionsQuery, requireUserId; src/modules/feed/consensus/components/ConditionsTab.tsx ConditionsTab, look, lookAt; src/modules/onboarding/geolocate.ts geolocate, PROMPT_TIMEOUT_MS (10 s)
+    // source: src/routes/feed/index.tsx FeedPage (yourConditionsQuery), feedConditionsQuery; src/modules/feed/functions.ts yourConditionsQuery, requireUserId; src/modules/feed/consensus/components/ConditionsTab.tsx ConditionsTab, look, lookAt, CityForm; src/modules/onboarding/geolocate.ts geolocate, PROMPT_TIMEOUT_MS (10 s)
     runner -> cf.app.feed.conditionsQuery 'opens Conditions at a place' {
       notes '''
         **Guard: a signed-in runner\'s, and it is a read.** The query takes the runner\'s id before it reads anything.
 
-        The place is a city saved on the tab, the saved place, or where the device is, asked with a 10-second wait. With none of them nothing is asked: the tab offers a city search, or, for a saved city with no coordinates, says there is no weather yet.
+        The place is a city saved on the tab, the saved place, or where the device is, asked with a 10-second wait. The saved place comes from the feed\'s loader, read when the page opened. With none of them nothing is asked: the tab offers a city search, or, for a saved city with no coordinates, says there is no weather yet. Saving a city there is its own story.
       '''
+      navigateTo conditionsCityStory
     }
     // source: src/modules/feed/consensus/consensus.ts consensusAt
     cf.app.feed.conditionsQuery -> cf.app.feed.consensus 'asks for the consensus there'
@@ -159,10 +162,10 @@ views {
         Never the observation cache: a reading for an hour in progress is partly forecast, and a run\'s weather is only cached once its hour has settled.
       '''
     }
-    // source: src/modules/weather/forecast.ts forecast; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
+    // source: src/modules/weather/forecast.ts forecast; src/modules/weather/budget.ts runnerWeatherBudget, isWithinRateLimit, WEATHER_CALLS_PER_DAY; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
     cf.app.weather -> provider 'asks for the reading now, when none is stored' {
       notes '''
-        **It spends one of the viewer\'s 60 calls a day first.** A stored reading costs nothing, so one call serves every runner in the place for the hour.
+        **It spends one of the viewer\'s 60 calls a day first.** The spend is a write of its own, to the runner\'s `weather-runner` counter in dialed-core, made before the provider is asked, so a call the provider fails is counted too. A stored reading costs nothing, so one call serves every runner in the place for the hour.
 
         **Bounded.** The call times out after 10 seconds.
       '''
@@ -204,6 +207,111 @@ views {
 
         Five runners or no block, and a row of what was worn needs two runners: a privacy floor, so no one runner can be read out of it. Five entries by one runner are one runner.
       '''
+    }
+  }
+
+  dynamic view conditionsCityStory {
+    title 'A runner saves a city on Conditions'
+
+    include
+      runner with {
+        description 'Searches for a city on Conditions'
+      }
+    include
+      cf.coreDb with {
+        description 'The profile\'s place, and a NULL zone beside its coordinates as the marker'
+      }
+
+    // source: src/modules/onboarding/functions.ts lookUpCityFn, requireUserId; src/modules/onboarding/place.ts lookUpCity, stamped; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm
+    runner -> cf.app.onboarding.findCity 'finds a city by its name' {
+      notes '''
+        **Guard: it is a read.** Find saves nothing. Each place it finds carries Find\'s stamp, so only a place Find found can be saved.
+
+        **If it fails:** the failure is reported with the runner, never the name typed, and the search says it is unavailable.
+      '''
+    }
+    // source: src/modules/weather/cities.ts findCities
+    cf.app.onboarding.findCity -> cf.weatherDb 'reads the cities by that name'
+    // source: src/modules/onboarding/functions.ts saveConditionsCityAction, requireUserId; src/modules/onboarding/profile.ts saveFoundPlace, stampedPlace, UnstampedPlaceError; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm
+    runner -> cf.app.onboarding.saveCity 'presses Use this on a city found' {
+      notes '''
+        **Guard: Find\'s stamp.** A place that does not carry it is refused, and Use this shows its failure band.
+      '''
+    }
+    // source: src/modules/onboarding/profile.ts savePlace, placeWrite, placeColumns
+    cf.app.onboarding.saveCity -> cf.coreDb 'writes the place to the runner\'s profile, with its zone cleared' {
+      notes '''
+        **Guard: one profile a runner.** An upsert on the runner\'s row, which names only the place, so a repeat writes the same place again.
+
+        Every place written clears the zone, so a changed place can never keep the old city\'s. A NULL zone beside coordinates is the marker that the zone is still owed.
+      '''
+    }
+    // source: src/modules/onboarding/profile.ts saveFoundPlace; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm, look
+    runner <- cf.app.onboarding.saveCity 'answers with the place saved' {
+      notes '''
+        **Timing boundary: the request ends here.** The tab says it saved, and looks at the weather there.
+
+        **If it fails:** Use this shows a Not saved band, and the runner presses it again.
+      '''
+      navigateTo consensusStory
+    }
+    // source: src/modules/onboarding/profile.ts savePlace; src/modules/onboarding/time-zone.ts fillZoneInBackground; src/modules/onboarding/functions.ts zonesFor (waitUntil)
+    cf.app.onboarding.saveCity -[async]-> cf.app.onboarding.zoneFill 'looks the place\'s time zone up, after the response' {
+      notes '''
+        **Timing boundary: the save has answered.** The runner does not wait for the zone.
+      '''
+      navigateTo conditionsCityRecovery
+    }
+    // source: src/modules/onboarding/time-zone.ts fillOne, zoneForPlace; src/modules/weather/zone.ts timeZoneAtFor, timeZoneAt; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
+    cf.app.onboarding.zoneFill -> cf.app.weather 'asks the provider for the place\'s zone, on the runner\'s budget' {
+      notes '''
+        **Bounded.** One of the runner\'s 60 weather calls a day, spent before the provider is asked, and the call times out after 10 seconds.
+
+        **If it fails:** a spent budget is not reported, and a provider that fails or names no zone is. Either way nothing is written and the marker stays.
+      '''
+    }
+    // source: src/modules/onboarding/time-zone.ts fillOne, fillZoneInBackground
+    cf.app.onboarding.zoneFill -> cf.coreDb 'writes the zone, while the place is unchanged and still has none' {
+      notes '''
+        **Guard: compare-and-set.** The write lands only while the profile holds the coordinates looked up and no zone, so a runner who saved another place meanwhile keeps that place\'s marker.
+
+        **If it fails:** it is reported, and the marker stays for the hourly fill.
+      '''
+      navigateTo conditionsCityRecovery
+    }
+  }
+
+  dynamic view conditionsCityRecovery {
+    title 'When a saved place\'s time zone is not filled'
+
+    include
+      cf.coreDb with {
+        description 'The profile\'s place, and a NULL zone beside its coordinates as the marker'
+      }
+
+    try {
+      // source: src/modules/onboarding/profile.ts savePlace; src/modules/onboarding/time-zone.ts fillZoneInBackground
+      cf.app.onboarding.saveCity -[async]-> cf.app.onboarding.zoneFill 'looks the zone up after the response'
+      // source: src/modules/onboarding/time-zone.ts fillOne, zoneForPlace
+      cf.app.onboarding.zoneFill -> cf.app.weather 'asks for the place\'s zone'
+    }
+    catch 'the budget is spent, the provider fails or names no zone, the write fails, or the Worker stops' {
+      // source: src/modules/dispatch/scheduled.ts runCron, runHourly (fillMissingTimeZones); src/modules/ops/desk/crons.ts cronRegistry (0 * * * *); src/modules/onboarding/time-zone.ts fillMissingTimeZones, FILL_BATCH (10)
+      cf.app.cronHourly00 -[recovery]-> cf.coreDb 'reads up to 10 profiles with coordinates and no zone, in random order' {
+        notes '''
+          **Timing boundary: up to an hour later.** Last among the hourly firing\'s steps, since its lookups can wait on the provider.
+
+          **Bounded.** Random, so rows whose lookup never succeeds cannot hold every firing\'s read.
+        '''
+      }
+      // source: src/modules/onboarding/time-zone.ts fillMissingTimeZones, fillOne, zoneForPlace; src/modules/weather/zone.ts timeZoneAtFor
+      cf.app.cronHourly00 -[recovery]-> cf.app.weather 'looks each zone up again, on its runner\'s budget'
+      // source: src/modules/onboarding/time-zone.ts fillOne
+      cf.app.cronHourly00 -> cf.coreDb 'writes each zone while its place is unchanged and still has none' {
+        notes '''
+          **Guard: compare-and-set,** as after the save, so two overlapping firings write once. One statement a row: a write that fails leaves only its own row owed for the next firing.
+        '''
+      }
     }
   }
 }
