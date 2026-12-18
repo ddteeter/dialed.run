@@ -688,15 +688,14 @@ above.
 
 ### PR 5, as planned (wave 31)
 
-What the entry above leaves open, settled before the code. A line marked
-_guess_ is built as written and waits on the coordinator.
+What the entry above leaves open, settled before the code.
 
 - **Files.** `lib/contracts/api-v1/runs.ts` (a run per scope, the two
   pages, the run queries and their cursor, the verdict's wire words) and
   `bands.ts` (the band list, a band's id, `/v1/bands`' answer);
   `modules/api/runs.ts` (the statements and the two pages),
-  `run-shape.ts` (a row, its kit and its conditions as a run; pure),
-  `bands.ts` and `etag.ts`. `operations.ts` and `serve.ts` gain lines and
+  `run-shape.ts` (a row, its kit and its conditions as a run; pure)
+  and `etag.ts`. `operations.ts` and `serve.ts` gain lines and
   lose none (the session rows of design 370 land in the same files).
 - **A row names its own problems.** Each row carries `problems`: the
   codes it can answer besides its frame's (the gate's, the limiter's, a
@@ -714,13 +713,15 @@ _guess_ is built as written and waits on the coordinator.
 - **Names for the document.** `apiSchemaNames()` makes a zod registry
   (`{ id }`), never the global one. `operationRows(names)` hands it to
   the contract's builders, which build each scope's piece once
-  (`PieceEverything`, `PieceSharedAndPublic`) and each scope's run once
-  (`RunEverything`, `RunSharedAndPublic`), add each to the registry, and
-  build the answers that hold them over those same schemas. So
-  `z.toJSONSchema(answer, { metadata: names })` writes a `$ref` to
-  `#/$defs/<id>` where the piece or the run stands. With no registry
-  handed in, a row's schemas are as before. The run is named for the
-  reason the piece is: two answers hold it.
+  (`PieceRecordEverything`, `PieceRecordSharedAndPublic`) and each
+  scope's run once (`RunRecordEverything`, `RunRecordSharedAndPublic`),
+  add each to the registry, and build the answers that hold them over
+  those same schemas. So `z.toJSONSchema(answer, { metadata: names })`
+  writes a `$ref` to `#/$defs/<id>` where the piece or the run stands.
+  With no registry handed in, a row's schemas are as before. The run is
+  named for the reason the piece is: two answers hold it. An id is never
+  a row's id and a scope (`PieceEverything`): design 371's document
+  names each row's answer that way.
 - **`ETag`** is on every 200 a token's row answers, and on no other
   response: `"` + the body's SHA-256 in base64url + `"`. `If-None-Match`
   is read as a list, each member compared weakly, and `*` matches. A
@@ -737,10 +738,11 @@ _guess_ is built as written and waits on the coordinator.
   `-20--15c`). `/v1/bands` answers `{ data, scope }`, coldest first,
   each band `id`, `floorC`, `ceilingC`, `labelC`, `labelF` (`bandLabel`'s
   text), `guidePublished` and `guideUrl` (`null` until a guide exists).
-  _Guess:_ the list runs from −60 °C to 60 °C, wider than the twelve
-  bands R2b offers, because an observed feels-like is not held to those
-  (a winter run at −25 °C is one), and a run's `band.id` must be an id
-  the list holds. A reading outside the list has no band (`null`).
+  The list runs from −60 °C to 60 °C (owner, 2026-12-15), wider than
+  the twelve bands R2b offers, because an observed feels-like is not
+  held to those (a winter run at −25 °C is one), and a run's `band.id`
+  must be an id the list holds. A reading outside the list has no band
+  (`null`).
 - **The run queries.** `asOf` and `to` take a date (through the end of
   that UTC day) or an instant (through it); `since` and `from` take a
   date (from the start of that UTC day) or an instant. `/v1/runs` with
