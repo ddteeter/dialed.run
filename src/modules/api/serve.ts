@@ -11,9 +11,15 @@
  * gate's primary read comes before any core read (whose session then
  * starts from the primary's bookmark). A token the gate lets through is
  * asked of the limiter, and its `last_used_at` is kept alive past the
- * answer, whatever the answer was. A personal token sent to a `session`
- * row is refused by its shape before the session gate is asked, with the
- * answer an unknown session gets.
+ * answer, whatever the answer was. A token row's 200 carries an `ETag`,
+ * and is a 304 for a caller that already holds it (`./etag`): only after
+ * the gate, so a refused token is never told its copy is current. A
+ * personal token sent to a `session` row is refused by its shape before
+ * the session gate is asked, with the answer an unknown session gets.
+ *
+ * A weather read that fails on a row that names `UPSTREAM_UNAVAILABLE`
+ * is a 503, its cause reported as any other throw is; on any other row
+ * it is the 500 an unexpected throw is.
  *
  * A row's path parameters, query and body are parsed by its own schemas,
  * in that order and after its gate: parameters it refuses are not found,
@@ -34,6 +40,7 @@ import { runInD1Scope } from "../../lib/sql/d1-session";
 import type { HolderAnswer, TokenHolder } from "../auth/api-tokens";
 import { apiRequestBody } from "../ops/edge";
 import type { KeepAlive } from "../ops/sentry";
+import { conditional } from "./etag";
 import { matchOperation, rawQueryOf } from "./match";
 import type {
   Operation,
@@ -42,6 +49,7 @@ import type {
   QueryIssues,
 } from "./operations";
 import { jsonResponse, problemResponse } from "./problems";
+import { UpstreamUnavailable } from "./unavailable";
 
 export interface ApiDeps {
   readonly operations: readonly Operation[];
@@ -203,7 +211,10 @@ async function answered(
             headers: { "retry-after": RETRY_AFTER_S },
           });
         }
-        return responseOf(await operation.handle({ ...input, holder }));
+        return await conditional(
+          responseOf(await operation.handle({ ...input, holder })),
+          headers.get("if-none-match"),
+        );
       } finally {
         deps.keepAlive(touched(holder, deps));
       }
@@ -258,10 +269,14 @@ export async function serveApi(
       ),
     );
   } catch (error) {
+    const isUnavailable =
+      error instanceof UpstreamUnavailable &&
+      operation.problems.includes("UPSTREAM_UNAVAILABLE");
+    const thrown: unknown = isUnavailable ? error.cause : error;
     deps.report(
-      operation.scheme === "apiToken" ? error : classOnly(error),
+      operation.scheme === "apiToken" ? thrown : classOnly(thrown),
       context,
     );
-    return problemResponse("INTERNAL");
+    return problemResponse(isUnavailable ? "UPSTREAM_UNAVAILABLE" : "INTERNAL");
   }
 }

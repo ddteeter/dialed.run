@@ -32,6 +32,7 @@ const rows = () => [
     path: "/v1/gone",
     params: z.strictObject({}),
     query: z.strictObject({}),
+    problems: ["NOT_FOUND"],
     response: ANY_SCOPED,
     run: () => NOT_FOUND,
   }),

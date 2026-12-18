@@ -1,11 +1,20 @@
+import { expect, vi } from "vitest";
 import { z } from "zod";
 
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import type { Audience } from "../../src/lib/contracts/audience";
+import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
+import { runsPageSchemas } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
 import type { BodyReader } from "../../src/modules/api/operations";
+import { apiDeps } from "../../src/modules/api/deps";
+import { runDeps, type RunDeps } from "../../src/modules/api/runs";
+import { serveApi } from "../../src/modules/api/serve";
+import type { TokenHolder } from "../../src/modules/auth/api-tokens";
 import { mintApiToken } from "../../src/modules/auth/api-tokens/token";
 import { seedUser } from "../email/helpers";
+import { makeEntry, makeRun, makeVerifiedUser, NOW } from "../feed/helpers";
 
 async function newRunner(): Promise<string> {
   const { userId } = await seedUser();
@@ -62,3 +71,108 @@ export const ANY_SCOPED = { everything: ANY_BODY, shared_and_public: ANY_BODY };
  */
 export const UNREAD: BodyReader = () =>
   Promise.reject(new Error("a row with no body read the body"));
+
+/**
+ * What a request with no body hands a row besides its path and query: a
+ * reader that must not be called, no body type and no address.
+ */
+export const BARE = {
+  readBody: UNREAD,
+  bodyType: undefined,
+  connectingIp: undefined,
+};
+
+/**
+ * The run reads' deps for a holder whose `garmin` runs are served or
+ * not, with the weather's own reads: what `runDeps` answers, without a
+ * binding a test cannot set.
+ */
+export function runReads(isGarminServed: boolean): RunDeps {
+  return { ...runDeps({}, ""), servesGarmin: isGarminServed };
+}
+
+/**
+A holder as the gate hands one on.
+*/
+export function holderOf(userId: string, scope: ApiTokenScope): TokenHolder {
+  return {
+    userId,
+    tokenId: newUlid(),
+    scope,
+    lastUsedAt: z.null().parse(JSON.parse("null")),
+  };
+}
+
+/**
+ * A run of `userId`'s with a kit of `audience` holding `itemIds`, at
+ * `startedAt`.
+ */
+export async function runWithKit(
+  userId: string,
+  audience: Audience,
+  startedAt: number,
+  itemIds: string[] = [],
+): Promise<{ runId: string; entryId: string }> {
+  const runId = await makeRun({ userId, startedAt });
+  const entryId = await makeEntry({ userId, runId, audience, itemIds });
+  return { runId, entryId };
+}
+
+/**
+A confirmed runner and a live token of theirs under `scope`.
+*/
+export async function runnerWithToken(scope: ApiTokenScope) {
+  const userId = await makeVerifiedUser();
+  const { token } = await liveToken({ scope }, userId);
+  return { userId, token };
+}
+
+/**
+ * `path` read with `token` through the Worker's own deps, at the tests'
+ * `NOW`.
+ */
+export async function readApi(path: string, token: string): Promise<Response> {
+  return serveApi(apiGet(path, token), {
+    ...apiDeps(NOW),
+    keepAlive: vi.fn(),
+  });
+}
+
+type RunsPages = ReturnType<typeof runsPageSchemas>;
+type EverythingRuns = z.output<RunsPages["everything"]>;
+type SharedRuns = z.output<RunsPages["shared_and_public"]>;
+
+/**
+ * The page of runs `path` answers under `scope`: a 200 whose body is
+ * exactly what that scope's schema reads.
+ */
+export async function runsPageOf(
+  path: string,
+  token: string,
+  scope: "everything",
+): Promise<EverythingRuns>;
+export async function runsPageOf(
+  path: string,
+  token: string,
+  scope: "shared_and_public",
+): Promise<SharedRuns>;
+export async function runsPageOf(
+  path: string,
+  token: string,
+  scope: ApiTokenScope,
+): Promise<EverythingRuns | SharedRuns> {
+  const response = await readApi(path, token);
+  expect(response.status).toBe(200);
+  const body: unknown = await response.json();
+  const page = runsPageSchemas()[scope].parse(body);
+  expect(page).toStrictEqual(body);
+  return page;
+}
+
+/**
+The ids on the page of runs `path` answers an `everything` token.
+*/
+export async function runIdsOf(path: string, token: string): Promise<string[]> {
+  const { data } = await runsPageOf(path, token, "everything");
+  return data.map(({ id }) => id);
+}

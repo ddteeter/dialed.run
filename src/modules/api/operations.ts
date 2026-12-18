@@ -28,30 +28,51 @@
  *   a member a scope must not read is refused rather than sent. A row's
  *   `run` answers its body, or `NOT_FOUND` for a thing that exists but
  *   that this holder may not read, which answers as a made-up id does.
+ * - `problems` is the codes the row can answer besides its frame's (the
+ *   gate's, the limiter's, a refused query or body, a body past the
+ *   ceiling, an unexpected throw): `NOT_FOUND` for a row whose path
+ *   names a thing, `UPSTREAM_UNAVAILABLE` for one that reads weather,
+ *   and a forwarded sign-in's refusals. A row that answers one it does
+ *   not name is a reported 500, so the list is what the row answers and
+ *   the OpenAPI document can read it.
  *
  * Each row keeps its schemas, so the table can be read (an OpenAPI
  * document, #765) without running it. The table is built on first use.
  */
 import { z } from "zod";
 
+import { env } from "../../env";
 import {
   apiSessionViewSchema,
   apiSignedInSchema,
   apiSignedOutSchema,
   apiSignInBodySchema,
 } from "../../lib/contracts/api-v1/auth";
+import { apiBands, bandsSchemas } from "../../lib/contracts/api-v1/bands";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
-import type { ApiProblem } from "../../lib/contracts/api-v1/problems";
+import type {
+  ApiProblem,
+  ApiProblemCode,
+} from "../../lib/contracts/api-v1/problems";
 import type {
   ApiSession,
   SessionGateName,
 } from "../../lib/contracts/api-v1/sessions";
 import {
   apiIdSchema,
+  apiSchemaNames,
   onePieceSchemas,
   pageQueryShape,
+  pieceSchemas,
   piecesPageSchemas,
+  type ApiSchemaNames,
 } from "../../lib/contracts/api-v1/reads";
+import {
+  pieceRunsQueryShape,
+  runSchemas,
+  runsPageSchemas,
+  runsQueryShape,
+} from "../../lib/contracts/api-v1/runs";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
 import { apiAuth } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
@@ -59,6 +80,7 @@ import { Refused, WithBearer, type ForwardRefusal } from "./answers";
 import { apiMeta } from "./meta";
 import { forwardSignIn } from "./auth-forward";
 import { onePiece, piecesPage } from "./pieces";
+import { pieceRunsPage, runDeps, runsPage } from "./runs";
 import { sessionView, signOut } from "./session-view";
 
 /**
@@ -143,6 +165,15 @@ What a row's `run` may answer besides a body: nothing here for this holder.
 */
 export const NOT_FOUND = { answer: "not-found" } as const;
 
+/**
+ * The codes a row may name as its own, which a handler can answer and
+ * its frame cannot: the two a read answers, and a forwarded sign-in's
+ * refusals.
+ */
+export type RowProblem =
+  | Extract<ApiProblemCode, "NOT_FOUND" | "UPSTREAM_UNAVAILABLE">
+  | ForwardRefusal;
+
 interface Row {
   readonly id: string;
   readonly method: Method;
@@ -151,6 +182,7 @@ interface Row {
   readonly params: z.ZodType;
   readonly query: z.ZodType;
   readonly body: z.ZodType | undefined;
+  readonly problems: readonly RowProblem[];
 }
 
 /**
@@ -232,6 +264,10 @@ interface RowSpec<
   readonly path: string;
   readonly params: StrictObject<Params>;
   readonly query: StrictObject<Query>;
+  /**
+  The codes the row can answer besides its frame's; none when left out.
+  */
+  readonly problems?: readonly RowProblem[];
 }
 
 /**
@@ -252,6 +288,21 @@ What a row that takes a body is handed besides: the body, parsed.
 */
 interface WithBody<Body extends z.core.$ZodLooseShape> {
   readonly body: z.output<StrictObject<Body>>;
+}
+
+/**
+What a row says of itself that its answers are checked against.
+*/
+interface Named {
+  readonly id: string;
+  readonly problems?: readonly RowProblem[];
+}
+
+/**
+The codes a row names as its own: none when it names none.
+*/
+function problemsOf(spec: Named): readonly RowProblem[] {
+  return spec.problems ?? [];
 }
 
 /**
@@ -425,16 +476,38 @@ async function answer<
     },
     asked.value,
   );
-  return resultOf(body, response);
+  return resultOf(spec, body, response);
+}
+
+/**
+ * `result`, which answers `code`, for a row that names it. One that
+ * does not throws: a reported 500.
+ */
+function namedBy<Result extends OperationResult>(
+  spec: Named,
+  code: RowProblem,
+  result: Result,
+): Result {
+  if (!problemsOf(spec).includes(code)) {
+    throw new Error(`${spec.id} answered a ${code} it does not name`);
+  }
+  return result;
 }
 
 /**
  * What `run` answered, as a result. A body its schema refuses throws: a
- * reported 500, never a leak.
+ * reported 500, never a leak. So does a not-found or a refusal the row
+ * does not name.
  */
-function resultOf(body: unknown, response: z.ZodType): OperationResult {
-  if (body === NOT_FOUND) return NOT_FOUND;
-  if (body instanceof Refused) return { answer: "refused", code: body.code };
+function resultOf(
+  spec: Named,
+  body: unknown,
+  response: z.ZodType,
+): OperationResult {
+  if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
+  if (body instanceof Refused) {
+    return namedBy(spec, body.code, { answer: "refused", code: body.code });
+  }
   if (body instanceof WithBearer) {
     return {
       answer: "body",
@@ -487,6 +560,7 @@ function rowOf<
     pattern: new URLPattern({ pathname: spec.path }),
     params: spec.params,
     query: spec.query,
+    problems: problemsOf(spec),
   };
 }
 
@@ -619,9 +693,16 @@ function noInput() {
 
 /**
  * Every row the API answers, built afresh on each call: `operations()`
- * keeps the first, and a test that reads a row builds its own.
+ * keeps the first, and a test that reads a row builds its own. `names`
+ * is where the schemas two answers hold are named (each scope's piece
+ * and run): the OpenAPI document's build hands in its own and reads the
+ * names back; the Worker's are never read.
  */
-export function operationRows(): readonly Operation[] {
+export function operationRows(
+  names: ApiSchemaNames = apiSchemaNames(),
+): readonly Operation[] {
+  const pieces = pieceSchemas(names);
+  const runs = runsPageSchemas(runSchemas(names));
   return [
     openOperation({
       id: "meta",
@@ -636,7 +717,7 @@ export function operationRows(): readonly Operation[] {
       path: "/v1/pieces",
       params: z.strictObject({}),
       query: z.strictObject(pageQueryShape()),
-      response: piecesPageSchemas(),
+      response: piecesPageSchemas(pieces),
       run: ({ holder, query }) => piecesPage(holder, query),
     }),
     tokenOperation({
@@ -644,9 +725,47 @@ export function operationRows(): readonly Operation[] {
       path: "/v1/pieces/:pieceId",
       params: z.strictObject({ pieceId: apiIdSchema() }),
       query: z.strictObject({}),
-      response: onePieceSchemas(),
+      problems: ["NOT_FOUND"],
+      response: onePieceSchemas(pieces),
       run: async ({ holder, params }) =>
         (await onePiece(holder, params.pieceId)) ?? NOT_FOUND,
+    }),
+    tokenOperation({
+      id: "pieceRuns",
+      path: "/v1/pieces/:pieceId/runs",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject(pieceRunsQueryShape()),
+      problems: ["NOT_FOUND", "UPSTREAM_UNAVAILABLE"],
+      response: runs,
+      run: async ({ holder, params, query: { asOf, ...window } }) =>
+        (await pieceRunsPage(
+          holder,
+          params.pieceId,
+          { ...window, through: asOf },
+          runDeps(env, holder.userId),
+        )) ?? NOT_FOUND,
+    }),
+    tokenOperation({
+      id: "runs",
+      path: "/v1/runs",
+      params: z.strictObject({}),
+      query: z.strictObject(runsQueryShape()),
+      problems: ["UPSTREAM_UNAVAILABLE"],
+      response: runs,
+      run: ({ holder, query: { to, ...window } }) =>
+        runsPage(
+          holder,
+          { ...window, through: to },
+          runDeps(env, holder.userId),
+        ),
+    }),
+    tokenOperation({
+      id: "bands",
+      path: "/v1/bands",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: bandsSchemas(),
+      run: ({ holder }) => ({ data: apiBands(), scope: holder.scope }),
     }),
     // The app's session (design 370 §A3). Sign-in is open: it makes the
     // session the other two hold.
@@ -656,6 +775,7 @@ export function operationRows(): readonly Operation[] {
       path: "/v1/auth/sign-in/email",
       ...noInput(),
       body: apiSignInBodySchema(),
+      problems: ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       response: apiSignedInSchema(),
       run: ({ body, connectingIp }) =>
         forwardSignIn(apiAuth(), body, connectingIp),
