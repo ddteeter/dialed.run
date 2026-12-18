@@ -856,6 +856,43 @@ export const thermalLevelSchema = z.number().int().min(-2).max(2);
  *  Degree offset mapping (code, not DB): level * 2.2°C. */
 ```
 
+## The read API, v1 (`api.dialed.run/v1`)
+
+A runner's own data, read with a token they made (designs 130 and 346).
+The contract is code; this section says where it is and what does not
+show in a schema.
+
+- **The operations** are the rows `operationRows()` builds in
+  `src/modules/api/operations.ts`: each row's path, whether it takes a
+  token, its query, the problems its handler can answer (`problems`),
+  and its answer's schema for each scope.
+- **The shapes** are zod schemas in `src/lib/contracts/api-v1/`: `meta.ts`,
+  `reads.ts` (a piece, a page, the names a document gives a schema),
+  `runs.ts` (a run, the run queries and their cursor), `bands.ts` (the
+  feels-like bands) and `problems.ts` (every error, as RFC 9457). Every
+  answer is parsed through its schema on the way out, and every object is
+  strict, so a member a schema does not name is never sent.
+- **A token's scope chooses the schema, not only the rows.** `everything`
+  reads all of the runner's pieces and runs. `shared_and_public` reads
+  what a signed-in stranger could (`publiclyVisibleEntry()`), and its run
+  has no `title` (D-197). A thing outside the scope answers as a made-up
+  id does: 404.
+- **A run** says who may see its kit as `visibility`: `public`, `shared`
+  or `private`. Only a `public` run carries `entryUrl`. Its `band` is an
+  id from `/v1/bands` and where it came from (`observed` or `manual`);
+  no temperature, wind or sky is answered. A reading outside the list has
+  no band. A `garmin` run is answered only to the account the Garmin
+  import is for (D-149).
+- **Paging** is by cursor: `next` is the sort key of the following page's
+  first row, absent on the last page. A cursor is opaque to a caller and
+  good only for the query it came from.
+- **Conditional reads.** A token row's 200 carries an `ETag` of its body,
+  and a request whose `If-None-Match` names it is answered 304. The gate
+  runs first: a refused token is a 401 whatever tag it sends.
+- **Within `/v1/`** a change adds optional members and nothing else. A
+  member, an enum value, a band's id and a problem's code are never
+  renamed or repurposed; anything else is `/v2/`.
+
 ## Route conventions (TanStack Start)
 
 File-based routes under `src/routes/`, one directory per lane — ownership is
