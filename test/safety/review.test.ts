@@ -25,6 +25,7 @@ import {
 import { moderationThresholds } from "../../src/modules/safety/screening";
 import {
   claimForReview,
+  openRow,
   openSubject,
   pendingReviewQueue,
   reasonsFrom,
@@ -269,6 +270,19 @@ describe("resolving a decision", () => {
     expect(await resolveReview(queueId, reviewer, "remove")).toBe(
       "already_resolved",
     );
+  });
+
+  it("answers an approved row as already settled when it is opened", async () => {
+    // The case above, one level down: there the decision's own settle,
+    // which holds to a pending row, would also refuse the second press, so
+    // it cannot tell whether the read names `approved`. Opened with no
+    // page's row to hold to, only the status can say it is settled.
+    const { queueId } = await queuedEntry();
+    expect(await resolveReview(queueId, await makeUser(), "approve")).toBe(
+      "resolved",
+    );
+
+    expect(await openRow(queueId)).toBe("already_resolved");
   });
 
   it("refuses to resolve the same row twice", async () => {

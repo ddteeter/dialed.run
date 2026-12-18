@@ -281,11 +281,21 @@ describe("#1844 · a test file calls no production code while it is collected", 
     expect(TESTS.length).toBeGreaterThan(500);
   });
 
-  it("finds no production call made while the suite is collected", () => {
-    expect(
-      collectionCalls(ts.createProgram(TESTS, OPTIONS), TESTS),
-    ).toStrictEqual([]);
-  });
+  // A TypeScript program over the whole suite: about 10 s on an idle
+  // machine, and 22 s, past vitest's 20 s default, at a load average near
+  // 20. It failed ship preflights that way on 2026-12-15 and 2026-12-18,
+  // so it gets its own deadline, well over the worst measured.
+  const WHOLE_SUITE_MS = 120_000;
+
+  it(
+    "finds no production call made while the suite is collected",
+    () => {
+      expect(
+        collectionCalls(ts.createProgram(TESTS, OPTIONS), TESTS),
+      ).toStrictEqual([]);
+    },
+    WHOLE_SUITE_MS,
+  );
 
   it("fails a call at the top level, in a describe body and in an it.each table", () => {
     expect(
