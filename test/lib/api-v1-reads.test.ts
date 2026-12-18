@@ -5,11 +5,16 @@ import { GARMENT_BRAND_MAX, GARMENT_NAME_MAX } from "../../src/lib/contracts";
 import {
   apiIdSchema,
   apiInstant,
+  apiNull,
+  apiSchemaNames,
   CURSOR_MAX,
   cursorOf,
+  limitSchema,
+  named,
   onePieceSchemas,
   PAGE_MAX,
   pageQueryShape,
+  pageSchema,
   pieceSchemas,
   piecesPageSchemas,
 } from "../../src/lib/contracts/api-v1/reads";
@@ -239,5 +244,85 @@ describe("the page query", () => {
 describe("an instant", () => {
   it("is unix seconds as ISO 8601, to the millisecond", () => {
     expect(apiInstant(1_768_464_000)).toBe("2026-01-15T08:00:00.000Z");
+  });
+});
+
+describe("a member with no value", () => {
+  it("is JSON's null", () => {
+    expect(apiNull()).toBeNull();
+    expect(JSON.stringify({ guideUrl: apiNull() })).toBe('{"guideUrl":null}');
+  });
+});
+
+describe("a page of anything", () => {
+  it("is its items, its scope, and a next cursor held to the length it is given", () => {
+    const schema = pageSchema("everything", z.literal("item"), 4);
+    const page = { data: ["item"], next: "abcd", scope: "everything" };
+    expect(schema.parse(page)).toStrictEqual(page);
+    expect(schema.safeParse({ ...page, next: "abcde" }).success).toBe(false);
+    expect(schema.safeParse({ ...page, next: "a+b" }).success).toBe(false);
+    expect(schema.safeParse({ ...page, data: ["other"] }).success).toBe(false);
+    expect(schema.safeParse({ ...page, total: 1 }).success).toBe(false);
+    expect(
+      schema.safeParse({ ...page, scope: "shared_and_public" }).success,
+    ).toBe(false);
+    const full = Array.from({ length: PAGE_MAX + 1 }, () => "item");
+    expect(schema.safeParse({ ...page, data: full }).success).toBe(false);
+    expect(schema.safeParse({ ...page, data: full.slice(1) }).success).toBe(
+      true,
+    );
+  });
+
+  it("reads a limit on its own as the page query does", () => {
+    expect(limitSchema().parse("200")).toBe(200);
+    expect(limitSchema().safeParse("201").success).toBe(false);
+  });
+});
+
+describe("the names the document reads", () => {
+  it("names each scope's piece once, for the page and the one piece alike", () => {
+    const names = apiSchemaNames();
+    const pieces = pieceSchemas(names);
+    const page = z.toJSONSchema(piecesPageSchemas(pieces).everything, {
+      metadata: names,
+    });
+    expect(page.properties?.data).toMatchObject({
+      items: { $ref: "#/$defs/PieceRecordEverything" },
+    });
+    expect(Object.keys(page.$defs ?? {})).toStrictEqual([
+      "PieceRecordEverything",
+    ]);
+    const one = z.toJSONSchema(onePieceSchemas(pieces).shared_and_public, {
+      metadata: names,
+    });
+    expect(one.properties?.data).toStrictEqual({
+      $ref: "#/$defs/PieceRecordSharedAndPublic",
+    });
+    expect(names.get(pieces.everything)).toStrictEqual({
+      id: "PieceRecordEverything",
+    });
+    expect(names.get(pieces.shared_and_public)).toStrictEqual({
+      id: "PieceRecordSharedAndPublic",
+    });
+  });
+
+  it("are a registry of their own each time: a second build names its own schemas", () => {
+    const first = apiSchemaNames();
+    const second = apiSchemaNames();
+    const piece = pieceSchemas(first).everything;
+    expect(first.has(piece)).toBe(true);
+    expect(second.has(piece)).toBe(false);
+    expect(z.globalRegistry.has(piece)).toBe(false);
+    expect(z.globalRegistry.has(pieceSchemas().everything)).toBe(false);
+    expect(
+      z.toJSONSchema(piecesPageSchemas().everything).$defs,
+    ).toBeUndefined();
+  });
+
+  it("names a schema and hands the same one back", () => {
+    const names = apiSchemaNames();
+    const schema = z.string();
+    expect(named(names, "Word", schema)).toBe(schema);
+    expect(names.get(schema)).toStrictEqual({ id: "Word" });
   });
 });

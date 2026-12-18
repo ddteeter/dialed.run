@@ -1,0 +1,298 @@
+/**
+ * A run as the read API answers it (design 346 §Endpoints), on
+ * `/v1/pieces/{pieceId}/runs` and `/v1/runs`: what a caller parses, and
+ * the queries the two take.
+ *
+ * **One schema per scope**, as `./reads` says: `everything` reads a run's
+ * title and `shared_and_public` never does (D-197: only the runner sees
+ * it). No temperature, feels-like, wind or sky leaves the API: a run
+ * carries its `band` and its `verdict`.
+ *
+ * Every leaf is bounded where it is built, and each schema is built on
+ * call, not at module load (design 363).
+ *
+ * A contract between deploys and with every caller: within `/v1/` a member
+ * is never renamed or repurposed, and only new optional members are added.
+ */
+import { z } from "zod";
+
+import { GARMENT_NAME_MAX } from "../garments";
+import { effortSchema, runSources } from "../runs";
+import { itemFlagSchema, type VerdictValue } from "../verdicts";
+import { bandIdSchema } from "./bands";
+import {
+  apiIdSchema,
+  apiSchemaNames,
+  limitSchema,
+  namedByScope,
+  pagesByScope,
+  type ApiSchemaNames,
+} from "./reads";
+
+/**
+A run's title at its longest, as `runDraftSchema` holds it.
+*/
+export const RUN_TITLE_MAX = 120;
+
+/**
+The most pieces a kit holds, as `feed/inputs.ts` holds it.
+*/
+export const KIT_MAX = 40;
+
+/**
+The longest a measure may be: far past any run, and finite.
+*/
+const MEASURE_MAX = 1_000_000_000;
+
+/**
+An IANA zone's name at its longest.
+*/
+const ZONE_MAX = 64;
+
+/**
+A device's credit line at its longest: "Garmin" and a model.
+*/
+const DEVICE_MAX = 80;
+
+/**
+`https://app.dialed.run/kit/` and an id, with room.
+*/
+const ENTRY_URL_MAX = 80;
+
+/**
+`2026-03-03T06:42:00-05:00`'s length: the API writes no longer start.
+*/
+const START_LENGTH = 25;
+
+/**
+A date or an instant a query gives, at its longest: an instant with a
+fraction and an offset.
+*/
+const WHEN_MAX = 40;
+
+const DAY_S = 86_400;
+
+/**
+ * A run cursor's length: a ten-digit start, a dot and a 26-character id
+ * in base64, unpadded. Its text is digits, a dot and a ULID's characters,
+ * none of which encodes to `+` or `/`, so it is letters and digits alone.
+ */
+export const RUN_CURSOR_LENGTH = 50;
+
+/**
+The digits a cursor's start is padded to.
+*/
+const START_DIGITS = 10;
+
+/**
+ * Each verdict's wire word (design 130): fixed for v1, and not the
+ * stored tokens. Typed over the scale's values, so a sixth verdict does
+ * not compile without a word.
+ */
+export function verdictWords() {
+  return {
+    [-2]: "way_cold",
+    [-1]: "a_bit_cold",
+    0: "dialed",
+    1: "a_bit_warm",
+    2: "way_warm",
+  } as const satisfies Record<VerdictValue, string>;
+}
+
+/**
+ * A run's sort key as a cursor: its start, padded so every cursor is one
+ * length, a dot and its id, in base64, unpadded.
+ */
+export function runCursorOf(startedAt: number, id: string): string {
+  const start = String(startedAt).padStart(START_DIGITS, "0");
+  return btoa(`${start}.${id}`).replaceAll("=", "");
+}
+
+/**
+ * A `cursor` as a run query gives it, as the sort key it names. One the
+ * API did not make is refused as `cursor` (a 400).
+ */
+function runCursorSchema() {
+  return z
+    .string()
+    .length(RUN_CURSOR_LENGTH)
+    .regex(/^[A-Za-z\d]+$/u)
+    .transform((cursor) => atob(cursor).split("."))
+    .pipe(
+      z.tuple([
+        z
+          .string()
+          .regex(/^\d{10}$/u)
+          .transform(Number),
+        apiIdSchema(),
+      ]),
+    )
+    .transform(([startedAt, id]) => ({ startedAt, id }));
+}
+
+/**
+ * A date or an instant as a query gives it, in unix seconds. `edge` says
+ * which end of a range it bounds: a bare date is its whole UTC day, so it
+ * starts a range at the day's first second and ends one at its last; an
+ * instant with a fraction starts a range at the next whole second and
+ * ends one at the last.
+ */
+function whenSchema(edge: "from" | "through") {
+  const round = edge === "from" ? Math.ceil : Math.floor;
+  const day = z.iso
+    .date()
+    .transform(
+      (date) => Date.parse(date) / 1000 + (edge === "from" ? 0 : DAY_S - 1),
+    );
+  const instant = z.iso
+    .datetime({ offset: true })
+    .max(WHEN_MAX)
+    .transform((at) => round(Date.parse(at) / 1000));
+  return z.union([day, instant]);
+}
+
+/**
+ * `/v1/pieces/{pieceId}/runs`' query: `asOf` caps the runs at a date
+ * (through the end of that UTC day) or an instant; `since` starts them.
+ */
+export function pieceRunsQueryShape() {
+  return {
+    asOf: whenSchema("through").optional(),
+    since: whenSchema("from").optional(),
+    cursor: runCursorSchema().optional(),
+    limit: limitSchema().optional(),
+  };
+}
+
+/**
+ * `/v1/runs`' query: a window from `from` through `to`, and `since`,
+ * which starts it too (the later of the two holds).
+ */
+export function runsQueryShape() {
+  return {
+    from: whenSchema("from").optional(),
+    to: whenSchema("through").optional(),
+    since: whenSchema("from").optional(),
+    cursor: runCursorSchema().optional(),
+    limit: limitSchema().optional(),
+  };
+}
+
+function measure() {
+  return z.number().min(0).max(MEASURE_MAX);
+}
+
+/**
+ * A run's members under every scope (design 346 §Endpoints). `startedAt`
+ * is written in `timeZone` with its offset, or in UTC when there is none;
+ * `entryUrl` is present on a `public` run alone.
+ */
+function runShape() {
+  return {
+    id: apiIdSchema(),
+    startedAt: z.iso.datetime({ offset: true }).max(START_LENGTH),
+    timeZone: z.string().max(ZONE_MAX).nullable(),
+    distance: z.strictObject({ mi: measure(), km: measure() }),
+    durationS: measure().int(),
+    movingS: measure().int().nullable(),
+    elevation: z
+      .strictObject({ m: measure().int(), ft: measure().int() })
+      .nullable(),
+    indoor: z.boolean(),
+    effort: effortSchema.nullable(),
+    band: z
+      // The weather at the run, or the runner's own pick.
+      .strictObject({
+        id: bandIdSchema(),
+        source: z.enum(["observed", "manual"]),
+      })
+      .nullable(),
+    verdict: z.enum(Object.values(verdictWords())).nullable(),
+    kit: z
+      .array(
+        z.strictObject({
+          id: apiIdSchema(),
+          name: z.string().max(GARMENT_NAME_MAX),
+          flag: itemFlagSchema.nullable(),
+        }),
+      )
+      .max(KIT_MAX),
+    // Who may see the run's kit: its runner alone, signed-in runners,
+    // or the open web.
+    visibility: z.enum(["private", "shared", "public"]),
+    entryUrl: z.url().max(ENTRY_URL_MAX).optional(),
+    source: z.enum(runSources),
+    device: z.string().max(DEVICE_MAX).nullable(),
+  };
+}
+
+/**
+A run under `everything`: every member, and its title after its zone.
+*/
+function titledShape() {
+  const { id, startedAt, timeZone, ...rest } = runShape();
+  return {
+    id,
+    startedAt,
+    timeZone,
+    title: z.string().max(RUN_TITLE_MAX),
+    ...rest,
+  };
+}
+
+/**
+ * Each scope's run, named for the document. `shared_and_public` has no
+ * `title`, and being strict refuses one.
+ */
+export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
+  return namedByScope(names, "RunRecord", {
+    everything: z.strictObject(titledShape()),
+    shared_and_public: z.strictObject(runShape()),
+  });
+}
+
+type RunSchemas = ReturnType<typeof runSchemas>;
+
+/**
+ * A run as the API builds it: `everything`'s, whose `title` a
+ * `shared_and_public` run is built without.
+ */
+export type ApiRun = z.infer<RunSchemas["everything"]>;
+
+/**
+ * A run's start as the API writes it: on the clock of `timeZone`, with
+ * that clock's offset (`2026-03-03T06:42:00-05:00`), or in UTC
+ * (`2026-03-03T11:42:00Z`) for a run with no zone.
+ */
+export function apiStart(
+  seconds: number,
+  timeZone: string | undefined,
+): string {
+  const at = new Date(seconds * 1000);
+  if (timeZone === undefined) return at.toISOString().replace(".000Z", "Z");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "longOffset",
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    String(parts.find((found) => found.type === type)?.value);
+  // "GMT-05:00", and "GMT" alone on a clock that is at UTC.
+  const offset = part("timeZoneName").replace("GMT", "");
+  const date = `${part("year")}-${part("month")}-${part("day")}`;
+  const time = `${part("hour")}:${part("minute")}:${part("second")}`;
+  return `${date}T${time}${offset === "" ? "+00:00" : offset}`;
+}
+
+/**
+A page of runs, newest first, by scope, over `runs`.
+*/
+export function runsPageSchemas(runs: RunSchemas = runSchemas()) {
+  return pagesByScope(runs, RUN_CURSOR_LENGTH);
+}
