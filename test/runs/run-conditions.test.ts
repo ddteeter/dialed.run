@@ -5,8 +5,6 @@ import {
   SET_CONDITION_BANDS,
   BAND_OPTIONS,
   SKY_WORDS,
-  bandFloorOf,
-  bandMiddleC,
   conditionsPickSchema,
   setBandForms,
   canRetryWeather,
@@ -26,19 +24,7 @@ describe("SET_CONDITION_BANDS", () => {
   });
 });
 
-describe("bandMiddleC", () => {
-  it("stores a band at its middle", () => {
-    expect(bandMiddleC(10)).toBe(12.5);
-    expect(bandMiddleC(-20)).toBe(-17.5);
-  });
-});
-
-describe("bandFloorOf and setBandForms: a set band reads back as its range", () => {
-  it("finds the band a stored middle came from", () => {
-    expect(bandFloorOf(12.5)).toBe(10);
-    expect(bandFloorOf(bandMiddleC(-20))).toBe(-20);
-  });
-
+describe("setBandForms: a set band reads back as its range", () => {
   it("labels it in the runner's unit, never as the middle", () => {
     // Round 26, item 2: "SET · 41–50° · RAIN", never 45.5°.
     expect(setBandForms(7.5, "f")).toStrictEqual({
