@@ -4,6 +4,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "../../src/lib/contracts";
+import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import { BREACHED_CODE } from "../../src/modules/auth/breached-password";
 import { auth } from "../../src/modules/auth/instance";
 import { inPlacement } from "../../src/modules/auth/placement";
@@ -185,5 +186,24 @@ describe("sessionFromRequest", () => {
     // session, and that is the answer — not an error.
     const request = new Request("https://dialed.run/media/photo.jpg");
     expect(await sessionFromRequest(request)).toBeNull();
+  });
+
+  it("reads a cookie's session once in a request, however many ask", async () => {
+    // Held by the `cookie` header (design 370 §A3): the app's side names
+    // the credential its instance reads, so a second reader shares the read.
+    const getSession = vi.spyOn(auth.api, "getSession");
+    try {
+      const request = new Request("https://dialed.run/closet", {
+        headers: { cookie: "better-auth.session_token=a.b" },
+      });
+      const sessions = await runInD1Scope(undefined, async () => [
+        await sessionFromRequest(request),
+        await sessionFromRequest(request),
+      ]);
+      expect(sessions.every((read) => read === null)).toBe(true);
+      expect(getSession).toHaveBeenCalledTimes(1);
+    } finally {
+      getSession.mockRestore();
+    }
   });
 });
