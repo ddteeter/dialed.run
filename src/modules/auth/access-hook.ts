@@ -46,7 +46,7 @@ import {
   regionBlockedCopy,
   TURNSTILE_REFUSED,
   inviteCodeField,
-  isFromBlockedRegion,
+  type BlockedRegion,
 } from "../../lib/contracts/access";
 import {
   AGE_CODES,
@@ -61,6 +61,7 @@ import {
 import { EMAIL_MAX_LENGTH } from "../../lib/contracts/garments";
 import { newUlid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
+import { requestPlacement, type SignUpPlacement } from "./placement";
 
 /**
  * What the code came to: open (for the check before), `redeemed` (spent
@@ -103,6 +104,12 @@ export interface AccessGate {
    */
   isClosedAddress: (email: string) => Promise<boolean>;
   /**
+   * Where a sign-up is placed (design 370 §A4). Required, with no
+   * default: the app's gate reads the request's scope, and a gate that
+   * places sign-ups nowhere is a test's.
+   */
+  signUpPlacement: SignUpPlacement;
+  /**
    * The account now exists: a claim's use is spent for good, whatever
    * later happens to the account, and the terms it was made under are
    * recorded (ACC-6). Every account, invite or not, email or Google.
@@ -139,23 +146,20 @@ const longAddressBodySchema = z.object({
 });
 
 /**
-Only `requestSignUp` is read from a social sign-in's body.
-*/
-const socialBodySchema = z.object({ requestSignUp: z.boolean().optional() });
-
-/**
  * Which kind of account-making request this is, if either: an email
  * sign-up, or a Google attempt from Au2 (the only one that asks to sign
- * up).
+ * up). Only `requestSignUp` is read from a social sign-in's body, and no
+ * other path's body is read at all.
  */
 export function signUpKind(
   path: string,
   body: unknown,
 ): "email" | "google" | undefined {
   if (path === "/sign-up/email") return "email";
-  const isSocial = path === "/sign-in/social";
-  const asksToSignUp = socialBodySchema.safeParse(body).data?.requestSignUp;
-  return isSocial && asksToSignUp === true ? "google" : undefined;
+  if (path !== "/sign-in/social") return;
+  const socialBody = z.object({ requestSignUp: z.boolean().optional() });
+  const asksToSignUp = socialBody.safeParse(body).data?.requestSignUp;
+  return asksToSignUp === true ? "google" : undefined;
 }
 
 /**
@@ -200,15 +204,18 @@ function refuseAge(): never {
 }
 
 /**
- * A blocked state's refusal (`BLOCKED_US_REGIONS`, owner 2026-10-18). Not
- * held by a cookie as the age's is: where a request comes from is read
- * afresh off every one.
+ * A blocked state's refusal (`BLOCKED_US_REGIONS`, owner 2026-10-18), for
+ * a sign-up placed in one; none placed in one goes on. Not held by a
+ * cookie as the age's is: where a request comes from is read afresh off
+ * every one.
  */
-function refuseRegion(): never {
-  throw new APIError("FORBIDDEN", {
-    code: REGION_BLOCKED_CODE,
-    message: regionBlockedCopy(),
-  });
+function refuseBlockedRegion(region: BlockedRegion | undefined): void {
+  if (region !== undefined) {
+    throw new APIError("FORBIDDEN", {
+      code: REGION_BLOCKED_CODE,
+      message: regionBlockedCopy(),
+    });
+  }
 }
 
 /**
@@ -223,6 +230,21 @@ function refuseClosedAddress(): never {
     code: ADDRESS_CLOSED_CODE,
     message: addressClosedCopy(),
   });
+}
+
+/**
+ * The blocked state this sign-up was placed in, or none: the request
+ * scope's, for the app's gate; none at all for a gate that places
+ * sign-ups nowhere. Outside any scope there is no placement to read, so
+ * the sign-up is refused, before anything else is read or written.
+ */
+function blockedRegionFor(gate: AccessGate): BlockedRegion | undefined {
+  if (gate.signUpPlacement !== "from-the-request") return;
+  const placed = requestPlacement();
+  if (placed === undefined) {
+    throw new Error("A sign-up ran outside a placed request");
+  }
+  return placed.blockedRegion;
 }
 
 function refuseMissingAge(): never {
@@ -270,8 +292,9 @@ async function admitAge(
 }
 
 /**
- * The before-hook's half: an email sign-up from a blocked state first,
- * then one whose address is too long, then Turnstile (it runs whether or
+ * The before-hook's half: the sign-up's placement first (one outside a
+ * placed request is refused), then an email sign-up from a blocked
+ * state, then one whose address is too long, then Turnstile (it runs whether or
  * not invite-only is on, and after the public gate too), then the age,
  * then the code.
  *
@@ -286,7 +309,8 @@ export async function admitSignUp(
 ): Promise<void> {
   const kind = signUpKind(ctx.path, ctx.body);
   if (kind === undefined) return;
-  if (kind === "email" && isFromBlockedRegion(ctx.request)) refuseRegion();
+  const region = blockedRegionFor(gate);
+  if (kind === "email") refuseBlockedRegion(region);
   if (longAddressBodySchema.safeParse(ctx.body).success) refuseLongAddress();
   const token = ctx.headers?.get(ACCESS_HEADERS.turnstileToken) ?? undefined;
   if (!(await gate.passesTurnstile(token, ctx.request))) refuse("turnstile");
@@ -306,17 +330,17 @@ export async function admitSignUp(
 }
 
 /**
-What the create hook reads back out of Google's state.
+What the create hook reads back out of Google's state. Built on each read
+(design 283): no email sign-up reads it.
 */
-const oauthStateSchema = z.object({
-  serverContext: z.object({
-    inviteCode: z.string().optional(),
-    ageChecked: z.literal(true).optional(),
-  }),
-});
-
 async function serverContext() {
-  return oauthStateSchema.safeParse(await getOAuthState()).data?.serverContext;
+  const oauthState = z.object({
+    serverContext: z.object({
+      inviteCode: z.string().optional(),
+      ageChecked: z.literal(true).optional(),
+    }),
+  });
+  return oauthState.safeParse(await getOAuthState()).data?.serverContext;
 }
 
 /**
@@ -373,12 +397,14 @@ export function claimInvite(gate: AccessGate) {
     user: { email: string } & Record<string, unknown>,
     context: HookRequest | null,
   ) => {
+    // First: with no placement to read, nothing else runs.
+    const region = blockedRegionFor(gate);
     // An address the app's own fields would refuse is refused here too,
     // whichever endpoint sent it: at most `EMAIL_MAX_LENGTH` characters.
     if (user.email.length > EMAIL_MAX_LENGTH) refuseLongAddress();
-    // Every account, before anything else: an email sign-up from a
+    // Every account, before the gate is asked: an email sign-up from a
     // blocked state never gets here, Google's callback is read here.
-    if (isFromBlockedRegion(context?.request)) refuseRegion();
+    refuseBlockedRegion(region);
     // Before the code is claimed, so a closed address spends none.
     if (await gate.isClosedAddress(user.email)) refuseClosedAddress();
     if (gate.checksAge && !(await isAgeCheckedForCreate(context))) {

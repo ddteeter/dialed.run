@@ -1,24 +1,38 @@
 /**
- * The API host's one entry (design 346): `GET /v1/…` through the
+ * The API host's one entry (designs 346 and 370): `/v1/…` through the
  * operation table, every answer JSON or a problem, none stored.
  *
- * The method is asked first, before anything reads a body. Then the row,
- * then its scheme: an `apiToken` row asks the gate inside the request's
- * D1 scope, between the match and the handler, so a refused token is a
- * 401 before any 400, and the gate's primary read comes before any core
- * read (whose session then starts from the primary's bookmark). A token
- * the gate lets through is asked of the limiter, and its `last_used_at`
- * is kept alive past the answer, whatever the answer was.
+ * The path is matched first, then the method (design 370 §A2): a path no
+ * row has is not found, and a known path under a method none of its rows
+ * answers is a 405 naming those that do. Neither reads a body. Then the
+ * row's scheme: an `apiToken` row asks the token gate and a `session` row
+ * the session gate, inside the request's D1 scope, between the match and
+ * the handler, so a refused credential is a 401 before any 400, and the
+ * gate's primary read comes before any core read (whose session then
+ * starts from the primary's bookmark). A token the gate lets through is
+ * asked of the limiter, and its `last_used_at` is kept alive past the
+ * answer, whatever the answer was. A personal token sent to a `session`
+ * row is refused by its shape before the session gate is asked, with the
+ * answer an unknown session gets.
  *
- * A row's path parameters and query are parsed by its own schemas:
- * parameters it refuses are not found, a query it refuses is a 400. An
- * unexpected throw is a reported 500, with the operation's id (and the
- * holder's, once known) and never the request or its headers (law 7).
+ * A row's path parameters, query and body are parsed by its own schemas,
+ * in that order and after its gate: parameters it refuses are not found,
+ * a query or body it refuses is a 400, and a body past the API's ceiling
+ * a 413. Only a row that takes a body reads one. An unexpected throw is a
+ * reported 500, with the operation's id (and the runner's, once known)
+ * and never the request or its headers (law 7); off a token's row, only
+ * the error's class is reported, never what it carries (`classOnly`).
  * The request is its own D1 scope, with no device bookmark: the API sets
  * no cookie.
  */
+import { API_TOKEN_PREFIX } from "../../lib/contracts/api-tokens";
+import type {
+  SessionAnswer,
+  SessionGateName,
+} from "../../lib/contracts/api-v1/sessions";
 import { runInD1Scope } from "../../lib/sql/d1-session";
 import type { HolderAnswer, TokenHolder } from "../auth/api-tokens";
+import { apiRequestBody } from "../ops/edge";
 import type { KeepAlive } from "../ops/sentry";
 import { matchOperation, rawQueryOf } from "./match";
 import type {
@@ -51,6 +65,14 @@ export interface ApiDeps {
   Keeps that write alive past the answer.
   */
   readonly keepAlive: KeepAlive;
+  /**
+   * The `session` gate: asks the request gate a row names, over the
+   * request's headers, and answers by value.
+   */
+  readonly sessionGate: (
+    headers: Headers,
+    gate: SessionGateName,
+  ) => Promise<SessionAnswer>;
 }
 
 /**
@@ -73,7 +95,16 @@ function detailOf(issues: QueryIssues): string | undefined {
 function responseOf(result: OperationResult): Response {
   switch (result.answer) {
     case "body": {
-      return jsonResponse(result.body);
+      const sent = jsonResponse(result.body);
+      if (result.token !== undefined) {
+        sent.headers.set("set-auth-token", result.token);
+      }
+      return sent;
+    }
+    case "refused": {
+      // Sign-in's refusals refused no bearer, so its 401's challenge is a
+      // bare one. Only a 401 carries a challenge: the 403 and 429 none.
+      return problemResponse(result.code, { hasCredentials: false });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {
@@ -84,7 +115,43 @@ function responseOf(result: OperationResult): Response {
     case "not-found": {
       return problemResponse("NOT_FOUND");
     }
+    case "too-large": {
+      return problemResponse("PAYLOAD_TOO_LARGE");
+    }
   }
+}
+
+/**
+ * Whether the request's bearer is a personal token by its shape: the
+ * scheme in any case, then the token's prefix. Nothing is verified.
+ */
+function isApiTokenBearer(headers: Headers): boolean {
+  // No header reads as "null", which is no bearer.
+  return new RegExp(`^\\s*bearer\\s+${API_TOKEN_PREFIX}`, "iu").test(
+    String(headers.get("authorization")),
+  );
+}
+
+/**
+ * A personal token on a `session` row: the answer an unknown session
+ * gets, so it does not say which kind of credential came.
+ */
+const OTHER_KIND: SessionAnswer = {
+  held: false,
+  refusal: "AUTH_REQUIRED",
+  hasCredentials: true,
+};
+
+/**
+ * What is reported of a throw on a row that is not a token's: the error's
+ * class and nothing it carries (design 370 §A3, law 7). A sign-in's
+ * request holds a password and its answer a bearer, a session row's
+ * request a bearer, and an error from either side of the exchange may
+ * quote any of them; the report's context names the row and the runner.
+ */
+function classOnly(error: unknown): Error {
+  const kind = error instanceof Error ? error.name : typeof error;
+  return new Error(`${kind} on an API row`);
 }
 
 /**
@@ -106,15 +173,15 @@ async function touched(holder: TokenHolder, deps: ApiDeps): Promise<void> {
 /**
  * The answer for a matched row, by its scheme: an exhaustive switch with
  * no default, so a new scheme does not compile until it says what it
- * asks. `seen` hears the holder as soon as the gate lets one through, for
- * the report of a throw after it.
+ * asks. `context` hears the runner (and the token) as soon as a gate
+ * lets one through, for the report of a throw after it.
  */
 async function answered(
   operation: Operation,
   input: OperationInput,
   headers: Headers,
   deps: ApiDeps,
-  seen: (holder: TokenHolder) => void,
+  context: Record<string, string>,
 ): Promise<Response> {
   switch (operation.scheme) {
     case "none": {
@@ -128,7 +195,8 @@ async function answered(
         });
       }
       const { holder } = gate;
-      seen(holder);
+      context.userId = holder.userId;
+      context.tokenId = holder.tokenId;
       try {
         if (!(await deps.withinLimit(holder.tokenId))) {
           return problemResponse("RATE_LIMITED", {
@@ -140,6 +208,19 @@ async function answered(
         deps.keepAlive(touched(holder, deps));
       }
     }
+    case "session": {
+      const gate = isApiTokenBearer(headers)
+        ? OTHER_KIND
+        : await deps.sessionGate(headers, operation.gate);
+      if (!gate.held) {
+        return problemResponse(gate.refusal, {
+          hasCredentials: gate.hasCredentials,
+        });
+      }
+      const { session } = gate;
+      context.userId = session.userId;
+      return responseOf(await operation.handle({ ...input, session }));
+    }
   }
 }
 
@@ -147,12 +228,14 @@ export async function serveApi(
   request: Request,
   deps: ApiDeps,
 ): Promise<Response> {
-  if (request.method !== "GET") {
-    return problemResponse("METHOD_NOT_ALLOWED", { headers: { allow: "GET" } });
-  }
   const url = new URL(request.url);
-  const matched = matchOperation(url.pathname, deps.operations);
-  if (matched === undefined) return problemResponse("NOT_FOUND");
+  const matched = matchOperation(url.pathname, request.method, deps.operations);
+  if (matched.found === "none") return problemResponse("NOT_FOUND");
+  if (matched.found === "method") {
+    return problemResponse("METHOD_NOT_ALLOWED", {
+      headers: { allow: matched.allow.join(", ") },
+    });
+  }
   const { operation, params } = matched;
   const context: Record<string, string> = {
     surface: "api",
@@ -162,17 +245,23 @@ export async function serveApi(
     return await runInD1Scope(undefined, () =>
       answered(
         operation,
-        { params, query: rawQueryOf(url.searchParams) },
+        {
+          params,
+          query: rawQueryOf(url.searchParams),
+          readBody: () => apiRequestBody(request),
+          bodyType: request.headers.get("content-type") ?? undefined,
+          connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
+        },
         request.headers,
         deps,
-        ({ userId, tokenId }) => {
-          context.userId = userId;
-          context.tokenId = tokenId;
-        },
+        context,
       ),
     );
   } catch (error) {
-    deps.report(error, context);
+    deps.report(
+      operation.scheme === "apiToken" ? error : classOnly(error),
+      context,
+    );
     return problemResponse("INTERNAL");
   }
 }

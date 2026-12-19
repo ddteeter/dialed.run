@@ -53,6 +53,9 @@ export function accessGate(
   return {
     isInviteOnly: IS_INVITE_ONLY,
     checksAge: true,
+    // Read from the request's own scope, which the Worker opens; a
+    // sign-up outside one is refused (design 370 §A4).
+    signUpPlacement: "from-the-request" as const,
     passesTurnstile: async (
       token: string | undefined,
       request: Request | undefined,

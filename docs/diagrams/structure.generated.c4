@@ -68,8 +68,10 @@ model {
     }
     api = module 'api'
     auth = module 'auth' {
+      apiSessions = module 'auth/api-sessions'
       apiTokens = module 'auth/api-tokens'
       expiredRows = module 'auth/expired-rows'
+      placement = module 'auth/placement'
     }
     call = module 'call' {
       ask = module 'call/ask'
@@ -229,8 +231,11 @@ model {
   cf.app.account.verification -[imports]-> cf.app.ops.limits
   cf.app.account.verification -[imports]-> cf.app.ops.outbox
   cf.app.account.verification -[imports]-> cf.app.ops.owedEmail
+  cf.app.api -[imports]-> cf.app.account.data
+  cf.app.api -[imports]-> cf.app.auth.apiSessions
   cf.app.api -[imports]-> cf.app.auth.apiTokens
   cf.app.api -[imports]-> cf.app.feed.publicWeb
+  cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.auth -[imports]-> cf.app.account.access

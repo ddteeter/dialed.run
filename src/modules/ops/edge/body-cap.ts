@@ -10,6 +10,11 @@
  * file) with room for its form, and anything else is far smaller. `Content-Length` is a claim, so it is only the
  * early refusal; the body is also counted as it is read
  * (`readCappedBytes`), and either way the answer is a 413.
+ *
+ * The API side (design 370 §A2) reads a body only for a row that takes
+ * one, after its gate, under two ceilings: auth's under `/v1/auth/`, and
+ * the non-multipart one elsewhere, since nothing there is multipart. Its
+ * 413 is the API's problem, so it is told "too large" and answers itself.
  */
 import { readCappedBytes } from "../../../lib/read-capped";
 import { maxPhotoBytes } from "../../../lib/photo-constraints";
@@ -33,6 +38,11 @@ Where Better Auth is mounted: every path under it takes auth's ceiling.
 */
 const AUTH_PREFIX = "/api/auth/";
 
+/**
+Where the API's auth rows sit: every path under it takes auth's ceiling too.
+*/
+const API_AUTH_PREFIX = "/v1/auth/";
+
 class BodyTooLarge extends Error {}
 
 /**
@@ -52,6 +62,30 @@ export function bodyLimitFor(request: Request): number {
 }
 
 /**
+The API side's ceiling for a path.
+*/
+export function apiBodyLimitFor(pathname: string): number {
+  return pathname.startsWith(API_AUTH_PREFIX)
+    ? AUTH_BODY_LIMIT
+    : OTHER_BODY_LIMIT;
+}
+
+/**
+`request`'s body, read under `limit`; or `undefined` once it passes it.
+*/
+async function cappedBody(
+  request: Request,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  try {
+    return await readCappedBytes(request, limit, () => new BodyTooLarge());
+  } catch (error) {
+    if (error instanceof BodyTooLarge) return undefined;
+    throw error;
+  }
+}
+
+/**
  * The request the app reads, its body read under the ceiling, or the 413
  * that answers it instead. A request with no body passes as it is.
  */
@@ -59,18 +93,18 @@ export async function boundedRequest(
   request: Request,
 ): Promise<Request | Response> {
   if (request.body === null) return request;
-  let body: Uint8Array<ArrayBuffer>;
-  try {
-    body = await readCappedBytes(
-      request,
-      bodyLimitFor(request),
-      () => new BodyTooLarge(),
-    );
-  } catch (error) {
-    if (error instanceof BodyTooLarge) {
-      return new Response("Request body too large", { status: 413 });
-    }
-    throw error;
-  }
-  return new Request(request, { method: request.method, body });
+  const body = await cappedBody(request, bodyLimitFor(request));
+  return body === undefined
+    ? new Response("Request body too large", { status: 413 })
+    : new Request(request, { method: request.method, body });
+}
+
+/**
+ * An API request's body, read under the API side's ceiling for its path;
+ * or `undefined` once it passes it. No body reads as no bytes.
+ */
+export function apiRequestBody(
+  request: Request,
+): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  return cappedBody(request, apiBodyLimitFor(new URL(request.url).pathname));
 }

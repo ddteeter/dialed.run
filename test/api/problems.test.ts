@@ -9,11 +9,12 @@ import {
 import { jsonResponse, problemResponse } from "../../src/modules/api/problems";
 
 /**
- * The API's errors (design 346): a code table every caller switches on,
- * each code with its status, Round 70's title and a `type` made from it.
+ * The API's errors (designs 346 and 370): a code table every caller
+ * switches on, each code with its status, its title (Round 70's, or a
+ * placeholder until Design words it) and a `type` made from it.
  */
 describe("the problem codes", () => {
-  it("are the codes design 346 names, each with its status", () => {
+  it("are the codes designs 346 and 370 name, each with its status", () => {
     expect(
       Object.fromEntries(
         apiProblemCodes.map((code) => [code, API_PROBLEMS[code].status]),
@@ -23,9 +24,16 @@ describe("the problem codes", () => {
       INVALID_TOKEN: 401,
       TOKEN_REVOKED: 401,
       TOKEN_EXPIRED: 401,
+      AUTH_REQUIRED: 401,
+      CREDENTIALS_REFUSED: 401,
       ACCOUNT_UNAVAILABLE: 403,
+      TERMS_NOT_ACCEPTED: 403,
+      EMAIL_UNCONFIRMED: 403,
+      ACCOUNT_LEAVING: 403,
+      FORBIDDEN: 403,
       NOT_FOUND: 404,
       METHOD_NOT_ALLOWED: 405,
+      PAYLOAD_TOO_LARGE: 413,
       RATE_LIMITED: 429,
       INTERNAL: 500,
       UPSTREAM_UNAVAILABLE: 503,
@@ -33,7 +41,7 @@ describe("the problem codes", () => {
     expect(Object.keys(API_PROBLEMS)).toStrictEqual([...apiProblemCodes]);
   });
 
-  it("carry Round 70's titles, word for word", () => {
+  it("carry Round 70's titles word for word, and design 370's placeholders", () => {
     expect(
       Object.fromEntries(
         apiProblemCodes.map((code) => [code, API_PROBLEMS[code].title]),
@@ -43,9 +51,16 @@ describe("the problem codes", () => {
       INVALID_TOKEN: "No token, or one we don’t know.",
       TOKEN_REVOKED: "This token was revoked.",
       TOKEN_EXPIRED: "This token expired.",
+      AUTH_REQUIRED: "Sign in to do this.",
+      CREDENTIALS_REFUSED: "That email and password don’t match.",
       ACCOUNT_UNAVAILABLE: "This account is closed.",
+      TERMS_NOT_ACCEPTED: "Accept the current terms first.",
+      EMAIL_UNCONFIRMED: "Confirm your email address first.",
+      ACCOUNT_LEAVING: "This account is set to be deleted.",
+      FORBIDDEN: "This account can’t do that.",
       NOT_FOUND: "Nothing here.",
       METHOD_NOT_ALLOWED: "This API only reads.",
+      PAYLOAD_TOO_LARGE: "That request is too large.",
       RATE_LIMITED: "Too many requests. Try again in a minute.",
       INTERNAL: "Something broke on our side.",
       UPSTREAM_UNAVAILABLE: "Conditions aren’t available right now.",
@@ -134,7 +149,13 @@ describe("problemResponse", () => {
     }
     expect(
       apiProblemCodes.filter((code) => API_PROBLEMS[code].status === 401),
-    ).toStrictEqual(["INVALID_TOKEN", "TOKEN_REVOKED", "TOKEN_EXPIRED"]);
+    ).toStrictEqual([
+      "INVALID_TOKEN",
+      "TOKEN_REVOKED",
+      "TOKEN_EXPIRED",
+      "AUTH_REQUIRED",
+      "CREDENTIALS_REFUSED",
+    ]);
   });
 
   it("challenges with a bare Bearer when no credentials came", () => {
@@ -142,6 +163,7 @@ describe("problemResponse", () => {
       "INVALID_TOKEN",
       "TOKEN_REVOKED",
       "TOKEN_EXPIRED",
+      "AUTH_REQUIRED",
     ] as const) {
       expect(
         problemResponse(code, { hasCredentials: false }).headers.get(

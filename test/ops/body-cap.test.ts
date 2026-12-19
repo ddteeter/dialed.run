@@ -7,11 +7,14 @@ import {
   AUTH_BODY_LIMIT,
   MULTIPART_BODY_LIMIT,
   OTHER_BODY_LIMIT,
+  apiBodyLimitFor,
+  apiRequestBody,
   bodyLimitFor,
   boundedRequest,
 } from "../../src/modules/ops/edge/body-cap";
 import { MAX_IMPORT_BYTES } from "../../src/modules/runs";
 import { withoutComments } from "../architecture/source-text";
+import { streamOf } from "../body-streams";
 
 /**
  * SA-L05: the Worker bounds a request body before the framework reads it.
@@ -24,25 +27,6 @@ function posting(
   headers: Record<string, string> = {},
 ): Request {
   return new Request(URL_, { method: "POST", body, headers });
-}
-
-/**
- * A body the size of `bytes`, sent as a stream so it carries no length.
- */
-function streamOf(bytes: number): ReadableStream<Uint8Array> {
-  const chunk = new Uint8Array(64 * 1024);
-  let sent = 0;
-  return new ReadableStream({
-    pull(controller) {
-      if (sent >= bytes) {
-        controller.close();
-        return;
-      }
-      const size = Math.min(chunk.byteLength, bytes - sent);
-      controller.enqueue(chunk.subarray(0, size));
-      sent += size;
-    },
-  });
 }
 
 function asRequest(answer: Request | Response): Request {
@@ -191,8 +175,8 @@ describe("boundedRequest", () => {
   it("is what the Worker entry hands the app, before anything reads the body", () => {
     const code = withoutComments(serverSource);
     // The app's side of dispatchOf (design 346): the request without its
-    // Authorization header. The API's side answers GET alone and never
-    // reads a body.
+    // Authorization header. The API's side reads a body only for a row
+    // that takes one, through apiRequestBody (design 370).
     const bounded = code.indexOf(
       "const bounded = await boundedRequest(side.request);",
     );
@@ -213,5 +197,87 @@ describe("boundedRequest", () => {
     );
     expect(code.match(/\bserveApi\(/gu)).toHaveLength(1);
     expect(code.match(/\bconst api = /gu)).toHaveLength(1);
+  });
+});
+
+/**
+ * The API side's ceilings (design 370 §A2): auth's under `/v1/auth/`, the
+ * non-multipart one elsewhere, whatever the request says it carries.
+ */
+function apiPosting(path: string, body: BodyInit, type = "application/json") {
+  return new Request(`https://api.dialed.run${path}`, {
+    method: "POST",
+    body,
+    headers: { "content-type": type },
+  });
+}
+
+/**
+How many bytes the API side reads of a streamed body of `bytes`, or `undefined` once it refuses.
+*/
+async function readOf(
+  path: string,
+  bytes: number,
+  type?: string,
+): Promise<number | undefined> {
+  const body = await apiRequestBody(apiPosting(path, streamOf(bytes), type));
+  return body?.byteLength;
+}
+
+describe("the API side's ceilings", () => {
+  it("gives every path under /v1/auth/ auth's ceiling, and any other a megabyte", () => {
+    expect(apiBodyLimitFor("/v1/auth/sign-in/email")).toBe(AUTH_BODY_LIMIT);
+    expect(apiBodyLimitFor("/v1/auth/")).toBe(AUTH_BODY_LIMIT);
+    for (const path of ["/v1/auth", "/v1/session", "/api/auth/x", "/v1/x"]) {
+      expect(apiBodyLimitFor(path), path).toBe(OTHER_BODY_LIMIT);
+    }
+  });
+
+  it("reads a body at its ceiling in full, and refuses one past it as it is read", async () => {
+    const auth = "/v1/auth/sign-in/email";
+    expect(await readOf(auth, AUTH_BODY_LIMIT)).toBe(AUTH_BODY_LIMIT);
+    expect(await readOf(auth, AUTH_BODY_LIMIT + 1)).toBeUndefined();
+    expect(await readOf("/v1/things", OTHER_BODY_LIMIT)).toBe(OTHER_BODY_LIMIT);
+    expect(await readOf("/v1/things", OTHER_BODY_LIMIT + 1)).toBeUndefined();
+  });
+
+  it("gives a multipart body no more room than any other", async () => {
+    expect(
+      await readOf(
+        "/v1/things",
+        OTHER_BODY_LIMIT + 1,
+        "multipart/form-data; boundary=x",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("refuses a body that declares more than its ceiling, and one longer than it declares", async () => {
+    const declared = new Request("https://api.dialed.run/v1/things", {
+      method: "POST",
+      body: "{}",
+      headers: { "content-length": String(OTHER_BODY_LIMIT + 1) },
+    });
+    expect(await apiRequestBody(declared)).toBeUndefined();
+    const understated = new Request("https://api.dialed.run/v1/auth/x", {
+      method: "POST",
+      body: streamOf(AUTH_BODY_LIMIT + 1),
+      headers: { "content-length": "2" },
+    });
+    expect(await apiRequestBody(understated)).toBeUndefined();
+  });
+
+  it("reads no body as no bytes, and does not turn another failure into a refusal", async () => {
+    const none = await apiRequestBody(
+      new Request("https://api.dialed.run/v1/things", { method: "POST" }),
+    );
+    expect(none?.byteLength).toBe(0);
+    const broken = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new TypeError("the connection dropped"));
+      },
+    });
+    await expect(
+      apiRequestBody(apiPosting("/v1/things", broken)),
+    ).rejects.toStrictEqual(new TypeError("the connection dropped"));
   });
 });

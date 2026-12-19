@@ -5,10 +5,9 @@
  * forged token before any database read. Only the token's SHA-256 is
  * stored, the hash `lib/confirm-token.ts` computes.
  */
+import { API_TOKEN_PREFIX as PREFIX } from "../../../lib/contracts/api-tokens";
 import { confirmTokenHash } from "../../../lib/confirm-token";
 import { hmacKey } from "../../../lib/hmac-key";
-
-const PREFIX = "drn_";
 
 /**
  * Base64url of 32 bytes, unpadded: 43 characters.

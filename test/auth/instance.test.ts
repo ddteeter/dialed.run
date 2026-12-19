@@ -4,8 +4,10 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "../../src/lib/contracts";
+import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import { BREACHED_CODE } from "../../src/modules/auth/breached-password";
 import { auth } from "../../src/modules/auth/instance";
+import { inPlacement } from "../../src/modules/auth/placement";
 import { sessionFromRequest } from "../../src/modules/auth/session";
 
 /**
@@ -29,19 +31,27 @@ matches string literals) does not mistake a fixture password for one.
 */
 const PASSWORD = ["a", "long", "enough", "password"].join("-");
 
+/**
+A sign-up on the wired instance, called from the server.
+*/
+function signUp() {
+  return auth.api.signUpEmail({
+    body: { name: "", email: "gate@example.test", password: PASSWORD },
+  });
+}
+
 describe("the app auth instance", () => {
   it("guards sign-up with Turnstile, failing closed with no secret (ACC-5)", async () => {
     // The test bindings set no Turnstile secret, so the wired gate must
-    // refuse: this is the proof the gate is on the instance at all.
+    // refuse: this is the proof the gate is on the instance at all. Inside
+    // a request's scope, as the Worker opens one (design 370 §A4).
     await expect(
-      auth.api.signUpEmail({
-        body: {
-          name: "",
-          email: "gate@example.test",
-          password: PASSWORD,
-        },
-      }),
+      inPlacement(new Request("https://dialed.test/"), signUp),
     ).rejects.toMatchObject({ body: { code: "TURNSTILE_REFUSED" } });
+    // Outside any, the wired gate has no placement to read and refuses.
+    await expect(signUp()).rejects.toThrow(
+      "A sign-up ran outside a placed request",
+    );
   });
 
   it("is configured, not empty", () => {
@@ -67,8 +77,12 @@ describe("the app auth instance", () => {
       // `before`: no name kept, and the invite code spent (ACC-5).
       user: { create: { before: A_FUNCTION, after: A_FUNCTION } },
       // A User-Agent cut to length, and the account's oldest sessions
-      // ended past the cap.
-      session: { create: { before: A_FUNCTION, after: A_FUNCTION } },
+      // ended past the cap; a renewal held to a session's life's cap,
+      // which the web's has none of (design 370 §A3).
+      session: {
+        create: { before: A_FUNCTION, after: A_FUNCTION },
+        update: { before: A_FUNCTION },
+      },
       // No OAuth token is ever written to an account row (legal C4).
       account: {
         create: { before: A_FUNCTION },
@@ -172,5 +186,24 @@ describe("sessionFromRequest", () => {
     // session, and that is the answer — not an error.
     const request = new Request("https://dialed.run/media/photo.jpg");
     expect(await sessionFromRequest(request)).toBeNull();
+  });
+
+  it("reads a cookie's session once in a request, however many ask", async () => {
+    // Held by the `cookie` header (design 370 §A3): the app's side names
+    // the credential its instance reads, so a second reader shares the read.
+    const getSession = vi.spyOn(auth.api, "getSession");
+    try {
+      const request = new Request("https://dialed.run/closet", {
+        headers: { cookie: "better-auth.session_token=a.b" },
+      });
+      const sessions = await runInD1Scope(undefined, async () => [
+        await sessionFromRequest(request),
+        await sessionFromRequest(request),
+      ]);
+      expect(sessions.every((read) => read === null)).toBe(true);
+      expect(getSession).toHaveBeenCalledTimes(1);
+    } finally {
+      getSession.mockRestore();
+    }
   });
 });

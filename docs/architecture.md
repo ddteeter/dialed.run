@@ -269,14 +269,38 @@ both just requests carrying that cookie, and server functions are RPC to the
 same origin, so the cookie rides along with no extra work. That is why a
 single session lookup serves the UI and its server functions.
 
-**A second host, kept apart (design 346).** `api.dialed.run` serves the read
-API's `GET /v1/…` (`modules/api`). `server.ts` asks `dispatchOf` which side a
+**A second host, kept apart (design 346).** `api.dialed.run` serves the API's
+`/v1/…` (`modules/api`). `server.ts` asks `dispatchOf` which side a
 request is for before anything else: the API's host goes to `serveApi` without
 its `Cookie` header, the app's host goes to TanStack Start without its
 `Authorization` header, and any other host is a 421. So the session cookie is
 read on the app's host alone, and a read token (from design 346's PR 4) on the
 API's alone. On a local `http` origin the API is mounted under `/v1/` on the
 app's host instead, for dev and e2e.
+
+Each row of the API's operation table names its method and its credential
+(design 370): none, a personal read token (`apiToken`), or a session
+(`session`, naming the request gate it asks). A token's rows are `GET`s, so a
+personal token only reads. A request is matched on its path, then its method
+(a 405 names the methods the path has), then asks its row's gate, and only
+then are its parameters, query and body parsed. Only a row that takes a body
+reads one, under `body-cap.ts`' ceiling for `/v1/`.
+
+**The app's sessions are bearers, on an instance of their own (design 370
+§A3).** `auth/api-sessions` builds a second Better Auth instance for the API's
+host: the bearer plugin with signatures required, no social provider, a 30-day
+session renewed daily and capped at a year from sign-in, and its own secret,
+`API_SESSION_SECRET`, which it refuses to share with the web's or the read
+tokens'. The web's instance never carries the bearer plugin, so neither host's
+credential passes on the other. Both keep their sessions in the one table, so
+whatever ends a runner's sessions on the web (Sign out everywhere, a password
+reset or change, a ban, the start of a deletion, the per-account cap) ends
+their bearers too. The API's sign-in sends that instance a request built in
+`api/auth-forward.ts` (a fixed path, a fixed list of headers, the body written
+again from the parsed fields) and takes back only the user and the bearer. The
+session gate reads only `Authorization` and asks the same request gates the
+web does (`gatesFor`), so a ban, a deletion or unaccepted terms refuse a
+bearer as they refuse a cookie.
 
 Four entry points, all in `modules/auth`, differing only in what they do when
 there is no session:

@@ -1,3 +1,4 @@
 {
-  "sonarjs/no-fixed-wait-in-tests": 1
+  "sonarjs/no-fixed-wait-in-tests": 1,
+  "unicorn/no-await-expression-member": 1
 }

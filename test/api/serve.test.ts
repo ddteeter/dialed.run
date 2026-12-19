@@ -46,6 +46,7 @@ function rows(): readonly Operation[] {
     ...operations(),
     openOperation({
       id: "things",
+      method: "GET",
       path: "/v1/things/:thingId",
       params: z.strictObject({ thingId: z.string().regex(/^[a-z0-9 é]+$/u) }),
       query: z.strictObject({ limit: z.string().regex(/^\d+$/u).optional() }),
@@ -54,6 +55,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "range",
+      method: "GET",
       path: "/v1/range",
       params: z.strictObject({}),
       // A rule over the whole query (a range's ends) raises an issue with no
@@ -69,6 +71,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "many",
+      method: "GET",
       path: "/v1/many",
       params: z.strictObject({}),
       // One issue past what a 400 lists, each naming its own parameter.
@@ -87,6 +90,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "scoped",
+      method: "GET",
       path: "/v1/scoped",
       params: z.strictObject({}),
       query: z.strictObject({}),
@@ -126,6 +130,7 @@ function rows(): readonly Operation[] {
     }),
     openOperation({
       id: "boom",
+      method: "GET",
       path: "/v1/boom",
       params: z.strictObject({}),
       query: z.strictObject({}),
@@ -167,6 +172,9 @@ function depsWith(
     keepAlive: (promise) => {
       kept.push(promise);
     },
+    sessionGate: vi.fn(() =>
+      Promise.reject(new Error("a row with no session asked for one")),
+    ),
     kept,
     ...overrides,
   };
@@ -362,11 +370,20 @@ describe("serveApi", () => {
 
   it("refuses an unknown parameter on every row of the table, echoing none of it", async () => {
     expect(operations().length).toBeGreaterThan(0);
-    for (const { path } of operations()) {
-      // A token row's gate lets the fake holder through; the parameters
-      // take a value their schema reads, so the query is what is asked.
+    for (const { path, method } of operations()) {
+      // Each gate lets its fake caller through; the parameters take a
+      // value their schema reads, so the query is what is asked, before
+      // any body.
       const response = await served(`${samplePath(path)}?zzz=1`, {
-        deps: depsWith({ operations: operations() }),
+        init: { method },
+        deps: depsWith({
+          operations: operations(),
+          sessionGate: () =>
+            Promise.resolve({
+              held: true,
+              session: { userId: "u1", sessionId: "session-1" },
+            }),
+        }),
       });
       const text = await response.clone().text();
       const problem = await problemOf(response, "INVALID_REQUEST");
@@ -579,6 +596,11 @@ describe("an apiToken row", () => {
       operation: "token-boom",
       userId: "u1",
       tokenId: "t1",
+    });
+    // Off a token's row the throw is reported as it was thrown, not by
+    // its class alone as a session's or sign-in's is.
+    expect(report.mock.calls[0]?.[0]).toMatchObject({
+      message: "the operation's own secret detail",
     });
     const unset = vi.fn();
     const response = await served("/v1/hidden", {

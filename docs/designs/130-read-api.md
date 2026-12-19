@@ -15,13 +15,15 @@
 >    and errors are RFC 9457 problems (`application/problem+json`), not
 >    `{ "error": … }` (§Errors below; the table is
 >    `lib/contracts/api-v1/problems.ts`).
-> 2. **Better Auth's `bearer` plugin**, when #765 turns it on, is accepted
->    on the API host alone, and only with all three of the iOS plan's S-03
->    strips: `Authorization` from app-host requests and `Cookie` from
->    API-host requests (both built in 346's PR 2,
->    `modules/api/dispatch.ts`), and `set-auth-token` from app-host
->    responses (#765's); and with a journey step proving that a session
->    bearer sent to an app-host server function is refused as signed out.
+> 2. **Better Auth's `bearer` plugin** is on a second auth instance that
+>    only the API's host builds (design 370 §A3, reworded there), never on
+>    the web's: the web's instance has no bearer path at all, so it hands
+>    out no `set-auth-token` and reads no `Authorization`. The two strips
+>    of 346's PR 2 stand (`Authorization` from app-host requests and
+>    `Cookie` from API-host requests, `modules/api/dispatch.ts`), the
+>    API's instance signs with a secret of its own, and a journey step
+>    proves that a session bearer sent to an app-host server function is
+>    refused as signed out.
 > 3. **"Read-only is structural"** applies to `drn_` tokens only: a
 >    `drn_` token is read on the API host alone, by its `GET` operations
 >    alone. #765's bearer sessions are not read-only.

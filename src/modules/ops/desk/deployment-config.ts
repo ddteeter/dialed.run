@@ -56,6 +56,7 @@ const BY_NEED: Readonly<
   yes: {
     var: ["BETTER_AUTH_URL", "TURNSTILE_SITE_KEY"],
     secret: [
+      "API_SESSION_SECRET",
       "API_TOKEN_SECRET",
       "BETTER_AUTH_SECRET",
       "VISUAL_CROSSING_API_KEY",
@@ -123,17 +124,18 @@ export const deploymentConfig: readonly DeploymentValue[] = configNeeds.flatMap(
 );
 
 /**
- * The levels whose absence the digest reports every morning (owner,
- * 2026-11-17). The rest are unset on purpose until their feature is
- * wanted, and a daily alert for them would be noise.
+ * Whether the digest names `value` when it is missing: only at the levels
+ * whose absence it reports every morning (owner, 2026-11-17). The rest are
+ * unset on purpose until their feature is wanted, and a daily alert for
+ * them would be noise. The levels are listed on each call (design 283),
+ * since only the digest and `/api/health` ask.
  */
-const NAMED_BY_DIGEST: ReadonlySet<ConfigNeed> = new Set<ConfigNeed>([
-  "yes",
-  "strongly",
-  "before friends",
-  "before public",
-]);
-
 export function isNamedByDigest(value: DeploymentValue): boolean {
-  return !value.digestCannotReport && NAMED_BY_DIGEST.has(value.need);
+  const namedByDigest: readonly ConfigNeed[] = [
+    "yes",
+    "strongly",
+    "before friends",
+    "before public",
+  ];
+  return !value.digestCannotReport && namedByDigest.includes(value.need);
 }

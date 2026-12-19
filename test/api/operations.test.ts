@@ -11,7 +11,7 @@ import {
   tokenOperation,
 } from "../../src/modules/api/operations";
 
-import { ANY_BODY } from "./helpers";
+import { ANY_BODY, UNREAD } from "./helpers";
 
 /**
  * The operation table (design 346): each row's path, scheme and query,
@@ -25,13 +25,16 @@ describe("the operation table", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("takes no token for meta alone, and a token for every other row", () => {
+  it("takes a token for the reads, a session for the app's rows, and nothing for meta and sign-in", () => {
     expect(
       operationRows().map(({ id, path, scheme }) => [id, path, scheme]),
     ).toStrictEqual([
       ["meta", "/v1/meta", "none"],
       ["pieces", "/v1/pieces", "apiToken"],
       ["piece", "/v1/pieces/:pieceId", "apiToken"],
+      ["sign-in", "/v1/auth/sign-in/email", "none"],
+      ["sign-out", "/v1/auth/sign-out", "session"],
+      ["session", "/v1/session", "session"],
     ]);
   });
 
@@ -45,9 +48,9 @@ describe("the operation table", () => {
       );
       expect(row.query.safeParse({ zzz: "1" }).success, row.id).toBe(false);
       const responses =
-        row.scheme === "none"
-          ? [row.response]
-          : [row.response.everything, row.response.shared_and_public];
+        row.scheme === "apiToken"
+          ? [row.response.everything, row.response.shared_and_public]
+          : [row.response];
       for (const response of responses) {
         expect(response.safeParse({}).success, row.id).toBe(false);
       }
@@ -58,7 +61,13 @@ describe("the operation table", () => {
     const meta = operationRows().find(({ id }) => id === "meta");
     const result =
       meta?.scheme === "none"
-        ? await meta.handle({ params: {}, query: {} })
+        ? await meta.handle({
+            readBody: UNREAD,
+            bodyType: undefined,
+            connectingIp: undefined,
+            params: {},
+            query: {},
+          })
         : undefined;
     expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
     expect(
@@ -76,6 +85,7 @@ describe("the operation table", () => {
   it("refuses a query its row's schema refuses, with each path and code", async () => {
     const row = openOperation({
       id: "row",
+      method: "GET",
       path: "/v1/row",
       params: z.strictObject({}),
       query: z.strictObject({ n: z.literal("1") }),
@@ -83,7 +93,13 @@ describe("the operation table", () => {
       run: () => "ran",
     });
     await expect(
-      row.handle({ params: {}, query: { n: "2", extra: "x" } }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: { n: "2", extra: "x" },
+      }),
     ).resolves.toStrictEqual({
       answer: "invalid",
       issues: [
@@ -92,7 +108,13 @@ describe("the operation table", () => {
       ],
     });
     await expect(
-      row.handle({ params: {}, query: { n: "1" } }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: { n: "1" },
+      }),
     ).resolves.toStrictEqual({ answer: "body", body: "ran" });
   });
 
@@ -100,6 +122,7 @@ describe("the operation table", () => {
     const ones = z.array(z.literal("1"));
     const row = openOperation({
       id: "row",
+      method: "GET",
       path: "/v1/row",
       params: z.strictObject({}),
       query: z.strictObject({ n: ones }),
@@ -107,7 +130,13 @@ describe("the operation table", () => {
       run: () => "ran",
     });
     await expect(
-      row.handle({ params: {}, query: { n: ["1", "2"] } }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: { n: ["1", "2"] },
+      }),
     ).resolves.toStrictEqual({
       answer: "invalid",
       issues: [{ path: ["n", "1"], code: "invalid_value" }],
@@ -118,6 +147,7 @@ describe("the operation table", () => {
     const run = vi.fn((input: unknown) => input);
     const row = openOperation({
       id: "row",
+      method: "GET",
       path: "/v1/row/:a",
       // Takes any value at all, so only the decoding can refuse one.
       params: z.strictObject({ a: z.unknown() }),
@@ -126,20 +156,33 @@ describe("the operation table", () => {
       run,
     });
     await expect(
-      row.handle({ params: { a: "x%20y%2F" }, query: {} }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: { a: "x%20y%2F" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({
       answer: "body",
-      body: { params: { a: "x y/" }, query: {} },
+      body: { params: { a: "x y/" }, query: {}, connectingIp: undefined },
     });
     for (const a of ["%zz", "%E0%A4%A", "%"]) {
       await expect(
-        row.handle({ params: { a }, query: {} }),
+        row.handle({
+          readBody: UNREAD,
+          bodyType: undefined,
+          connectingIp: undefined,
+          params: { a },
+          query: {},
+        }),
       ).resolves.toStrictEqual({ answer: "not-found" });
     }
     // A broken escape names nothing, even where the row would take the
     // parameter missing: it is not dropped and read as absent.
     const optional = openOperation({
       id: "optional",
+      method: "GET",
       path: "/v1/optional/:a?",
       params: z.strictObject({ a: z.string().optional() }),
       query: z.strictObject({}),
@@ -147,17 +190,36 @@ describe("the operation table", () => {
       run: () => "ran",
     });
     await expect(
-      optional.handle({ params: {}, query: {} }),
+      optional.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "body", body: "ran" });
     await expect(
-      optional.handle({ params: { a: "%zz" }, query: {} }),
+      optional.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: { a: "%zz" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     // A parameter the row does not declare, and one it declares missing.
     await expect(
-      row.handle({ params: { a: "x", b: "y" }, query: {} }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: { a: "x", b: "y" },
+        query: {},
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     const typed = openOperation({
       id: "typed",
+      method: "GET",
       path: "/v1/typed/:a",
       params: z.strictObject({ a: z.literal("1") }),
       query: z.strictObject({ n: z.literal("1") }),
@@ -165,11 +227,23 @@ describe("the operation table", () => {
       run,
     });
     await expect(
-      typed.handle({ params: {}, query: { n: "1" } }),
+      typed.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: { n: "1" },
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     // Parameters are asked before the query.
     await expect(
-      typed.handle({ params: { a: "2" }, query: { n: "2" } }),
+      typed.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: { a: "2" },
+        query: { n: "2" },
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
     expect(run).toHaveBeenCalledOnce();
   });
@@ -183,13 +257,22 @@ describe("a row's answer", () => {
   it("is parsed through its schema: a member it does not name throws", async () => {
     const row = openOperation({
       id: "row",
+      method: "GET",
       path: "/v1/row",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: z.strictObject({ a: z.string().max(3) }),
       run: () => ({ a: "x", b: 1 }),
     });
-    await expect(row.handle({ params: {}, query: {} })).rejects.toThrow();
+    await expect(
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+      }),
+    ).rejects.toThrow();
   });
 
   it("is parsed through the holder's scope's schema", async () => {
@@ -205,10 +288,24 @@ describe("a row's answer", () => {
       run: () => ({ title: "Long run" }),
     });
     await expect(
-      row.handle({ params: {}, query: {}, ...holder("everything") }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+        ...holder("everything"),
+      }),
     ).resolves.toStrictEqual({ answer: "body", body: { title: "Long run" } });
     await expect(
-      row.handle({ params: {}, query: {}, ...holder("shared_and_public") }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+        ...holder("shared_and_public"),
+      }),
     ).rejects.toThrow();
   });
 
@@ -225,7 +322,14 @@ describe("a row's answer", () => {
       run: () => NOT_FOUND,
     });
     await expect(
-      row.handle({ params: {}, query: {}, ...holder("everything") }),
+      row.handle({
+        readBody: UNREAD,
+        bodyType: undefined,
+        connectingIp: undefined,
+        params: {},
+        query: {},
+        ...holder("everything"),
+      }),
     ).resolves.toStrictEqual({ answer: "not-found" });
   });
 });
@@ -236,6 +340,7 @@ function matchRows() {
     ...operations(),
     openOperation({
       id: "piece",
+      method: "GET",
       path: "/v1/pieces/:pieceId",
       params: z.strictObject({}),
       query: z.strictObject({}),
@@ -247,11 +352,15 @@ function matchRows() {
 
 describe("matchOperation", () => {
   it("finds the row a path names, with its parameters", () => {
-    expect(matchOperation("/v1/pieces/01J0ABC", matchRows())).toMatchObject({
+    expect(
+      matchOperation("/v1/pieces/01J0ABC", "GET", matchRows()),
+    ).toMatchObject({
+      found: "row",
       operation: { id: "piece" },
       params: { pieceId: "01J0ABC" },
     });
-    expect(matchOperation("/v1/meta", matchRows())).toMatchObject({
+    expect(matchOperation("/v1/meta", "GET", matchRows())).toMatchObject({
+      found: "row",
       operation: { id: "meta" },
       params: {},
     });
@@ -260,15 +369,22 @@ describe("matchOperation", () => {
   it("leaves out an optional parameter the path does not carry", () => {
     const optional = openOperation({
       id: "optional",
+      method: "GET",
       path: "/v1/opt/:a?",
       params: z.strictObject({}),
       query: z.strictObject({}),
       response: ANY_BODY,
       run: () => "ran",
     });
-    expect(matchOperation("/v1/opt", [optional])?.params).toStrictEqual({});
-    expect(matchOperation("/v1/opt/x", [optional])?.params).toStrictEqual({
-      a: "x",
+    expect(matchOperation("/v1/opt", "GET", [optional])).toStrictEqual({
+      found: "row",
+      operation: optional,
+      params: {},
+    });
+    expect(matchOperation("/v1/opt/x", "GET", [optional])).toStrictEqual({
+      found: "row",
+      operation: optional,
+      params: { a: "x" },
     });
   });
 
@@ -280,7 +396,9 @@ describe("matchOperation", () => {
       "/v1/pieces/a/b",
       "/x/v1/meta",
     ]) {
-      expect(matchOperation(path, matchRows())).toBeUndefined();
+      expect(matchOperation(path, "GET", matchRows())).toStrictEqual({
+        found: "none",
+      });
     }
   });
 });

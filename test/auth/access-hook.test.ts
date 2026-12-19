@@ -34,6 +34,7 @@ import {
   type AccessGate,
 } from "../../src/modules/auth/access-hook";
 import { createAuth } from "../../src/modules/auth/create-auth";
+import { inPlacement } from "../../src/modules/auth/placement";
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
@@ -81,8 +82,12 @@ function turnstile(shouldPass = true) {
   return { attempts, verify };
 }
 
+/**
+ * An instance whose handler answers each request as the Worker does: in a
+ * placement scope opened from that request's own `cf` (design 370 §A4).
+ */
 function instance(access: AccessGate, mail = recordingMail()) {
-  return createAuth({
+  const made = createAuth({
     db,
     secret: "test-secret-not-for-production",
     background: inBackground,
@@ -92,6 +97,11 @@ function instance(access: AccessGate, mail = recordingMail()) {
     access,
     google: { clientId: "test-client", clientSecret: "test-client-secret" },
   });
+  return {
+    ...made,
+    handler: (request: Request) =>
+      inPlacement(request, () => made.handler(request)),
+  };
 }
 
 async function seedCode(
@@ -673,6 +683,7 @@ describe("Google sign-up through the gate", () => {
     const create = claimInvite({
       isInviteOnly: true,
       checksAge: false,
+      signUpPlacement: "none-in-tests",
       passesTurnstile: () => Promise.resolve(true),
       standing: () => Promise.resolve("open"),
       claim: (claim) => {
@@ -692,6 +703,7 @@ describe("Google sign-up through the gate", () => {
     const create = claimInvite({
       isInviteOnly: true,
       checksAge: false,
+      signUpPlacement: "none-in-tests",
       passesTurnstile: () => Promise.resolve(true),
       standing: () => Promise.resolve("open"),
       claim: () => Promise.resolve("used"),
@@ -723,6 +735,7 @@ describe("Google sign-up through the gate", () => {
       const create = claimInvite({
         isInviteOnly: true,
         checksAge: false,
+        signUpPlacement: "none-in-tests",
         passesTurnstile: () => Promise.resolve(true),
         standing: () => Promise.resolve("open"),
         claim: () => Promise.resolve("redeemed"),
@@ -1052,6 +1065,16 @@ describe("signUpKind", () => {
       signUpKind("/sign-in/email", { requestSignUp: true }),
     ).toBeUndefined();
   });
+
+  it("reads a social body that is not the app's press as no sign-up", () => {
+    expect(signUpKind("/sign-in/social", { requestSignUp: true })).toBe(
+      "google",
+    );
+    expect(
+      signUpKind("/sign-in/social", { requestSignUp: "yes" }),
+    ).toBeUndefined();
+    expect(signUpKind("/sign-in/social", "requestSignUp")).toBeUndefined();
+  });
 });
 
 describe("admitSignUp", () => {
@@ -1063,6 +1086,7 @@ describe("admitSignUp", () => {
       const gate: AccessGate = {
         isInviteOnly: true,
         checksAge: false,
+        signUpPlacement: "none-in-tests",
         passesTurnstile: () => Promise.resolve(true),
         standing: () => Promise.resolve("open"),
         claim: () => Promise.resolve("redeemed"),
@@ -1085,6 +1109,7 @@ describe("admitSignUp without a code", () => {
   const gate: AccessGate = {
     isInviteOnly: true,
     checksAge: false,
+    signUpPlacement: "none-in-tests",
     passesTurnstile: () => Promise.resolve(true),
     standing: (code) => {
       standings.push(code);
@@ -1319,9 +1344,16 @@ describe("the age gate", () => {
       ...accessGate(db, turnstile().verify),
       isInviteOnly: false,
     });
+    // A request's scope, placed nowhere, with no Better Auth context: the
+    // age is what refuses it. Outside any scope, placement refuses first.
     await expect(
-      create({ email: address() }, NO_CONTEXT),
+      inPlacement(new Request(ORIGIN), () =>
+        create({ email: address() }, NO_CONTEXT),
+      ),
     ).rejects.toMatchObject({ body: { code: "AGE_MISSING" } });
+    await expect(create({ email: address() }, NO_CONTEXT)).rejects.toThrow(
+      "A sign-up ran outside a placed request",
+    );
     await expect(
       claimInvite(OPEN_ACCESS)({ email: "a@example.test" }, NO_CONTEXT),
     ).resolves.toEqual({ data: { email: "a@example.test", name: "" } });
