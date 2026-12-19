@@ -20,7 +20,7 @@
  * A contract between deploys and with every caller: within `/v1/` a member
  * is never renamed or repurposed, and only new optional members are added.
  */
-import { z } from "zod";
+import { registry, z } from "zod";
 
 import { type ApiTokenScope } from "../api-tokens";
 import {
@@ -117,7 +117,7 @@ export function apiNull(): null {
 export type ApiSchemaNames = z.core.$ZodRegistry<{ id: string }>;
 
 export function apiSchemaNames(): ApiSchemaNames {
-  return z.registry<{ id: string }>();
+  return registry<{ id: string }>();
 }
 
 /**

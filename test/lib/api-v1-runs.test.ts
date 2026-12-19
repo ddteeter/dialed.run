@@ -356,6 +356,11 @@ describe("a run cursor", () => {
       () => btoa(`-000000001.${AN_ID}`).slice(0, 50),
       "invalid_format",
     ],
+    [
+      "a start that ends in a letter",
+      () => btoa(`000000001x.${AN_ID}`).slice(0, 50),
+      "invalid_format",
+    ],
   ])("refuses one that is %s, as cursor", (_, cursorFor, code) => {
     const cursor = cursorFor();
     expect(issuesOf(pieceRuns(), { cursor })).toMatchObject([{ code }]);

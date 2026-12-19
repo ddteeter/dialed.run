@@ -117,10 +117,7 @@ function runCursorSchema() {
     .transform((cursor) => atob(cursor).split("."))
     .pipe(
       z.tuple([
-        z
-          .string()
-          .regex(/^\d{10}$/u)
-          .transform(Number),
+        z.string().length(START_DIGITS).regex(/^\d+$/u).transform(Number),
         apiIdSchema(),
       ]),
     )
