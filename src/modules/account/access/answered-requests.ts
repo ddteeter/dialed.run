@@ -24,6 +24,31 @@ How long an answered request is kept: 90 days (owner, approved with the sweep).
 const ANSWERED_KEPT_S = 90 * 24 * 60 * 60;
 
 /**
+ * The sweep's two deletes, for one batch. Exported so a test can read
+ * which tables the sweep deletes from
+ * (`test/account/purge-coverage.test.ts`).
+ */
+export function answeredRequestDeletes(db: Db, now: number) {
+  const answeredLongAgo = and(
+    inArray(accessRequests.status, ["invited", "declined"]),
+    lt(accessRequests.updatedAt, now - ANSWERED_KEPT_S),
+  );
+  return [
+    // batch-unguarded -- a sweep: with no request answered that long ago there
+    // is nothing to delete, and the asks' delete reads nothing of this one
+    db.delete(accessRequests).where(answeredLongAgo),
+    // A confirmed ask has done its work, and an unconfirmed one can no
+    // longer be confirmed: either way its link has run out. Reads through
+    // `access_asks_created`.
+    // batch-unguarded -- a sweep: with no ask past its confirm window there is
+    // nothing to delete, and it reads nothing of the requests' delete
+    db
+      .delete(accessAsks)
+      .where(lt(accessAsks.createdAt, now - ACCESS_CONFIRM_S)),
+  ] as const;
+}
+
+/**
  * Delete requests answered more than 90 days ago.
  *
  * **`updated_at` is the answer's time.** Inviting or declining is the
@@ -46,21 +71,5 @@ export async function forgetAnsweredRequests(
   db: Db = coreDb(),
   now = nowSeconds(),
 ): Promise<void> {
-  const answeredLongAgo = and(
-    inArray(accessRequests.status, ["invited", "declined"]),
-    lt(accessRequests.updatedAt, now - ANSWERED_KEPT_S),
-  );
-  await db.batch([
-    // batch-unguarded -- a sweep: with no request answered that long ago there
-    // is nothing to delete, and the asks' delete reads nothing of this one
-    db.delete(accessRequests).where(answeredLongAgo),
-    // A confirmed ask has done its work, and an unconfirmed one can no
-    // longer be confirmed: either way its link has run out. Reads through
-    // `access_asks_created`.
-    // batch-unguarded -- a sweep: with no ask past its confirm window there is
-    // nothing to delete, and it reads nothing of the requests' delete
-    db
-      .delete(accessAsks)
-      .where(lt(accessAsks.createdAt, now - ACCESS_CONFIRM_S)),
-  ]);
+  await db.batch(answeredRequestDeletes(db, now));
 }

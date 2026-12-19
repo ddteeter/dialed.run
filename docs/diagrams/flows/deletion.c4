@@ -274,10 +274,10 @@ views {
         A connection the request could not close is closed here, before anything else of the runner\'s goes.
       '''
     }
-    // source: src/modules/account/purge/purge.ts forgetScreenings; src/modules/safety/review/review.ts settleOpenReviews
+    // source: src/modules/account/purge/purge.ts forgetWhatNamesTheirs; src/modules/safety/review/review.ts settleOpenReviews
     cf.app.account.purge -> cf.coreDb 'forgets what the screener said of their photos, and settles open reviews' {
       notes '''
-        Before the photos go, because the photos are how these rows are found.
+        Before the photos go, because the photos are how these rows are found. A firing that stops part way does this again for the entries left.
       '''
     }
     // source: src/modules/account/purge/purge.ts didDeleteEveryRun, PURGE_RUNS_PAGE; src/modules/weather/index.ts forgetManualBands
@@ -288,10 +288,10 @@ views {
         **Not atomic with the next step.** The bands live in the weather database, a second system; a page that stops between them is read again next time.
       '''
     }
-    // source: src/modules/account/purge/purge.ts didDeleteEveryRun; src/modules/feed/entries/retract.ts deleteRunsThrough, runStatements, commit
+    // source: src/modules/account/purge/purge.ts didDeleteEveryRun; src/modules/feed/entries/retract.ts deleteRunsThrough, runStatements, commit; src/modules/ops/gave-up/gave-up.ts gaveUpClear
     cf.app.account.purge -> cf.app.feed 'deletes that page of runs and their entries, page after page' {
       notes '''
-        With their kit, tags, reactions, photos and notifications, in one batch. Their photos and run files are left to the listings below, so nothing is owed a file at a time.
+        With their kit, tags, reactions, photos and notifications, and the jobs given up on the runs and their uploads, in one batch, so no such row written meanwhile outlives what it names. Their photos and run files are left to the listings below, so nothing is owed a file at a time.
 
         **If the firing\'s bound runs out:** the account keeps its claim, nothing is reported as failed, and the digest says how many purges continue on the next firing.
       '''
@@ -303,8 +303,8 @@ views {
         Once every run is gone. No run file is owed here: the listing below deletes them.
       '''
     }
-    // source: src/modules/account/purge/purge.ts deleteCloset (photo_delete, settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileItemPhotos
-    cf.app.account.purge -> cf.coreDb 'deletes the closet and any upload that never became a run, and owes the closet\'s photos as one prefix' {
+    // source: src/modules/account/purge/purge.ts deleteCloset (photo_delete, settleOutbox, gaveUpClear); src/modules/ops/outbox/storage-handlers.ts reconcileItemPhotos
+    cf.app.account.purge -> cf.coreDb 'deletes the closet and any upload that never became a run, with the jobs given up on those, and owes the closet\'s photos as one prefix' {
       notes '''
         Retire, don\'t delete does not apply: every entry is already gone. One listing of the runner\'s garment prefix clears every photo at once, as their entry photos are cleared.
 
@@ -317,12 +317,12 @@ views {
         Found by listing the runner\'s prefixes, not from rows, so a file whose row was never written goes too.
       '''
     }
-    // source: src/modules/account/purge/purge.ts deleteAccountRows (db.batch, namedByOwnColumn, usernameHistory, forgetMaker); src/modules/products/service.ts forgetMaker
+    // source: src/modules/account/purge/purge.ts deleteAccountRows (db.batch, namedByOwnColumn, usernameHistory, forgetMaker, forgetReportNotes); src/modules/products/service.ts forgetMaker; src/modules/safety/reports/reports.ts forgetReportNotes
     cf.app.account.purge -> cf.coreDb 'deletes everything else, then the account and its claim, in one batch' {
       notes '''
         **Guard: the claim goes last,** with the account, so a claim that exists is always a purge still owed.
 
-        Kept on purpose: shared products, with the maker they name replaced, reports about the runner\'s content, moderation records, the reports they filed with the reporter replaced, and the handle, which is never released.
+        Kept on purpose: shared products, with the maker they name replaced, reports about the runner\'s content, moderation records, the reports they filed with the reporter replaced and the note erased, and the handle, which is never released.
       '''
     }
   }

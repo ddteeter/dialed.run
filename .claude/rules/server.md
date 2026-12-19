@@ -80,6 +80,35 @@ cite "CLAUDE.md law N" or "§D1 discipline" mean the sections below.
   handle is the primary already, so there only the type changes. It does
   not stop two requests that both read the primary and both batch: only
   a condition in the SQL does.
+- **A write asks what the read before it asked** (`dialed/batch-primary-reads`,
+  `unheld`). When an awaited read before a write asks one of the
+  predicates in `eslint/decision-predicates.ts` (who may see whom and
+  what), the write asks it too: in its own WHERE, in the WHERE of its
+  `insert … select` (`rowWhere`), or in a condition of a statement of
+  its batch. Both sides are followed by declaration, so a predicate
+  inside a helper or a `const` counts. A row or an id the read returned
+  is a value, not the question, so a write that only uses one does not
+  ask it. `follow` and `setUsefulReaction` are the worked examples. A write that is right whatever the answer is
+  by then carries, on the line before it, `// write-unheld -- <reason>`,
+  in 20 characters or more. A new predicate in `safety/rules/visibility.ts`
+  or `runner-standing.ts` joins the list, or the list of what is not one
+  (`test/eslint/decision-predicates.node.test.ts`). The rule holds the
+  batches and single writes written in the function itself, and cannot
+  see a decision that reaches the write as a plain boolean.
+- **A claim's answer is read** (`dialed/batch-guarded`, `discarded`). An
+  awaited `insert … onConflictDoNothing()` that is a statement of its
+  own has written its row or found one there, and nothing reads which.
+  Where the function goes on to write, in place, through a function it
+  calls, or in a `catch` or `finally` on the way out, read the insert's
+  `.returning()` or row count and write only
+  when it landed, or put the later writes in its batch held to its row.
+  When they are right either way, say why on the line before the insert:
+  `// batch-unguarded -- <reason>`.
+- **A builder an async function hands back runs.** A drizzle builder is
+  a thenable, so `return db.insert(t)…` in an async function, or
+  `async () => db.insert(t)…`, is a write as `await` makes one, and both
+  rules above read it as one. A plain function that returns a builder
+  only builds it, for a batch.
 - **An IN list read at run time is chunked, a subquery, or says what caps
   it** (`dialed/in-list-bounded`, #1584). D1 refuses a statement with
   more than 100 bound parameters, and `inArray` binds one per item, so a

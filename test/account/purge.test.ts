@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import {
   afterEach,
@@ -88,7 +88,11 @@ import {
 import { unbanUser } from "../../src/modules/safety/runners/bans";
 import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
 import { purgePublicPages } from "../../src/modules/ops/public-web";
-import { ONLY_THEIRS_GONE, seedAthleteGaveUp } from "../gave-up-rows";
+import {
+  ONLY_THEIRS_GONE,
+  seedAthleteGaveUp,
+  seedGaveUp,
+} from "../gave-up-rows";
 import { noPurge } from "../purge-spy";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 
@@ -1183,6 +1187,7 @@ describe("purgeDueAccounts — a full purge", () => {
           subjectType: "entry",
           subjectId: other.entryId,
           reason: "spam",
+          note: "I am the runner in this photo",
           createdAt: NOW,
         },
         {
@@ -1191,6 +1196,7 @@ describe("purgeDueAccounts — a full purge", () => {
           subjectType: "profile",
           subjectId: runner.userId,
           reason: "harassment",
+          note: "they keep following me",
           createdAt: NOW,
         },
       ]),
@@ -1230,13 +1236,22 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(anomalies).toStrictEqual([]);
 
     // The report they filed stays, naming nobody — by its own id, so two
-    // such reports stay distinct.
+    // such reports stay distinct — and without the note they wrote: what
+    // was reported, and why, is all it keeps.
     const [theirs] = await core
-      .select({ reporterId: reports.reporterId })
+      .select()
       .from(reports)
       .where(eq(reports.id, filedByRunner));
-    expect(theirs?.reporterId).toBe(`deleted:${filedByRunner}`);
-    // The report about them stays as it was.
+    expect(theirs).toMatchObject({
+      id: filedByRunner,
+      reporterId: `deleted:${filedByRunner}`,
+      subjectType: "entry",
+      subjectId: other.entryId,
+      reason: "spam",
+      createdAt: NOW,
+    });
+    expect(theirs?.note).toBeNull();
+    // The report about them stays as it was, its writer's note with it.
     const [aboutThem] = await core
       .select()
       .from(reports)
@@ -1244,6 +1259,7 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(aboutThem).toMatchObject({
       reporterId: other.userId,
       subjectId: runner.userId,
+      note: "they keep following me",
     });
 
     // Their profile's open review is settled as removed, by them; other's
@@ -2141,6 +2157,90 @@ describe("purgeDueAccounts — the Worker's own wiring", () => {
     expect(await left()).toStrictEqual(ONLY_THEIRS_GONE);
   });
 });
+
+describe("purgeAccount — the jobs it gave up on", () => {
+  it("forgets the Gave up rows of the runner's runs and uploads, and keeps every other", async () => {
+    const runner = await seedAccount();
+    const product = await productBy(runner.userId, "Shell");
+    const someoneElses = newUlid();
+    const theirs = await jobsOf(runner);
+    const kept = [
+      // The same jobs of someone else's run and upload.
+      ["weather", someoneElses],
+      ["import", someoneElses],
+      // A run's id under a kind whose subject is never a run.
+      ["enrichment", runner.runIds[0] ?? ""],
+      // A shared product the runner first saved, which stays.
+      ["enrichment", product.id],
+    ] as const;
+    const left = await seedGaveUp([...theirs, ...kept]);
+    await claim(runner.userId, nowSeconds() - 1);
+
+    await purgeDueAccounts([], livePurgeDeps({ forgetMaker }));
+
+    expect(await footprint(runner)).toStrictEqual(GONE);
+    expect(await left()).toStrictEqual(
+      kept.map(([kind, subject]) => `${kind}:${subject}`),
+    );
+  });
+
+  it("forgets a row written while it runs, in the batch that deletes what the row names", async () => {
+    const runner = await seedAccount();
+    const theirs = await jobsOf(runner);
+    await claim(runner.userId, nowSeconds() - 1);
+    const deps = livePurgeDeps({ forgetMaker });
+    const written: string[][] = [];
+    let left: (() => Promise<string[]>) | undefined;
+    // After the purge's first batch and before each page of runs goes: a
+    // retry cron or a dead letter landing meanwhile.
+    const late: PurgeDeps = {
+      ...deps,
+      forgetBands: async (runIds) => {
+        left = await seedGaveUp(theirs);
+        written.push(await left());
+        await deps.forgetBands(runIds);
+      },
+    };
+
+    await purgeDueAccounts([], late);
+
+    const every = theirs.map(([kind, subject]) => `${kind}:${subject}`);
+    expect(written).toStrictEqual([every]);
+    expect(await footprint(runner)).toStrictEqual(GONE);
+    expect(await left?.()).toStrictEqual([]);
+  });
+
+  it("forgets the row of an upload that never became a run, with the closet", async () => {
+    const runner = await seedAccount();
+    const loose = await core
+      .select({ id: imports.id })
+      .from(imports)
+      .where(and(eq(imports.userId, runner.userId), isNull(imports.runId)));
+    expect(loose).toHaveLength(1);
+    const left = await seedGaveUp(loose.map(({ id }) => ["import", id]));
+    expect(await left()).toHaveLength(1);
+    await claim(runner.userId, nowSeconds() - 1);
+
+    await purgeDueAccounts([], livePurgeDeps({ forgetMaker }));
+
+    expect(await left()).toStrictEqual([]);
+  });
+});
+
+/**
+The jobs a runner's runs and uploads could be given up as.
+*/
+async function jobsOf(runner: Seeded) {
+  const uploads = await core
+    .select({ id: imports.id })
+    .from(imports)
+    .where(eq(imports.userId, runner.userId));
+  expect(uploads.length).toBeGreaterThan(1);
+  return [
+    ...runner.runIds.map((id) => ["weather", id] as const),
+    ...uploads.map(({ id }) => ["import", id] as const),
+  ];
+}
 
 /**
 A product of a fresh brand, added by `createdBy`.

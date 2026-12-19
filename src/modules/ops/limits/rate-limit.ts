@@ -18,7 +18,7 @@ import { API_TOKENS_MADE_PER_DAY } from "../../../lib/contracts/api-tokens";
 import { EMAIL_SENDS_PER_HOUR } from "../../../lib/contracts/email";
 import {
   HANDLE_CLAIMS_PER_HOUR,
-  VISITOR_KINDS,
+  RATE_LIMIT_KINDS_BY_SUBJECT,
 } from "../../../lib/contracts/rate-limits";
 import type {
   RateLimitKind,
@@ -39,21 +39,6 @@ type Db = ReturnType<typeof drizzle>;
 export const SENDS_PER_WINDOW = EMAIL_SENDS_PER_HOUR;
 export const SEND_WINDOW_S = 60 * 60;
 
-/**
- * The counts kept by email address: the three sends, sign-in's tries,
- * `/takedown`'s receipts, and Au5's confirm links and confirmed asks per
- * address. `access`, `takedown` and `resend-visitor` are counted by IP.
- */
-const ADDRESS_COUNTS = [
-  "verify",
-  "reset",
-  "change",
-  "sign-in",
-  "takedown-to",
-  "access-to",
-  "access-confirm-to",
-] as const satisfies readonly RateLimitKind[];
-
 export type SendClaim =
   | { readonly isAllowed: true }
   | {
@@ -71,7 +56,9 @@ function sendSubject(address: string): string {
   return address.toLowerCase();
 }
 
-const visitorKinds: ReadonlySet<RateLimitKind> = new Set(VISITOR_KINDS);
+const visitorKinds: ReadonlySet<RateLimitKind> = new Set(
+  RATE_LIMIT_KINDS_BY_SUBJECT.visitor,
+);
 
 /**
  * The key a count is kept under: a visitor's IP by its network
@@ -83,11 +70,14 @@ function keyOf(kind: RateLimitKind, subject: string): string {
 
 /**
  * Forget an address's counters (ACC-9): a deleted account's address is
- * not kept, even as the subject of an hour's count. One statement, for
- * the purge's batch; each kind is a primary-key probe.
+ * not kept, even as the subject of an hour's count. Every kind counted by
+ * address, in one statement, for the purge's batch; each kind is a
+ * primary-key probe.
  */
 export function forgetSendLimits(db: Db, address: string) {
-  const addressKinds = inArray(rateLimits.kind, [...ADDRESS_COUNTS]);
+  const addressKinds = inArray(rateLimits.kind, [
+    ...RATE_LIMIT_KINDS_BY_SUBJECT.address,
+  ]);
   const ofAddress = eq(rateLimits.subject, sendSubject(address));
   return db.delete(rateLimits).where(and(addressKinds, ofAddress));
 }

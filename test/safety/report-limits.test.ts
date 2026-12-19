@@ -17,6 +17,7 @@ import {
   notifications,
   outbox,
   outfitEntries,
+  products,
   rateLimits,
   reports,
   reviewQueue,
@@ -37,6 +38,8 @@ import { claimForReview } from "../../src/modules/safety/review/review";
 import { fileReport } from "../../src/modules/safety/reports/reports";
 import type { FileReportInput } from "../../src/modules/safety/reports/reports";
 
+import { beforeNextRead } from "../before-next-read";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { noPurge } from "../purge-spy";
 import { oweInCore } from "../queue-fakes";
 import {
@@ -331,6 +334,161 @@ describe("what a report may name (design 232)", () => {
     });
     expect(await queueRowOf(hiddenKit)).toMatchObject({ status: "pending" });
     expect(await core().select().from(outbox)).toHaveLength(1);
+  });
+});
+
+/**
+The filing itself, as it reaches the database.
+*/
+const FILING = /insert into "reports"/iu;
+
+type Changing = Pick<FileReportInput, "subjectType" | "subjectId"> & {
+  /**
+  What happens to the subject between the read and the filing.
+  */
+  readonly change: () => Promise<unknown>;
+};
+
+function madePrivate(entryId: string) {
+  return core()
+    .update(outfitEntries)
+    .set({ audience: "private" })
+    .where(eq(outfitEntries.id, entryId));
+}
+
+const CHANGES: Readonly<
+  Record<string, (reporterId: string) => Promise<Changing>>
+> = {
+  "a kit made private": async () => {
+    const subjectId = await kit();
+    return {
+      subjectType: "entry",
+      subjectId,
+      change: () => madePrivate(subjectId),
+    };
+  },
+  "a photo whose kit was made private": async () => {
+    const entryId = await kit();
+    return {
+      subjectType: "photo",
+      subjectId: await photoOn(entryId),
+      change: () => madePrivate(entryId),
+    };
+  },
+  "a runner who blocked the reporter": async (reporterId) => {
+    const subjectId = await makeVerifiedUser();
+    return {
+      subjectType: "profile",
+      subjectId,
+      change: () =>
+        core()
+          .insert(blocks)
+          .values({
+            blockerId: subjectId,
+            blockedId: reporterId,
+            createdAt: 1,
+          }),
+    };
+  },
+  "a product that is gone": async () => {
+    const subjectId = await makeProduct();
+    return {
+      subjectType: "product",
+      subjectId,
+      change: () => core().delete(products).where(eq(products.id, subjectId)),
+    };
+  },
+};
+
+describe("a report lands only while its subject may still be reported", () => {
+  it.each(Object.entries(CHANGES))(
+    "files nothing for %s since the read, and answers as the read now would",
+    async (_label, make) => {
+      Reflect.set(env, "ADMIN_USER_IDS", "op-one");
+      const reporterId = await makeUser();
+      const { subjectType, subjectId, change } = await make(reporterId);
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const changed = beforeNextRead(FILING, change);
+
+      // A reason that would hide at once, queue and alert, had it landed.
+      expect(
+        await report({
+          reporterId,
+          subjectType,
+          subjectId,
+          reason: "intimate",
+        }),
+      ).toStrictEqual({ status: "not_found" });
+
+      expect(changed.fired()).toBe(true);
+      expect(await core().select().from(reports)).toStrictEqual([]);
+      expect(await queueRowOf(subjectId)).toBeUndefined();
+      expect(await core().select().from(outbox)).toStrictEqual([]);
+    },
+  );
+
+  it("files nothing and blocks no one when the box was ticked", async () => {
+    const reporterId = await makeUser();
+    const subjectId = await makeVerifiedUser();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // The runner's account is closed as the filing's batch reaches D1.
+    const closed = beforeNextWriteBatch(() =>
+      core()
+        .update(userProfiles)
+        .set({ bannedAt: 1 })
+        .where(eq(userProfiles.userId, subjectId)),
+    );
+
+    expect(
+      await report({
+        reporterId,
+        subjectType: "profile",
+        subjectId,
+        reason: "harassment",
+        alsoBlock: true,
+      }),
+    ).toStrictEqual({ status: "not_found" });
+
+    expect(closed.fired()).toBe(true);
+    expect(await core().select().from(reports)).toStrictEqual([]);
+    expect(await core().select().from(blocks)).toStrictEqual([]);
+  });
+
+  it("answers a filing that lost to its twin as the repeat it is", async () => {
+    const reporterId = await makeUser();
+    const subjectId = await kit();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    // The twin's report lands after this filing read none.
+    beforeNextRead(FILING, () =>
+      core().insert(reports).values({
+        id: newUlid(),
+        reporterId,
+        subjectType: "entry",
+        subjectId,
+        reason: "spam",
+        createdAt: nowSeconds(),
+      }),
+    );
+
+    expect(
+      await report({
+        reporterId,
+        subjectType: "entry",
+        subjectId,
+        reason: "spam",
+      }),
+    ).toStrictEqual({
+      status: "filed",
+      reporterCount: 1,
+      hiddenPendingReview: false,
+    });
+    expect(await core().select().from(reports)).toHaveLength(1);
   });
 });
 

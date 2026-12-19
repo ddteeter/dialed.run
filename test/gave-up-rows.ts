@@ -64,3 +64,25 @@ export const ONLY_THEIRS_GONE = {
   neighbour: true,
   otherKind: true,
 } as const;
+
+/**
+ * One Gave up row for each `[kind, subject]`, as a dead letter writes it.
+ * Answers which of them are still there, as `kind:subject`.
+ */
+export async function seedGaveUp(
+  subjects: readonly (readonly [GaveUpKind, string])[],
+) {
+  const db = drizzle(env.DIALED_CORE);
+  for (const [kind, subjectId] of subjects) {
+    await db.batch([gaveUpUpsert(db, { kind, subjectId, ...FAILED })]);
+  }
+  return async () => {
+    const left: string[] = [];
+    for (const [kind, subjectId] of subjects) {
+      if ((await gaveUpRow(kind, subjectId)) !== undefined) {
+        left.push(`${kind}:${subjectId}`);
+      }
+    }
+    return left;
+  };
+}

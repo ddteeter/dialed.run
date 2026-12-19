@@ -48,6 +48,7 @@ import {
   isNamedHelper,
   typeAtPath,
   typedRule,
+  valueDeclarationOf,
   type FunctionLike,
   type Report,
 } from "./typed.ts";
@@ -414,7 +415,7 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
   function chunkedSize(expression: ts.Expression): Verdict | undefined {
     const value = strip(expression);
     if (ts.isIdentifier(value)) {
-      const declaration = valueDeclarationOf(value);
+      const declaration = valueDeclarationOf(checker, value);
       return declaration !== undefined &&
         ts.isVariableDeclaration(declaration) &&
         declaration.initializer !== undefined
@@ -456,19 +457,6 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
     return ts.isPropertyAccessExpression(callee) && call.arguments[0] === fn
       ? chunkedSize(callee.expression)
       : undefined;
-  }
-
-  function valueDeclarationOf(
-    identifier: ts.Identifier,
-  ): ts.Declaration | undefined {
-    const symbol = ts.isShorthandPropertyAssignment(identifier.parent)
-      ? checker.getShorthandAssignmentValueSymbol(identifier.parent)
-      : checker.getSymbolAtLocation(identifier);
-    const resolved =
-      symbol === undefined || (symbol.flags & ts.SymbolFlags.Alias) === 0
-        ? symbol
-        : checker.getAliasedSymbol(symbol);
-    return resolved?.valueDeclaration;
   }
 
   /**
@@ -549,7 +537,7 @@ function createClassifier(reader: Reader, onOptOut: OnOptOut) {
     path: readonly string[],
     depth: number,
   ): Verdict {
-    const declaration = valueDeclarationOf(identifier);
+    const declaration = valueDeclarationOf(checker, identifier);
     if (declaration === undefined) {
       return unbounded(
         `\`${identifier.text}\`, declared nowhere the rule reads`,

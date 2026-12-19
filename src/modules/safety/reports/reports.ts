@@ -40,6 +40,8 @@ import type { PurgeTags } from "../../../lib/cache-tags";
 import { columnWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
+import { rowWhere } from "../../../lib/sql/row-where";
+import { orSqlNull } from "../../../lib/sql/sql-null";
 
 import {
   operatorEmailMessage,
@@ -66,7 +68,11 @@ import { subjectCacheTagsOf } from "../rules";
 import { hiddenNotice, reporterIdsOf } from "../notices";
 import { enqueueForReview, firstReportHidingAtOnce } from "../review";
 import { heldPhotoStatus } from "../rules";
-import { isWithinAtOnceLimit, reportRefusalOf } from "./reportable";
+import {
+  isWithinAtOnceLimit,
+  reportRefusalOf,
+  stillReportable,
+} from "./reportable";
 
 /**
  * Owes an outbox row in the caller's batch — the operators' removal alert
@@ -190,22 +196,32 @@ export async function fileReport(
   const reportedAt = nowSeconds();
   const reportId = newUlid();
   const primary = primaryCoreDb();
-  // batch-unguarded -- a repeat filing changes nothing, by the UNIQUE index;
-  // the block beside it is held to this report having landed
+  // The row lands only while the subject is still one this reporter may
+  // report: the rule `reportRefusalOf` read above, asked again by the
+  // statement itself, so a kit made private, a block or a closed account
+  // since that read files nothing.
+  // batch-unguarded -- a repeat filing changes nothing, by the UNIQUE index,
+  // nor does one whose subject is no longer reportable; the block beside it
+  // is held to this report having landed
   const filing = primary
     .insert(reports)
-    .values({
-      id: reportId,
-      reporterId: input.reporterId,
-      subjectType: input.subjectType,
-      subjectId: input.subjectId,
-      reason: input.reason,
-      // Omitted rather than an explicit NULL: on an INSERT drizzle stores
-      // NULL for an absent nullable column, so `?? null` would only be
-      // ceremony. (On an UPDATE it would matter — see lib/sql/sql-null.)
-      note: input.note,
-      createdAt: reportedAt,
-    })
+    .select(
+      rowWhere(
+        reports,
+        {
+          id: reportId,
+          reporterId: input.reporterId,
+          subjectType: input.subjectType,
+          subjectId: input.subjectId,
+          reason: input.reason,
+          // An absent note is NULL: `rowWhere` gives a column with no
+          // value its default, else NULL.
+          note: input.note,
+          createdAt: reportedAt,
+        },
+        stillReportable(primary, input),
+      ),
+    )
     // The UNIQUE index is on (reporter, subjectType, subjectId), so this
     // drops a second report of the same thing by the same person. That is
     // what makes the count below a count of people rather than of clicks.
@@ -234,23 +250,27 @@ export async function fileReport(
         ])
       : [await filing];
 
+  // One filing is one row, one reason: a single row selected, and the
+  // UNIQUE index drops a repeat. So `added` holds this report or nothing,
+  // and its id is all `stillOverTheBar` needs to count it.
+  // Nothing landed: a twin's report did first, and this is its repeat,
+  // which adds nobody and so changes nothing (SA-M21: the hourly sweep
+  // still finishes a hide a crash left undone, by its own marker). Or the
+  // subject stopped being one this reporter may report as the filing ran,
+  // and the answer is the one the read would now give.
+  const [filedRow] = added;
+  if (filedRow === undefined) {
+    return (await repeatOf(input)) ?? { status: "not_found" };
+  }
+
   const filed = await filedReasonsOf(input.subjectType, input.subjectId);
   const reporterCount = filed.length;
 
-  // A repeat adds nobody, so it changes nothing (SA-M21): the hourly
-  // sweep still finishes a hide a crash left undone, by its own marker.
   // The reasons set the bar (design 136, D-117), and the bar is config
   // (`./thresholds`), one person when it is missing: the lowest bar of
   // the reasons filed, whatever order they came in (design 232), which is
   // the sweep's rule too.
-  // One filing is one row, one reason: a single `values` object, and the
-  // UNIQUE index drops a repeat. So `added` holds this report or nothing,
-  // and its id is all `stillOverTheBar` needs to count it.
-  const [filedRow] = added;
-  if (
-    filedRow === undefined ||
-    reporterCount < fewestReportersToHide(filed, moderationThresholds())
-  ) {
+  if (reporterCount < fewestReportersToHide(filed, moderationThresholds())) {
     return { status: "filed", reporterCount, hiddenPendingReview: false };
   }
 
@@ -480,6 +500,23 @@ export function reportsOnQueueRow(): SQL | undefined {
     eq(reviewQueue.subjectType, reports.subjectType),
     eq(reviewQueue.subjectId, reports.subjectId),
   );
+}
+
+/**
+ * Erase the note on every report a runner filed, for the purge's batch
+ * (owner, 2026-12-11). A note is the reporter's own words, and words can
+ * name who wrote them; the report stays, with what was reported and why,
+ * which is what the Desk acts on. It finds the reports by their reporter,
+ * so it goes before the purge replaces that.
+ */
+export function forgetReportNotes(
+  database: ReturnType<typeof coreDb>,
+  reporterId: string,
+) {
+  return database
+    .update(reports)
+    .set({ note: orSqlNull(undefined) })
+    .where(eq(reports.reporterId, reporterId));
 }
 
 /**

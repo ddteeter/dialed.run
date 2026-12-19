@@ -36,6 +36,7 @@ import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
 import { reconcileUnhiddenReports } from "../../src/modules/safety/reports";
 import { fileReport } from "../../src/modules/safety/reports/reports";
 
+import { seedGaveUp } from "../gave-up-rows";
 import { noPurge } from "../purge-spy";
 import {
   makeEntry,
@@ -518,6 +519,36 @@ describe("deleting a run", () => {
     expect(await env.IMPORTS.head(key)).toBeNull();
     expect(await stored(entryPhotoPrefix(userId, entryId))).toStrictEqual([]);
     expect(await core().select().from(outbox)).toStrictEqual([]);
+  });
+
+  it("forgets the Desk's gave-up rows for it and its upload, and keeps a sibling's", async () => {
+    const userId = await makeUser();
+    const gone = await importedRun(userId);
+    const sibling = await importedRun(userId);
+    const jobs = [];
+    for (const run of [gone, sibling]) {
+      const [upload] = await core()
+        .select({ id: imports.id })
+        .from(imports)
+        .where(eq(imports.runId, run.runId));
+      jobs.push(
+        ["weather", run.runId] as const,
+        ["import", upload?.id ?? ""] as const,
+      );
+    }
+    const left = await seedGaveUp(jobs);
+    const every = jobs.map(([kind, subject]) => `${kind}:${subject}`);
+    expect(await left()).toStrictEqual(every);
+
+    await deleteRun(
+      core(),
+      userId,
+      gone.runId,
+      captureException,
+      purgePublicPages,
+    );
+
+    expect(await left()).toStrictEqual(every.slice(2));
   });
 
   it("deletes a run with no entry", async () => {

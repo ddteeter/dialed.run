@@ -64,6 +64,9 @@ export async function addProductLink(
     eq(productLinks.productId, product.id),
   );
   if (kept < MAX_LINKS_PER_PRODUCT) {
+    // batch-unguarded -- a page already linked is this one and keeps its
+    // first url; followReads re-reads the links and is held to them as
+    // read, so nothing after hangs on the row being new
     await db
       .insert(productLinks)
       .values({
@@ -249,8 +252,8 @@ export async function brandOfDomain(
   domain: string,
 ): Promise<Readonly<{ id: string; name: string }> | undefined> {
   const candidates = domainAndParents(domain).slice(-BRAND_DOMAIN_LABELS);
-  // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
   const rows = await db
+    // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
     .select({ domain: brandDomains.domain, id: brands.id, name: brands.name })
     .from(brandDomains)
     .innerJoin(brands, eq(brands.id, brandDomains.brandId))

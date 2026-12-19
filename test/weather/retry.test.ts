@@ -615,6 +615,37 @@ describe("the cap fails only what is still pending", () => {
     expect(await gaveUpRow("weather", banded)).toBeUndefined();
   });
 
+  it("lists no run deleted since the read, and still lists the one beside it", async () => {
+    // The race: the runner deletes a run (or their account goes) after
+    // this pass read it and before its cap. The delete's batch clears the
+    // run's row, so a row written after it would name nothing.
+    await clearPendingRuns();
+    const deleted = await insertPendingRun({
+      lat: 60.5,
+      lng: 20.5,
+      startedAt: startedForWindowAge(10),
+    });
+    const kept = await insertPendingRun({
+      lat: 60.55,
+      lng: 20.55,
+      startedAt: startedForWindowAge(9),
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (urlOf(input).includes("60.55")) {
+        await coreDb().delete(runs).where(eq(runs.id, deleted));
+      }
+      return Response.json({ unexpected: "shape" });
+    });
+    silenceWarn();
+
+    const result = await retryPendingWeather(nothing);
+
+    expect(result.failed).toBe(1);
+    expect(await statusOf(deleted)).toBeUndefined();
+    expect(await gaveUpRow("weather", deleted)).toBeUndefined();
+    expect(await gaveUpRow("weather", kept)).toBeDefined();
+  });
+
   it("keeps another run's row when it fails one beside it", async () => {
     await clearPendingRuns();
     silenceWarn();

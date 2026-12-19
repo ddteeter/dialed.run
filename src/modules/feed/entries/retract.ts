@@ -51,6 +51,7 @@ import {
   type PurgeTags,
 } from "../../../lib/cache-tags";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { gaveUpClear } from "../../ops/gave-up";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { photoKeyKept, runKeysKept } from "../../ops/create-keys";
 import {
@@ -563,7 +564,8 @@ function uploadsOf(userId: string, ownedRuns: ReturnType<typeof owned>) {
  * What deleting these runs and these entries of theirs writes: the
  * entries with everything on them (a photo under review keeps its
  * fingerprint and its record, design 232), the runs' notifications,
- * upload rows and copies, then the runs.
+ * the Desk's gave-up rows for the runs and their uploads, the upload rows
+ * and copies, then the runs.
  */
 function runStatements(
   db: Db,
@@ -584,6 +586,17 @@ function runStatements(
     deleteNotificationsAbout(db, userId, ownedRuns),
     // Before the upload rows and the runs they read go.
     ...kept,
+    // The Desk's gave-up rows for these runs and their uploads go in the
+    // batch that deletes them, so none outlives what it names.
+    gaveUpClear(db, "weather", ownedRuns),
+    gaveUpClear(
+      db,
+      "import",
+      db
+        .select({ id: imports.id })
+        .from(imports)
+        .where(uploadsOf(userId, ownedRuns)),
+    ),
     // batch-unguarded -- a run logged by hand has no upload row, and nothing
     // after this reads one
     db.delete(imports).where(uploadsOf(userId, ownedRuns)),

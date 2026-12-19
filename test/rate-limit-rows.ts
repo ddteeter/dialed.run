@@ -1,7 +1,11 @@
 import type { drizzle } from "drizzle-orm/d1";
 
 import { rateLimits } from "../src/db/schema-core";
-import type { RateLimitKind } from "../src/lib/contracts/rate-limits";
+import { RATE_LIMIT_KINDS_BY_SUBJECT } from "../src/lib/contracts/rate-limits";
+import type {
+  RateLimitKind,
+  RateLimitSubject,
+} from "../src/lib/contracts/rate-limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -28,4 +32,24 @@ export function countRow(
   windowStartedAt: number,
 ) {
   return { kind, subject, count, windowStartedAt };
+}
+
+/**
+One count of each kind a group holds, kept under `subject`.
+*/
+export function groupRows(
+  group: RateLimitSubject,
+  subject: string,
+  windowStartedAt: number,
+) {
+  return RATE_LIMIT_KINDS_BY_SUBJECT[group].map((kind) =>
+    countRow(kind, subject, 1, windowStartedAt),
+  );
+}
+
+/**
+A group's kinds as `countedKeys` reads them, each kept under `subject`.
+*/
+export function groupKeys(group: RateLimitSubject, subject: string): string[] {
+  return RATE_LIMIT_KINDS_BY_SUBJECT[group].map((kind) => `${kind}:${subject}`);
 }

@@ -5,6 +5,7 @@ import { primaryCoreDb } from "../../src/env";
 import {
   GLOBAL_SUBJECT,
   RATE_LIMIT_KINDS,
+  RATE_LIMIT_KINDS_BY_SUBJECT,
   SEND_LIMIT_KINDS,
 } from "../../src/lib/contracts/rate-limits";
 import { newUlid } from "../../src/lib/ids";
@@ -31,12 +32,15 @@ import {
   isWithinReportLimit,
 } from "../../src/modules/safety/reports/reportable";
 import { runnerWeatherBudget } from "../../src/modules/weather/budget";
-import { countedKeys } from "../rate-limit-rows";
+import { countedKeys, groupKeys } from "../rate-limit-rows";
 
 /**
  * `RATE_LIMIT_KINDS` is the closed set `rate_limits.kind` stores: every
  * count the app makes writes one of them, and every one of them is
- * written by something.
+ * written by something. Each is written here by the code that counts it,
+ * for a subject of the kind `RATE_LIMIT_KINDS_BY_SUBJECT` files it under,
+ * and the row is read back: a kind filed under the wrong subject is
+ * stored under another one than its group says.
  */
 
 const db = primaryCoreDb();
@@ -46,25 +50,30 @@ beforeEach(async () => {
   await db.delete(rateLimits);
 });
 
+const ADDRESS = "Someone@Example.test";
+const VISITOR = "2001:db8:1:2::7";
+
 describe("the rate-limit kinds", () => {
-  it("are exactly the kinds the app counts", async () => {
+  it("are exactly the kinds the app counts, each under its group's subject", async () => {
     const runner = newUlid();
     const product = newUlid();
-    for (const kind of SEND_LIMIT_KINDS) {
-      await countSend(db, kind, "Someone@Example.test", NOW);
-    }
+    await countSend(db, "verify", ADDRESS, NOW);
+    await countSend(db, "reset", ADDRESS, NOW);
+    await countSend(db, "change", ADDRESS, NOW);
+    await countSend(db, "access", VISITOR, NOW);
+    await countSend(db, "takedown", VISITOR, NOW);
     await claimRunnerChange(db, runner, NOW);
     await canSpendRunnerRequest(db, runner, NOW);
     await canSpendPageFetch(db, NOW);
     await canSpendProxyCall(db, NOW);
     await canSpendProductProxyCall(db, product, NOW);
     await canSpendModelCall(db, NOW);
-    await claimSignInTry(db, "Someone@Example.test", NOW);
-    await cspReportDepsFromEnv().isWithinLimit("203.0.113.9");
+    await claimSignInTry(db, ADDRESS, NOW);
+    await cspReportDepsFromEnv().isWithinLimit(VISITOR);
     await isWithinUploadCap(db, runner, NOW);
     await isWithinReportLimit(db, runner, NOW);
     await isWithinAtOnceLimit(db, runner, NOW);
-    await claimLimit(db, "resend-visitor", "2001:db8:1:2::7", NOW);
+    await claimLimit(db, "resend-visitor", VISITOR, NOW);
     await claimLimit(db, "takedown-to", "someone@example.test", NOW);
     await runnerWeatherBudget(runner)();
     await claimLimit(db, "photo-runner", runner, NOW);
@@ -86,46 +95,29 @@ describe("the rate-limit kinds", () => {
     await claimLimit(db, "handle-runner", runner, NOW);
     await countLimit(db, "api-token-runner", runner, NOW);
 
-    const keys = await countedKeys(db);
-    expect(keys).toStrictEqual(
-      [
-        ...SEND_LIMIT_KINDS.map((kind) => `${kind}:someone@example.test`),
-        `change-runner:${runner}`,
-        `enrich-runner:${runner}`,
-        `upload-runner:${runner}`,
-        `page-fetch:${GLOBAL_SUBJECT}`,
-        `proxy-call:${GLOBAL_SUBJECT}`,
-        `proxy-product:${product}`,
-        `model-call:${GLOBAL_SUBJECT}`,
-        "sign-in:someone@example.test",
-        "csp-report:203.0.113.9",
-        `report-runner:${runner}`,
-        `report-at-once:${runner}`,
-        "resend-visitor:2001:db8:1:2::/64",
-        "takedown-to:someone@example.test",
-        `weather-runner:${runner}`,
-        `photo-runner:${runner}`,
-        `purge-runner:${runner}`,
-        `deletion-notice:${runner}`,
-        "access-to:someone@example.test",
-        "access-confirm-to:someone@example.test",
-        `correction-runner:${runner}`,
-        `strava-connect-runner:${runner}`,
-        `google-start:${GLOBAL_SUBJECT}`,
-        `shared-row-runner:${runner}`,
-        `manual-run-runner:${runner}`,
-        `handle-runner:${runner}`,
-        `api-token-runner:${runner}`,
-      ].toSorted((a, b) => a.localeCompare(b)),
+    // What a count of each group is stored under: the address lowercased,
+    // the visitor's network, the ids as they are.
+    const expected = [
+      ...groupKeys("address", "someone@example.test"),
+      ...groupKeys("visitor", "2001:db8:1:2::/64"),
+      ...groupKeys("runner", runner),
+      ...groupKeys("global", GLOBAL_SUBJECT),
+      ...groupKeys("product", product),
+    ];
+    expect(await countedKeys(db)).toStrictEqual(
+      expected.toSorted((a, b) => a.localeCompare(b)),
     );
-    const kinds = new Set(keys.map((key) => key.slice(0, key.indexOf(":"))));
-    expect(kinds).toStrictEqual(new Set(RATE_LIMIT_KINDS));
+    // Every group was asked about, so no kind went unread.
+    expect(expected).toHaveLength(RATE_LIMIT_KINDS.length);
   });
 
-  it("start with the sends, and count a global spend under one subject", () => {
-    expect(RATE_LIMIT_KINDS.slice(0, SEND_LIMIT_KINDS.length)).toStrictEqual([
-      ...SEND_LIMIT_KINDS,
-    ]);
+  it("are the groups in turn, with no kind in two", () => {
+    const grouped: string[] = Object.values(RATE_LIMIT_KINDS_BY_SUBJECT).flat();
+    expect([...RATE_LIMIT_KINDS]).toStrictEqual(grouped);
+    expect(new Set(grouped).size).toBe(grouped.length);
+  });
+
+  it("name the sends, and count a global spend under one subject", () => {
     expect(SEND_LIMIT_KINDS).toStrictEqual([
       "verify",
       "reset",

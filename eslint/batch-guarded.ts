@@ -37,21 +37,30 @@
  *
  * An opt-out on the line before nothing the rule holds is reported too,
  * so a reason cannot outlive its write.
+ *
+ * **A claim whose answer is thrown away** (`discarded`). An insert whose
+ * conflict does nothing, awaited as a statement of its own, has written
+ * its row or found one there, and nothing reads which. Where the function
+ * goes on to write, in place or in a function it calls (followed through
+ * the program), those writes land on a repeat as on the first call. So the
+ * insert's result is read (`.returning()`, a row count) and decides, or
+ * the later writes join its batch held to its row, or the opt-out above
+ * says why they are right either way. An opt-out on the builder inside a
+ * helper settles this for its callers too.
  */
-import type { Rule } from "eslint";
 import ts from "typescript";
 
-import { optOutAbove, reportMarkers } from "./opt-out.ts";
+import { d1Writes } from "./d1-writes.ts";
+import { optOutAbove, optOutRule } from "./opt-out.ts";
 import { tableKeys, type TableKeys } from "./table-keys.ts";
 import {
+  builtAs,
   declarationOf,
   enclosingFunction,
   isNamedHelper,
   tableReader,
-  typedRule,
   unwrap,
   type FunctionLike,
-  type Report,
 } from "./typed.ts";
 
 const MARKER = "batch-unguarded";
@@ -88,6 +97,10 @@ interface Write {
   readonly kind: Kind;
   readonly table: string;
   readonly why: string;
+  /**
+  What an insert does on a conflict, where that is nothing.
+  */
+  readonly onConflict: "nothing" | "other";
 }
 
 /**
@@ -258,6 +271,102 @@ function linkNamed(links: readonly Link[], name: string): Link | undefined {
   return links.find((link) => link.name === name);
 }
 
+/**
+The statements a block, a file or a `case` holds, if `node` is one.
+*/
+function statementsOf(node: ts.Node): readonly ts.Statement[] | undefined {
+  return ts.isBlock(node) ||
+    ts.isSourceFile(node) ||
+    ts.isCaseOrDefaultClause(node)
+    ? node.statements
+    : undefined;
+}
+
+/**
+ * Statements up to and including the first `return` or `throw` among
+ * them, and which of the two it was, if there was one: nothing after it
+ * runs.
+ */
+interface Cut {
+  readonly rest: readonly ts.Statement[];
+  readonly end: "return" | "throw" | undefined;
+}
+
+function cutAtEnd(statements: readonly ts.Statement[]): Cut {
+  const at = statements.findIndex(
+    (statement) =>
+      ts.isReturnStatement(statement) || ts.isThrowStatement(statement),
+  );
+  const last = statements[at];
+  if (last === undefined) return { rest: statements, end: undefined };
+  return {
+    rest: statements.slice(0, at + 1),
+    end: ts.isReturnStatement(last) ? "return" : "throw",
+  };
+}
+
+/**
+The statements after `node` in its block, cut at the first that ends it.
+*/
+function restOfBlock(node: ts.Node): Cut {
+  const siblings = statementsOf(node.parent) ?? [];
+  return cutAtEnd(
+    siblings.slice(siblings.findIndex((sibling) => sibling === node) + 1),
+  );
+}
+
+/**
+ * What of a `try` can still run once `child` has: from its block, the
+ * `catch`, since anything in the `try` may throw, as far as the `catch`
+ * itself runs (`caught` says how it ends); and from either, a `finally`,
+ * which runs however the `try` is left.
+ */
+function handlersOf(
+  parent: ts.Node,
+  child: ts.Node,
+): { readonly ran: readonly ts.Node[]; readonly caught: Cut | undefined } {
+  if (!ts.isTryStatement(parent)) return { ran: [], caught: undefined };
+  const { finallyBlock } = parent;
+  const last =
+    finallyBlock === undefined || finallyBlock === child ? [] : [finallyBlock];
+  const clause = child === parent.tryBlock ? parent.catchClause : undefined;
+  const caught = clause && cutAtEnd(clause.block.statements);
+  return { ran: [...(caught?.rest ?? []), ...last], caught };
+}
+
+/**
+ * What can run after a statement, in its function: the statements that
+ * follow it in its block, then those that follow the block, and so on
+ * out, up to and including the first `return` or `throw`. A loop it sits
+ * in runs again, so the whole loop counts. On the way out of a `try`,
+ * its `catch` and `finally` count, and they still do after a `return`
+ * or a `throw`, which leave through them. A `try` with a `catch` is left
+ * as the `catch` ends, however its block ends: anything in the block may
+ * throw before its `return` or `throw`, so what follows the `try` runs
+ * unless the `catch` itself returns or throws.
+ */
+function ranAfter(statement: ts.Node): readonly ts.Node[] {
+  const later: ts.Node[] = [];
+  let current = statement;
+  let leftBy: Cut["end"];
+  for (;;) {
+    const { parent } = current;
+    if (leftBy === undefined) {
+      const { rest, end } = restOfBlock(current);
+      later.push(...rest);
+      leftBy = end;
+      if (end === undefined && ts.isIterationStatement(parent, false)) {
+        later.push(parent);
+      }
+    }
+    const { ran, caught } = handlersOf(parent, current);
+    later.push(...ran);
+    if (leftBy !== undefined && caught !== undefined) leftBy = caught.end;
+    if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) return later;
+    current = parent;
+  }
+}
+
 function createChecks(program: ts.Program) {
   const checker = program.getTypeChecker();
   const keys: TableKeys = tableKeys(program);
@@ -316,23 +425,6 @@ function createChecks(program: ts.Program) {
   }
 
   /**
-   * A predicate held in a `const` reads as what the `const` was given:
-   * `const mine = eq(t.id, id)`. Anything else stays as it is written.
-   */
-  function builtAs(expression: ts.Expression): ts.Expression {
-    if (!ts.isIdentifier(expression)) return expression;
-    const declaration =
-      checker.getSymbolAtLocation(expression)?.valueDeclaration;
-    const isConst =
-      declaration !== undefined &&
-      ts.isVariableDeclaration(declaration) &&
-      (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
-    return isConst && declaration.initializer !== undefined
-      ? unwrap(declaration.initializer)
-      : expression;
-  }
-
-  /**
    * The columns a WHERE names, when it is only `eq`/`inArray`/`and` on the
    * table's own columns against plain values; undefined for anything else.
    */
@@ -340,7 +432,7 @@ function createChecks(program: ts.Program) {
     expression: ts.Expression,
     table: string,
   ): readonly string[] | undefined {
-    const call = builtAs(unwrap(expression));
+    const call = builtAs(checker, unwrap(expression));
     const isReadable =
       ts.isCallExpression(call) &&
       ts.isIdentifier(call.expression) &&
@@ -432,9 +524,15 @@ function createChecks(program: ts.Program) {
     const { outer, links } = chainOf(call);
     const table = tableName(built.table);
     const why = kind === "insert" ? insertMiss(links) : whereMiss(links, table);
-    return why === undefined
-      ? undefined
-      : { write: { kind, table: table ?? "a table", why }, outer };
+    if (why === undefined) return undefined;
+    const doesNothing =
+      kind === "insert" &&
+      linkNamed(links, "onConflictDoNothing") !== undefined;
+    const onConflict = doesNothing ? "nothing" : "other";
+    return {
+      write: { kind, table: table ?? "a table", why, onConflict },
+      outer,
+    };
   }
 
   /**
@@ -605,60 +703,121 @@ function createChecks(program: ts.Program) {
     return WRITE_BUILDERS.test(file) && !isBuiltInChain(callee.expression);
   }
 
-  return { siteAt, isLateWhere };
+  const writes = d1Writes(checker);
+  /**
+  Whether each function of the program writes, in place or through a call.
+  */
+  const writers = new Map<FunctionLike, boolean>();
+  const reading = new Set<FunctionLike>();
+  let cuts = 0;
+
+  /**
+  A write that runs at a node, or a call there to a function that writes.
+  */
+  function doesWriteAt(node: ts.Node): boolean {
+    if (writes.isWriteAt(node)) return true;
+    const fn = ts.isCallExpression(node)
+      ? declarationOf(checker, node)
+      : undefined;
+    return fn !== undefined && doesWrite(fn);
+  }
+
+  /**
+   * Whether a function writes. Kept only when the answer is whole: `true`,
+   * or a `false` that met no function still being read on the way (a cycle
+   * of calls), unless it is the read that started it all.
+   */
+  function doesWrite(fn: FunctionLike): boolean {
+    const known = writers.get(fn);
+    if (known !== undefined) return known;
+    if (fn.body === undefined) return false;
+    if (reading.has(fn)) {
+      cuts += 1;
+      return false;
+    }
+    reading.add(fn);
+    const cutsBefore = cuts;
+    const isFound = isAnyIn(fn.body);
+    reading.delete(fn);
+    if (isFound || cuts === cutsBefore || reading.size === 0) {
+      writers.set(fn, isFound);
+    }
+    return isFound;
+  }
+
+  /**
+  Whether anything in `scope` writes.
+  */
+  function isAnyIn(scope: ts.Node): boolean {
+    let isFound = false;
+    const visit = (node: ts.Node): void => {
+      if (isFound) return;
+      isFound = doesWriteAt(node);
+      if (!isFound) ts.forEachChild(node, visit);
+    };
+    visit(scope);
+    return isFound;
+  }
+
+  /**
+   * An insert whose conflict does nothing, awaited as a statement of its
+   * own, in a function that goes on to write.
+   */
+  function discardedAt(call: ts.CallExpression): Found | undefined {
+    const found = writeAt(call);
+    if (found?.write.onConflict !== "nothing") return undefined;
+    let current: ts.Node = found.outer;
+    while (isTransparent(current.parent, current)) current = current.parent;
+    const awaited = current.parent;
+    const statement = awaited.parent;
+    const isDiscarded =
+      ts.isAwaitExpression(awaited) && ts.isExpressionStatement(statement);
+    if (!isDiscarded) return undefined;
+    return ranAfter(statement).some((later) => isAnyIn(later))
+      ? found
+      : undefined;
+  }
+
+  return { siteAt, isLateWhere, discardedAt };
 }
 
 interface Site extends Found {
   readonly shouldSettle: boolean;
 }
 
-const meta: Rule.RuleMetaData = {
-  type: "problem",
-  docs: {
-    description:
-      "A batched write that can change no row is wrapped in guarded(), or says why not (designs 277 and 308).",
-  },
-  schema: [],
+export const batchGuarded = optOutRule({
+  name: "batch-guarded",
+  marker: MARKER,
+  description:
+    "A batched write that can change no row is wrapped in guarded(), or says why not (designs 277 and 308).",
   messages: {
-    noTypes:
-      "dialed/batch-guarded needs type information: run it with typed linting.",
     unguarded:
       "This {{kind}} of `{{table}}` goes into a batch and can change no rows while the rest still commits: {{why}}. If a miss must stop the batch, wrap it in `guarded()` (src/lib/sql/batch-guard.ts). If a miss is a correct no-op, say why on the line before it: `// batch-unguarded -- <reason>`.",
-    shortReason:
-      "A `batch-unguarded` opt-out gives its reason after `--`, in at least {{min}} characters: why a miss at this site is a correct no-op.",
     lateWhere:
       "This `.where()` is put on an update or delete built somewhere else, so dialed/batch-guarded cannot read it. Build the WHERE where the builder is made: pass the condition to the function that builds it.",
-    unused:
-      "This `batch-unguarded` opt-out is on the line before nothing the rule checks. Remove it, or move it to the line before the write.",
+    discarded:
+      "This insert of `{{table}}` does nothing on a conflict, and nothing reads whether it wrote its row, so the writes after it land on a repeat as on the first call. Read what it wrote (`.returning()`, or the result's row count) and write only when it did, or put the later writes in its batch, held to its row. If they are right either way, say why on the line before it: `// batch-unguarded -- <reason>`.",
   },
-};
-
-function checkFile(
-  context: Rule.RuleContext,
-  program: ts.Program,
-  sourceFile: ts.SourceFile,
-  report: Report,
-): void {
-  const checks = createChecks(program);
-  const used = new Map<number, string>();
-  const settle = (site: Site): void => {
-    const optOut = optOutAbove(MARKER, site.outer);
-    if (optOut === undefined) {
-      if (site.shouldSettle) report(site.outer, "unguarded", { ...site.write });
-      return;
-    }
-    used.set(optOut.line, optOut.reason);
-  };
-  const visit = (current: ts.Node): void => {
-    if (ts.isCallExpression(current)) {
+  optOut: {
+    says: "why a miss at this site is a correct no-op",
+    nothing: "nothing the rule checks",
+    site: "the write",
+  },
+  visitor(program) {
+    const checks = createChecks(program);
+    return (current, report, optOuts) => {
+      if (!ts.isCallExpression(current)) return;
       const site = checks.siteAt(current);
-      if (site !== undefined) settle(site);
+      // A returned write is its callers' to settle, unless it says why.
+      const isOpen = site !== undefined && !optOuts.covers(site.outer);
+      if (isOpen && site.shouldSettle) {
+        report(site.outer, "unguarded", { ...site.write });
+      }
       if (checks.isLateWhere(current)) report(current, "lateWhere");
-    }
-    ts.forEachChild(current, visit);
-  };
-  visit(sourceFile);
-  reportMarkers(context, sourceFile, MARKER, used);
-}
-
-export const batchGuarded = typedRule(meta, checkFile);
+      const discarded = checks.discardedAt(current);
+      if (discarded !== undefined && !optOuts.covers(discarded.outer)) {
+        report(discarded.outer, "discarded", { ...discarded.write });
+      }
+    };
+  },
+});

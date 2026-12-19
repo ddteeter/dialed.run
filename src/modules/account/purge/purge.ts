@@ -93,7 +93,7 @@ import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import type { PurgeTags } from "../../../lib/cache-tags";
-import type { RateLimitKind } from "../../../lib/contracts/rate-limits";
+import { RATE_LIMIT_KINDS_BY_SUBJECT } from "../../../lib/contracts/rate-limits";
 import { forgetRateLimit, forgetSendLimits } from "../../ops/limits";
 import { deleteRuns, deleteRunsThrough } from "../../feed";
 import {
@@ -102,11 +102,12 @@ import {
   settleOutbox,
   storageHandlers,
 } from "../../ops/outbox";
+import { gaveUpClear } from "../../ops/gave-up";
 import { purgePublicPages } from "../../ops/public-web";
 import { captureException } from "../../ops/sentry";
 import { disconnectStrava } from "../../runs";
 import { followRowsNaming } from "../../notifications";
-import { forgetReportCounts } from "../../safety/reports";
+import { forgetReportNotes } from "../../safety/reports";
 import { settleOpenReviews } from "../../safety/review";
 import { LIVE_HOLD } from "../../safety/takedowns";
 import { forgetManualBands } from "../../weather";
@@ -430,7 +431,7 @@ export async function purgeAccount(
   // Revoked before anything else of theirs goes: a connection the request
   // could not close is closed here, with the grant owed to Strava.
   await deps.revokeStrava(userId);
-  await forgetScreenings(core, userId);
+  await forgetWhatNamesTheirs(core, userId);
   if (!(await didDeleteEveryRun(deps, userId, budget))) return undefined;
   // 128's SAF-3 primitive (seam 4): every entry left — with their items,
   // tags, reactions, photos and notifications — and the media prefix owed.
@@ -540,7 +541,11 @@ function purgeNothing(): void {
  */
 function idsWhere(
   db: Db,
-  table: typeof outfitEntries | typeof entryPhotos | typeof wardrobeItems,
+  table:
+    | typeof outfitEntries
+    | typeof entryPhotos
+    | typeof wardrobeItems
+    | typeof imports,
   id: SQLiteColumn,
   where: SQL,
 ) {
@@ -548,33 +553,41 @@ function idsWhere(
 }
 
 /**
- * What the screener said about the runner's photos — entry photos and
- * garments — before the photos go, because the photos are how these rows
- * are found; and an open review of their profile, settled as removed by
- * its runner, as SAF-3 settles an entry's (a garment photo is never
- * queued).
+The ids of a table's rows that are the runner's, by its `user_id`.
+*/
+function idsOfTheirs(
+  db: Db,
+  table: typeof outfitEntries | typeof wardrobeItems | typeof imports,
+  userId: string,
+) {
+  return idsWhere(db, table, table.id, eq(table.userId, userId));
+}
+
+/**
+ * What names the runner's rows from outside them, before those rows go,
+ * because they are how these are found: what the screener said about their
+ * photos (entry photos and garments). And an open review of their profile,
+ * settled as removed by its runner, as SAF-3 settles an entry's (a garment
+ * photo is never queued). A firing that stops part way does this again
+ * next time, for the entries still left. The jobs given up on for their
+ * runs and uploads are forgotten in the batches that delete those
+ * (`deleteRunsThrough`, `deleteRuns`, `deleteCloset`), so no row written
+ * meanwhile outlives what it names.
  */
-async function forgetScreenings(db: Db, userId: string): Promise<void> {
+async function forgetWhatNamesTheirs(
+  db: PrimaryCoreDb,
+  userId: string,
+): Promise<void> {
   // `theirEntries` finds the photos through the entries the runner owns,
   // since `entry_photos` carries no owner column of its own.
-  const theirEntries = idsWhere(
-    db,
-    outfitEntries,
-    outfitEntries.id,
-    eq(outfitEntries.userId, userId),
-  );
+  const theirEntries = idsOfTheirs(db, outfitEntries, userId);
   const theirEntryPhotos = idsWhere(
     db,
     entryPhotos,
     entryPhotos.id,
     inArray(entryPhotos.entryId, theirEntries),
   );
-  const theirGarments = idsWhere(
-    db,
-    wardrobeItems,
-    wardrobeItems.id,
-    eq(wardrobeItems.userId, userId),
-  );
+  const theirGarments = idsOfTheirs(db, wardrobeItems, userId);
   const ofEntryPhotos = and(
     eq(photoScreenings.photoScope, "entry"),
     inArray(photoScreenings.photoId, theirEntryPhotos),
@@ -594,8 +607,9 @@ async function forgetScreenings(db: Db, userId: string): Promise<void> {
 }
 
 /**
- * The closet, its drafts, and any upload that never became a run: the rows, and the
- * runner's whole garment prefix owed in R2, in one batch, then cleared at
+ * The closet, its drafts, and any upload that never became a run: the rows,
+ * the gave-up rows for those uploads, and the runner's whole garment
+ * prefix owed in R2, in one batch, then cleared at
  * once — one listing of `items/<runner>/`, as their kit photos are one
  * listing of theirs — with the owed row as its retry (the daily drain).
  * The uploads' files are not owed here: `deleteStoredFiles` lists the
@@ -610,6 +624,9 @@ async function deleteCloset(
   const closetTables = [wardrobeItems, closetDrafts, imports] as const;
   await db.batch([
     outboxInsert(db, debt),
+    // Before the uploads go, as the run deletes clear theirs: no gave-up
+    // row outlives the upload it names.
+    gaveUpClear(db, "import", idsOfTheirs(db, imports, userId)),
     ...closetTables.map((table) =>
       // batch-unguarded -- a runner with no pieces, drafts or uploads has none to delete, and the outbox row is owed either way
       db.delete(table).where(eq(table.userId, userId)),
@@ -702,29 +719,6 @@ function forgetRedeemedLabel(db: Db, userId: string) {
     .set({ label: orSqlNull(undefined) })
     .where(namesTheirAddress);
 }
-
-/**
- * The counts whose subject is the runner's id, each forgotten by the
- * purge: a deleted account's id is not kept as a subject. A new
- * runner-keyed kind joins this list; `handle-runner` was the one missed
- * (owner, 2026-11-26, #1076). The report counts are `safety`'s
- * (`forgetReportCounts`).
- */
-const RUNNER_COUNTS = [
-  "change-runner",
-  "upload-runner",
-  "manual-run-runner",
-  "weather-runner",
-  "photo-runner",
-  "purge-runner",
-  "deletion-notice",
-  "correction-runner",
-  "strava-connect-runner",
-  "shared-row-runner",
-  "enrich-runner",
-  "handle-runner",
-  "api-token-runner",
-] as const satisfies readonly RateLimitKind[];
 
 /**
  * One closed address's fingerprint, written only while the runner's
@@ -906,12 +900,21 @@ async function deleteAccountRows(
     // only if the account is closed as this batch runs. Before the
     // profile's delete, below, which is what the condition reads.
     ...fingerprints.map((row) => keptIfClosed(db, userId, row)),
-    ...RUNNER_COUNTS.map((kind) => forgetRateLimit(db, kind, userId)),
-    ...forgetReportCounts(db, userId),
-    // Reports they filed stay — what was said about someone else's post
-    // is that runner's record too — but name nobody (the development
-    // plan's default; an owner question). A per-report id keeps them
-    // distinct, so one-per-reporter counts stay true.
+    // Every count whose subject is a runner's id: a deleted account's id
+    // is not kept as a subject, and a new runner-keyed kind is forgotten
+    // by being one.
+    ...RATE_LIMIT_KINDS_BY_SUBJECT.runner.map((kind) =>
+      forgetRateLimit(db, kind, userId),
+    ),
+    // Reports they filed stay — that a post was reported, and why, is
+    // that runner's record too — but name nobody (the development plan's
+    // default; an owner question). The note goes first, found by the
+    // reporter the next statement replaces: it is their own words (owner,
+    // 2026-12-11). A report still waiting on the Desk loses it too, and
+    // keeps its reason.
+    forgetReportNotes(db, userId),
+    // A per-report id keeps them distinct, so one-per-reporter counts
+    // stay true.
     db
       .update(reports)
       .set({ reporterId: sql`'deleted:' || ${reports.id}` })
