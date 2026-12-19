@@ -1022,7 +1022,7 @@
     },
     {
       "name": "@testing-library/jest-dom",
-      "version": "7.0.1",
+      "version": "8.0.0",
       "licence": "MIT",
       "project": "https://github.com/testing-library/jest-dom#readme"
     },
