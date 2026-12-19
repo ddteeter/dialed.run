@@ -708,13 +708,14 @@ What the entry above leaves open, settled before the code.
   lose none (the session rows of design 370 land in the same files).
 - **A row names its own problems.** Each row carries `problems`: the
   codes it can answer besides its frame's (the gate's, the limiter's, a
-  refused query, an unexpected throw). Two codes can be a row's own:
-  `NOT_FOUND`, for a row whose path names a thing, and
-  `UPSTREAM_UNAVAILABLE`, for one that reads weather. The list is held
-  true by the frame, not by a second copy: a `run` that answers
-  `NOT_FOUND`, or throws the weather read's failure, on a row that does
-  not name the code is a reported 500; and a test holds every row with a
-  path parameter to `NOT_FOUND`.
+  refused query or body, an unexpected throw). A read's own codes are
+  two: `NOT_FOUND`, for a row whose path names a thing, and
+  `UPSTREAM_UNAVAILABLE`, for one that reads weather. Design 370's
+  sign-in row names the refusals it forwards the same way. The list is
+  held true by the frame, not by a second copy: a `run` that answers
+  `NOT_FOUND` or a refusal, or throws the weather read's failure, on a
+  row that does not name the code is a reported 500; and a test holds
+  every row with a path parameter to `NOT_FOUND`.
 - **A weather read that fails** throws `UpstreamUnavailable` with its
   cause; the frame reports the cause (law 7: the operation, the runner
   and the token, never the request) and answers 503. The token is still

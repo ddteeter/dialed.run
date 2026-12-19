@@ -18,8 +18,8 @@
  * the session gate is asked, with the answer an unknown session gets.
  *
  * A weather read that fails on a row that names `UPSTREAM_UNAVAILABLE`
- * is a 503, its cause reported as any other throw is; on any other row
- * it is the 500 an unexpected throw is.
+ * is a 503, and its cause is reported the way every throw is; on any
+ * other row it is the 500 an unexpected throw is.
  *
  * A row's path parameters, query and body are parsed by its own schemas,
  * in that order and after its gate: parameters it refuses are not found,

@@ -18,7 +18,7 @@ views {
     // source: src/server.ts dispatchOf; src/modules/api/serve.ts serveApi; src/modules/api/match.ts matchOperation; src/modules/api/operations.ts operationRows
     runner -> cf.app.api.serve 'asks GET /v1/runs on the API\'s host, with a read token' {
       notes '''
-        **Guard: a read and nothing else.** The host serves GET alone, and only a path the operation table names: anything else is a 405 or a 404 before a token is looked at.
+        **Guard: a read and nothing else.** A token\'s rows answer GET alone. A path the operation table does not name is a 404, and a method its rows do not answer is a 405, both before a token is looked at.
       '''
     }
     // source: src/modules/api/serve.ts answered, RETRY_AFTER_S; src/modules/auth/api-tokens/holder.ts tokenHolder; src/modules/api/rate-limit.ts isWithinReadLimit; wrangler.jsonc ratelimits (limit 60, period 60)
