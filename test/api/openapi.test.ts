@@ -380,6 +380,15 @@ const NOT_AN_OPERATIONS_ANSWER = {
   METHOD_NOT_ALLOWED: "asked before any row is matched, so no row answers it",
   UPSTREAM_UNAVAILABLE:
     "one row's own, which waits for a row that names it (design 371)",
+  // The app's session rows (design 370) are not documented yet: each
+  // leaves this list when the assembler writes the rows that answer it.
+  AUTH_REQUIRED: "a session gate's refusal; no session row is documented",
+  TERMS_NOT_ACCEPTED: "a session gate's refusal; no session row is documented",
+  EMAIL_UNCONFIRMED: "a session gate's refusal; no session row is documented",
+  ACCOUNT_LEAVING: "a session gate's refusal; no session row is documented",
+  FORBIDDEN: "a session gate's refusal; no session row is documented",
+  CREDENTIALS_REFUSED: "sign-in's own, and sign-in is not documented",
+  PAYLOAD_TOO_LARGE: "a body's, and no row with a body is documented",
 };
 
 describe("the problem codes", () => {

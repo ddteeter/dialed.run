@@ -40,6 +40,18 @@ table reaches `env`, so only workerd can load it: the drift test
 names `openapi/`. The assembler's own tests use rows they make; the
 drift test reads the table's rows as PR 4 (#1872) shapes them.
 
+**The session rows wait for their own slice.** Design 370's rows
+(`sign-in`, `sign-out`, `session`) reached the table after the
+assembler was built and its mutation run done. They need what it does
+not write: a method other than `GET`, a request body, the session's
+bearer, a header on sign-in's answer, and each gate's own refusals. The
+drift test lists them by id with why, documents every other row, and
+refuses a row it cannot write that the list does not name, rather than
+writing it as a `GET`. The codes only they answer are listed beside
+`METHOD_NOT_ALLOWED` in the codes test. Both lists only shrink. The
+slice that writes them comes after design 346's PR 5, whose rows name
+their own problem codes.
+
 **B2. What the API answers is written open, for a generated client.**
 A pass over each answer's schema (a row's 200 and `Problem`), after zod
 writes it. What a caller sends (parameters) is left closed.
