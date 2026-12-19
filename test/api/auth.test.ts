@@ -386,6 +386,26 @@ function answering(body: string, status: number): ForwardTarget {
   };
 }
 
+/**
+Signs in through an instance that answers `id` and `email` as its user.
+*/
+function signInAs(id: string, email: string) {
+  return forwardSignIn(
+    {
+      handler: () =>
+        Promise.resolve(
+          Response.json(
+            { user: { id, email, emailVerified: true } },
+            { headers: { "set-auth-token": "raw-token.sig" } },
+          ),
+        ),
+      options: { baseURL: API_ORIGIN },
+    },
+    { email: "runner@example.test", password: PASSWORD },
+    undefined,
+  );
+}
+
 describe("the forwarder", () => {
   const target: ForwardTarget = {
     handler: () => Promise.reject(new Error("not sent")),
@@ -462,6 +482,14 @@ describe("the forwarder", () => {
         "raw-token.sig",
       ),
     );
+  });
+
+  it("reads the user's id and address no further than the contract takes", async () => {
+    const id = "u".repeat(64);
+    const email = `${"a".repeat(254 - 13)}@example.test`;
+    await expect(signInAs(id, email)).resolves.toBeInstanceOf(WithBearer);
+    await expect(signInAs(`${id}u`, email)).rejects.toBeInstanceOf(z.ZodError);
+    await expect(signInAs(id, `a${email}`)).rejects.toBeInstanceOf(z.ZodError);
   });
 
   it("throws on a sign-in that answers no bearer", async () => {

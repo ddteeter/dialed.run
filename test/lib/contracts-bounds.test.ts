@@ -12,6 +12,10 @@ import {
 } from "../../src/lib/contracts";
 import { INVITE_COPY, inviteCodeField } from "../../src/lib/contracts/access";
 import {
+  apiSessionViewSchema,
+  apiSignedInSchema,
+} from "../../src/lib/contracts/api-v1/auth";
+import {
   apiProblemSchema,
   problemType,
 } from "../../src/lib/contracts/api-v1/problems";
@@ -264,6 +268,57 @@ describe("mail's recipient", () => {
       false,
     );
     expect(doesTake(emailRecipientSchema(), { userId: "" })).toBe(false);
+  });
+});
+
+/**
+A session's runner, with the id and address given.
+*/
+function runner(id: string, email: string) {
+  return { id, email, emailConfirmed: true };
+}
+
+/**
+Sign-in's answer for that runner.
+*/
+function signedIn(id: string, email: string) {
+  return { user: runner(id, email) };
+}
+
+/**
+`GET /v1/session`'s answer for that runner.
+*/
+function view(id: string, email: string) {
+  return { user: { ...runner(id, email), hasPassword: true } };
+}
+
+describe("a session's runner, as the app reads it", () => {
+  const longestId = "u".repeat(64);
+  const longestEmail = `${"a".repeat(254 - 13)}@example.test`;
+
+  it("takes an id of 64 characters and an address of 254 on sign-in, and none longer", () => {
+    expect(longestEmail).toHaveLength(254);
+    expect(
+      doesTake(apiSignedInSchema(), signedIn(longestId, longestEmail)),
+    ).toBe(true);
+    expect(
+      doesTake(apiSignedInSchema(), signedIn(`${longestId}u`, longestEmail)),
+    ).toBe(false);
+    expect(
+      doesTake(apiSignedInSchema(), signedIn(longestId, `a${longestEmail}`)),
+    ).toBe(false);
+  });
+
+  it("holds the session's answer to the same sizes", () => {
+    expect(
+      doesTake(apiSessionViewSchema(), view(longestId, longestEmail)),
+    ).toBe(true);
+    expect(
+      doesTake(apiSessionViewSchema(), view(`${longestId}u`, longestEmail)),
+    ).toBe(false);
+    expect(
+      doesTake(apiSessionViewSchema(), view(longestId, `a${longestEmail}`)),
+    ).toBe(false);
   });
 });
 

@@ -7,6 +7,8 @@
  */
 import { z } from "zod";
 
+import { ROW_ID_MAX } from "../../ids";
+import { EMAIL_MAX_LENGTH, textUpTo } from "../../sized";
 import { signInSchema } from "../garments";
 
 /**
@@ -18,11 +20,12 @@ export function apiSignInBodySchema() {
 }
 
 /**
-Who a session is for, as the app reads it.
-*/
+ * Who a session is for, as the app reads it: an id Better Auth minted,
+ * and an address no longer than any the app takes.
+ */
 const userShape = {
-  id: z.string().min(1),
-  email: z.string().min(1),
+  id: textUpTo(ROW_ID_MAX).min(1),
+  email: textUpTo(EMAIL_MAX_LENGTH).min(1),
   emailConfirmed: z.boolean(),
 };
 
