@@ -15,6 +15,10 @@ on:
 
 permissions:
   contents: read
+  # The gate's mutation seed (`mutationCache.seedFrom`,
+  # scripts/fetch-mutation-seed.sh) downloads main's Mutation reports with
+  # `gh run download`, which reads Actions artifacts.
+  actions: read
 
 # The same group `ci.yml` and `mutation.yml` have carried all along, and the
 # only one of the three that was missing it -- which mattered most here,
@@ -87,5 +91,12 @@ jobs:
       # than a stranger's -- but it can still fetch a different VERSION than
       # `npm ci` installed. CI must run exactly what it installed, and only the
       # path form guarantees that.
+      # GH_TOKEN lets the seed's `gh` calls find main's newest Mutation run
+      # and download its reports, so Stryker re-tests only what the branch
+      # changed, as the local push gate does. Without it the seed failed and
+      # every run mutated the PR's files cold: #2027's 88 files ran past
+      # GitHub's 6 h job limit twice (#878).
       - run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node ./node_modules/guardrails-core/dist/cli.mjs sanctions-check
