@@ -7,23 +7,23 @@ views {
         description 'The imports row is the durable marker'
       }
 
-    // source: src/modules/runs/functions.ts startFileImport; src/modules/runs/imports/imports.ts startFileUpload, repeatOf; src/modules/runs/imports/components/UploadForm.tsx freshAttempt
+    // source: src/modules/runs/functions.ts startFileImport; src/modules/runs/imports/imports.ts startFileUpload, repeatOf, insertedImport; src/modules/runs/imports/components/UploadForm.tsx freshAttempt
     runner -> cf.app.runs.upload 'uploads a run file, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** The form mints a key for each file the runner picks, and resends it on every retry of that file.
 
-        A repeat (double click, replayed POST, flaky connection) finds the first import by that key and returns it. Nothing is counted, uploaded or parsed twice.
+        A repeat (double click, replayed POST, flaky connection) that arrives after the first import\'s row finds it by that key and returns it: nothing is counted, uploaded or parsed twice. A repeat that overlaps the first passes that look-up, so it is counted and stores its file; then the key\'s own row refuses it as the import row is inserted, and it takes its file back and answers the first import.
 
         The request also counts the upload against the runner\'s day and checks the file before it stores anything. The upload\'s own view walks those guards.
       '''
       navigateTo importUpload
     }
-    // source: src/modules/runs/imports/imports.ts startImport (importBucket.put, the delete on a failed insert and its report)
+    // source: src/modules/runs/imports/imports.ts startImport, hasRowWhere (importBucket.put, the delete on a failed insert and its report)
     cf.app.runs.upload -> cf.importsBucket 'stores the raw file' {
       notes '''
         **Not atomic with the next step.** R2 and D1 are two systems.
 
-        **If the insert then fails:** the upload takes its object back, one attempt, and the runner sees the error. A delete that fails too is reported.
+        **If the insert then fails,** and no import row names the file, the upload takes its object back, one attempt. A batch can land and lose its answer: then the row names the file, it stays, and a retry answers that import. The runner sees the error either way. A delete that fails too is reported.
 
         An object left that way, or by a Worker that dies between the two writes, goes only when the account is purged.
       '''
@@ -36,23 +36,23 @@ views {
         **Guard: one key, one import.** A copy of the same press that got here first wins: this one writes nothing, takes its own file back, and answers the first one\'s import.
       '''
     }
-    // source: src/modules/runs/imports/imports.ts startImport, startFileUpload, repeatOf; src/modules/runs/queue-messages.ts importJob; src/modules/runs/imports/stalled.ts redispatchStalledImports, IMPORT_STALL_GRACE_S
+    // source: src/modules/runs/imports/imports.ts startImport, startFileUpload, repeatOf; src/modules/runs/queue-messages.ts importJob; src/modules/runs/imports/stalled.ts redispatchStalledImports, IMPORT_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (limit 100, oldest first)
     cf.app.runs.upload -[async]-> cf.importsQueue 'enqueues ImportJob' {
       notes '''
         **Not atomic with the row.** The send can fail, or the Worker can die first.
 
         **If the send fails:** the request fails, and the runner reads "Nothing saved" although the import is stored. Try again sends the same key, which returns that import and enqueues nothing.
 
-        **If it is lost:** the row stays `pending`, and the daily sweep at 12:00 UTC enqueues any import pending for more than 15 minutes. A lost send costs up to a day, never the upload.
+        **If it is lost:** the row stays `pending`, and the daily sweep at 12:00 UTC enqueues any import pending for more than 15 minutes. A send lost in the 15 minutes before 12:00 waits for the next day\'s firing, and each firing takes the 100 oldest, so a lost send costs up to a day and fifteen minutes, longer only past 100 stalled imports, and never the upload.
       '''
       navigateTo importRecovery
     }
-    // source: src/modules/runs/imports/imports.ts startImport; src/modules/runs/imports/import-polling.ts importPollIntervalMs, POLL_INTERVAL_MS, POLL_BUDGET_MS, STALL_AFTER_MS
+    // source: src/modules/runs/imports/imports.ts startImport; src/modules/runs/imports/import-polling.ts importPollIntervalMs, POLL_INTERVAL_MS, POLL_BUDGET_MS, STALL_AFTER_MS; src/modules/runs/imports/components/UploadForm.tsx STALLED, resend
     runner <- cf.app.runs.upload 'answers with the import id' {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.
 
-        The upload screen then asks for the import\'s status every 2 seconds, for at most two minutes, while the file is still being read or its run\'s weather is pending. After 20 seconds of reading it says the import is slow.
+        The upload screen then asks for the import\'s status every 2 seconds, for at most two minutes, while the file is still being read or its run\'s weather is pending. After 20 seconds of reading it says the import is slow. That band\'s Try again sends the same file under the same key, which returns the same import and enqueues nothing, and the form waits another 20 seconds.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch; wrangler.jsonc queues.consumers, max_retries, max_batch_size; src/lib/sql/queue-batch.ts consumeEach; src/modules/runs/consumer.ts processImportJob
@@ -60,7 +60,7 @@ views {
       notes '''
         **Timing boundary: seconds later, in a queue consumer.**
 
-        **At least once.** The same job can arrive twice. A failed attempt is retried up to 3 times, then dead-lettered.
+        **At least once.** The same job can arrive twice. A failed attempt is reported, and retried up to 3 times, then dead-lettered.
 
         **One job per batch**, so one file\'s parse has the invocation to itself.
 
@@ -75,7 +75,7 @@ views {
 
         A redelivery also takes back a `processing` row, but only one that carries its own claim id: the row its earlier delivery left when the runtime ended it mid-parse. A row another message holds is left to that message.
 
-        A parse that throws puts the row back to `pending` itself. A redelivery of an import that is already `done`, `failed` or `duplicate` claims nothing and stops here.
+        Work that throws outside the parse (the read of the stored file, a database write) puts the row back to `pending` itself, and the message is retried. A parse that throws fails the import: the next step. A redelivery of an import that is already `done`, `failed` or `duplicate` claims nothing and stops here.
       '''
     }
     // source: src/modules/runs/consumer.ts parseAndSave, failImportWrites, importFailureReason, FAILED_IMPORT_FILE_DAYS; src/modules/runs/inputs.ts MAX_START_AHEAD_SECONDS; src/modules/notifications/service.ts notificationRaise
@@ -98,7 +98,7 @@ views {
         **Guard: the insert holds to the window.** The run is inserted only while no run of this runner starts in the window, and the batch is guarded on it. Another import of the same activity that saved its run first makes this batch write nothing, and the import is decided again, as that run\'s duplicate.
       '''
     }
-    // source: src/modules/runs/consumer.ts parseAndSave, fileGoes; src/modules/ops/outbox/owe-in-core.ts oweImportFileDeleteInCore; src/modules/ops/outbox/storage-handlers.ts importFileDeleteHandler; src/modules/dispatch/scheduled.ts runDailyDigest
+    // source: src/modules/runs/consumer.ts didSettle, fileGoes; src/modules/ops/outbox/owe-in-core.ts oweImportFileDeleteInCore; src/modules/ops/outbox/storage-handlers.ts importFileDeleteHandler; src/modules/dispatch/scheduled.ts runDailyDigest
     cf.app.runs.consumer -> cf.importsBucket 'deletes the file that was read' {
       notes '''
         **Not atomic with the previous step.** The concluding batch owed this deletion, for a `done` import and a `duplicate` one alike, and the consumer pays it straight after the batch lands.
@@ -108,7 +108,7 @@ views {
         **Guard: a delete is safe to repeat.** Deleting a file that is already gone does nothing.
       '''
     }
-    // source: src/modules/runs/consumer.ts parseAndSave (the injected weather attach); src/modules/runs/service.ts initialWeatherStatus
+    // source: src/modules/runs/consumer.ts didSettle, attachIfPending; src/modules/runs/service.ts initialWeatherStatus
     cf.app.runs.consumer -> cf.app.weather 'asks for the conditions' {
       notes '''
         **Guard: only a run that can have conditions.** An outdoor run with a place is asked for. An indoor run is born with weather `none`, and an outdoor run with no place is born `failed`.
@@ -136,6 +136,8 @@ views {
     cf.app.runs.upload -> cf.coreDb 'looks for an import with that key' {
       notes '''
         **Guard: the idempotency key.** A repeat returns the first import here. It is not counted again, and nothing is stored or enqueued.
+
+        This is a read, and nothing is held: a repeat that overlaps the first gets past it too, and is stopped by the key\'s own row when its import row is inserted (the story\'s third step).
 
         The key outlives its import: once the run it made is deleted, a late copy is refused, and nothing is stored.
       '''
@@ -234,12 +236,16 @@ views {
 
     // source: src/modules/weather/attach.ts attachObservation
     cf.app.runs.consumer -> cf.app.weather 'attachObservation(runId)'
-    // source: src/modules/weather/attach.ts resolveAndAttach, isResolved; src/modules/weather/store.ts findManualBand
+    // source: src/modules/weather/attach.ts resolveAndAttach, isResolved
     cf.app.weather -> cf.coreDb 'reads the run, and stops if nothing is owed' {
       notes '''
         **Guard: only a run still owed its weather.** The attach stops when the run is gone, is already settled, is indoor or has no place. Every re-drive relies on this, so asking twice is harmless.
-
-        A run whose runner already set a band settles as `manual` here, and nothing is fetched over it.
+      '''
+    }
+    // source: src/modules/weather/attach.ts resolveAndAttach, setStatus; src/modules/weather/store.ts findManualBand, manualBandsFor
+    cf.app.weather -> cf.weatherDb 'looks for a band the runner set' {
+      notes '''
+        A band settles the run as `manual`, and nothing is fetched over it.
       '''
     }
     // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
@@ -263,7 +269,7 @@ views {
 
         A write that settles the run is one batch: the status, the run\'s copy of its conditions, and the removal of its Gave up row. A `pending` write is the status alone.
 
-        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron.
+        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. Only the status is held: the copy and the Gave up removal land anyway, and the hourly pass clears that copy before it asks again.
       '''
     }
     opt 'some hours had not settled, the provider failed, or the runner\'s day of calls was spent' {
@@ -281,14 +287,92 @@ views {
       cf.app.weather -> provider 'asks for the hours settled since'
       // source: src/modules/weather/attach.ts resolveAndAttach, setStatus
       cf.app.weather -> cf.coreDb 'the run is settled'
-      // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert
+      // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert; src/modules/weather/backlog/backlog.ts checkWeatherBacklog; src/modules/dispatch/scheduled.ts runDailyDigest (weather-backlog)
       cf.app.weather -[recovery]-> cf.coreDb 'gives up on a run after five hours of tries' {
         notes '''
           The five hours count from the later of two moments: when the run entered (its import\'s creation, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
 
           One batch, and only for a run still `pending`: the run is marked `failed` and listed on the Desk\'s Gave up. A run whose last try was held only by its runner\'s spent day of calls is marked `failed` and not listed: the runner\'s own run shows it has no conditions. Each listing is written only while its run is still there, since a run deleted after the pass read it took its row with it in the batch that deleted it.
+
+          The daily digest counts the runs that are `failed`, or still `pending` a day after they started, and reports the count. It is the only report of a run failed by its runner\'s spent day of calls.
+
+          What the runner and the Desk can do with a run that gave up is its own view.
         '''
+        navigateTo weatherGaveUp
       }
+    }
+  }
+
+  dynamic view weatherGaveUp {
+    title 'A run whose weather gave up is asked again, or given a band'
+
+    include
+      cf.coreDb with {
+        description 'The run\'s weather_status, and the Desk\'s Gave up row'
+      }
+    include
+      cf.weatherDb with {
+        description 'The band a runner set, keyed by the run'
+      }
+    include
+      cf.app.ops.deskRetry with {
+        description 'Puts what the system gave up on back to be tried again'
+      }
+
+    // source: src/modules/runs/functions.ts didRetryRunWeatherFn; src/modules/runs/service.ts didRetryRunWeather, didWriteEligibleRun; src/modules/runs/run-conditions.ts canRetryWeather, canSetConditions
+    runner -> cf.app.runs 'Try again: asks for the run\'s weather once more' {
+      notes '''
+        **Guard: only a run whose weather gave up, with a place to ask about.** Otherwise nothing is written.
+      '''
+    }
+    // source: src/modules/runs/service.ts didRetryRunWeather, spendManualRun, refetchWeather, MANUAL_RUNS_PER_DAY, MANUAL_RUN_REFUSALS; src/modules/ops/limits/rate-limit.ts isWithinRateLimit
+    cf.app.runs -> cf.coreDb 'counts the try against the runner\'s day, then sets the run back to pending' {
+      color gray
+      line dashed
+      notes '''
+        **Guard: 30 a runner a day,** shared with the runs they type. Past them the runner reads that they can try again tomorrow, and the run stays as it was.
+
+        **Not atomic.** The count and the status are two writes. `pending` is the hourly cron\'s own marker, so a request that dies after the status write leaves the run for the cron.
+      '''
+    }
+    // source: src/modules/runs/service.ts refetchWeather; src/modules/weather/attach.ts attachObservation, FAIL_AFTER_SECONDS
+    cf.app.runs -> cf.app.weather 'makes one attach' {
+      notes '''
+        **If it does not settle the run:** the hourly cron has it, and fails it again once its window is closed.
+      '''
+      navigateTo weatherStory
+    }
+    // source: src/modules/runs/functions.ts didSetRunConditionsFn; src/modules/runs/service.ts didSetRunConditions, didWriteEligibleRun; src/modules/runs/run-conditions.ts canSetConditions
+    runner -> cf.app.runs 'Set conditions: picks a band' {
+      notes '''
+        **Guard: only a run whose weather gave up,** with a place or without one. A run whose weather has since arrived is refused.
+      '''
+    }
+    // source: src/modules/runs/service.ts didSetRunConditions; src/modules/weather/attach.ts recordManualObservation, findObservationRow
+    cf.app.runs -> cf.app.weather 'records the band' {
+      notes '''
+        **A real observation wins.** If one is already in the cache cell for the run\'s start, the run is `attached` to it and no band is written.
+      '''
+    }
+    // source: src/modules/weather/attach.ts recordManualObservation; src/modules/weather/store.ts upsertManualBand
+    cf.app.weather -> cf.weatherDb 'writes the band, keyed by the run' {
+      notes '''
+        **Not atomic with the next step.** The band and the status are in two databases, written in this order.
+
+        **If the status write fails:** the runner sees the error, the run is still the `failed` one they may set, and saving again lands the same band and then the status. Any re-drive of the run reads the band first and settles it as `manual` too.
+      '''
+    }
+    // source: src/modules/weather/attach.ts recordManualObservation, setStatus
+    cf.app.weather -> cf.coreDb 'marks the run manual, and clears its Gave up row, in one batch'
+    // source: src/modules/ops/desk/gave-up.ts retryWeather; src/modules/runs/writes/writes.ts retryFailedWeather
+    operator -> cf.app.ops.deskRetry 'Retry on a run in Gave up'
+    // source: src/modules/runs/writes/writes.ts retryFailedWeather (stillFailed); src/modules/ops/desk/gave-up.ts retryWeather, clearAsRead; src/modules/weather/attach.ts giveUpFact, WEATHER_LATE_TRY_REASON; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert
+    cf.app.ops.deskRetry -> cf.coreDb 'sets the run back to pending and settles the row, in one batch' {
+      notes '''
+        **Guard: held to `failed`.** A run no longer failed is not touched. No message is sent: `pending` is the hourly cron\'s marker.
+
+        The next hourly pass makes one try. If it fails, the run is listed again, with one more try counted.
+      '''
     }
   }
 }
