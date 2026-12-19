@@ -252,8 +252,8 @@ export async function brandOfDomain(
   domain: string,
 ): Promise<Readonly<{ id: string; name: string }> | undefined> {
   const candidates = domainAndParents(domain).slice(-BRAND_DOMAIN_LABELS);
-  // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
   const rows = await db
+    // fallow-ignore-next-line code-duplication -- a drizzle read of products' own tables; it rhymes with feed, runs and onboarding reads only in query shape
     .select({ domain: brandDomains.domain, id: brands.id, name: brands.name })
     .from(brandDomains)
     .innerJoin(brands, eq(brands.id, brandDomains.brandId))
