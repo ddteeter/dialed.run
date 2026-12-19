@@ -113,7 +113,7 @@ const PASSPHRASE = ["an", "account", "demo", "passphrase"].join("-");
 
 test("account settings -> change password -> reminder emails off and on -> sign out everywhere -> export -> delete and keep", async ({
   page,
-  playwright,
+  request,
 }, testInfo) => {
   testInfo.setTimeout(420_000);
   const email = `account-${String(Date.now())}@example.com`;
@@ -224,24 +224,19 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   // Its bearer, sent to the app's host with no cookie, crosses the
   // Worker's host switch (which drops Authorization there) to a page
   // whose loader asks the web's instance, which has no bearer path.
-  const outside = await playwright.request.newContext({
-    baseURL: new URL(page.url()).origin,
+  // `request` is Playwright's own cookie-less context, apart from the page's.
+  const origin = new URL(page.url()).origin;
+  const signedIn = await request.post(`${origin}/v1/auth/sign-in/email`, {
+    data: { email, password: `${PASSPHRASE}-2` },
   });
-  try {
-    const signedIn = await outside.post("/v1/auth/sign-in/email", {
-      data: { email, password: `${PASSPHRASE}-2` },
-    });
-    expect(signedIn.status()).toBe(200);
-    expect(signedIn.headers()["set-cookie"]).toBeUndefined();
-    const bearer = signedIn.headers()["set-auth-token"] ?? "";
-    expect(bearer).not.toBe("");
-    const asApp = await outside.get("/account/sign-in", {
-      headers: { authorization: `Bearer ${bearer}` },
-    });
-    expect(new URL(asApp.url()).pathname).toBe("/auth/login");
-  } finally {
-    await outside.dispose();
-  }
+  expect(signedIn.status()).toBe(200);
+  expect(signedIn.headers()["set-cookie"]).toBeUndefined();
+  const appBearer = signedIn.headers()["set-auth-token"] ?? "";
+  expect(appBearer).not.toBe("");
+  const asApp = await request.get(`${origin}/account/sign-in`, {
+    headers: { authorization: `Bearer ${appBearer}` },
+  });
+  expect(new URL(asApp.url()).pathname).toBe("/auth/login");
 
   // Round 29 #11–12: unconfirmed, Change email is refused into "Confirm
   // your email first", which leads with the email change's own sentence
