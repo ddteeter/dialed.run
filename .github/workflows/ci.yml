@@ -221,12 +221,15 @@ jobs:
       # Garmin demo's owner (e2e/garmin, plan 160); the key is a placeholder
       # the stub accepts (owner, 2026-10-27). GARMIN_API_ORIGIN is not here:
       # Playwright sets it to the stub it starts (e2e/garmin/stub-origin.ts).
+      # API_SESSION_SECRET: the API's own sessions will not start without
+      # it (design 370): at least 32 bytes, unlike the other two secrets.
       - if: env.RUN == 'true'
         run: |
           {
             echo "BETTER_AUTH_SECRET=ci-only-secret"
             echo "UNSUBSCRIBE_SECRET=ci-only-unsubscribe-secret"
             echo "API_TOKEN_SECRET=ci-only-api-token-secret"
+            echo "API_SESSION_SECRET=ci-only-api-session-secret-not-a-real-key"
             echo "ADMIN_USER_IDS=e2e-desk-operator"
             echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
             echo "TURNSTILE_SITE_KEY=1x00000000000000000000AA"
