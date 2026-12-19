@@ -23,12 +23,17 @@ import {
 import {
   counterNoticeInput,
   counterNoticeInputFor,
+  deletionLinkInput,
   ncmecReportInput,
   keepAccountInput,
   runRemovalsInput,
   releaseHoldsInput,
   reportersInput,
+  shownRowSchema,
+  takedownConfirmInput,
+  unbanUserInput,
 } from "../../src/modules/safety/inputs";
+import { LAST_SECOND } from "../../src/lib/sized";
 import { isoDayOf } from "../../src/lib/contracts/age";
 import { HOLD_STATES } from "../../src/lib/contracts/hold-states";
 import { PRODUCT_LINK_TOO_LONG } from "../../src/lib/contracts/common";
@@ -826,8 +831,22 @@ describe("the NCMEC report a quarantine records (C12)", () => {
     ).toBe(longest);
   });
 
+  it("takes a pasted number with the spaces around it, up to 200 characters", () => {
+    expect(
+      ncmecReportInput().parse({
+        ...shown,
+        reportId: "123-abc_9".padEnd(200, " "),
+      }).reportId,
+    ).toBe("123-abc_9");
+  });
+
   it("refuses anything else, in words the operator reads", () => {
-    for (const reportId of ["9".repeat(41), "12 34", "<b>"]) {
+    for (const reportId of [
+      "9".repeat(41),
+      "12 34",
+      "<b>",
+      "123-abc_9".padEnd(201, " "),
+    ]) {
       const result = ncmecReportInput().safeParse({ ...shown, reportId });
       expect(result.error?.issues.map((issue) => issue.message)).toStrictEqual([
         "Paste the report number as NCMEC gave it: letters, digits and dashes, 40 at most.",
@@ -1006,5 +1025,68 @@ describe("opening WHO REPORTED", () => {
     // row there is nothing to record it against.
     expect(reportersInput().safeParse({}).success).toBe(false);
     expect(reportersInput().safeParse({ queueId: "nope" }).success).toBe(false);
+  });
+});
+
+describe("a time a page showed, or asks from", () => {
+  const userId = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
+
+  it.each([
+    [
+      "a burst's start",
+      (since: number) =>
+        releaseHoldsInput().safeParse({ cause: "fingerprint", since }).success,
+    ],
+    [
+      "a run's removals since",
+      (since: number) =>
+        runRemovalsInput().safeParse({ runId: "abc", since }).success,
+    ],
+    [
+      "a denial's time",
+      (createdAt: number) =>
+        undenyDomainInput().safeParse({ domain: "spam.example", createdAt })
+          .success,
+    ],
+    [
+      "a Reopen's closure",
+      (bannedAt: number) =>
+        unbanUserInput().safeParse({ userId, bannedAt }).success,
+    ],
+    [
+      "a deletion link's closure",
+      (bannedAt: number) =>
+        deletionLinkInput().safeParse({ userId, bannedAt }).success,
+    ],
+    [
+      "when a Review row was opened",
+      (openedAt: number) =>
+        shownRowSchema().safeParse({ openedAt, source: "reports", readAt: 1 })
+          .success,
+    ],
+    [
+      "when a Review page was read",
+      (readAt: number) =>
+        shownRowSchema().safeParse({
+          openedAt: NOT_YET,
+          source: "reports",
+          readAt,
+        }).success,
+    ],
+  ])("%s is no later than the last second a date holds", (_what, takes) => {
+    expect(takes(LAST_SECOND)).toBe(true);
+    expect(takes(LAST_SECOND + 1)).toBe(false);
+  });
+});
+
+describe("a confirm link's token on the wire (design 137)", () => {
+  it("is 64 hex characters, and nothing longer or shorter", () => {
+    const token = "0123456789abcdef".repeat(4);
+    expect(takedownConfirmInput().parse({ token })).toStrictEqual({ token });
+    for (const bad of [token.slice(1), `${token}0`, token.toUpperCase()]) {
+      expect(takedownConfirmInput().safeParse({ token: bad }).success).toBe(
+        false,
+      );
+    }
   });
 });

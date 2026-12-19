@@ -8,10 +8,12 @@ import {
   type GarmentType,
 } from "../../../lib/contracts/garment-fields";
 import {
+  EXTRACTED_TEXT_MAX,
   extractedProductSchema,
   layeredAttributes,
   type ExtractedProduct,
 } from "../../../lib/contracts";
+import { textUpTo } from "../../../lib/sized";
 import { cleanName } from "../../products/matching";
 
 /**
@@ -24,8 +26,8 @@ import { cleanName } from "../../products/matching";
  * fill differently.
  */
 const linkFillSchema = z.object({
-  name: z.string().optional(),
-  brand: z.string().optional(),
+  name: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  brand: textUpTo(EXTRACTED_TEXT_MAX).optional(),
   category: z.enum(garmentCategoriesInOrder).optional(),
   type: z.enum(allGarmentTypes).optional(),
   ...layeredAttributes,

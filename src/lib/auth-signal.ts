@@ -23,7 +23,8 @@
  */
 import { z } from "zod";
 
-import { wireErrorAdapter } from "./wire-error";
+import { textUpTo } from "./sized";
+import { WIRE_MESSAGE_MAX, wireErrorAdapter } from "./wire-error";
 
 export const AUTH_REQUIRED_CODE = "AUTH_REQUIRED";
 
@@ -87,9 +88,11 @@ export function isUnconfirmedRefusal(error: unknown): boolean {
  * `"code" in x` guard is three branches the compiler needs and no input can
  * distinguish — every one of them was an equivalent mutant. One schema does
  * the same job with none, and it is the house rule anyway: what arrives
- * from a server function is `unknown` until something parses it.
+ * from a server function is `unknown` until something parses it. A code
+ * is a short word of ours: nothing longer than `SIGNAL_CODE_MAX` is one.
  */
-const signalSchema = z.object({ code: z.string() });
+const SIGNAL_CODE_MAX = 64;
+const signalSchema = z.object({ code: textUpTo(SIGNAL_CODE_MAX) });
 
 /**
  * The signals that cross a server function's response with their code:
@@ -101,7 +104,7 @@ const signalErrorSchema = z.object({
     TERMS_NOT_ACCEPTED_CODE,
     EMAIL_UNCONFIRMED_CODE,
   ]),
-  message: z.string(),
+  message: textUpTo(WIRE_MESSAGE_MAX),
 });
 
 /**

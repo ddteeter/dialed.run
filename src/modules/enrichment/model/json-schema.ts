@@ -96,8 +96,18 @@ function mapValues(
 }
 
 /**
-The strict JSON Schema for a zod schema — the two steps above, in order.
-*/
+ * The strict JSON Schema for a zod schema — the two steps above, in order,
+ * with no `maxLength` or `maxItems`. A size is held where the answer is
+ * parsed back through the contract, not asked of the provider, whose
+ * strict mode has refused a keyword before (`propertyNames`).
+ */
 export function strictSchemaFor(schema: z.ZodType): unknown {
-  return toStrictSchema(z.toJSONSchema(schema));
+  return toStrictSchema(
+    z.toJSONSchema(schema, {
+      override: ({ jsonSchema }) => {
+        Reflect.deleteProperty(jsonSchema, "maxLength");
+        Reflect.deleteProperty(jsonSchema, "maxItems");
+      },
+    }),
+  );
 }

@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 
+import { rowIdSchema } from "../../../lib/ids";
 import { consumeEach, deadLetterEach } from "../../../lib/sql/queue-batch";
 
 type Report = (error: unknown, context: Record<string, string>) => void;
@@ -33,7 +34,7 @@ export interface ExportConsumers {
 export const exportsQueueMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("account_export"),
-    exportId: z.string().min(1),
+    exportId: rowIdSchema,
   }),
 ]);
 

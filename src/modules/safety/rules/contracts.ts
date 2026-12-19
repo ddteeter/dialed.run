@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { BLOCKED_REASON } from "../../../lib/contracts/takedown";
 import { keysOf, nonEmpty } from "../../../lib/narrow";
+import { textUpTo } from "../../../lib/sized";
 
 import {
   profileReportReasons,
@@ -54,6 +55,11 @@ export {
 const PICK_ONE = { message: "Pick what's wrong with it." };
 
 /**
+The longest a reason's words may be, well past the longest written.
+*/
+const REASON_LABEL_MAX = 200;
+
+/**
  * Anything `reports.reason` may hold: what the Desk reads back. Derived
  * from the two tables, as the column is.
  */
@@ -85,7 +91,7 @@ export const profileReportReasonSchema = z.enum(
  * directions.
  */
 export const reportReasonLabels: Readonly<Record<ReportReason, string>> = z
-  .record(reportReasonSchema, z.string())
+  .record(reportReasonSchema, textUpTo(REASON_LABEL_MAX))
   .parse(
     Object.fromEntries(
       [...profileReportReasons, ...reportReasons].map((reason) => [
@@ -101,7 +107,7 @@ export const reportReasonLabels: Readonly<Record<ReportReason, string>> = z
 export const profileReportReasonLabels: Readonly<
   Record<ProfileReportReason, string>
 > = z
-  .record(profileReportReasonSchema, z.string())
+  .record(profileReportReasonSchema, textUpTo(REASON_LABEL_MAX))
   .parse(
     Object.fromEntries(
       profileReportReasons.map((reason) => [reason.value, reason.label]),

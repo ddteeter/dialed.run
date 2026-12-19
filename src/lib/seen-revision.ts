@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ControlRefusal, controlRefusalMessage } from "./control-refusal";
+import { COUNT_MAX, LAST_SECOND } from "./sized";
 
 /**
  * The state a screen saw, sent back with a press (design 321, #1403,
@@ -14,7 +15,7 @@ import { ControlRefusal, controlRefusalMessage } from "./control-refusal";
  * saw is only the opposite of what it asks, and off → on → off would let
  * the first press's duplicate match again.
  */
-export const seenRevisionSchema = z.number().int().nonnegative();
+export const seenRevisionSchema = z.number().int().nonnegative().lte(COUNT_MAX);
 
 /**
  * A time the screen read, in epoch seconds, sent back with a press so the
@@ -25,7 +26,7 @@ export const seenRevisionSchema = z.number().int().nonnegative();
  * in one second. A value a press's own answer hands back (Undo's) is a
  * revision instead.
  */
-export const seenTimeSchema = z.number().int().nonnegative();
+export const seenTimeSchema = z.number().int().nonnegative().lte(LAST_SECOND);
 
 /**
  * The cause line of a press its fact has moved on from (owner,

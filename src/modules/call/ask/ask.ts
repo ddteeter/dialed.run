@@ -10,16 +10,24 @@
 import { z } from "zod";
 
 import { effortSchema } from "../../../lib/contracts";
+import { textUpTo } from "../../../lib/sized";
 
 export const CALL_DAYS = ["today", "tomorrow"] as const;
 export type CallDay = (typeof CALL_DAYS)[number];
+
+/**
+The length of a clock time, "06:15".
+*/
+const CLOCK_LENGTH = 5;
 
 /**
  * A quarter hour on the runner's clock, "06:15", or "now".
  */
 const callTimeSchema = z.union([
   z.literal("now"),
-  z.string().regex(/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/u),
+  // No anchors: the pattern is CLOCK_LENGTH characters, all the text may
+  // hold.
+  textUpTo(CLOCK_LENGTH).regex(/(?:[01]\d|2[0-3]):(?:00|15|30|45)/u),
 ]);
 export type CallTime = z.infer<typeof callTimeSchema>;
 

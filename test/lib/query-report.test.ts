@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import { COUNT_MAX } from "../../src/lib/sized";
 import type { QueryBaseline, QueryLine } from "../../src/lib/query-report";
 import {
   compareWithBaseline,
   formatQueryHeader,
   parseQueryHeader,
+  parseQueryBaseline,
   parseQueryLines,
   QUERY_HEADER,
   QUERY_NOISE,
   queriesText,
-  queryBaselineSchema,
   queryGateProblems,
   readableRoute,
   renderQueryReport,
@@ -74,6 +75,17 @@ describe("the header", () => {
     expect(parseQueryHeader("/a;1;1;2;")).toBeUndefined();
     expect(parseQueryHeader("/a; 1;1;2")).toBeUndefined();
     expect(parseQueryHeader("/a;1;1;2 ")).toBeUndefined();
+  });
+
+  it("takes each count up to a billion, and none past it", () => {
+    const most = String(COUNT_MAX);
+    const past = String(COUNT_MAX + 1);
+    expect(parseQueryHeader(`/a;${most};${most};${most}`)).toEqual(
+      line("/a", COUNT_MAX, COUNT_MAX, COUNT_MAX),
+    );
+    expect(parseQueryHeader(`/a;${past};1;2`)).toBeUndefined();
+    expect(parseQueryHeader(`/a;1;${past};2`)).toBeUndefined();
+    expect(parseQueryHeader(`/a;1;1;${past}`)).toBeUndefined();
   });
 
   it("caps the value at 1024 characters", () => {
@@ -196,6 +208,11 @@ describe("parseQueryLines", () => {
   });
 });
 
+/**
+A baseline whose one route, `/a`, has this summary.
+*/
+const baselineOf = (route: unknown) => ({ routes: { "/a": route } });
+
 describe("summarize", () => {
   it("groups by route, sorted, with count and nearest-rank p50 and max", () => {
     const run = summarize([
@@ -235,7 +252,7 @@ describe("summarize", () => {
 
   it("is a baseline the schema accepts", () => {
     const run = summarize([line("/a", 1, 1)]);
-    expect(queryBaselineSchema.parse(run)).toEqual(run);
+    expect(parseQueryBaseline(run)).toStrictEqual(run);
   });
 
   it("refuses a baseline no run could have written", () => {
@@ -254,13 +271,29 @@ describe("summarize", () => {
       },
     ];
     for (const route of bad) {
-      expect(
-        queryBaselineSchema.safeParse({ routes: { "/a": route } }).success,
-      ).toBe(false);
+      expect(parseQueryBaseline({ routes: { "/a": route } })).toBeUndefined();
     }
-    expect(
-      queryBaselineSchema.safeParse({ routes: {}, extra: 1 }).success,
-    ).toBe(false);
+    expect(parseQueryBaseline({ routes: {}, extra: 1 })).toBeUndefined();
+  });
+
+  it("takes a baseline's counts up to a billion, and none past it", () => {
+    const most = { p50: COUNT_MAX, max: COUNT_MAX };
+    const largest = {
+      count: COUNT_MAX,
+      statements: most,
+      roundTrips: most,
+      rowsRead: most,
+    };
+    expect(parseQueryBaseline(baselineOf(largest))).toStrictEqual(
+      baselineOf(largest),
+    );
+    for (const past of [
+      { ...largest, count: COUNT_MAX + 1 },
+      { ...largest, statements: { ...most, p50: COUNT_MAX + 1 } },
+      { ...largest, rowsRead: { ...most, max: COUNT_MAX + 1 } },
+    ]) {
+      expect(parseQueryBaseline(baselineOf(past))).toBeUndefined();
+    }
   });
 
   it("keys a server function by its readable name, merging its calls", () => {

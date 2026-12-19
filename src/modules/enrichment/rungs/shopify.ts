@@ -6,6 +6,8 @@ import {
   genderNamedBy,
   type ProductGender,
 } from "../../../lib/contracts/product-genders";
+import { listUpTo, textUpTo } from "../../../lib/sized";
+import { MAX_BYTES } from "../bounds";
 import { someExtracted, textAt } from "../extracted";
 import { parseJson, readPage, type ScriptBlock } from "../html";
 import { shopifyAvailability, shopifyCodes } from "./codes";
@@ -114,23 +116,51 @@ export const shopifyExtractor: PageExtractor = {
 };
 
 /**
+ * The longest a Shopify tag is, on every plan (Shopify's help center,
+ * "Tags": up to 255 characters).
+ */
+export const TAG_MAX = 255;
+
+/**
+ * The most tags a product's list is read with: forty times the 250 every
+ * plan but Plus holds a product to (Shopify's help center, "Tags"). Plus
+ * sets no limit, and a list longer than this is read as no tags, which
+ * leaves the product type's gender.
+ */
+export const TAGS_MAX = 10_000;
+
+/**
+ * A tag, or the product type, as the rung reads it for a gender: text no
+ * longer than any tag Shopify keeps. Anything else names nothing.
+ */
+function tagSchema() {
+  return textUpTo(TAG_MAX).optional().catch(undefined);
+}
+
+/**
  * A product with tags: a list, or one comma-separated string in older
- * themes. Built on call, as the rung reads it.
+ * themes. Built on call, as the rung reads it. A tag that is not text, or
+ * longer than any tag Shopify keeps, names nothing and is passed over, in
+ * a list or in a comma list alike.
  */
 function taggedSchema() {
-  const commaList = z.string().transform((list) => list.split(","));
-  const tags = z.union([z.array(z.unknown()), commaList]);
+  const tag = tagSchema();
+  const commaList = textUpTo(MAX_BYTES).transform((list) =>
+    list.split(",").map((piece) => tag.parse(piece)),
+  );
+  const tags = z.union([listUpTo(tag, TAGS_MAX), commaList]);
   return z.object({ tags });
 }
 
 /**
  * The gender a Shopify product's tags and product type name (design 369
  * §2): each tag a gender word ("Mens", "Women's"), or a type led or ended
- * by one ("Women's Tops"). Tags that name two genders name none.
+ * by one ("Women's Tops"). Tags that name two genders name none. A type
+ * longer than a tag names nothing, as a tag that long does.
  */
 export function tagsGender(product: unknown): ProductGender | undefined {
   const tagged = taggedSchema().safeParse(product);
-  const type = textAt(product, "product_type");
+  const type = tagSchema().parse(textAt(product, "product_type"));
   // Tags of no shape, or none, leave the type alone.
   const texts = tagged.success ? [...tagged.data.tags, type] : [type];
   return agreedGender(

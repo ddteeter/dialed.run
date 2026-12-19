@@ -1,5 +1,5 @@
 export { classifierFromEnv } from "./classifier/from-env";
-export { MODERATION_MODEL } from "./classifier/moderation";
+export { MODERATION_MODEL, moderationAnswer } from "./classifier/moderation";
 export { retryPendingScreenings } from "./retry";
 export {
   type Classify,

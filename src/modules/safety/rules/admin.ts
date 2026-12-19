@@ -12,6 +12,7 @@
  * The cost is honest and stated: adding an admin is a deploy.
  */
 import { env } from "../../../env";
+import { rowIdSchema } from "../../../lib/ids";
 
 /**
  * Thrown when a non-admin reaches an admin surface. Distinct from
@@ -43,6 +44,9 @@ export function isAdminRequired(error: unknown): error is AdminRequiredError {
  * the review page is unreachable rather than open to everyone. That is the
  * right way round for a misconfiguration: a moderation queue nobody can
  * open is a nuisance, and one anybody can open is a breach.
+ *
+ * An entry that is no row's id (empty, or longer than one) names no
+ * account, so it names no admin: nothing is owed or mailed to it.
  */
 export function adminUserIds(): readonly string[] {
   const configured: unknown = env.ADMIN_USER_IDS;
@@ -50,7 +54,7 @@ export function adminUserIds(): readonly string[] {
     ? configured
         .split(",")
         .map((id) => id.trim())
-        .filter((id) => id !== "")
+        .filter((id) => rowIdSchema.safeParse(id).success)
     : [];
 }
 

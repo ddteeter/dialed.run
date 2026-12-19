@@ -5,6 +5,7 @@
 import { z } from "zod";
 
 import { ulidSchema } from "../ids";
+import { listUpTo, textUpTo } from "../sized";
 
 // ---- Onboarding / profile -------------------------------------------------
 
@@ -184,22 +185,28 @@ export function coverageOfVerdicts(verdicts: number): VerdictCoverage {
  * exactly what "move the shared constants to lib/ where both sides can
  * import them" says to do.
  *
- * No upper bound on the array. It used to carry `.max(TAP_LIST.length)`,
- * which looked like a guard and was not one: the length that matters is
- * the number of *distinct known* keys, and `addFromTapList` now dedupes and
- * skips unknowns, so a padded payload creates nothing either way. Keeping
- * the bound here would also have meant keeping this file's knowledge of how
- * long that table is, which is the coupling the move exists to remove.
+ * The array's bound is `TAP_KEYS_MAX`, more than any tap list holds, and
+ * not the table's length. It used to carry `.max(TAP_LIST.length)`, which
+ * looked like a guard and was not one: the length that matters is the
+ * number of *distinct known* keys, and `addFromTapList` dedupes and skips
+ * unknowns, so a padded payload creates nothing either way. Reading the
+ * table's length here would also have meant keeping this file's knowledge
+ * of how long that table is, which is the coupling the move exists to
+ * remove. The two bounds say only how much one press may send: a
+ * thousand keys of 64 characters, several times the longest list and key.
  */
+const TAP_KEYS_MAX = 1000;
+const TAP_KEY_MAX = 64;
+
 export const tapListSelectionSchema = z.object({
   // The message is what a zero-tap "Next" says, and it names the way out:
   // O3 is skippable, and design's rule is that Next is live from the first
   // tap. A `disabled` button is how that is usually drawn and is forbidden
   // by §Forms & failure — it drops focus and announces nothing — so the
   // sentence does the job the grey button was drawn to do, out loud.
-  keys: z
-    .array(z.string())
-    .min(1, { error: "Tap what you own, or skip for now." }),
+  keys: listUpTo(textUpTo(TAP_KEY_MAX), TAP_KEYS_MAX).min(1, {
+    error: "Tap what you own, or skip for now.",
+  }),
   // One per press (law 8b; #1407, design 325), each tapped piece keyed by
   // it and its own tap key, so a late copy makes no piece twice.
   idempotencyKey: ulidSchema,

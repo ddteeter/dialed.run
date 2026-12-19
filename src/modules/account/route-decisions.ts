@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { MAX_RUN_START } from "../../lib/contracts";
 import { tokenLinkInput } from "../../lib/contracts/api-tokens";
+import { textUpTo } from "../../lib/sized";
 import { isOpenWebPath } from "../../lib/open-web";
 import { returnPathSchema } from "../../lib/return-path";
 import {
@@ -224,11 +225,18 @@ export function startTermsIfNeeded(isBehind: boolean, pathname: string): void {
 }
 
 /**
- * A link's search, as it arrives: whatever is there, strings or nothing.
- * Anything else — a repeated param, an edited URL — is dropped rather than
- * failing the page, which then says the link has run out.
+ * The longest a link's parameter is read: twice the longest token a link
+ * of ours carries.
  */
-const optionalText = z.string().optional().catch(undefined);
+const LINK_PARAM_MAX = 256;
+
+/**
+ * A link's search, as it arrives: whatever is there, strings or nothing.
+ * Anything else — a repeated param, an edited URL, a value longer than
+ * any link of ours carries — is dropped rather than failing the page,
+ * which then says the link has run out.
+ */
+const optionalText = textUpTo(LINK_PARAM_MAX).optional().catch(undefined);
 
 /**
 Au4's search: the address sign-up sent the link to. SA-L14: parsed as an
@@ -311,9 +319,14 @@ export const DELETE_REAUTH_RETURN = "/account/sign-in?deleting=1";
  * never reopened (found by round 40 C1's demo).
  */
 function returnFlag() {
+  // Only what could be the flag is read at all: a boolean, a number no
+  // larger than 1, or one character.
   return z
-    .unknown()
+    .boolean()
+    .or(z.number().lte(1))
+    .or(textUpTo(1))
     .optional()
+    .catch(undefined)
     .transform((value) => {
       const flagValues: readonly unknown[] = [true, 1, "1"];
       return flagValues.includes(value) ? (true as const) : undefined;
@@ -337,9 +350,9 @@ export const accountSectionSearch = z.object({
   // A refused export link lands here (round 28 #15): `expired` or absent,
   // whatever else the URL says, so the row reads "That link doesn't work
   // any more." only when a download sent it.
-  export: z
-    .unknown()
+  export: textUpTo(LINK_PARAM_MAX)
     .optional()
+    .catch(undefined)
     .transform((value) =>
       value === "expired" ? ("expired" as const) : undefined,
     ),
@@ -450,9 +463,9 @@ export function legalDocOrNotFound(doc: LegalDoc | undefined): LegalDoc {
  * last request of the page before (`<created_at>.<id>`, the Desk's own
  * `next`). Anything else is dropped, and the list starts at the oldest.
  */
+const AFTER_MAX = 43;
 export const deskAccessSearch = z.object({
-  after: z
-    .string()
+  after: textUpTo(AFTER_MAX)
     .regex(/^\d{1,16}\.[0-9A-HJKMNP-TV-Z]{26}$/u)
     .optional()
     .catch(undefined),

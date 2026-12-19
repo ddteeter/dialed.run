@@ -4,11 +4,13 @@ import { z } from "zod";
 import type { PrimaryCoreDb } from "../../env";
 import { products, type productSnapshots } from "../../db/schema-core";
 import {
+  EXTRACTED_TEXT_MAX,
   extractedProductSchema,
   garmentCategories,
   validExtracted,
   type ExtractedProduct,
 } from "../../lib/contracts";
+import { textUpTo } from "../../lib/sized";
 
 type ProductRow = typeof products.$inferSelect;
 type Patch = Partial<typeof products.$inferInsert>;
@@ -50,9 +52,10 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  */
 
 /**
- * The ledger: the ladder's full output (`found`, D-31 "raw extras" — name,
- * brand, image, extras, everything a column does not have a home for), the
- * rung that produced it, and `written`, which is the precedence record: the
+ * The ledger: the ladder's full output (`found`, D-31's raw `extracted`
+ * JSON — name, brand, image, and what no column has a home for, such as
+ * the category hint, the product codes and the availability), the rung
+ * that produced it, and `written`, which is the precedence record: the
  * value this module last put in each column, keyed by the column's field.
  *
  * Parsed on the way back in, strictly. A ledger this module cannot read is
@@ -60,13 +63,29 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  * is to refuse to write — a throw the consumer records as a failed job —
  * rather than to treat the row as fresh and overwrite whatever is there.
  */
-const cellSchema = z.union([z.string(), z.boolean()]);
-const ledgerSchema = z.object({
-  rung: z.string(),
-  found: extractedProductSchema,
-  written: z.record(z.string(), cellSchema),
-});
-type Ledger = z.infer<typeof ledgerSchema>;
+const cellSchema = z.union([textUpTo(EXTRACTED_TEXT_MAX), z.boolean()]);
+
+/**
+ * The longest name a rung has: one word.
+ */
+const RUNG_MAX = 64;
+
+/**
+ * Built when a ledger is read, from `COLUMNS`: `written` holds a cell for
+ * each column this module writes, and a key for any other is dropped
+ * unread, so a ledger an earlier deploy wrote still reads.
+ */
+function ledgerSchema() {
+  const cells = Object.fromEntries(
+    COLUMNS.map((column) => [column.field, cellSchema.optional()]),
+  );
+  return z.object({
+    rung: textUpTo(RUNG_MAX),
+    found: extractedProductSchema,
+    written: z.object(cells),
+  });
+}
+type Ledger = z.infer<ReturnType<typeof ledgerSchema>>;
 type Cell = string | boolean;
 
 /**
@@ -235,7 +254,7 @@ function lastWritten(row: ProductRow): Ledger["written"] {
   if (row.extracted === null) return {};
   // Both parses throw on purpose — see `ledgerSchema`.
   const stored: unknown = JSON.parse(row.extracted);
-  return ledgerSchema.parse(stored).written;
+  return ledgerSchema().parse(stored).written;
 }
 
 /**
@@ -251,7 +270,7 @@ function lastWritten(row: ProductRow): Ledger["written"] {
  */
 export function hasWrittenSpecs(extracted: string | null): boolean {
   try {
-    const ledger = ledgerSchema.safeParse(JSON.parse(String(extracted)));
+    const ledger = ledgerSchema().safeParse(JSON.parse(String(extracted)));
     return ledger.success && Object.keys(ledger.data.written).length > 0;
   } catch {
     return false;
@@ -275,7 +294,7 @@ export async function applyExtraction(
   if (row === undefined) throw new Error(`Product ${productId} not found`);
 
   const previous = lastWritten(row);
-  const written: Record<string, Cell> = { ...previous };
+  const written: Ledger["written"] = { ...previous };
   const patch: Patch = {};
   const report: ApplyReport = { filled: [], refreshed: [], kept: [] };
 

@@ -10,6 +10,7 @@ import {
 import { coreDb } from "../../../env";
 import { monthDayLabel, runDayOf } from "../../../lib/dates";
 import { ulidSchema } from "../../../lib/ids";
+import { celsius } from "../../../lib/sized";
 import { viewerZone } from "../../notifications";
 import { verdictedEntriesInBand } from "./entries";
 import type { InBandEntry } from "./entries";
@@ -33,7 +34,7 @@ import type { InBandEntry } from "./entries";
 export const BAND_RUNS_SHOWN = 3;
 
 export const bandRunsInput = z.object({
-  bandFloorC: z.number(),
+  bandFloorC: celsius(),
   /**
   A3's entry, kept out of its own history; A2 has no entry yet.
   */

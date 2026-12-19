@@ -68,6 +68,7 @@ describe("genderOfName", () => {
     ["Rover Tee - Women's", "Rover Tee", "women"],
     ["Rover Tee — Girls'", "Rover Tee", "kids"],
     ["Rover Tee – unisex", "Rover Tee", "unisex"],
+    ["Rover  —  kids", "Rover", "kids"],
     ["  Men's Rover Tee  ", "Rover Tee", "men"],
   ])("reads %j as %j, %s", (name, rest, gender) => {
     expect(genderOfName(name)).toStrictEqual({ name: rest, gender });
@@ -78,6 +79,7 @@ describe("genderOfName", () => {
     "Rover Tee Men's",
     "Rover Men's Tee",
     "Rover Tee|Men's",
+    "x|Men's",
     "Men's",
     "Men's |",
     "Rover Tee",
@@ -86,6 +88,13 @@ describe("genderOfName", () => {
       name: name.trim(),
       gender: undefined,
     });
+  });
+
+  it("reads a long run of spaces once, not again from each", () => {
+    const name = `a${" ".repeat(100_000)}b`;
+    const started = performance.now();
+    expect(genderOfName(name).gender).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("trims a name with no gender", () => {

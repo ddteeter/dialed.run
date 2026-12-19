@@ -1768,3 +1768,29 @@ function change(
 Not a secret: what the change form was typed with, checked by a fake.
 */
 const TYPED = ["the", "current", "password"].join("-");
+
+describe("a link's token", () => {
+  it("is read up to 128 characters, and a longer one matches no link", async () => {
+    // A purpose, a row's id and 43 characters of secret: 128 with an id
+    // of 77, which is longer than any id there is.
+    const email = "sized@example.com";
+    const longest = await issueEmailLink(
+      db,
+      { userId: "u".repeat(77), purpose: "verify", email },
+      NOW,
+    );
+    expect(longest).toHaveLength(128);
+    expect(await readEmailLink(db, longest, CONFIRM_PURPOSES)).toMatchObject({
+      userId: "u".repeat(77),
+      email,
+    });
+
+    const longer = await issueEmailLink(
+      db,
+      { userId: "v".repeat(78), purpose: "verify", email },
+      NOW,
+    );
+    expect(longer).toHaveLength(129);
+    expect(await readEmailLink(db, longer, CONFIRM_PURPOSES)).toBeUndefined();
+  });
+});

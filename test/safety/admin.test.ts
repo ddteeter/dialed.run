@@ -46,6 +46,11 @@ describe("reading the configured admins", () => {
       ["runner-1", "runner-2"],
     ],
     ["a stray empty entry", "runner-1,,runner-2,", ["runner-1", "runner-2"]],
+    [
+      "an id as long as a row's, and none longer",
+      `${"a".repeat(64)},runner-2,${"b".repeat(65)}`,
+      ["a".repeat(64), "runner-2"],
+    ],
   ])("parses %s", (_label, configured, expected) => {
     configure(configured);
     expect(adminUserIds()).toEqual(expected);

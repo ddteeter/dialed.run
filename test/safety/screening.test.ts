@@ -32,6 +32,8 @@ import {
 } from "../../src/modules/safety/screening/screening";
 import {
   imageCategories,
+  ModerationError,
+  ModerationShapeError,
   reviewFloorsOf,
   type CategoryScores,
 } from "../../src/modules/safety/screening/classifier/moderation";
@@ -107,7 +109,8 @@ function flagging(overrides: Partial<CategoryScores>): Classify {
 /**
 A classifier that is down — the path this lane most needs to get right.
 */
-const unavailable: Classify = () => Promise.reject(new Error("moderation 503"));
+const unavailable: Classify = () =>
+  Promise.reject(new ModerationError("moderation 503"));
 
 async function entryPhotoRow(): Promise<string> {
   const userId = await makeUser();
@@ -479,6 +482,22 @@ describe("what a screening reports (#1190)", () => {
       scope: "entry",
       photoId,
     });
+  });
+
+  it("defers and reports an answer missing a category, once for each photo it holds", async () => {
+    const lacks = new ModerationShapeError("moderation answer lacks: sexual");
+    const reshaped: Classify = () => Promise.reject(lacks);
+
+    const first = await screenedWith(reshaped);
+    const second = await screenedWith(reshaped);
+
+    for (const { photoId, outcome, report } of [first, second]) {
+      expect(outcome).toBe("deferred");
+      expect(await screenStatusOf(photoId)).toBe("pending");
+      expect(report.mock.calls).toEqual([
+        [lacks, { surface: "photo-screening", scope: "entry", photoId }],
+      ]);
+    }
   });
 
   it("defers and reports a classifier that throws rather than rejecting", async () => {

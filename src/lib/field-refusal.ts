@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-import { wireErrorAdapter } from "./wire-error";
+import { listUpTo, textUpTo } from "./sized";
+import {
+  WIRE_ISSUES_MAX,
+  WIRE_MESSAGE_MAX,
+  WIRE_PATH_DEPTH_MAX,
+  WIRE_PATH_KEY_MAX,
+  wireErrorAdapter,
+} from "./wire-error";
 
 /**
  * A refusal that names a field, kept whole across a server function's
@@ -21,14 +28,14 @@ import { wireErrorAdapter } from "./wire-error";
 export const FIELD_REFUSAL_CODE = "FIELD_REFUSAL";
 
 const fieldIssueSchema = z.object({
-  path: z.array(z.string()),
-  message: z.string(),
+  path: listUpTo(textUpTo(WIRE_PATH_KEY_MAX), WIRE_PATH_DEPTH_MAX),
+  message: textUpTo(WIRE_MESSAGE_MAX),
 });
 
 const fieldRefusalSchema = z.object({
   code: z.literal(FIELD_REFUSAL_CODE),
-  message: z.string(),
-  issues: z.array(fieldIssueSchema),
+  message: textUpTo(WIRE_MESSAGE_MAX),
+  issues: listUpTo(fieldIssueSchema, WIRE_ISSUES_MAX),
 });
 
 /**

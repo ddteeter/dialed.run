@@ -4,7 +4,8 @@
  */
 import { z } from "zod";
 
-import { newUlid } from "../../lib/ids";
+import { newUlid, rowIdSchema } from "../../lib/ids";
+import { LAST_SECOND, textUpTo } from "../../lib/sized";
 
 /**
 Every job on this queue is `{ type: <literal>, ...its own fields }` wrapped
@@ -21,6 +22,14 @@ function jobSchema<Type extends string, Shape extends z.ZodRawShape>(
 }
 
 /**
+ * The longest a provider's id is as text: `String()` of any number is at
+ * most 24 characters, so every id an earlier deploy put in a message
+ * reads (law 9). An aspect is one of Strava's three words.
+ */
+const PROVIDER_ID_TEXT_MAX = 32;
+const ASPECT_TYPE_MAX = 16;
+
+/**
  * Strava reminder (D-33): carries the recipient and a dedupe subject only —
  * never distance, pace, time, or any other activity attribute. Carries the
  * *athlete* id, not a userId: the webhook enqueues before it knows which
@@ -29,10 +38,10 @@ function jobSchema<Type extends string, Shape extends z.ZodRawShape>(
  * the dedupe. Named, because a Gave up row reads one back (R-119).
  */
 const reminderJobSchema = jobSchema("strava_reminder", {
-  athleteId: z.string().min(1),
-  objectId: z.string().min(1),
-  aspectType: z.string().min(1),
-  eventTime: z.number().int(),
+  athleteId: textUpTo(PROVIDER_ID_TEXT_MAX).min(1),
+  objectId: textUpTo(PROVIDER_ID_TEXT_MAX).min(1),
+  aspectType: textUpTo(ASPECT_TYPE_MAX).min(1),
+  eventTime: z.number().int().lte(LAST_SECOND),
 });
 
 /**
@@ -48,8 +57,8 @@ export const importsQueueMessageSchema = z.discriminatedUnion("type", [
   // (#841). Optional (law 9): a message sent before messages carried one
   // still parses, and its claim is the absence of one.
   jobSchema("import", {
-    importId: z.string().min(1),
-    claimId: z.string().min(1).optional(),
+    importId: rowIdSchema,
+    claimId: rowIdSchema.optional(),
   }),
 
   // Strava reminder (D-33): see `reminderJobSchema` above.
@@ -65,7 +74,7 @@ export const importsQueueMessageSchema = z.discriminatedUnion("type", [
   // is the source of truth, the consumer deletes it on success, and the
   // digest re-dispatches anything still sitting there.
   jobSchema("strava_revoke", {
-    revocationId: z.string().min(1),
+    revocationId: rowIdSchema,
   }),
 
   // A runner revoked dialed.run on Strava's side (STR-3). Like the
@@ -74,8 +83,8 @@ export const importsQueueMessageSchema = z.discriminatedUnion("type", [
   // the S1 row, so a redelivery writes nothing twice. Added as a new
   // variant (law 9) — no existing message changed shape.
   jobSchema("strava_deauthorize", {
-    athleteId: z.string().min(1),
-    eventTime: z.number().int(),
+    athleteId: textUpTo(PROVIDER_ID_TEXT_MAX).min(1),
+    eventTime: z.number().int().lte(LAST_SECOND),
   }),
 ]);
 

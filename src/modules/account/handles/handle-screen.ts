@@ -11,13 +11,15 @@
  *
  * Its own request rather than `modules/safety`'s: safety screens images
  * only, and its `classifyImage` sends an image part and reads image
- * categories. The model is safety's, read from its barrel, so the two
- * never drift onto different ones.
+ * categories. The model is safety's, and so is the read of the answer
+ * (its status, and no more of its body than a limit), both from its
+ * barrel, so the two never drift apart.
  */
 import { z } from "zod";
 
 import { env } from "../../../env";
-import { MODERATION_MODEL } from "../../safety/screening";
+import { listUpTo } from "../../../lib/sized";
+import { MODERATION_MODEL, moderationAnswer } from "../../safety/screening";
 
 const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
 
@@ -28,10 +30,25 @@ const MODERATIONS_URL = "https://api.openai.com/v1/moderations";
 const TIMEOUT_MS = 5000;
 
 /**
+ * The most verdicts an answer is read with. One handle is asked about, so
+ * one comes back; an answer with more than this is not an answer to it.
+ */
+const RESULTS_MAX = 64;
+
+/**
+ * The most of the answer's body that is read, in bytes: one handle's
+ * answer is a few thousand. Past it the read stops, and the check could
+ * not answer.
+ */
+export const ANSWER_MAX_BYTES = 262_144;
+
+/**
 The part of OpenAI's answer this reads: its own verdict.
 */
 const resultSchema = z.object({ flagged: z.boolean() });
-const answerSchema = z.object({ results: z.array(resultSchema).min(1) });
+const answerSchema = z.object({
+  results: listUpTo(resultSchema, RESULTS_MAX).min(1),
+});
 
 /**
  * `flagged`, `clear`, or `unknown` when the check could not answer — which
@@ -82,10 +99,9 @@ export async function screenHandle(
       body: moderationBody(handle),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) {
-      throw new Error(`moderation ${String(response.status)}`);
-    }
-    const { results } = answerSchema.parse(await response.json());
+    const { results } = answerSchema.parse(
+      await moderationAnswer(response, ANSWER_MAX_BYTES),
+    );
     return results.some((result) => result.flagged) ? "flagged" : "clear";
   } catch (error: unknown) {
     // Never the handle in the report: it is what a runner typed, and the

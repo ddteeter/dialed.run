@@ -102,6 +102,39 @@ describe("homeConditions", () => {
     expect(forecast.report).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [90, 180],
+    [-90, -180],
+  ])("takes a place at the edge of the map: %d, %d", async (lat, lng) => {
+    const userId = await aRunner({ lat, lng });
+    const forecast = deps(() => Promise.resolve(FORECAST));
+
+    const conditions = await homeConditions(userId, HOUR, forecast);
+
+    expect(conditions).toMatchObject({ kind: "forecast" });
+    expect(
+      forecast.fetch.mock.calls.map(([atLat, atLng]) => [atLat, atLng]),
+    ).toStrictEqual([[lat, lng]]);
+  });
+
+  it.each([
+    [90.5, 0],
+    [-90.5, 0],
+    [0, 180.5],
+    [0, -180.5],
+  ])(
+    "answers no forecast for a place off the map, and asks for none: %d, %d",
+    async (lat, lng) => {
+      const userId = await aRunner({ lat, lng });
+      const forecast = deps(() => Promise.resolve(FORECAST));
+
+      const conditions = await homeConditions(userId, HOUR, forecast);
+
+      expect(conditions).toStrictEqual({ kind: "none" });
+      expect(forecast.fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it("takes the equator and the meridian for a place", async () => {
     const userId = await aRunner({ lat: 0, lng: 0 });
     const forecast = deps(() => Promise.resolve(FORECAST));

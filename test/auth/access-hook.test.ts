@@ -17,6 +17,7 @@ import { primaryCoreDb } from "../../src/env";
 import {
   ADDRESS_CLOSED_CODE,
   INVITE_COPY,
+  INVITE_TYPED_MAX,
   REGION_BLOCKED_CODE,
   regionBlockedCopy,
   TURNSTILE_REFUSED,
@@ -1040,6 +1041,51 @@ describe("a closed address", () => {
   });
 });
 
+/**
+Google's state as the callback reads it back, carrying this code.
+*/
+const stateWith = (inviteCode: string) => ({
+  callbackURL: "/",
+  codeVerifier: "verifier",
+  expiresAt: 0,
+  serverContext: { inviteCode },
+});
+
+describe("a code carried through Google's state", () => {
+  const codes: string[] = [];
+  const gate: AccessGate = {
+    isInviteOnly: true,
+    checksAge: false,
+    passesTurnstile: () => Promise.resolve(true),
+    standing: () => Promise.resolve("open"),
+    claim: ({ code }) => {
+      codes.push(code);
+      return Promise.resolve("redeemed");
+    },
+    isClosedAddress: () => Promise.resolve(false),
+    confirm: () => Promise.resolve(),
+  };
+
+  it("is read back at the longest a typed code is, and a longer one is no code", async () => {
+    const longest = "A".repeat(INVITE_TYPED_MAX);
+    const stateSpy = vi
+      .spyOn(betterAuthApi, "getOAuthState")
+      .mockResolvedValueOnce(stateWith(longest))
+      .mockResolvedValueOnce(stateWith(`${longest}A`));
+    try {
+      const create = claimInvite(gate);
+      await create({ email: address() }, NO_CONTEXT);
+      expect(codes).toStrictEqual([longest]);
+      await expect(
+        create({ email: address() }, NO_CONTEXT),
+      ).rejects.toMatchObject({ body: { code: "INVITE_MISSING" } });
+      expect(codes).toStrictEqual([longest]);
+    } finally {
+      stateSpy.mockRestore();
+    }
+  });
+});
+
 describe("signUpKind", () => {
   it('names the email form\'s request "email", not just non-undefined', () => {
     expect(signUpKind("/sign-up/email", {})).toBe("email");
@@ -1399,5 +1445,45 @@ describe("admitSignUp's age check", () => {
       .mockResolvedValue(undefined);
     await admitSignUp(ageGate, google({ "x-birth-date": "1990-04-21" }));
     expect(contextSpy).toHaveBeenCalledExactlyOnceWith({ ageChecked: true });
+  });
+});
+
+/**
+Google's state as the callback reads it back, carrying this server context.
+*/
+const stateMarked = (serverContext: Record<string, unknown>) => ({
+  callbackURL: "/",
+  codeVerifier: "verifier",
+  expiresAt: 0,
+  serverContext,
+});
+
+describe("the create hook's age check on Google's callback", () => {
+  const callback: HookRequest = { path: "/callback/google" };
+  const create = (user: Parameters<ReturnType<typeof claimInvite>>[0]) =>
+    claimInvite({ ...OPEN_ACCESS, checksAge: true })(user, callback);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("makes the account when the state carries the before-hook's mark", async () => {
+    vi.spyOn(betterAuthApi, "getOAuthState").mockResolvedValueOnce(
+      stateMarked({ ageChecked: true }),
+    );
+    await expect(
+      create({ email: "marked@example.test" }),
+    ).resolves.toMatchObject({
+      data: { email: "marked@example.test", name: "" },
+    });
+  });
+
+  it("refuses as a missing date when the state carries no mark", async () => {
+    vi.spyOn(betterAuthApi, "getOAuthState").mockResolvedValueOnce(
+      stateMarked({}),
+    );
+    await expect(
+      create({ email: "unmarked@example.test" }),
+    ).rejects.toMatchObject({ body: { code: "AGE_MISSING" } });
   });
 });

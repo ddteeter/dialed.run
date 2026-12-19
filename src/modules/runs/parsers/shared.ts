@@ -4,7 +4,11 @@
  * 500, per the packet — so the queue consumer can surface it verbatim on
  * the import row, and A1 can say which of round 22's sentences applies.
  */
-import type { RunDraft } from "../../../lib/contracts";
+import {
+  RUN_CLIMB_METERS_MAX,
+  RUN_SECONDS_MAX,
+  type RunDraft,
+} from "../../../lib/contracts";
 import { NO_TRACK_MESSAGE, PARSE_FAILURE_MESSAGE } from "../upload-limits";
 
 /**
@@ -227,7 +231,9 @@ export function elevationGainMeters(
  * The two readings D-111 adds, as a draft carries them. An indoor run
  * carries neither — a treadmill's moving time and climb are not the
  * runner's (D-111) — and a moving time that rounds to nothing is left out
- * rather than stored as a zero nobody measured.
+ * rather than stored as a zero nobody measured. So is a reading past what
+ * a draft takes: a file that cannot say leaves it out, and the run it
+ * does describe is kept.
  */
 export function fileMetrics(
   isIndoor: boolean,
@@ -236,7 +242,13 @@ export function fileMetrics(
 ): Pick<RunDraft, "movingS" | "elevationGainM"> {
   if (isIndoor) return {};
   const movingS = Math.round(movingSeconds ?? 0);
-  return { movingS: movingS > 0 ? movingS : undefined, elevationGainM };
+  return {
+    movingS: movingS > 0 && movingS <= RUN_SECONDS_MAX ? movingS : undefined,
+    elevationGainM:
+      (elevationGainM ?? 0) <= RUN_CLIMB_METERS_MAX
+        ? elevationGainM
+        : undefined,
+  };
 }
 
 export function sum(values: readonly number[]): number {

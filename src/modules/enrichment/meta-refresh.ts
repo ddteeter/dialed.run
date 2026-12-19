@@ -1,5 +1,5 @@
-import { z } from "zod";
-
+import { textUpTo } from "../../lib/sized";
+import { MAX_BYTES } from "./bounds";
 import { readPage } from "./html";
 
 /**
@@ -31,15 +31,14 @@ const QUOTED = /^(?<quote>["'])(?<inner>.*)\k<quote>$/su;
  * The target in a refresh's `content`, or a failed parse when there is
  * none: `"5"` reloads the page itself, which is not a redirect.
  */
-const refreshContent = z
-  .string()
+const refreshContent = textUpTo(MAX_BYTES)
   .regex(DELAY)
   // The delay holds no separator, so the first one is the delay's.
   .transform((content) => content.slice(content.search(/[;,]/u) + 1).trim())
   .transform((rest) =>
     rest.replace(URL_LABEL, "").trim().replace(QUOTED, "$<inner>"),
   )
-  .pipe(z.string().min(1));
+  .pipe(textUpTo(MAX_BYTES).min(1));
 
 /**
  * Where this page's refresh sends a browser, resolved against the page, or

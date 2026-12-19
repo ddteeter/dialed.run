@@ -33,7 +33,10 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { cronCheckpoints } from "../../../db/schema-core";
 import { nowSeconds } from "../../../lib/now";
-import { operatorEmailMessage } from "../../../lib/sql/outbox";
+import {
+  operatorEmailMessage,
+  SUMMARY_NAMES_AT_MOST,
+} from "../../../lib/sql/outbox";
 import {
   REMOVAL_REMINDER_LEAD_SECONDS,
   undecidedRemovalsDue,
@@ -143,14 +146,6 @@ function ownReminders(due: readonly Removal[]): readonly Removal[] {
     return true;
   });
 }
-
-/**
- * At most this many requests a summary names, for the send to count
- * again (#1467). An outbox row holds at most 2 MB, and a request's id is
- * 26 characters, so this is far inside it; a firing past it names none,
- * and its summary goes as owed, with its count.
- */
-export const SUMMARY_NAMES_AT_MOST = 1000;
 
 /**
  * One operator's summary of the `requests` that did not alert one by one

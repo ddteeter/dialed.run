@@ -27,6 +27,12 @@ import {
 } from "../../../lib/entry-photo-key";
 import { garmentPhotoPrefix } from "../../../lib/garment-photo-key";
 import { newUlid } from "../../../lib/ids";
+import {
+  COUNT_MAX,
+  listUpTo,
+  OBJECT_KEY_MAX,
+  textUpTo,
+} from "../../../lib/sized";
 import { nowSeconds } from "../../../lib/now";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -388,8 +394,9 @@ export const QUARANTINE_PURGE_LEASE_SECONDS = 12 * 60 * 60;
  * owed a delete: each photo's `preservedKey`, where the quarantine copied
  * it — absent for a photo whose object was already gone.
  */
-const photosSnapshotSchema = z.array(
-  z.object({ preservedKey: z.string().optional() }),
+const photosSnapshotSchema = listUpTo(
+  z.object({ preservedKey: textUpTo(OBJECT_KEY_MAX).optional() }),
+  COUNT_MAX,
 );
 
 /**

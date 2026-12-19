@@ -12,14 +12,13 @@ import {
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { readOutboxRow } from "../../src/lib/sql/outbox";
+import { readOutboxRow, SUMMARY_NAMES_AT_MOST } from "../../src/lib/sql/outbox";
 import { handleScheduled } from "../../src/modules/dispatch";
 import { addAccount } from "../feed/helpers";
 import {
   oweRemindersSince,
   oweRemovalReminders,
   REQUEST_REMINDERS_PER_FIRING,
-  SUMMARY_NAMES_AT_MOST,
 } from "../../src/modules/ops/daily/removal-reminders";
 
 /**

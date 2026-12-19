@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 
+import { listUpTo, textUpTo } from "../sized";
 import {
   httpsUrlSchema,
   MAX_PRODUCT_LINK_LENGTH,
@@ -36,19 +37,29 @@ export const productDraftSchema = z.object({
 export type ProductDraft = z.infer<typeof productDraftSchema>;
 
 /**
+ * The longest text an extraction holds in any field, and the most entries
+ * in any of its lists: well past what any field is stored at (a
+ * composition's 500 characters, `COMPOSITION_LIMITS` below), so a row an
+ * earlier deploy wrote reads back, while a page's read still states a
+ * size.
+ */
+export const EXTRACTED_TEXT_MAX = 8192;
+export const EXTRACTED_LIST_MAX = 100;
+
+/**
 Multi-part by design (D-34): `verbatim` is kept exactly as published.
 */
 const fabricMaterialSchema = z.object({
-  material: z.string(),
+  material: textUpTo(EXTRACTED_TEXT_MAX),
   pct: z.number().min(0).max(100).optional(),
 });
 export const fabricPartSchema = z.object({
-  part: z.string().optional(),
-  materials: z.array(fabricMaterialSchema).min(1),
+  part: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  materials: listUpTo(fabricMaterialSchema, EXTRACTED_LIST_MAX).min(1),
 });
 export const fabricCompositionSchema = z.object({
-  verbatim: z.string(),
-  parts: z.array(fabricPartSchema).optional(),
+  verbatim: textUpTo(EXTRACTED_TEXT_MAX),
+  parts: listUpTo(fabricPartSchema, EXTRACTED_LIST_MAX).optional(),
 });
 export type FabricComposition = z.infer<typeof fabricCompositionSchema>;
 
@@ -60,7 +71,7 @@ export type FabricComposition = z.infer<typeof fabricCompositionSchema>;
  * against the local D1, is `unknown` until this says otherwise.
  * `JSON.parse(x) as FabricPart[]` is the violation CLAUDE.md names.
  */
-export const fabricPartsSchema = z.array(fabricPartSchema);
+export const fabricPartsSchema = listUpTo(fabricPartSchema, EXTRACTED_LIST_MAX);
 export type FabricPart = z.infer<typeof fabricPartSchema>;
 
 /**
@@ -88,9 +99,9 @@ export const MAX_PRODUCT_CODES = 100;
  * is asked where the garment borrows it.
  */
 export const extractedProductSchema = z.object({
-  name: z.string().optional(),
-  brand: z.string().optional(),
-  categoryHint: z.string().optional(),
+  name: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  brand: textUpTo(EXTRACTED_TEXT_MAX).optional(),
+  categoryHint: textUpTo(EXTRACTED_TEXT_MAX).optional(),
   type: z.enum(allGarmentTypes).optional(),
   fabricComposition: fabricCompositionSchema.optional(),
   ...layeredAttributes,
@@ -110,7 +121,6 @@ export const extractedProductSchema = z.object({
    * words and the address; it is never written to a product.
    */
   gender: z.enum(PRODUCT_GENDERS).optional(),
-  extras: z.record(z.string(), z.unknown()).optional(),
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;
 
@@ -127,26 +137,30 @@ export const COMPOSITION_LIMITS = {
 
 /**
 The composition schemas above, each string and list held to its limit.
+Built on call, with the stored fields below, so their bounds are not
+static mutants (design 283).
 */
-const storedMaterialSchema = fabricMaterialSchema.extend({
-  material: fabricMaterialSchema.shape.material.max(COMPOSITION_LIMITS.name),
-});
-const storedPartSchema = fabricPartSchema.extend({
-  part: fabricPartSchema.shape.part
-    .unwrap()
-    .max(COMPOSITION_LIMITS.name)
-    .optional(),
-  materials: z
-    .array(storedMaterialSchema)
-    .min(1)
-    .max(COMPOSITION_LIMITS.materials),
-});
-const storedCompositionSchema = fabricCompositionSchema.extend({
-  verbatim: fabricCompositionSchema.shape.verbatim.max(
-    COMPOSITION_LIMITS.verbatim,
-  ),
-  parts: z.array(storedPartSchema).max(COMPOSITION_LIMITS.parts).optional(),
-});
+function storedCompositionSchema() {
+  const storedMaterialSchema = fabricMaterialSchema.extend({
+    material: fabricMaterialSchema.shape.material.max(COMPOSITION_LIMITS.name),
+  });
+  const storedPartSchema = fabricPartSchema.extend({
+    part: fabricPartSchema.shape.part
+      .unwrap()
+      .max(COMPOSITION_LIMITS.name)
+      .optional(),
+    materials: z
+      .array(storedMaterialSchema)
+      .min(1)
+      .max(COMPOSITION_LIMITS.materials),
+  });
+  return fabricCompositionSchema.extend({
+    verbatim: fabricCompositionSchema.shape.verbatim.max(
+      COMPOSITION_LIMITS.verbatim,
+    ),
+    parts: z.array(storedPartSchema).max(COMPOSITION_LIMITS.parts).optional(),
+  });
+}
 
 /**
  * Each field as it may be stored: its own member of the schema above, and
@@ -155,14 +169,16 @@ const storedCompositionSchema = fabricCompositionSchema.extend({
  * no longer than a product link; a composition is held to
  * `COMPOSITION_LIMITS`.
  */
-const storedFieldSchemas: Readonly<Record<string, z.ZodType>> = {
-  ...extractedProductSchema.shape,
-  name: productNameSchema,
-  brand: brandNameSchema,
-  categoryHint: brandNameSchema,
-  imageUrl: z.string().max(MAX_PRODUCT_LINK_LENGTH).pipe(httpsUrlSchema),
-  fabricComposition: storedCompositionSchema,
-};
+function storedFieldSchemas(): Readonly<Record<string, z.ZodType>> {
+  return {
+    ...extractedProductSchema.shape,
+    name: productNameSchema,
+    brand: brandNameSchema,
+    categoryHint: brandNameSchema,
+    imageUrl: z.string().max(MAX_PRODUCT_LINK_LENGTH).pipe(httpsUrlSchema),
+    fabricComposition: storedCompositionSchema(),
+  };
+}
 
 /**
  * What a page gave, keeping only the fields that pass their own schema
@@ -176,7 +192,7 @@ export function validExtracted(
   candidate: Readonly<Partial<Record<keyof ExtractedProduct, unknown>>>,
 ): ExtractedProduct {
   const valid: ExtractedProduct = {};
-  for (const [key, schema] of Object.entries(storedFieldSchemas)) {
+  for (const [key, schema] of Object.entries(storedFieldSchemas())) {
     const value: unknown = Reflect.get(candidate, key);
     if (value === undefined) continue;
     const parsed = schema.safeParse(value);

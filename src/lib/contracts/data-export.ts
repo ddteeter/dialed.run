@@ -4,7 +4,7 @@
  * says them read one number each.
  */
 
-import { z } from "zod";
+import { textUpTo } from "../sized";
 
 const DAY_S = 24 * 60 * 60;
 
@@ -12,7 +12,9 @@ const DAY_S = 24 * 60 * 60;
  * The download link's token: 128 random bits as lower-case hex. A path
  * segment and an email payload are both untrusted, so both parse it.
  */
-export const exportTokenSchema = z.string().regex(/^[0-9a-f]{32}$/u);
+// No anchors: the text is at most 32 characters, so 32 of them is all of
+// it, and an anchor would change nothing.
+export const exportTokenSchema = textUpTo(32).regex(/[0-9a-f]{32}/u);
 
 /**
  * How long the emailed link works: the board's "The link works for 7

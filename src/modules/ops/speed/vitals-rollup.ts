@@ -17,13 +17,18 @@ import { z } from "zod";
 import { perfDaily } from "../../../db/schema-ops";
 import { env, opsDb } from "../../../env";
 import { chunked } from "../../../lib/chunked";
+import { readCappedText } from "../../../lib/read-capped";
 import type { RouteKnown } from "./timing";
 import {
   answerSchema,
   rollupDays,
   type AnalyticsQuery,
 } from "../../../lib/sql/analytics-days";
-import { dailyRollupQuery, rollupRowSchema } from "./vitals-queries";
+import {
+  dailyRollupQuery,
+  MAX_ROLLUP_ROWS,
+  rollupRowSchema,
+} from "./vitals-queries";
 
 /**
  * How many days back each firing rolls up, yesterday included.
@@ -37,12 +42,19 @@ export const ROLLUP_DAYS = 3;
 const TIMEOUT_MS = 10_000;
 
 /**
+ * The most an answer may weigh. The most rows any query here asks for, at
+ * a few hundred bytes each, come to under half of this; past it the answer is
+ * read no further, and the job fails as it does on any other bad answer.
+ */
+export const ANSWER_MAX_BYTES = 8_388_608;
+
+/**
  * Rows per insert: D1 refuses a statement with more than 100 bound
  * parameters, and a row binds eight.
  */
 const ROWS_PER_INSERT = 12;
 
-const responseSchema = answerSchema(rollupRowSchema);
+const responseSchema = answerSchema(rollupRowSchema, MAX_ROLLUP_ROWS);
 
 type RollupRow = z.infer<typeof rollupRowSchema>;
 
@@ -107,7 +119,14 @@ export function analyticsSqlQuery(
             `Analytics Engine SQL API answered ${String(response.status)}`,
           );
         }
-        const body: unknown = await response.json();
+        const body: unknown = JSON.parse(
+          await readCappedText(
+            response,
+            ANSWER_MAX_BYTES,
+            (detail) =>
+              new Error(`Analytics Engine SQL API's answer ${detail}`),
+          ),
+        );
         return body;
       };
 }

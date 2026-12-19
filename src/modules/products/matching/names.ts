@@ -42,12 +42,6 @@ export function cleanName(name: string, brand: string | undefined): string {
 const BAR = ` [|–—] `;
 
 /**
- * A title's last separator, and the segments either side of it: the
- * first `.*` takes all it can, so the bar it leaves is the last.
- */
-const LAST_BAR = new RegExp(`(.*)${BAR}(.*)`, "su");
-
-/**
  * A gender as a title's own segment. Not "Men's Rover Tee": a gender
  * inside a segment is the name's, and stays where it is.
  */
@@ -83,7 +77,10 @@ The segments either side of a title's last separator, if it has one.
 function lastSegment(
   name: string,
 ): readonly [head: string, tail: string] | undefined {
-  const bar = LAST_BAR.exec(name);
+  // The first `.*` takes all it can, so the bar it leaves is the last.
+  // Held to the start, a name with no bar is read once, not again from
+  // each of its characters.
+  const bar = new RegExp(`^(.*)${BAR}(.*)`, "su").exec(name);
   // Both groups take part in every match, so neither is undefined.
   return bar === null
     ? undefined

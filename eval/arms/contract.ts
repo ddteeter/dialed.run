@@ -22,8 +22,8 @@ import {
  * list is the union of `garmentTypesByCategory`'s values, never retyped.
  *
  * Out of scope (owner, 2026-12-01): colour, visibility, the shop image.
- * So `imageUrl` and `extras` are omitted, and the old `categoryHint` is
- * replaced by `category`. `codes` and `availability` (design 364 §4) are
+ * So `imageUrl` is omitted, and the old `categoryHint` is replaced by
+ * `category`. `codes` and `availability` (design 364 §4) are
  * what a page declares, never asked of a model, as production's
  * `askedSchema` leaves them out too.
  */
@@ -53,7 +53,6 @@ export const FIELD_GUIDE = {
 
 export const evalProductSchema = extractedProductSchema
   .omit({
-    extras: true,
     imageUrl: true,
     categoryHint: true,
     codes: true,
