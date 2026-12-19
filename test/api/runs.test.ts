@@ -8,12 +8,12 @@ import {
   runs,
   userProfiles,
 } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { coreDb, primaryCoreDb } from "../../src/env";
 import type { Audience } from "../../src/lib/contracts/audience";
 import { PAGE_MAX } from "../../src/lib/contracts/api-v1/reads";
 import { runCursorOf } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
-import { runDeps, runsPage } from "../../src/modules/api/runs";
+import { kitSelect, runDeps, runsPage } from "../../src/modules/api/runs";
 import { UpstreamUnavailable } from "../../src/modules/api/unavailable";
 import {
   makeItem,
@@ -205,6 +205,44 @@ describe("/v1/runs", () => {
     for (const run of page.data) {
       expect(Object.keys(run)).not.toContain("title");
     }
+  });
+
+  it("answers a shared run under shared_and_public as another runner sees it: no title, effort or flag", async () => {
+    const { userId, token } = await runnerWithToken("shared_and_public");
+    const itemId = await makeItem({ userId, name: "Half-zip" });
+    const { runId, entryId } = await runWithKit(userId, "runners", DAY, [
+      itemId,
+    ]);
+    await db
+      .update(runs)
+      .set({ title: "Morning loop", effort: "workout", lat: NULL, lng: NULL })
+      .where(eq(runs.id, runId));
+    await db
+      .update(outfitEntryItems)
+      .set({ flag: "too_much" })
+      .where(eq(outfitEntryItems.entryId, entryId));
+    const response = await readApi("/v1/runs", token);
+    const run = z.record(z.string(), z.unknown());
+    const body = z.object({ data: z.array(run) }).parse(await response.json());
+    expect(body.data).toHaveLength(1);
+    expect(Object.keys(body.data[0] ?? {})).toStrictEqual([
+      "id",
+      "startedAt",
+      "timeZone",
+      "distance",
+      "durationS",
+      "movingS",
+      "elevation",
+      "indoor",
+      "band",
+      "verdict",
+      "kit",
+      "visibility",
+      "source",
+      "device",
+    ]);
+    expect(body.data[0]?.id).toBe(runId);
+    expect(body.data[0]?.kit).toStrictEqual([{ id: itemId, name: "Half-zip" }]);
   });
 
   it("finds one shared run under 250 private ones: the scope is asked before the limit", async () => {
@@ -501,6 +539,28 @@ describe("/v1/runs' bands, zones and kits", () => {
     expect(data.map(({ kit }) => kit.map(({ name }) => name))).toStrictEqual([
       ["Mine"],
     ]);
+  });
+
+  it("reads a kit's pieces under shared_and_public only while that scope reads the kit", async () => {
+    // The page's runs and their kits are two reads. A kit made private
+    // between them is asked for by its id, and answers no piece.
+    const userId = await makeVerifiedUser();
+    const itemId = await makeItem({ userId, name: "Half-zip" });
+    const hidden = await runWithKit(userId, "private", DAY + 1, [itemId]);
+    const shared = await runWithKit(userId, "runners", DAY, [itemId]);
+    const kitsOf = async (scope: "everything" | "shared_and_public") => {
+      const rows = await kitSelect(coreDb(), holderOf(userId, scope), [
+        hidden.entryId,
+        shared.entryId,
+      ]);
+      return new Set(rows.map(({ entryId }) => entryId));
+    };
+    expect(await kitsOf("shared_and_public")).toStrictEqual(
+      new Set([shared.entryId]),
+    );
+    expect(await kitsOf("everything")).toStrictEqual(
+      new Set([hidden.entryId, shared.entryId]),
+    );
   });
 
   it("reads the kits of a page of 200 runs, past one statement's parameters", async () => {

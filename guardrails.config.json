@@ -666,9 +666,14 @@
       "count": 3
     },
     {
-      "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle column list and a one-column read by user id; they rhyme with safety's takedown list and auth's deletion claim only in query shape, other tables",
-      "reason": "Design 346's PR 5 (#438): runColumns, the columns a page of runs reads, matches safety/takedowns/takedown-requests.ts listedColumns on the shape of an object of one table's columns, and zoneSelect, the runner's time zone read by user id, matches auth/leaving-gate.ts deletionClaimOf on drizzle's select/from/where of one column by user id. Other tables, other modules, unrelated purposes, no reason to change together; no shared reader exists to reuse (onboarding's runnerTimeZone falls back to run zones and cannot be batched). The real copies found in the same PR were extracted (namedByScope and pagesByScope, rowOf, the tests' shared helpers). Owner's call, 2026-12-18.",
-      "count": 2
+      "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a drizzle column list; runColumns rhymes with safety's takedown list only in the shape of an object of one table's columns",
+      "reason": "Design 346's PR 5 (#438): runColumns, the columns a page of runs reads, matches safety/takedowns/takedown-requests.ts listedColumns on the shape of an object of one table's columns. Other tables, other modules, unrelated purposes, no reason to change together. The real copies found in the same PR were extracted (namedByScope and pagesByScope, rowOf, the tests' shared helpers). Owner's call, 2026-12-18.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- drizzle's from/innerJoin/where grammar; kitSelect reads a page's kit pieces and rhymes with safety's review-queue read only in query shape, other tables",
+      "reason": "Design 346's PR 5 (#438): kitSelect, the read of the pieces on a page's kits, matches safety/review/review.ts pendingRows, the Desk's review-queue read, on drizzle's from/innerJoin(and(eq, eq))/where(and(...)) grammar. Other tables, other modules, unrelated purposes, no reason to change together, and nothing shared to extract; the match appeared when the kit read gained its second WHERE term. Owner's call, 2026-12-18.",
+      "count": 1
     }
   ]
 }

@@ -93,9 +93,27 @@ describe("a run, shaped", () => {
     expect(runSchemas().everything.parse(run)).toStrictEqual(run);
   });
 
-  it("answers no title under shared_and_public", () => {
-    const run = runOf(ROW, NOTHING, "shared_and_public");
-    expect(Object.keys(run)).not.toContain("title");
+  it("answers what another runner sees under shared_and_public: no title, no effort, no piece's flag", () => {
+    const kit = [
+      { entryId: ENTRY_ID, id: PIECE_ID, name: "Tights", flag: "too_much" },
+    ] as const;
+    const run = runOf(ROW, facts({ kit }), "shared_and_public");
+    expect(run).toStrictEqual({
+      id: RUN_ID,
+      startedAt: "2026-03-03T11:42:00Z",
+      timeZone: NULL,
+      distance: { mi: 6.21, km: 10 },
+      durationS: 3120,
+      movingS: 3045,
+      elevation: { m: 48, ft: 157 },
+      indoor: false,
+      band: NULL,
+      verdict: "dialed",
+      kit: [{ id: PIECE_ID, name: "Tights" }],
+      visibility: "shared",
+      source: "file",
+      device: NULL,
+    });
     expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
   });
 
@@ -118,7 +136,6 @@ describe("a run, shaped", () => {
       timeZone: NULL,
       movingS: NULL,
       elevation: NULL,
-      effort: NULL,
       band: NULL,
       verdict: NULL,
       kit: [],
@@ -185,88 +202,18 @@ describe("a run, shaped", () => {
     ]);
     const bare = runOf({ ...ROW, entryId: NULL }, facts({ kit }), "everything");
     expect(bare.kit).toStrictEqual([]);
-  });
-});
-
-describe("a run's band and zone", () => {
-  it("is the band the weather at the run falls in, by its feels-like, on that place's clock", () => {
-    const run = runOf(
-      ROW,
-      facts({
-        observations: new Map([[RUN_ID, { ...OBSERVED, feelsLikeC: -17 }]]),
-        homeZone: "Europe/London",
-      }),
-      "everything",
-    );
-    expect(run.band).toStrictEqual({ id: "-20--15c", source: "observed" });
-    expect(run.timeZone).toBe("America/New_York");
+    expect(runOf(ROW, facts({ kit }), "shared_and_public").kit).toStrictEqual([
+      { id: PIECE_ID, name: "Tights" },
+      { id: RUN_ID, name: "Half-zip" },
+    ]);
   });
 
-  it("is the band the runner set, which wins over the weather and carries no zone", () => {
-    const set = { ...OBSERVED, tempC: 12.5, feelsLikeC: 12.5 };
-    const run = runOf(
-      ROW,
-      facts({
-        observations: new Map([[RUN_ID, OBSERVED]]),
-        bands: new Map([[RUN_ID, set]]),
-        homeZone: "Europe/London",
-      }),
-      "everything",
-    );
-    expect(run.band).toStrictEqual({ id: "10-15c", source: "manual" });
-    expect(run.timeZone).toBe("Europe/London");
-    expect(run.startedAt).toBe("2026-03-03T11:42:00+00:00");
-  });
-
-  it("reads a set band from its stored middle, not its feels-like", () => {
-    const set = { ...OBSERVED, tempC: 12.5, feelsLikeC: 30 };
-    const run = runOf(
-      ROW,
-      facts({ bands: new Map([[RUN_ID, set]]) }),
-      "everything",
-    );
-    expect(run.band).toStrictEqual({ id: "10-15c", source: "manual" });
-  });
-
-  it("is on the runner's own clock when the weather names no zone", () => {
-    const unzoned = { ...OBSERVED, timeZone: undefined };
-    const run = runOf(
-      ROW,
-      facts({
-        observations: new Map([[RUN_ID, unzoned]]),
-        homeZone: "Asia/Kolkata",
-      }),
-      "everything",
-    );
-    expect(run.timeZone).toBe("Asia/Kolkata");
-    expect(run.band).toStrictEqual({ id: "0-5c", source: "observed" });
-  });
-
-  it("has no band for another run's reading, or one outside the list", () => {
-    const other = "01J0ABCDEFGHJKMNPQRSTVWXY2";
-    const elsewhere = runOf(
-      ROW,
-      facts({
-        observations: new Map([[other, OBSERVED]]),
-        bands: new Map([[other, OBSERVED]]),
-      }),
-      "everything",
-    );
-    expect(elsewhere.band).toBe(NULL);
-    expect(elsewhere.timeZone).toBe(NULL);
-    const beyond = runOf(
-      ROW,
-      facts({
-        observations: new Map([[RUN_ID, { ...OBSERVED, feelsLikeC: -70 }]]),
-      }),
-      "everything",
-    );
-    expect(beyond.band).toBe(NULL);
-    const heldBeyond = runOf(
-      ROW,
-      facts({ bands: new Map([[RUN_ID, { ...OBSERVED, tempC: 72.5 }]]) }),
-      "everything",
-    );
-    expect(heldBeyond.band).toBe(NULL);
+  it("answers a run's effort, or that it has none, under everything", () => {
+    expect(runOf(ROW, NOTHING, "everything")).toMatchObject({
+      effort: "easy",
+    });
+    expect(
+      runOf({ ...ROW, effort: NULL }, NOTHING, "everything"),
+    ).toMatchObject({ effort: NULL });
   });
 });

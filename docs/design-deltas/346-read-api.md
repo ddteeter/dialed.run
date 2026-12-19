@@ -108,6 +108,13 @@ text-cold-text`; Create's sheet bands it the same if the link runs out
 No screen changes. These are what the API answers that designs 130 and
 346 left open, as built:
 
+- **A "Shared and public only" token reads what another runner sees**
+  (owner, 2026-12-18; revises design 346's scope table, which held back
+  the title alone). Under `shared_and_public` a run has no `title`, no
+  `effort` and no `flag` on a kit's piece: on a shared kit the app shows
+  those to its own runner and no one else. An `everything` token reads
+  all three. A page that wants flags or effort uses an `everything`
+  token.
 - **The band list is wider than the Set conditions sheet's twelve**
   (owner, 2026-12-15, on #438): `/v1/bands` lists every 5 °C band from
   −60 °C to 60 °C, because an observed feels-like is not held to the

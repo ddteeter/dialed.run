@@ -17,7 +17,7 @@
 import { z } from "zod";
 
 import { GARMENT_NAME_MAX } from "../garments";
-import { effortSchema, runSources } from "../runs";
+import { effortSchema, RUN_TITLE_MAX, runSources } from "../runs";
 import { itemFlagSchema, type VerdictValue } from "../verdicts";
 import { bandIdSchema } from "./bands";
 import {
@@ -30,13 +30,10 @@ import {
 } from "./reads";
 
 /**
-A run's title at its longest, as `runDraftSchema` holds it.
-*/
-export const RUN_TITLE_MAX = 120;
-
-/**
-The most pieces a kit holds, as `feed/inputs.ts` holds it.
-*/
+ * The most pieces a kit holds. `feed/inputs.ts`' `MAX_KIT_ITEMS` is the
+ * source, in a module this contract cannot import; a test pins the two
+ * until it moves to `lib` (#2032).
+ */
 export const KIT_MAX = 40;
 
 /**
@@ -135,10 +132,11 @@ function runCursorSchema() {
  * which end of a range it bounds: a bare date is its whole UTC day, so it
  * starts a range at the day's first second and ends one at its last; an
  * instant with a fraction starts a range at the next whole second and
- * ends one at the last.
+ * ends one at the last. The fraction is read from the text: `Date.parse`
+ * keeps three of its digits, and `.000001` is past the second all the
+ * same.
  */
 function whenSchema(edge: "from" | "through") {
-  const round = edge === "from" ? Math.ceil : Math.floor;
   const day = z.iso
     .date()
     .transform(
@@ -147,7 +145,10 @@ function whenSchema(edge: "from" | "through") {
   const instant = z.iso
     .datetime({ offset: true })
     .max(WHEN_MAX)
-    .transform((at) => round(Date.parse(at) / 1000));
+    .transform((at) => {
+      const second = Math.floor(Date.parse(at) / 1000);
+      return edge === "from" && /\.\d*[1-9]/u.test(at) ? second + 1 : second;
+    });
   return z.union([day, instant]);
 }
 
@@ -183,11 +184,19 @@ function measure() {
 }
 
 /**
- * A run's members under every scope (design 346 §Endpoints). `startedAt`
- * is written in `timeZone` with its offset, or in UTC when there is none;
- * `entryUrl` is present on a `public` run alone.
+A kit's piece under every scope: which piece it is, and its name.
+*/
+function pieceShape() {
+  return { id: apiIdSchema(), name: z.string().max(GARMENT_NAME_MAX) };
+}
+
+/**
+ * A run's members under every scope (design 346 §Endpoints), its kit
+ * made of `piece`. `startedAt` is written in `timeZone` with its offset,
+ * or in UTC when there is none; `entryUrl` is present on a `public` run
+ * alone.
  */
-function runShape() {
+function runShape<Piece extends z.ZodType>(piece: Piece) {
   return {
     id: apiIdSchema(),
     startedAt: z.iso.datetime({ offset: true }).max(START_LENGTH),
@@ -199,7 +208,6 @@ function runShape() {
       .strictObject({ m: measure().int(), ft: measure().int() })
       .nullable(),
     indoor: z.boolean(),
-    effort: effortSchema.nullable(),
     band: z
       // The weather at the run, or the runner's own pick.
       .strictObject({
@@ -208,15 +216,7 @@ function runShape() {
       })
       .nullable(),
     verdict: z.enum(Object.values(verdictWords())).nullable(),
-    kit: z
-      .array(
-        z.strictObject({
-          id: apiIdSchema(),
-          name: z.string().max(GARMENT_NAME_MAX),
-          flag: itemFlagSchema.nullable(),
-        }),
-      )
-      .max(KIT_MAX),
+    kit: z.array(piece).max(KIT_MAX),
     // Who may see the run's kit: its runner alone, signed-in runners,
     // or the open web.
     visibility: z.enum(["private", "shared", "public"]),
@@ -227,37 +227,59 @@ function runShape() {
 }
 
 /**
-A run under `everything`: every member, and its title after its zone.
-*/
-function titledShape() {
-  const { id, startedAt, timeZone, ...rest } = runShape();
+ * A run under `everything`: every member, and the three only its runner
+ * sees in the app. Its title comes after its zone, its effort after
+ * `indoor`, and each piece of its kit has its flag.
+ */
+function ownShape() {
+  const piece = z.strictObject({
+    ...pieceShape(),
+    flag: itemFlagSchema.nullable(),
+  });
+  const { id, startedAt, timeZone, band, ...rest } = runShape(piece);
+  const { distance, durationS, movingS, elevation, indoor, ...last } = rest;
   return {
     id,
     startedAt,
     timeZone,
     title: z.string().max(RUN_TITLE_MAX),
-    ...rest,
+    distance,
+    durationS,
+    movingS,
+    elevation,
+    indoor,
+    effort: effortSchema.nullable(),
+    band,
+    ...last,
   };
 }
 
 /**
- * Each scope's run, named for the document. `shared_and_public` has no
- * `title`, and being strict refuses one.
+ * Each scope's run, named for the document. `shared_and_public` is what
+ * another signed-in runner sees of a shared kit (owner, 2026-12-18): it
+ * has no `title` (D-197), no `effort` and no piece's `flag`, and being
+ * strict refuses each.
  */
 export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
+  const piece = z.strictObject(pieceShape());
   return namedByScope(names, "RunRecord", {
-    everything: z.strictObject(titledShape()),
-    shared_and_public: z.strictObject(runShape()),
+    everything: z.strictObject(ownShape()),
+    shared_and_public: z.strictObject(runShape(piece)),
   });
 }
 
 type RunSchemas = ReturnType<typeof runSchemas>;
 
 /**
- * A run as the API builds it: `everything`'s, whose `title` a
- * `shared_and_public` run is built without.
- */
+A run as the API builds it under `everything`: every member.
+*/
 export type ApiRun = z.infer<RunSchemas["everything"]>;
+
+/**
+ * A run as the API builds it under `shared_and_public`: without its
+ * title, its effort and its pieces' flags.
+ */
+export type ApiSharedRun = z.infer<RunSchemas["shared_and_public"]>;
 
 /**
  * A run's start as the API writes it: on the clock of `timeZone`, with

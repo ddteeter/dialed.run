@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { runDraftSchema, verdictScale } from "../../src/lib/contracts";
+import {
+  RUN_TITLE_MAX,
+  runDraftSchema,
+  verdictScale,
+} from "../../src/lib/contracts";
 import { apiSchemaNames, PAGE_MAX } from "../../src/lib/contracts/api-v1/reads";
 import {
   apiStart,
   KIT_MAX,
   pieceRunsQueryShape,
   RUN_CURSOR_LENGTH,
-  RUN_TITLE_MAX,
   runCursorOf,
   runSchemas,
   runsPageSchemas,
@@ -34,17 +37,24 @@ const RUN = {
   movingS: 3045,
   elevation: { m: 48, ft: 157 },
   indoor: false,
-  effort: "easy",
   band: { id: "0-5c", source: "observed" },
   verdict: "dialed",
-  kit: [{ id: AN_ID, name: "Harrier half-zip", flag: "too_much" }],
+  kit: [{ id: AN_ID, name: "Harrier half-zip" }],
   visibility: "public",
   entryUrl: `https://app.dialed.run/kit/${AN_ID}`,
   source: "garmin",
   device: "Garmin",
 } as const;
 
-const TITLED = { ...RUN, title: "Morning loop" } as const;
+/**
+The same run as its runner reads it: titled, with its effort and its flags.
+*/
+const OWN = {
+  ...RUN,
+  title: "Morning loop",
+  effort: "easy",
+  kit: [{ ...RUN.kit[0], flag: "too_much" }],
+} as const;
 
 /**
 A run with nothing it may lack: no zone, no kit, no band, no verdict.
@@ -58,7 +68,6 @@ const BARE = {
   movingS: NULL,
   elevation: NULL,
   indoor: true,
-  effort: NULL,
   band: NULL,
   verdict: NULL,
   kit: [],
@@ -76,7 +85,6 @@ const MEMBERS = [
   "movingS",
   "elevation",
   "indoor",
-  "effort",
   "band",
   "verdict",
   "kit",
@@ -97,23 +105,52 @@ function issuesOf(schema: z.ZodType, raw: unknown) {
 }
 
 describe("a run", () => {
-  it("under everything has these members, its title after its zone", () => {
+  it("under everything has these members, its title after its zone and its effort after indoor", () => {
     const schema = runSchemas().everything;
     expect(Object.keys(schema.shape)).toStrictEqual([
       ...MEMBERS.slice(0, 3),
       "title",
-      ...MEMBERS.slice(3),
+      ...MEMBERS.slice(3, 8),
+      "effort",
+      ...MEMBERS.slice(8),
     ]);
-    expect(schema.parse(TITLED)).toStrictEqual(TITLED);
-    expect(schema.safeParse(RUN).success).toBe(false);
-    expect(schema.safeParse({ ...TITLED, tempC: 4 }).success).toBe(false);
+    expect(schema.parse(OWN)).toStrictEqual(OWN);
+    expect(schema.safeParse({ ...OWN, tempC: 4 }).success).toBe(false);
   });
 
-  it("under shared_and_public has no title, and refuses one", () => {
+  it.each([
+    ["title", { ...RUN, effort: OWN.effort, kit: OWN.kit }],
+    ["effort", { ...RUN, title: OWN.title, kit: OWN.kit }],
+    ["piece's flag", { ...RUN, title: OWN.title, effort: OWN.effort }],
+  ])("under everything refuses a run with no %s", (_, run) => {
+    expect(runSchemas().everything.safeParse(run).success).toBe(false);
+  });
+
+  it("takes a run with no effort and a piece with no flag as nulls", () => {
+    const run = { ...OWN, effort: NULL, kit: [{ ...RUN.kit[0], flag: NULL }] };
+    expect(runSchemas().everything.parse(run)).toStrictEqual(run);
+  });
+
+  it("under shared_and_public has what another runner sees: no title, no effort, no flag", () => {
     const schema = runSchemas().shared_and_public;
     expect(Object.keys(schema.shape)).toStrictEqual(MEMBERS);
+    expect(Object.keys(schema.shape.kit.element.shape)).toStrictEqual([
+      "id",
+      "name",
+    ]);
     expect(schema.parse(RUN)).toStrictEqual(RUN);
-    expect(schema.safeParse(TITLED).success).toBe(false);
+  });
+
+  it.each([
+    ["a title", { title: OWN.title }],
+    ["an effort", { effort: OWN.effort }],
+    ["an effort of none", { effort: NULL }],
+    ["a piece's flag", { kit: OWN.kit }],
+    ["a piece's flag of none", { kit: [{ ...RUN.kit[0], flag: NULL }] }],
+  ])("under shared_and_public refuses %s", (_, change) => {
+    expect(
+      runSchemas().shared_and_public.safeParse({ ...RUN, ...change }).success,
+    ).toBe(false);
   });
 
   it("may lack a zone, a kit, a band, a verdict and a link", () => {
@@ -139,16 +176,11 @@ describe("a run", () => {
       { elevation: { m: 1, ft: 3.3 } },
     ],
     ["an elevation with a third unit", { elevation: { m: 1, ft: 3, yd: 1 } }],
-    ["an effort the app has not", { effort: "tempo" }],
     ["a band with a temperature", { band: { ...RUN.band, tempC: 3 } }],
     ["a band from somewhere else", { band: { id: "0-5c", source: "guess" } }],
     ["a band that is none", { band: { id: "cold", source: "manual" } }],
     ["a verdict that is a stored token", { verdict: "bit_cold" }],
     ["a kit piece with a note", { kit: [{ ...RUN.kit[0], note: "x" }] }],
-    [
-      "a kit piece with a flag the app has not",
-      { kit: [{ ...RUN.kit[0], flag: "ok" }] },
-    ],
     [
       "a kit piece's name past its length",
       { kit: [{ ...RUN.kit[0], name: "n".repeat(81) }] },
@@ -171,15 +203,21 @@ describe("a run", () => {
     ).toBe(false);
   });
 
-  it("refuses a title past its length, and takes each limit exactly", () => {
-    const schema = runSchemas().everything;
+  it.each([
+    ["an effort the app has not", { effort: "tempo" }],
+    ["a flag the app has not", { kit: [{ ...RUN.kit[0], flag: "ok" }] }],
+    ["a flagged piece with a note", { kit: [{ ...OWN.kit[0], note: "x" }] }],
+    ["a title past its length", { title: "t".repeat(RUN_TITLE_MAX + 1) }],
+  ])("under everything refuses %s", (_, change) => {
     expect(
-      schema.safeParse({ ...TITLED, title: "t".repeat(RUN_TITLE_MAX + 1) })
-        .success,
+      runSchemas().everything.safeParse({ ...OWN, ...change }).success,
     ).toBe(false);
+  });
+
+  it("takes each limit exactly", () => {
     expect(
-      schema.safeParse({
-        ...TITLED,
+      runSchemas().everything.safeParse({
+        ...OWN,
         title: "t".repeat(RUN_TITLE_MAX),
         timeZone: "z".repeat(64),
         distance: { mi: 1_000_000_000, km: 1_000_000_000 },
@@ -223,7 +261,7 @@ describe("a verdict's wire word", () => {
 describe("a page of runs", () => {
   it("names its scope, and its next cursor or none", () => {
     const page = {
-      data: [TITLED],
+      data: [OWN],
       next: runCursorOf(1_772_538_120, AN_ID),
       scope: "everything",
     };
@@ -372,6 +410,50 @@ describe("the dates a run query takes", () => {
         from: "2026-03-03T06:42:00.100Z",
       }),
     ).toStrictEqual({ since: DAY + 24_120, from: DAY + 24_121 });
+  });
+
+  it.each([
+    ["no fraction", "2026-03-03T06:42:00Z", 24_120],
+    ["a fraction of zeros", "2026-03-03T06:42:00.000Z", 24_120],
+    ["zeros past the millisecond", "2026-03-03T06:42:00.000000Z", 24_120],
+    ["a tenth", "2026-03-03T06:42:00.5Z", 24_121],
+    ["a hundredth", "2026-03-03T06:42:00.010Z", 24_121],
+    ["a microsecond", "2026-03-03T06:42:00.000001Z", 24_121],
+    [
+      "a microsecond, with an offset",
+      "2026-03-03T01:42:00.000001-05:00",
+      24_121,
+    ],
+  ])(
+    "starts a range at the first whole second not before an instant with %s",
+    (_, at, second) => {
+      expect(pieceRuns().parse({ since: at })).toStrictEqual({
+        since: DAY + second,
+      });
+      expect(window().parse({ from: at })).toStrictEqual({
+        from: DAY + second,
+      });
+    },
+  );
+
+  it.each([
+    "2026-03-03T06:42:00.000001Z",
+    "2026-03-03T06:42:00.999999Z",
+    "2026-03-03T06:42:00.5Z",
+  ])("ends a range at the second %s is in", (at) => {
+    expect(pieceRuns().parse({ asOf: at })).toStrictEqual({
+      asOf: DAY + 24_120,
+    });
+    expect(window().parse({ to: at })).toStrictEqual({ to: DAY + 24_120 });
+  });
+
+  it("rounds an instant before 1970 the same way", () => {
+    expect(
+      window().parse({
+        from: "1969-12-31T23:59:58.000001Z",
+        to: "1969-12-31T23:59:58.999999Z",
+      }),
+    ).toStrictEqual({ from: -1, to: -2 });
   });
 
   it.each([

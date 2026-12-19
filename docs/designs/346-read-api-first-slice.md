@@ -525,11 +525,18 @@ never a filter after `LIMIT`.
 
 **What a token reads, by scope:**
 
-|           | `everything`     | `shared_and_public`                                                                          |
-| --------- | ---------------- | -------------------------------------------------------------------------------------------- |
-| runs      | every run        | runs whose entry passes `publiclyVisibleEntry()`                                             |
-| pieces    | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
-| run title | yes              | never                                                                                        |
+|                    | `everything`     | `shared_and_public`                                                                          |
+| ------------------ | ---------------- | -------------------------------------------------------------------------------------------- |
+| runs               | every run        | runs whose entry passes `publiclyVisibleEntry()`                                             |
+| pieces             | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
+| run title          | yes              | never                                                                                        |
+| run effort         | yes              | never                                                                                        |
+| a kit piece's flag | yes              | never                                                                                        |
+
+The last three are what a kit's own runner sees in the app and no other
+runner does, so a capped token reads what another signed-in runner sees
+of a shared kit (owner, 2026-12-18; the design first held back the title
+alone).
 
 Each scope has its own schema, its keys pinned by a test
 (`test/lib/api-v1-reads.test.ts`), so a field added later is given to a
@@ -555,10 +562,12 @@ scope deliberately.
 
 **A run** (both run endpoints): `id`, `startedAt` (with its offset),
 `timeZone`, `title` (`everything` only), `distance`, `durationS`,
-`movingS`, `elevation`, `indoor`, `effort`, `band`, `verdict`, `kit`,
+`movingS`, `elevation`, `indoor`, `effort` (`everything` only), `band`,
+`verdict`, `kit`,
 `visibility`, `entryUrl` (public runs only), `source` and `device`.
 
-- **`kit[]`** is `id`, `name`, `flag`. The per-item note was cut (D-160).
+- **`kit[]`** is `id`, `name`, and under `everything` `flag`. The
+  per-item note was cut (D-160).
   The page's pieces are read by id and `user_id`, the holder's.
 - **`timeZone`** is `runZoneOf(observed, runner's)`, the rule the run
   screens use, or `null`, in which case `startedAt` is UTC.

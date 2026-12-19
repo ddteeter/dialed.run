@@ -874,9 +874,10 @@ show in a schema.
   strict, so a member a schema does not name is never sent.
 - **A token's scope chooses the schema, not only the rows.** `everything`
   reads all of the runner's pieces and runs. `shared_and_public` reads
-  what a signed-in stranger could (`publiclyVisibleEntry()`), and its run
-  has no `title` (D-197). A thing outside the scope answers as a made-up
-  id does: 404.
+  what a signed-in stranger could (`publiclyVisibleEntry()`): its run has
+  no `title` (D-197), no `effort` and no `flag` on a kit's piece, the
+  three only a kit's own runner sees in the app. A thing outside the
+  scope answers as a made-up id does: 404.
 - **A run** says who may see its kit as `visibility`: `public`, `shared`
   or `private`. Only a `public` run carries `entryUrl`. Its `band` is an
   id from `/v1/bands` and where it came from (`observed` or `manual`);

@@ -137,13 +137,26 @@ describe.each(SCOPES)("the run reads' plans under %s", (scope) => {
   );
 
   it("reads a page's kits by the kit, and each piece by its id", async () => {
-    const details = await planOf(kitSelect(coreDb(), AN_ID, [AN_ID, AN_ID]));
+    const details = await planOf(
+      kitSelect(coreDb(), holderOf(AN_ID, scope), [AN_ID, AN_ID]),
+    );
     expect(scansOf(details)).toStrictEqual([]);
-    expect(readsOf(details)).toStrictEqual([
-      expect.stringMatching(
-        /^SEARCH outfit_entry_items USING .*\(entry_id=\?\)$/u,
-      ),
-      expect.stringMatching(/^SEARCH wardrobe_items USING .*\(id=\?\)$/u),
-    ]);
+    const reads = readsOf(details).map((detail) =>
+      /^SEARCH (\w+) USING .*\((\w+)=\?\)$/u.exec(detail)?.slice(1),
+    );
+    // The capped scope asks of each piece's kit whether it is still
+    // read, before it reads the piece.
+    expect(reads).toStrictEqual(
+      scope === "everything"
+        ? [
+            ["outfit_entry_items", "entry_id"],
+            ["wardrobe_items", "id"],
+          ]
+        : [
+            ["outfit_entry_items", "entry_id"],
+            ["outfit_entries", "id"],
+            ["wardrobe_items", "id"],
+          ],
+    );
   });
 });

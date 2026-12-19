@@ -26,6 +26,7 @@ import {
   and,
   desc,
   eq,
+  exists,
   gte,
   inArray,
   lt,
@@ -138,7 +139,7 @@ function inView(holder: TokenHolder, deps: RunDeps): (SQL | undefined)[] {
  * The columns a run answers from, its kit's among them. `visibility`
  * reads the kit's row, so a run with none is `private`.
  */
-// fallow-ignore-next-line code-duplication -- a drizzle column list and a one-column read by user id; they rhyme with safety's takedown list and auth's deletion claim only in query shape, other tables
+// fallow-ignore-next-line code-duplication -- a drizzle column list; runColumns rhymes with safety's takedown list only in the shape of an object of one table's columns
 function runColumns() {
   return {
     id: runs.id,
@@ -239,7 +240,6 @@ function limitOf(window: RunWindow): number {
 /**
 The runner's own zone, as their profile holds it.
 */
-// fallow-ignore-next-line code-duplication -- a drizzle column list and a one-column read by user id; they rhyme with safety's takedown list and auth's deletion claim only in query shape, other tables
 function zoneSelect(db: Db, userId: string) {
   return db
     .select({ timeZone: userProfiles.timeZone })
@@ -248,39 +248,69 @@ function zoneSelect(db: Db, userId: string) {
 }
 
 /**
+ * Whether the kit in the outer row still passes the capped scope's rule.
+ * The page's runs and their kits' pieces are two reads, and a batch
+ * cannot hand one statement's rows to the next: a kit made private
+ * between them, with a piece added, is not read by its id alone.
+ */
+function onKitInView(db: Db) {
+  const kit = db
+    .select({ one: sql`1` })
+    .from(outfitEntries)
+    .where(
+      and(
+        eq(outfitEntries.id, outfitEntryItems.entryId),
+        publiclyVisibleEntry(),
+      ),
+    );
+  return exists(kit);
+}
+
+/**
  * The pieces on these kits, each kit's in the order they were put on it
  * (`safety/rules/kit-pieces.ts` says why that is the row's own order),
- * read by the kit and the holder: a piece is the holder's or not read.
+ * read by the kit and the holder: a piece is the holder's or not read,
+ * and under `shared_and_public` its kit is one that scope reads now.
  * Built apart from its run so a test can read its plan.
  */
-export function kitSelect(db: Db, userId: string, entryIds: string[]) {
+export function kitSelect(
+  db: Db,
+  holder: Pick<TokenHolder, "userId" | "scope">,
+  entryIds: string[],
+) {
   return db
     .select({
       entryId: outfitEntryItems.entryId,
       id: wardrobeItems.id,
       name: wardrobeItems.name,
       flag: outfitEntryItems.flag,
+      // fallow-ignore-next-line code-duplication -- drizzle's from/innerJoin/where grammar; kitSelect reads a page's kit pieces and rhymes with safety's review-queue read only in query shape, other tables
     })
     .from(outfitEntryItems)
     .innerJoin(
       wardrobeItems,
       and(
         eq(wardrobeItems.id, outfitEntryItems.itemId),
-        eq(wardrobeItems.userId, userId),
+        eq(wardrobeItems.userId, holder.userId),
       ),
     )
-    .where(inArray(outfitEntryItems.entryId, entryIds))
+    .where(
+      and(
+        inArray(outfitEntryItems.entryId, entryIds),
+        holder.scope === "everything" ? undefined : onKitInView(db),
+      ),
+    )
     .orderBy(outfitEntryItems.entryId, sql`${outfitEntryItems}.rowid`);
 }
 
 async function kitOf(
-  userId: string,
+  holder: TokenHolder,
   page: readonly RunRow[],
 ): Promise<KitRow[]> {
   const entryIds = page
     .map(({ entryId }) => entryId)
     .filter((entryId) => entryId !== null);
-  return readInChunks(entryIds, (chunk) => kitSelect(coreDb(), userId, chunk));
+  return readInChunks(entryIds, (chunk) => kitSelect(coreDb(), holder, chunk));
 }
 
 /**
@@ -318,7 +348,7 @@ async function pageOf(
   const page = rows.slice(0, limit);
   const [following] = rows.slice(limit);
   const [kit, [observations, bands]] = await Promise.all([
-    kitOf(holder.userId, page),
+    kitOf(holder, page),
     readingsOf(page, deps),
   ]);
   const facts = {

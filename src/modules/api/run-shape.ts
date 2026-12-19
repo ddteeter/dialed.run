@@ -12,7 +12,9 @@
  *   runner's, else none, and `startedAt` is then UTC.
  * - **`entryUrl`** is the kit's page on the open web, for a `public` run
  *   alone.
- * - **`title`** is answered under `everything` alone (D-197).
+ * - **`title`**, **`effort`** and each piece's **`flag`** are answered
+ *   under `everything` alone: `shared_and_public` is what another
+ *   signed-in runner sees of a shared kit (D-197; owner, 2026-12-18).
  */
 import { verdictScale, type WeatherObservation } from "../../lib/contracts";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
@@ -22,6 +24,7 @@ import {
   apiStart,
   verdictWords,
   type ApiRun,
+  type ApiSharedRun,
 } from "../../lib/contracts/api-v1/runs";
 import { gainNumber, metresPer } from "../../lib/contracts/measures";
 import { bandFloorOf } from "../../lib/contracts/temperature";
@@ -74,9 +77,9 @@ export interface PageFacts {
 }
 
 /**
-A run as the API builds it: under `shared_and_public`, without its title.
+A run as the API builds it, under either scope.
 */
-export type ShapedRun = Omit<ApiRun, "title"> & { readonly title?: string };
+export type ShapedRun = ApiRun | ApiSharedRun;
 
 /**
 A distance to two places: `6.21`.
@@ -131,11 +134,11 @@ export function runOf(
   scope: ApiTokenScope,
 ): ShapedRun {
   const timeZone = zoneOf(run, facts);
-  return {
+  const pieces = facts.kit.filter(({ entryId }) => entryId === run.entryId);
+  const shared = {
     id: run.id,
     startedAt: apiStart(run.startedAt, timeZone),
     timeZone: timeZone ?? apiNull(),
-    ...(scope === "everything" && { title: run.title }),
     distance: {
       // measures-door -- the API's two numeric fields, not a measure on a page
       mi: toHundredths(run.distanceM / metresPer("mi")),
@@ -146,17 +149,22 @@ export function runOf(
     movingS: run.movingS,
     elevation: elevationOf(run.elevationGainM),
     indoor: run.indoor,
-    effort: run.effort,
     band: bandOf(run, facts),
     verdict: verdictOf(run.verdict),
-    kit: facts.kit
-      .filter(({ entryId }) => entryId === run.entryId)
-      .map(({ id, name, flag }) => ({ id, name, flag })),
     visibility: run.visibility,
     ...(run.visibility === "public" && {
       entryUrl: `${PUBLIC_ORIGIN}/kit/${String(run.entryId)}`,
     }),
     source: run.source,
     device: run.deviceName,
+  };
+  if (scope !== "everything") {
+    return { ...shared, kit: pieces.map(({ id, name }) => ({ id, name })) };
+  }
+  return {
+    ...shared,
+    title: run.title,
+    effort: run.effort,
+    kit: pieces.map(({ id, name, flag }) => ({ id, name, flag })),
   };
 }
