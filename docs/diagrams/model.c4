@@ -165,6 +165,10 @@ model {
       technology 'in the request: one attempt, the runner is waiting'
       description 'Keep my account: deletes the claim while the purge has not started'
     }
+    deletionLinkRead = inRequest 'readDeletionLinkFn' {
+      technology 'in the request: one attempt, the runner is waiting'
+      description 'Opens the Desk\'s deletion link, signed out: reads what it would do, and spends nothing'
+    }
     deletionLink = inRequest 'confirmDeletionLinkFn' {
       technology 'in the request: one attempt, the runner is waiting'
       description 'Delete my account, from the Desk\'s link and signed out: spends the link and writes the claim'
