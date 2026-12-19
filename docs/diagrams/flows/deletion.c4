@@ -10,23 +10,29 @@ views {
       cf.coreDb with {
         description 'The account_deletions row is the durable marker'
       }
+    include
+      cf.app.runs.consumer with {
+        description 'Revokes the Strava grant a disconnect left owed'
+      }
 
-    // source: src/modules/account/functions.ts requestDeletionFn; src/modules/account/data/deletion.ts requestAccountDeletion; src/modules/account/data/proof.ts provedPress, proofRefusal
+    // source: src/modules/account/functions.ts requestDeletionFn; src/modules/account/data/deletion.ts requestAccountDeletion; src/modules/account/data/proof.ts provedPress, proofRefusal, FRESH_SIGN_IN_S; src/lib/contracts/garments.ts PASSWORD_ATTEMPTS_PER_WINDOW; src/modules/auth/password-check.ts checkOwnPassword, PASSWORD_ATTEMPT_WINDOW_S; src/modules/auth/request-gates.ts requireSignedInSince; src/modules/auth/leaving-gate.ts activeUserId, keepableUserId
     runner -> cf.app.account.deletionRequest 'asks to delete the account, and proves it is them' {
       notes '''
-        A request that does not prove it is the runner changes nothing and says why.
+        **Guard: the proof.** The runner\'s current password, held to 5 tries in 15 minutes, or, for an account with no password, a sign-in at most 10 minutes old. A try is counted before the password is looked at, so a wrong one schedules nothing but spends a try. A request that does not prove it is the runner says why.
+
+        **Guard: asked once.** A runner who has already asked is refused before this: through the week, Keep is the only thing they can do.
       '''
     }
     // source: src/modules/account/data/deletion.ts requestAccountDeletion (runGuarded, onConflictDoNothing, outboxInsertWhere, keyRow "deletion-key"), repeatedRequest, pendingDeletionOf; src/modules/ops/create-keys/create-keys.ts keyRow, keyedTarget; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/ops/limits/rate-limit.ts DELETION_NOTICES_PER_DAY (3)
     cf.app.account.deletionRequest -> cf.coreDb 'writes the claim, signs out every session, and owes the email, in one batch' {
       notes '''
-        **Guard: one claim a runner.** A second request keeps the first one\'s date, a week after it was asked.
+        **Guard: one claim a runner.** Two requests that race keep the first one\'s date, a week after it was asked.
 
         **Guard: one press, one request.** The press\'s key is written in the same batch, naming the date. A repeat of the press, its password proved again, answers that date while the request still has it and writes nothing; after a Keep it is refused, so a late copy schedules nothing.
 
         **Bounded.** 3 "delete scheduled" emails a day. Past that the deletion is scheduled all the same, and no email is owed.
 
-        **This row is the recovery marker.** Nothing about the runner\'s entries is written: they leave the feed, profiles, search and the Call through safety\'s visibility rule, which reads the claim. So keeping the account brings everything back as it was.
+        **This row is the recovery marker.** Nothing about the runner\'s entries is written: they leave the feed, profiles, search and the Call through safety\'s visibility rule, which reads the claim. So keeping the account brings the entries back as they were.
       '''
     }
     // source: src/modules/account/data/deletion.ts requestAccountDeletion (effects.keepAlive, effects.settle), deletionEffectsFromEnv; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isStillTrue, isDeletionPending
@@ -34,28 +40,51 @@ views {
       notes '''
         **Timing boundary: the request has answered.** The send goes on under waitUntil.
 
-        **Guard: still true.** At the send it reads that the deletion it names, by its date, is still pending. After a Keep, or a Keep and a new request, it settles unsent.
+        **Guard: still true.** At the send it reads that the deletion it names, by its date, is still pending, and still the runner\'s to keep. After a Keep, a Keep and a new request, or once the Desk closed the account for age, it settles unsent.
 
         **If it is lost:** the owed row stays, and an hourly drain sends it.
       '''
       navigateTo deletionRecovery
     }
-    // source: src/modules/account/data/deletion.ts requestAccountDeletion (effects.purgeFor, runnerCacheTag); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor
-    cf.app.account.deletionRequest -> cf.app.ops.publicWeb.purge 'purges every public page of the runner\'s' {
+    // source: src/modules/account/data/deletion.ts requestAccountDeletion (effects.purgeFor, runnerCacheTag); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, PURGES_PER_RUNNER_PER_MINUTE; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS
+    cf.app.account.deletionRequest -[async]-> cf.app.ops.publicWeb.purge 'purges every public page of the runner\'s, after the response' {
       notes '''
-        One tag names them all. A public kit\'s photos follow the same path as any kit that stops being public.
+        **Timing boundary: the request has answered.** The edge purge goes on under waitUntil. One tag names every page. A public kit\'s photos follow the same path as any kit that stops being public.
+
+        **Bounded.** Two edge purges a runner a minute. Past that no purge is made and the page waits out its 60-second lifetime. The photo sync runs either way.
       '''
     }
-    // source: src/modules/account/data/deletion.ts requestAccountDeletion (account-deletion-strava); src/modules/runs/strava/oauth.ts disconnectStrava
-    cf.app.account.deletionRequest -> cf.app.runs 'disconnects Strava' {
+    // source: src/modules/account/data/deletion.ts requestAccountDeletion (account-deletion-strava); src/modules/runs/strava/oauth.ts disconnectStrava, disconnect; src/modules/runs/strava/deauthorize.ts disconnectionWrites
+    cf.app.account.deletionRequest -> cf.coreDb 'disconnects Strava: deletes the connection and writes its revocation, in one batch' {
       notes '''
-        **Degrade, don\'t fail.** A failure is reported, and the purge disconnects whatever is still connected.
+        Through runs\' own disconnect, called from the request.
+
+        **Guard: the connection.** None left, from a retry or Strava\'s own side, writes nothing.
+
+        **Degrade, don\'t fail.** A failed batch is reported, the request still answers, and the purge repeats the disconnect.
       '''
+    }
+    // source: src/modules/runs/strava/oauth.ts dispatchRevocation (strava-revoke-dispatch); src/modules/runs/queue-messages.ts RevokeJob
+    cf.app.account.deletionRequest -[async]-> cf.importsQueue 'sends the revoke: only the revocation\'s id' {
+      notes '''
+        **Not atomic with the batch.** A failed send is only reported. The revocation row stays, and the daily check sends it again.
+      '''
+      navigateTo deletionRecovery
     }
     // source: src/modules/account/data/deletion.ts requestAccountDeletion, leavingView
     runner <- cf.app.account.deletionRequest 'answers with the day it goes' {
       notes '''
         **Timing boundary: the request ends here,** and a week begins. The runner is signed out, and told the day on their own clock: their place\'s zone, else their device\'s.
+      '''
+    }
+    // source: src/modules/runs/consumer.ts processRevokeJob, handleImportsDlqBatch; wrangler.jsonc queues.consumers, max_retries (3)
+    cf.importsQueue -[async]-> cf.app.runs.consumer 'revokes the grant at Strava, then deletes the revocation row' {
+      notes '''
+        **Timing boundary: off the queue,** seconds later.
+
+        **Guard: the row.** The message only points at it, so a repeat finds no row and stops. The row is deleted only once Strava confirms.
+
+        **If it fails:** the queue retries 3 times, then the dead-letter queue lets the message go. The row stays, and the daily check sends it again.
       '''
     }
     opt 'the runner signs in within the week and keeps it' {
@@ -69,6 +98,8 @@ views {
           **Guard: the runner\'s own.** A claim the Desk made or marked when it closed the account for age is not the runner\'s to keep: a Keep that lands after one leaves it, and reads too late.
 
           **Guard: the request the page showed.** Keep names the request by the day its week ends. A late Keep, after the runner kept the account and asked again, leaves the new request and is refused: the page changed since it loaded.
+
+          Only the claim is deleted. The entries come back as they were, and a "delete scheduled" email still owed settles unsent. Strava stays disconnected: the runner connects it again.
         '''
       }
     }
@@ -127,12 +158,14 @@ views {
         **If it fails:** the email has already gone, but the link keeps only its 10-minute send window, and nothing re-drives it. The Desk reads NOT SENT; read again, the panel says the link is LIVE UNTIL the window\'s end. The runner who opens it after then reads LINK EXPIRED, and the next press after the window sends a fresh link.
       '''
     }
-    // source: src/modules/account/functions.ts readDeletionLinkFn; src/modules/account/data/deletion-link.ts readDeletionLanding, spendableOrEnd
-    runner -> cf.app.account.deletionLink 'opens the link: it asks, and spends nothing' {
+    // source: src/routes/account/deletion.tsx Route, readDeletionLinkFn; src/modules/account/functions.ts readDeletionLinkFn; src/modules/account/data/deletion-link.ts readDeletionLanding, spendableOrEnd
+    runner -> cf.app.account.deletionLinkRead 'opens the link: the page asks, and spends nothing' {
       notes '''
-        A link that ran out, was replaced, or was withdrawn by Reopen reads as LINK EXPIRED, whichever it was.
+        A read alone. A link that ran out, was replaced, or was withdrawn by Reopen reads as LINK EXPIRED, whichever it was.
       '''
     }
+    // source: src/routes/account/deletion.tsx DeletionPage, confirmDeletionLinkFn; src/modules/account/functions.ts confirmDeletionLinkFn
+    runner -> cf.app.account.deletionLink 'presses Delete my account'
     // source: src/modules/account/functions.ts confirmDeletionLinkFn; src/modules/account/data/deletion-link.ts confirmDeletionLink; src/modules/account/verification/email-links.ts emailLinkSpend
     cf.app.account.deletionLink -> cf.coreDb 'spends the link, writes the claim and owes the email, in one batch' {
       notes '''
@@ -157,7 +190,9 @@ views {
     // source: src/modules/account/data/deletion-link.ts confirmDeletionLink (deletion-link-strava); src/modules/runs/strava/oauth.ts disconnectStrava
     cf.app.account.deletionLink -> cf.app.runs 'disconnects Strava' {
       notes '''
-        **Degrade, don\'t fail.** A failure is reported, and the purge disconnects whatever is still connected.
+        As a runner\'s own request does: one batch deletes the connection and writes its revocation, and the revoke goes to Strava off the queue.
+
+        **Degrade, don\'t fail.** A failed batch is reported, and the purge repeats the disconnect. A lost revoke is sent again by the daily check.
       '''
     }
     // source: src/modules/account/data/deletion-link.ts confirmDeletionLink, deletionDay
@@ -258,14 +293,14 @@ views {
       '''
       navigateTo deletionRecovery
     }
-    // source: src/modules/account/purge/purge.ts claimDue, claimable, due, liveHold, PURGE_PER_ROUND (3), PURGE_LEASE_S
+    // source: src/modules/account/purge/purge.ts claimDue, claimable, due, liveHold, PURGE_PER_ROUND (3), PURGE_LEASE_S; src/modules/auth/leaving-gate.ts deletionGate
     cf.app.account.purge -> cf.coreDb 'claims up to 3 due accounts, and signs out every purge under way' {
       notes '''
         **Guard: claim, then work.** Only the rows this statement moved are this firing\'s. A claim is held an hour, so two overlapping firings never share one.
 
         An account a live copyright hold names is not claimed: the held material is evidence until the Desk settles it.
 
-        A runner who signed in during the week and never kept the account is signed out here, so nothing can be written behind the purge.
+        A runner who signed in during the week and never kept the account is signed out here, and once the purge has started, sign-in is refused. So nothing can be written behind the purge.
       '''
     }
     // source: src/modules/account/purge/purge.ts purgeAccount, livePurgeDeps (revokeStrava); src/modules/runs/strava/oauth.ts disconnectStrava
@@ -368,6 +403,14 @@ views {
       cf.app.cronDaily1200 -> sentry 'names the deletions waiting on a hold' {
         notes '''
           The hold\'s own end lets the next firing in.
+        '''
+      }
+    }
+    opt 'a Strava revoke was never sent, or ran out of retries' {
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, digestKinds (strava-revocation); src/modules/runs/strava/stranded.ts redispatchStrandedRevocations
+      cf.app.cronDaily1200 -[recovery]-> cf.importsQueue 'sends the revocation rows left again, up to 100 a firing' {
+        notes '''
+          The row is the record that a revoke is owed, and only the consumer deletes it, once Strava confirms. The digest names how many waited.
         '''
       }
     }
