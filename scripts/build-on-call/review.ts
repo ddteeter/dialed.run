@@ -27,11 +27,14 @@ const ITERATORS = new Set([
   "filter",
   "find",
   "findIndex",
+  "findLast",
+  "findLastIndex",
   "flatMap",
   "forEach",
   "from",
   "map",
   "reduce",
+  "reduceRight",
   "some",
   "sort",
   "toSorted",
@@ -189,7 +192,7 @@ function isObject(checker: ts.TypeChecker, change: Change): boolean {
   return parts.some((part) => (part.flags & PRIMITIVE) === 0);
 }
 
-function isHookCall(node: ts.Node): boolean {
+function isHookCall(node: ts.Node): node is ts.CallExpression {
   return (
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&
@@ -198,14 +201,61 @@ function isHookCall(node: ts.Node): boolean {
 }
 
 /**
- * Whether a use hands its value to React as it is: a prop's whole value,
- * a hook's argument, or an entry of a hook's dependency list.
+What a value passes through whole on its way somewhere: a property or
+an entry of a literal, a spread, a wrapper that changes only its type.
+*/
+const CARRIES: readonly ((node: ts.Node) => boolean)[] = [
+  ts.isPropertyAssignment,
+  ts.isShorthandPropertyAssignment,
+  ts.isSpreadAssignment,
+  ts.isSpreadElement,
+  ts.isObjectLiteralExpression,
+  ts.isArrayLiteralExpression,
+  ts.isParenthesizedExpression,
+  ts.isAsExpression,
+  ts.isSatisfiesExpression,
+  ts.isNonNullExpression,
+];
+
+const FALLS_BACK = new Set([
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.BarBarToken,
+]);
+
+/**
+ * Whether `parent` hands `node` on as its own value, or as part of it: a
+ * carrier above, a branch of a conditional, or a side of `??` or `||`.
+ */
+function doesCarry(parent: ts.Node, node: ts.Node): boolean {
+  if (ts.isConditionalExpression(parent)) return parent.condition !== node;
+  return ts.isBinaryExpression(parent)
+    ? FALLS_BACK.has(parent.operatorToken.kind)
+    : CARRIES.some((isCarrier) => isCarrier(parent));
+}
+
+/**
+ * Whether `parent` is where React takes `node`: a prop's value, a
+ * spread of props, or an argument of a hook.
+ */
+function doesTake(parent: ts.Node, node: ts.Node): boolean {
+  return ts.isJsxExpression(parent)
+    ? ts.isJsxAttribute(parent.parent)
+    : ts.isJsxSpreadAttribute(parent) ||
+        (isHookCall(parent) && parent.expression !== node);
+}
+
+/**
+ * Whether a use hands its value to React, whole or inside a literal: a
+ * prop, a hook's argument, an entry of a hook's dependency list, or a
+ * property of a hook's options (`useFormSubmit({ schema: X })`).
  */
 function isHandedToReact(use: ts.Identifier): boolean {
-  const parent = use.parent;
-  if (ts.isJsxExpression(parent)) return ts.isJsxAttribute(parent.parent);
-  if (isHookCall(parent)) return true;
-  return ts.isArrayLiteralExpression(parent) && isHookCall(parent.parent);
+  let at: ts.Node = use;
+  while (!doesTake(at.parent, at)) {
+    if (!doesCarry(at.parent, at)) return false;
+    at = at.parent;
+  }
+  return true;
 }
 
 /**

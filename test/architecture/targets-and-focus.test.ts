@@ -65,9 +65,9 @@ interface Element {
 }
 
 /**
- * `const NAME = "…"` declared at the top level of one file.
+ * The class lists a file names, keyed by what a site writes to read one.
  *
- * Six controls reach their class list through one of these rather than
+ * Six controls reached their class list through a constant rather than
  * writing it at the site, and every one of them has a reason the file
  * states: `TabBar`'s two label constants exist because the tab and the
  * launcher must wear the same treatment, `VERDICT_CHOSEN`/`VERDICT_RESTING`
@@ -76,31 +76,60 @@ interface Element {
  * force six good constants to be inlined to satisfy a test, which is the
  * rule bending the code rather than the other way round.
  *
+ * Three spellings, since design 373 builds a module's values on call:
+ *
+ * - `const NAME = "…"`, read as `NAME`;
+ * - a local of the component, `const rowClass = "…"`, read as `rowClass`.
+ *   Only a name ending in `Class` or `Classes`, the names the Tailwind
+ *   lint reads, so a label that happens to say "target" is not a class
+ *   list;
+ * - `function name() { return "…"; }`, and the same with the
+ *   `const classes = "…"; return classes;` pair a class string keeps for
+ *   that lint, read as `name()`.
+ *
  * One level only, and no imports followed: a class list that needs two
  * hops to read is a class list nobody can review. A template counts by
- * its literal text: `` `target ${INK_PILL} no-underline` `` writes its
+ * its literal text: `` `target ${inkPill()} no-underline` `` writes its
  * `target` at the site, which is what the shared pill constants ask of
- * every site that wears them (`src/ui/form.tsx`).
+ * every site that wears them (`src/ui/form.tsx`). **A name the file gives
+ * two different texts is not read at all**: two components may each have
+ * a local `rowClass`, and the scan cannot tell whose a site means.
  */
+const TEXT = String.raw`\s*\(?\s*(?<quote>["\x60])(?<value>(?:(?!\k<quote>)[^])*)\k<quote>`;
+const NAMED = [
+  new RegExp(
+    String.raw`const (?<name>[A-Z]\w*|\w*Class(?:es)?)(?:: [^=]+)? =${TEXT}`,
+    "gu",
+  ),
+  new RegExp(
+    String.raw`function (?<name>\w+)(?<call>\(\))(?:: [^{]+)? \{\s*(?:const classes(?:: [^=]+)? =|return)${TEXT}`,
+    "gu",
+  ),
+];
+
 function constantsIn(code: string): Map<string, string> {
   const found = new Map<string, string>();
-  for (const match of code.matchAll(
-    /const (?<name>[A-Z]\w*)(?:: [^=]+)? =\s*(?<quote>["`])(?<value>(?:(?!\k<quote>)[^])*)\k<quote>/gu,
-  )) {
-    const { name, value } = match.groups ?? {};
-    if (name !== undefined && value !== undefined) found.set(name, value);
+  const twice = new Set<string>();
+  for (const pattern of NAMED) {
+    for (const match of code.matchAll(pattern)) {
+      const { name = "", call = "", value = "" } = match.groups ?? {};
+      const key = name + call;
+      if ((found.get(key) ?? value) !== value) twice.add(key);
+      found.set(key, value);
+    }
   }
+  for (const key of twice) found.delete(key);
   return found;
 }
 
 /**
- * The attribute text with every constant it names spliced in, so one
- * question can be asked of both spellings.
+ * The attribute text with every class list it names spliced in, so one
+ * question can be asked of each spelling.
  */
 function resolved(attributes: string, constants: Map<string, string>): string {
   let text = attributes;
-  for (const match of attributes.matchAll(/\b([A-Z]\w*)\b/gu)) {
-    const value = constants.get(match[1] ?? "");
+  for (const [written] of attributes.matchAll(/\b[A-Za-z_]\w*(?:\(\))?/gu)) {
+    const value = constants.get(written);
     if (value !== undefined) text += ` ${value}`;
   }
   return text;
@@ -212,6 +241,84 @@ for (const [globPath, source] of Object.entries(sources)) {
   const code = withoutComments(source);
   elements.push(...elementsIn(path, code));
 }
+
+/**
+ * Whether each control in a file of these lines reads as padded, in
+ * source order. Lines and not one template: a `{name}` in a template
+ * reads to the lint as a `\${name}` somebody forgot.
+ */
+function paddedIn(lines: readonly string[]): boolean[] {
+  return elementsIn("probe.tsx", lines.join("\n")).map((element) =>
+    /\btarget\b/u.test(element.attributes),
+  );
+}
+
+describe("the scan reads a class list one hop from its site", () => {
+  it("reads a constant, a local named for its classes, and a function that builds one", () => {
+    expect(
+      paddedIn([
+        'const PILL = "target rounded-pill";',
+        "function chipOn(): string {",
+        '  return "target bg-teal";',
+        "}",
+        "function moreClass() {",
+        "  const classes =",
+        '    "target underline";',
+        "  return classes;",
+        "}",
+        "function Row() {",
+        "  const rowClass = `target grid`;",
+        "  return (",
+        "    <>",
+        "      <button className={PILL} />",
+        "      <button className={isOn ? chipOn() : chipOn()} />",
+        "      <a className={moreClass()} />",
+        "      <a className={rowClass} />",
+        "    </>",
+        "  );",
+        "}",
+      ]),
+    ).toStrictEqual([true, true, true, true]);
+  });
+
+  it("does not read two hops, a local with another name, or a function only named", () => {
+    expect(
+      paddedIn([
+        "function inner() {",
+        '  return "target";',
+        "}",
+        "function outer() {",
+        "  return inner();",
+        "}",
+        "function Row() {",
+        '  const label = "tap target";',
+        "  return (",
+        "    <>",
+        "      <button className={outer()} />",
+        "      <button aria-label={label} />",
+        "      <button onClick={inner} />",
+        "    </>",
+        "  );",
+        "}",
+      ]),
+    ).toStrictEqual([false, false, false]);
+  });
+
+  it("does not read a name the file gives two texts", () => {
+    expect(
+      paddedIn([
+        "function One() {",
+        '  const rowClass = "target grid";',
+        "  return <a className={rowClass} />;",
+        "}",
+        "function Two() {",
+        '  const rowClass = "grid";',
+        "  return <a className={rowClass} />;",
+        "}",
+      ]),
+    ).toStrictEqual([false, false]);
+  });
+});
 
 describe("03 · every tappable thing has a 44×44 hit area", () => {
   it("found the targets, so nothing below is vacuous", () => {

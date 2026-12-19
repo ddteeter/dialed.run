@@ -138,6 +138,8 @@ const FINDS_BY_IDENTITY = new Set([
   "includes",
   "indexOf",
   "lastIndexOf",
+  "set",
+  "toBe",
 ]);
 
 /**
@@ -188,24 +190,58 @@ function isAssignment(node: ts.Node, target: ts.Node): boolean {
   return operator >= first && operator <= last;
 }
 
-function isAssignedThrough(expression: ts.Node): boolean {
+const STEPS = new Set([
+  ts.SyntaxKind.PlusPlusToken,
+  ts.SyntaxKind.MinusMinusToken,
+]);
+
+/**
+Whether `node` is `target++`, `--target` and the like.
+*/
+function isStep(node: ts.Node, target: ts.Node): boolean {
+  return (
+    (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+    node.operand === target &&
+    STEPS.has(node.operator)
+  );
+}
+
+/**
+The member read from `expression`: `X.a` or `X[0]` for `X`.
+*/
+function memberOf(expression: ts.Node): ts.Node | undefined {
   const access = expression.parent;
   const isMember =
     (ts.isPropertyAccessExpression(access) ||
       ts.isElementAccessExpression(access)) &&
     access.expression === expression;
-  if (!isMember) return false;
-  const outer = access.parent;
-  return ts.isDeleteExpression(outer) || isAssignment(outer, access);
+  return isMember ? access : undefined;
 }
 
-function isChangedInPlace(use: ts.Identifier): boolean {
-  const expression = expressionOf(use);
-  const method = methodCalledOn(expression);
+function isAssignedThrough(expression: ts.Node): boolean {
+  const access = memberOf(expression);
+  if (access === undefined) return false;
+  const outer = access.parent;
   return (
-    (method !== undefined && CHANGES_IN_PLACE.has(method)) ||
-    isAssignedThrough(expression)
+    ts.isDeleteExpression(outer) ||
+    isAssignment(outer, access) ||
+    isStep(outer, access)
   );
+}
+
+/**
+ * Whether a use changes the value it reads, or something the value
+ * holds: `X.push(…)`, `X.rows.push(…)`, `X.a = 1`, `X.a.b = 1`, `X.n++`.
+ */
+function isChangedInPlace(use: ts.Identifier): boolean {
+  let at: ts.Node | undefined = expressionOf(use);
+  while (at !== undefined) {
+    const method = methodCalledOn(at);
+    if (method !== undefined && CHANGES_IN_PLACE.has(method)) return true;
+    if (isAssignedThrough(at)) return true;
+    at = memberOf(at);
+  }
+  return false;
 }
 
 function isComparedByIdentity(use: ts.Identifier): boolean {
@@ -215,16 +251,13 @@ function isComparedByIdentity(use: ts.Identifier): boolean {
     return EQUALITY.has(parent.operatorToken.kind);
   }
   if (ts.isCaseClause(parent)) return true;
-  if (
-    !ts.isCallExpression(parent) ||
-    parent.arguments.indexOf(expression) !== 0
-  ) {
-    return false;
-  }
+  if (!ts.isCallExpression(parent)) return false;
   const callee = parent.expression;
+  if (!ts.isPropertyAccessExpression(callee)) return false;
+  const at = parent.arguments.indexOf(expression);
   return (
-    ts.isPropertyAccessExpression(callee) &&
-    FINDS_BY_IDENTITY.has(callee.name.text)
+    (at === 0 && FINDS_BY_IDENTITY.has(callee.name.text)) ||
+    (at !== -1 && callee.getText() === "Object.is")
   );
 }
 
@@ -241,11 +274,63 @@ function isPrimitive(type: ts.Type): boolean {
   return parts.every((part) => (part.flags & PRIMITIVE) !== 0);
 }
 
-function isStatefulRegex(initializer: ts.Expression): boolean {
+/**
+ * The flags of a regex written as a literal or built with `RegExp`, as
+ * far as they can be read: flags that are not a string literal may hold
+ * anything, so they count as `g`.
+ */
+function regexFlags(initializer: ts.Expression): string | undefined {
   const at = unwrap(initializer);
-  if (!ts.isRegularExpressionLiteral(at)) return false;
-  const flags = at.text.slice(at.text.lastIndexOf("/") + 1);
-  return flags.includes("g") || flags.includes("y");
+  if (ts.isRegularExpressionLiteral(at)) {
+    return at.text.slice(at.text.lastIndexOf("/") + 1);
+  }
+  const isBuilt =
+    (ts.isNewExpression(at) || ts.isCallExpression(at)) &&
+    at.expression.getText() === "RegExp";
+  if (!isBuilt) return undefined;
+  const flags = at.arguments?.[1];
+  if (flags === undefined) return "";
+  return ts.isStringLiteralLike(flags) ? flags.text : "g";
+}
+
+function isStatefulRegex(initializer: ts.Expression): boolean {
+  const flags = regexFlags(initializer);
+  return flags !== undefined && (flags.includes("g") || flags.includes("y"));
+}
+
+/**
+Calls that answer differently each time, so a value read from one at
+load is one value for the life of the module.
+*/
+const ANSWERS_ONCE = new Set([
+  "Date.now",
+  "Math.random",
+  "Symbol",
+  "crypto.getRandomValues",
+  "crypto.randomUUID",
+  "performance.now",
+]);
+
+/**
+ * Whether a value is read from the clock, from chance, or is a new
+ * symbol, outside any function it holds: built on call, it would differ
+ * from one call to the next.
+ */
+function isReadOnce(node: ts.Node): boolean {
+  if (ts.isFunctionLike(node)) return false;
+  if (
+    ts.isCallExpression(node) &&
+    ANSWERS_ONCE.has(node.expression.getText())
+  ) {
+    return true;
+  }
+  const isNow =
+    ts.isNewExpression(node) &&
+    node.expression.getText() === "Date" &&
+    (node.arguments ?? []).length === 0;
+  return (
+    isNow || (ts.forEachChild(node, (child) => isReadOnce(child)) ?? false)
+  );
 }
 
 function doesReadItsPlace(use: ts.Identifier): boolean {
@@ -316,6 +401,10 @@ const CHECKS: readonly Check[] = [
     why: "it is compared or looked up by identity",
     isSo: ({ names, type }) =>
       !isPrimitive(type) && names.some((use) => isComparedByIdentity(use)),
+  },
+  {
+    why: "it is read once as the module loads (the clock, chance or a new symbol)",
+    isSo: ({ initializer }) => isReadOnce(initializer),
   },
   {
     why: "its regex keeps a place between calls (g or y with exec or test)",

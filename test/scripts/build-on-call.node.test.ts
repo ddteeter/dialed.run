@@ -83,13 +83,17 @@ interface Run {
   */
   readonly refused: readonly string[];
   /**
+  Each line for a person to read, its place under `src/probe/`.
+  */
+  readonly toReview: readonly string[];
+  /**
   The tree with the changes made, for a second run.
   */
   readonly tree: Tree;
 }
 
 function run(tree: Tree): Run {
-  const { plan, texts } = convert(programOf(tree), FILES);
+  const { plan, texts, toReview } = convert(programOf(tree), FILES, ROOT);
   const changed = Object.fromEntries(
     Array.from(texts, ([name, text]) => [name.slice(ROOT.length), text]),
   );
@@ -98,6 +102,7 @@ function run(tree: Tree): Run {
       Object.entries(changed).map(([path, text]) => [path, squashed(text)]),
     ),
     refused: plan.refused.map(({ name, why }) => `${name}: ${why}`),
+    toReview: toReview.map((line) => line.replaceAll("src/probe/", "")),
     tree: { ...tree, ...changed },
   };
 }
@@ -422,6 +427,100 @@ describe("#2021 · the codemod builds a module-scope value on call", () => {
       "TOTALS: it is changed in place, so it needs one instance",
       "NONE: it is compared or looked up by identity",
       "SHAPE: its regex keeps a place between calls (g or y with exec or test)",
+    ]);
+  });
+
+  it("refuses a value changed through what it holds, stepped, or matched by identity", () => {
+    expect(
+      refusals(`
+        const BOOK = { rows: [1], deep: { n: 0 } };
+        const TALLY = { n: 0 };
+        const DEEP = { at: { n: 0 } };
+        const KEY = { id: 1 };
+        const OTHER = { id: 2 };
+        const BY_KEY = new WeakMap<object, number>();
+        export function touch(value: object): unknown {
+          BOOK.rows.push(2);
+          TALLY.n++;
+          --DEEP.at.n;
+          BY_KEY.set(KEY, 1);
+          return Object.is(value, OTHER);
+        }
+      `),
+    ).toStrictEqual([
+      "BOOK: it is changed in place, so it needs one instance",
+      "TALLY: it is changed in place, so it needs one instance",
+      "DEEP: it is changed in place, so it needs one instance",
+      "KEY: it is compared or looked up by identity",
+      "OTHER: it is compared or looked up by identity",
+    ]);
+  });
+
+  it("refuses a value read once as the module loads, and a built regex that keeps its place", () => {
+    expect(
+      refusals(`
+        const STARTED = Date.now();
+        const BORN = { at: new Date() };
+        const SALT = [Math.random()];
+        const MARK = Symbol(\`mark\`);
+        const WORDS = new RegExp("\\\\w+", "g");
+        const flags: string = "u";
+        const LOOSE = new RegExp("a", flags);
+        const LATER = () => Date.now();
+        const PLAIN = new RegExp("a", "u");
+        export function read(text: string): unknown {
+          return [STARTED, BORN, SALT, MARK, WORDS.exec(text), LOOSE.test(text), LATER, PLAIN.test(text)];
+        }
+      `).filter((line) => !line.startsWith("LATER")),
+    ).toStrictEqual([
+      "STARTED: it is read once as the module loads (the clock, chance or a new symbol)",
+      "BORN: it is read once as the module loads (the clock, chance or a new symbol)",
+      "SALT: it is read once as the module loads (the clock, chance or a new symbol)",
+      "MARK: it is read once as the module loads (the clock, chance or a new symbol)",
+      "WORDS: its regex keeps a place between calls (g or y with exec or test)",
+      "LOOSE: its regex keeps a place between calls (g or y with exec or test)",
+    ]);
+  });
+
+  it("lists a schema built in a loop and an object handed to React", () => {
+    expect(
+      run({
+        "src/probe/a.tsx": `
+          declare function useThing(options: { labels: object }, deps?: unknown[]): void;
+          declare function Row(props: { labels?: object; style?: object }): null;
+          const row = { safeParse: (value: unknown) => value };
+          const LABELS = { a: "A" };
+          const WORD = "a";
+          function one(value: unknown): unknown {
+            return row.safeParse(value);
+          }
+          export function all(values: unknown[]): unknown[] {
+            for (const value of values) row.safeParse(value);
+            return values.map((value) => one(value));
+          }
+          export function Screen({ isOn }: { isOn: boolean }) {
+            useThing({ labels: LABELS }, [LABELS]);
+            return (
+              <>
+                <Row labels={ LABELS } />
+                <Row labels={isOn ? LABELS : undefined} />
+                <Row style={{ ...LABELS }} />
+                <Row {...LABELS} />
+                <Row labels={{ word: WORD, size: Object.keys(LABELS).length }} />
+              </>
+            );
+          }
+        `,
+      }).toReview,
+    ).toStrictEqual([
+      "a.tsx:11 row() is built in a loop",
+      "a.tsx:8 row() is built by one(), which a.tsx:12 calls in a loop",
+      "a.tsx:15 labels() is a new object each render",
+      "a.tsx:15 labels() is a new object each render",
+      "a.tsx:18 labels() is a new object each render",
+      "a.tsx:19 labels() is a new object each render",
+      "a.tsx:20 labels() is a new object each render",
+      "a.tsx:21 labels() is a new object each render",
     ]);
   });
 
