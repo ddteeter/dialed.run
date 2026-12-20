@@ -19,17 +19,21 @@
  * to degrade from. `undefined` when the provider answered without a zone
  * `Intl` accepts.
  */
-import { runnerWeatherBudget, spendNothing } from "./budget";
+import { runnerWeatherBudget } from "./budget";
 import type { SpendWeatherCall } from "./budget";
 import { weatherProvider } from "./provider";
 
 export async function timeZoneAt(
   lat: number,
   lng: number,
-  spend: SpendWeatherCall = spendNothing,
+  spend: SpendWeatherCall,
 ): Promise<string | undefined> {
-  await spend();
-  const now = await weatherProvider().forecast(lat, lng, new Date());
+  const now = await weatherProvider().forecast(
+    await spend(),
+    lat,
+    lng,
+    new Date(),
+  );
   return now.timeZone;
 }
 

@@ -26,7 +26,8 @@ import {
 } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
 
 /**
  * The handle (task 126, ACC-1; round 26 #7), through the one writer on
@@ -418,7 +419,7 @@ describe("claimUsername", () => {
   it("refuses a handle on the word list as taken, with no suggestion", async () => {
     const userId = await runner();
     const screened: string[] = [];
-    const screen: ScreenHandle = (handle) => {
+    const screen: ScreenHandle = (_receipt, handle) => {
       screened.push(handle);
       return Promise.resolve("clear");
     };
@@ -465,14 +466,15 @@ describe("claimUsername", () => {
   it("asks moderation about the handle as typed, and not about the one already held", async () => {
     const userId = await runner({ username: "dee_k" });
     const screened: string[] = [];
-    const screen: ScreenHandle = (handle) => {
-      screened.push(handle);
+    const screen: ScreenHandle = (receipt, handle) => {
+      const paid = receipt instanceof Counted ? receipt.kind : receipt.reason;
+      screened.push(`${paid}:${handle}`);
       return Promise.resolve("clear");
     };
     await claimUsername(db, userId, "dee_k", screen, purgePublicPages);
     expect(screened).toStrictEqual([]);
     await claimUsername(db, userId, "dee_runs", screen, purgePublicPages);
-    expect(screened).toStrictEqual(["dee_runs"]);
+    expect(screened).toStrictEqual(["handle-runner:dee_runs"]);
   });
 
   it("never lets another runner take a handle someone gave up", async () => {

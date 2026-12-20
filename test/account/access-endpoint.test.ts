@@ -10,6 +10,7 @@ import type {
   TurnstileVerdict,
 } from "../../src/modules/ops/edge";
 import { fakeMail } from "../email/helpers";
+import { limitsOff, limitsOn } from "../limits-posture";
 
 /**
  * `POST /api/access-requests` (round 31, design 187) on real D1: the form
@@ -54,7 +55,7 @@ function depsWith(
   return {
     db,
     verify,
-    isLimited,
+    posture: isLimited ? limitsOn() : limitsOff(),
     mail: {
       deps: mail,
       background: {
@@ -164,18 +165,29 @@ describe("receiveAccessRequest", () => {
   it("answers error=turnstile when the challenge is refused, and keeps nothing", async () => {
     const { seen, verify } = verifyAs(false);
     const response = await receiveAccessRequest(
-      post({ email: "sam@x.test" }),
+      post({ email: "sam@x.test", "cf-turnstile-response": "t" }),
       depsWith(verify),
     );
     expectSeeOther(response, "https://dialed.run/invite?error=turnstile");
     expect(seen).toStrictEqual([
       {
-        token: undefined,
+        token: "t",
         remoteIp: VISITOR,
         hostname: "dialed.run",
         action: undefined,
       },
     ]);
+    expect(await requests()).toStrictEqual([]);
+  });
+
+  it("answers error=turnstile to a post with no challenge, asking Turnstile nothing", async () => {
+    const { seen, verify } = verifyAs(true);
+    const response = await receiveAccessRequest(
+      post({ email: "sam@x.test" }),
+      depsWith(verify, true),
+    );
+    expectSeeOther(response, "https://dialed.run/invite?error=turnstile");
+    expect(seen).toStrictEqual([]);
     expect(await requests()).toStrictEqual([]);
   });
 
@@ -278,20 +290,18 @@ describe("receiveAccessRequest", () => {
 });
 
 describe("the challenge's token", () => {
-  it("is handed on at 2,048 characters, and a longer one is no token", async () => {
+  it("is handed on at 2,048 characters, and a longer one is no token, refused asking Turnstile nothing", async () => {
     const longest = "t".repeat(2048);
     const { seen, verify } = verifyAs(true);
     await receiveAccessRequest(
       post({ email: "sam@x.test", "cf-turnstile-response": longest }),
       depsWith(verify),
     );
-    await receiveAccessRequest(
+    const longer = await receiveAccessRequest(
       post({ email: "kim@x.test", "cf-turnstile-response": `${longest}t` }),
       depsWith(verify),
     );
-    expect(seen.map((attempt) => attempt.token)).toStrictEqual([
-      longest,
-      undefined,
-    ]);
+    expectSeeOther(longer, "https://dialed.run/invite?error=turnstile");
+    expect(seen.map((attempt) => attempt.token)).toStrictEqual([longest]);
   });
 });

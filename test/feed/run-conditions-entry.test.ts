@@ -18,7 +18,7 @@ import {
   retractEntries,
 } from "../../src/modules/feed/entries/retract";
 import { makeRun, makeVerifiedUser, resetTables, revisionOf } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { newUlid } from "../../src/lib/ids";
 
 /**

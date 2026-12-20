@@ -107,6 +107,7 @@ export async function sendTokenLink(
   }
   try {
     await deliverEmail(
+      claim.receipt,
       db,
       {
         to: { userId },

@@ -23,7 +23,7 @@ import {
 } from "../../src/modules/account/handles/username";
 import { enqueueForReview } from "../../src/modules/safety/review";
 import { pendingReviewQueue } from "../../src/modules/safety/review/review";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 
 /**
  * D-97: a handle the re-ask flagged gets Keep or Rename on its Desk

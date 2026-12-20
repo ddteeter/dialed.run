@@ -66,6 +66,16 @@ import {
 } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
+*/
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 function core() {
   return drizzle(env.DIALED_CORE);
@@ -163,6 +173,7 @@ describe("screening a photo", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       answering({ flagged: false, scores: scores({ sexual: 0.01 }) }),
     );
 
@@ -194,6 +205,7 @@ describe("screening a photo", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       answering({ flagged: true, scores: scores({ sexual: 0.99 }) }),
     );
 
@@ -218,6 +230,7 @@ describe("screening a photo", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       answering({
         flagged: true,
         scores: scores({ sexual: halfFloor }),
@@ -238,6 +251,7 @@ describe("screening a photo", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       answering({
         flagged: false,
         scores: scores({ sexual: threshold }),
@@ -261,6 +275,7 @@ async function afterAnHourOf(flags: number, classify: Classify) {
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
+    uncounted(),
     classify,
   );
   return { photoId, outcome };
@@ -325,6 +340,7 @@ describe("when there is no classifier at all", () => {
           bytes: new Uint8Array([1]),
           contentType: "image/jpeg",
         },
+        uncounted(),
         undefined,
       ),
     ).toBe("deferred");
@@ -347,6 +363,7 @@ describe("when the classifier is down", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       unavailable,
     );
 
@@ -362,6 +379,7 @@ describe("when the classifier is down", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       unavailable,
     );
 
@@ -380,6 +398,7 @@ describe("when the classifier is down", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       unavailable,
     );
 
@@ -399,6 +418,7 @@ describe("when the classifier is down", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       unavailable,
     );
 
@@ -425,6 +445,7 @@ async function screenedWith(
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
+    uncounted(),
     classify,
     holdsOf,
     report,
@@ -527,6 +548,7 @@ describe("the pending sweep's reading list", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/jpeg",
       },
+      uncounted(),
       answering({ flagged: false, scores: scores() }),
     );
 
@@ -593,6 +615,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
           bytes: new Uint8Array([1]),
           contentType: "image/webp",
         },
+        uncounted(),
         flagging({ sexual: 1 }),
       ),
     ).toBe("flagged");
@@ -616,6 +639,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
           bytes: new Uint8Array([1]),
           contentType: "image/webp",
         },
+        uncounted(),
         borderline({ sexual: floor }),
       ),
     ).toBe("review");
@@ -637,6 +661,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
+      uncounted(),
       answering({ flagged: false, scores: scores() }),
     );
     expect(await isQueuedForReview("photo", photoId)).toBe(false);
@@ -654,6 +679,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
+      uncounted(),
       borderline({ violence: reviewFloors().violence }),
     );
     const [screening] = await core()
@@ -688,6 +714,7 @@ describe("what the classifier puts in front of a person (R-65)", () => {
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
+      uncounted(),
       flagging({ sexual: 1 }),
     );
 
@@ -730,7 +757,11 @@ describe("a verdict on a photo deleted while it was classified (design 278)", ()
       core().delete(entryPhotos).where(eq(entryPhotos.id, photoId)),
     );
 
-    await screenPhoto(entryPhoto(photoId), flagging({ sexual: 1 }));
+    await screenPhoto(
+      entryPhoto(photoId),
+      uncounted(),
+      flagging({ sexual: 1 }),
+    );
 
     expect(gap.fired()).toBe(true);
     expect(await reviewRowsFor(photoId)).toStrictEqual([]);
@@ -745,6 +776,7 @@ describe("a verdict on a photo deleted while it was classified (design 278)", ()
 
     await screenPhoto(
       entryPhoto(photoId),
+      uncounted(),
       borderline({ sexual: reviewFloors().sexual }),
     );
 
@@ -755,7 +787,11 @@ describe("a verdict on a photo deleted while it was classified (design 278)", ()
     const photoId = await entryPhotoRow();
     const gap = beforeNextWriteBatch(() => Promise.resolve());
 
-    await screenPhoto(entryPhoto(photoId), flagging({ sexual: 1 }));
+    await screenPhoto(
+      entryPhoto(photoId),
+      uncounted(),
+      flagging({ sexual: 1 }),
+    );
 
     expect(gap.fired()).toBe(true);
     expect(await reviewRowsFor(photoId)).toHaveLength(1);
@@ -793,6 +829,7 @@ describe("a verdict on a photo deleted while it was classified (design 278)", ()
         bytes: new Uint8Array([1]),
         contentType: "image/webp",
       },
+      uncounted(),
       flagging({ sexual: 1 }),
     );
 

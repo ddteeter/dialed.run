@@ -34,7 +34,6 @@ import { DELETION_GRACE_S, DELETION_LINK_TTL_S } from "../../../lib/contracts";
 import type { ViewerZone } from "../../../lib/dates";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstColumnWhere, firstRowWhere } from "../../../lib/sql/keyed-read";
-import type { OutboxMessageOf } from "../../../lib/sql/outbox";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
@@ -49,7 +48,11 @@ import {
   stravaDisconnectionOf,
   type StravaDisconnection,
 } from "../../runs/strava";
-import { outboxInsertWhere, oweOutbox } from "../../ops/outbox";
+import {
+  outboxInsertWhere,
+  oweOutbox,
+  type BuiltEmailMessage,
+} from "../../ops/outbox";
 import {
   claimFreshEmailLink,
   emailLinkSpend,
@@ -63,6 +66,7 @@ import {
   pendingDeletionOf,
   type DeletionEffects,
 } from "./deletion";
+import { Uncounted } from "../../ops/limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -165,6 +169,7 @@ export async function sendDeletionLink(
   if (claimed === undefined) throw changedSinceLoaded();
   try {
     await deliverEmail(
+      new Uncounted("operator"),
       db,
       {
         to: { userId },
@@ -308,6 +313,8 @@ export async function confirmDeletionLink(
   const day = deletionDay(purgeAfter, zone);
   const debt = oweOutbox(
     emailDebt(
+      // Owed in the batch that spends the link, which lands once.
+      new Uncounted("claimed"),
       {
         to: { userId },
         template: { kind: "deletion_scheduled", day, closed: true },
@@ -386,7 +393,7 @@ function deletionWhileClosed(
  */
 export interface AgeClosure {
   readonly writes: (database: Db) => BatchItem<"sqlite">[];
-  readonly email: OutboxMessageOf<"email"> | undefined;
+  readonly email: BuiltEmailMessage<"email"> | undefined;
   /**
    * The Strava revoke's fast path, once the closure's batch has landed
    * (#1497). Nothing for another closure, or a runner never connected.
@@ -451,6 +458,7 @@ export async function ageClosure(
     ],
     afterwards: strava.afterwards,
     email: emailDebt(
+      new Uncounted("operator"),
       {
         to: { userId },
         template: {

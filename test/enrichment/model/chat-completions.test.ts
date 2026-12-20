@@ -1,7 +1,11 @@
+import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { garmentCategories } from "../../../src/lib/contracts";
+import { env } from "../../../src/env";
+import { newUlid } from "../../../src/lib/ids";
+import { countWithin, Uncounted } from "../../../src/modules/ops/limits";
 import { MAX_BYTES } from "../../../src/modules/enrichment/bounds";
 import { knownFibres } from "../../../src/modules/enrichment/fibres";
 import { FIELD_GUIDE } from "../../../src/modules/enrichment/model/field-guide";
@@ -45,6 +49,14 @@ function raw(body: string, status = 200) {
   const impl: typeof fetch = () =>
     Promise.resolve(new Response(body, { status }));
   return vi.fn(impl);
+}
+
+/**
+ * A call made outside any count, the receipt every case here that is not
+ * about the count hands in. Built on each use (design 283).
+ */
+function uncountedCall(): Uncounted<"owner only"> {
+  return new Uncounted("owner only");
 }
 
 function modelWith(fetchImpl: typeof fetch) {
@@ -117,6 +129,35 @@ const FOUND = `{
     "imageUrl": null
   }`;
 
+describe("createChatCompletionsModel: the count", () => {
+  it("spends one of the hour's calls on one call, and refuses a second before asking", async () => {
+    const receipt = await countWithin(
+      drizzle(env.DIALED_CORE),
+      "model-call",
+      newUlid(),
+      1,
+      3600,
+    );
+    if (receipt === undefined) throw new Error("the first count is allowed");
+    const fetchImpl = answering(FOUND);
+    const model = modelWith(fetchImpl);
+    await model.extract(receipt, PAGE_TEXT, HINT);
+    await expect(model.extract(receipt, PAGE_TEXT, HINT)).rejects.toThrow(
+      "A model-call count spent twice",
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the operator's press uncounted, as often as it is pressed", async () => {
+    const fetchImpl = answering(FOUND);
+    const model = modelWith(fetchImpl);
+    const press = new Uncounted("operator");
+    await model.extract(press, PAGE_TEXT, HINT);
+    await model.extract(press, PAGE_TEXT, HINT);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("createChatCompletionsModel: the request", () => {
   it("asks the pinned provider, with fallbacks off", async () => {
     // Structured output is per *endpoint*, not per model: measured, seven
@@ -125,7 +166,7 @@ describe("createChatCompletionsModel: the request", () => {
     // ignores `response_format` and answers with prose — a success nobody
     // can parse, not an error.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
 
     const body = sentBody(fetchImpl);
     expect(body.provider).toStrictEqual({
@@ -137,7 +178,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("asks for strict structured output against the derived schema", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
 
     const format = sentBody(fetchImpl).response_format;
     expect(format.type).toBe("json_schema");
@@ -148,7 +189,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("never asks the model a product's gender, which is the page's to say (design 369 §2)", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const { schema } = sentBody(fetchImpl).response_format.json_schema;
     expect(schema.required).not.toContain("gender");
     expect(schema.required).toContain("name");
@@ -156,7 +197,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("sends the page and its URL, and no sampling parameter", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
 
     const { temperature, messages } = sentBody(fetchImpl);
     // Not sent: OpenAI refuses any value but the default for this model
@@ -174,7 +215,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("carries the key as a bearer token and a timeout", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const init = fetchImpl.mock.calls[0]?.[1];
     const headers = new Headers(init?.headers);
     expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
@@ -199,7 +240,7 @@ describe("createChatCompletionsModel: the request", () => {
       endpoint: OPENAI_ENDPOINT,
       model: "gpt-test",
       fetchImpl,
-    }).extract(PAGE_TEXT, HINT);
+    }).extract(uncountedCall(), PAGE_TEXT, HINT);
 
     const body = sentBody(fetchImpl);
     expect(body.provider).toBeUndefined();
@@ -224,14 +265,14 @@ describe("createChatCompletionsModel: the request", () => {
       return Response.json({ choices: [{ message: { content: FOUND } }] });
     };
 
-    await modelWith(watching).extract(PAGE_TEXT, HINT);
+    await modelWith(watching).extract(uncountedCall(), PAGE_TEXT, HINT);
 
     expect(abortedAfterATick).toBe(false);
   });
 
   it("names the schema, because a provider matches the answer to it", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     expect(sentBody(fetchImpl).response_format.json_schema.name).toBe(
       "extracted_product",
     );
@@ -244,7 +285,7 @@ describe("createChatCompletionsModel: the request", () => {
     // strict schema says "not on the page"; and `verbatim` is evidence for
     // a later, better parser (D-31), which a paraphrase would destroy.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const system = sentBody(fetchImpl).messages[0]?.content ?? "";
 
     // Read as sentences, not run together: the instructions are joined,
@@ -263,7 +304,7 @@ describe("createChatCompletionsModel: the request", () => {
     // `100% Primeflex`, and dropping it for not being on our list was the
     // gate's mistake, which the prompt must not inherit.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const system = sentBody(fetchImpl).messages[0]?.content ?? "";
 
     expect(system).toContain(
@@ -282,7 +323,7 @@ describe("createChatCompletionsModel: the request", () => {
     // the schema (design 318), and a copy typed out in the prompt would be
     // a rival truth the compiler cannot check.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const body = sentBody(fetchImpl);
     const hint =
       body.response_format.json_schema.schema.properties.categoryHint;
@@ -295,7 +336,7 @@ describe("createChatCompletionsModel: the request", () => {
     // A field added to the contract without a guide would go out described
     // as "undefined"; this is where that fails.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     const { properties } =
       sentBody(fetchImpl).response_format.json_schema.schema;
 
@@ -313,7 +354,7 @@ describe("createChatCompletionsModel: the request", () => {
   it("tells the model that category, type and layer are judged from the product", async () => {
     // Without it, "never infer" forbids the very fields design 318 added.
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     expect(sentBody(fetchImpl).messages[0]?.content).toContain(
       "Category, type and layer describe what the product is: judge them from the page's own description of the product.",
     );
@@ -321,7 +362,7 @@ describe("createChatCompletionsModel: the request", () => {
 
   it("sends a reasoning effort only when one is given", async () => {
     const unset = answering(FOUND);
-    await modelWith(unset).extract(PAGE_TEXT, HINT);
+    await modelWith(unset).extract(uncountedCall(), PAGE_TEXT, HINT);
     expect(sentBody(unset).reasoning_effort).toBeUndefined();
 
     const set = answering(FOUND);
@@ -330,14 +371,18 @@ describe("createChatCompletionsModel: the request", () => {
       model: "gpt-6-luna",
       reasoningEffort: "none",
       fetchImpl: set,
-    }).extract(PAGE_TEXT, HINT);
+    }).extract(uncountedCall(), PAGE_TEXT, HINT);
     expect(sentBody(set).reasoning_effort).toBe("none");
   });
 });
 
 describe("createChatCompletionsModel: the answer", () => {
   it("parses what the model found, dropping the nulls it used for 'not stated'", async () => {
-    const found = await modelWith(answering(FOUND)).extract(PAGE_TEXT, HINT);
+    const found = await modelWith(answering(FOUND)).extract(
+      uncountedCall(),
+      PAGE_TEXT,
+      HINT,
+    );
 
     expect(found).toStrictEqual({
       name: "Rover Tee",
@@ -365,6 +410,7 @@ describe("createChatCompletionsModel: the answer", () => {
         fabricComposition: { verbatim },
       });
       const found = await modelWith(answering(content)).extract(
+        uncountedCall(),
         PAGE_TEXT,
         HINT,
       );
@@ -380,13 +426,21 @@ describe("createChatCompletionsModel: the answer", () => {
     const content = JSON.stringify({
       fabricComposition: { verbatim: "Nulltex 100% polyester" },
     });
-    const found = await modelWith(answering(content)).extract(PAGE_TEXT, HINT);
+    const found = await modelWith(answering(content)).extract(
+      uncountedCall(),
+      PAGE_TEXT,
+      HINT,
+    );
     expect(found.fabricComposition?.verbatim).toBe("Nulltex 100% polyester");
   });
 
   it("keeps a false, which is a finding and not an absence", async () => {
     const content = JSON.stringify({ windResistant: false });
-    const found = await modelWith(answering(content)).extract(PAGE_TEXT, HINT);
+    const found = await modelWith(answering(content)).extract(
+      uncountedCall(),
+      PAGE_TEXT,
+      HINT,
+    );
     expect(found).toStrictEqual({ windResistant: false });
   });
 });
@@ -396,7 +450,7 @@ The error a call refused with. Every case below reads one.
 */
 async function refuses(fetchImpl: typeof fetch): Promise<unknown> {
   try {
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
   } catch (error: unknown) {
     return error;
   }
@@ -416,7 +470,7 @@ async function refusesWithin(fetchImpl: typeof fetch): Promise<unknown> {
     timeoutMs: 1,
   });
   try {
-    await model.extract(PAGE_TEXT, HINT);
+    await model.extract(uncountedCall(), PAGE_TEXT, HINT);
   } catch (error: unknown) {
     return error;
   }
@@ -554,7 +608,7 @@ describe("createChatCompletionsModel: every way it can fail", () => {
       }),
     );
     await expect(
-      modelWith(fetchImpl).extract(PAGE_TEXT, HINT),
+      modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT),
     ).resolves.toStrictEqual({ name: "Rover Tee" });
   });
 
@@ -563,7 +617,7 @@ describe("createChatCompletionsModel: every way it can fail", () => {
       JSON.stringify({ name: "Rover Tee", extras: { note: "x" } }),
     );
     await expect(
-      modelWith(fetchImpl).extract(PAGE_TEXT, HINT),
+      modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT),
     ).resolves.toStrictEqual({ name: "Rover Tee" });
   });
 
@@ -596,14 +650,14 @@ describe("createChatCompletionsModel: every way it can fail", () => {
 describe("what the request asks of the model", () => {
   it("caps the answer at MAX_ANSWER_TOKENS", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, HINT);
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, HINT);
     expect(MAX_ANSWER_TOKENS).toBe(4000);
     expect(sentBody(fetchImpl).max_completion_tokens).toBe(MAX_ANSWER_TOKENS);
   });
 
   it("names the page's origin and path, never its query or fragment", async () => {
     const fetchImpl = answering(FOUND);
-    await modelWith(fetchImpl).extract(PAGE_TEXT, {
+    await modelWith(fetchImpl).extract(uncountedCall(), PAGE_TEXT, {
       url: `https://shop.example.com/p/tee?token=${"t".repeat(50)}#frag`,
     });
     const prompt = sentBody(fetchImpl).messages[1]?.content;

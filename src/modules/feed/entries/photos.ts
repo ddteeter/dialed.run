@@ -206,6 +206,7 @@ export async function uploadPhoto(
       bytes: stored,
       contentType: "image/jpeg",
     },
+    claim.receipt,
     classify ?? classifierFromEnv(),
   );
   // A photo that passed on a PUBLIC kit is copied to the public bucket now

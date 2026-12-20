@@ -1,4 +1,10 @@
 export {
+  BuiltEmailMessage,
+  operatorEmailMessage,
+  type EmailReceipt,
+  type OwableMessage,
+} from "./email-message";
+export {
   OWED_AGAIN,
   Refused,
   type OutboxHandler,

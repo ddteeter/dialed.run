@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outbox } from "../../src/db/schema-core";
 import {
   operatorEmailMessage,
-  type OutboxMessage,
-} from "../../src/lib/sql/outbox";
+  type OwableMessage,
+} from "../../src/modules/ops/outbox/email-message";
 import { deliverEmail, emailDebt } from "../../src/modules/email";
 import { deliverOwedEmail } from "../../src/modules/email/deliver";
 import {
@@ -19,6 +19,8 @@ import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbo
 import type { OutboxHandlers } from "../../src/modules/ops/outbox/handler";
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { core, fakeMail, seedUser } from "./helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { countedFor } from "../email-receipts";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -65,7 +67,7 @@ function handlersSendingTo(mail: ReturnType<typeof fakeMail>): OutboxHandlers {
 /**
 A debt as a failed fast path left it, due at `NOW` after `attempts` tries.
 */
-async function owed(message: OutboxMessage, attempts: number): Promise<string> {
+async function owed(message: OwableMessage, attempts: number): Promise<string> {
   const debt = oweOutbox(message);
   await outboxInsert(db, debt, NOW);
   await db
@@ -119,6 +121,7 @@ describe("deliverOwedEmail, when the sender refuses the address", () => {
     const error = sendError("E_RECIPIENT_SUPPRESSED");
     await expect(
       deliverEmail(
+        await countedFor("verify"),
         db,
         { to: { userId }, template: EXISTING },
         mailThrowing(error),
@@ -137,9 +140,13 @@ function refusing(): OutboxHandlers {
 /**
 An email owed to a runner, as an outbox message.
 */
-async function runnersDebt(dedupeKey: string): Promise<OutboxMessage> {
+async function runnersDebt(dedupeKey: string): Promise<OwableMessage> {
   const { userId } = await seedUser();
-  return emailDebt({ to: { userId }, template: EXISTING }, { dedupeKey });
+  return emailDebt(
+    await countedFor("verify"),
+    { to: { userId }, template: EXISTING },
+    { dedupeKey },
+  );
 }
 
 describe("a refused email in the outbox", () => {
@@ -259,7 +266,11 @@ describe("a refused email in the outbox", () => {
   it("never closes an operator's email: it retries for as long as it is refused", async () => {
     const id = await owed(
       operatorEmailMessage(
-        { to: { address: "operator@example.com" }, template: EXISTING },
+        new Uncounted("cron"),
+        {
+          to: { address: "operator@example.com" },
+          template: { kind: "removal_reminder_summary", count: 1 },
+        },
         "op1",
       ),
       OUTBOX_REFUSED_ATTEMPTS + 3,

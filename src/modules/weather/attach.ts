@@ -281,8 +281,12 @@ async function sampleRunHours(
     // someone else's run at the same place — needs no upstream call.
     if ((await findObservationRow(hourKey)) !== undefined) continue;
     const at = new Date((run.startedAt + index * HOUR_SECONDS) * 1000);
-    await spend();
-    const observation = await provider.observation(run.lat, run.lng, at);
+    const observation = await provider.observation(
+      await spend(),
+      run.lat,
+      run.lng,
+      at,
+    );
     // No hour names the run (C1): the row is a shared cache cell, found
     // by place and hour, and a run id on it would outlive the run.
     await upsertRealObservation(hourKey, observation);

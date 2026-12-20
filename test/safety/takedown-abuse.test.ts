@@ -8,6 +8,7 @@ import {
   notifications,
   outbox,
   outfitEntries,
+  rateLimits,
   reviewQueue,
   takedownBlocks,
   takedownRequests,
@@ -60,6 +61,7 @@ import {
   shownRequestOf,
   shownBlockOf,
 } from "./helpers";
+import { limitsOff } from "../limits-posture";
 
 /**
  * `/takedown`'s abuse limits (design 137; owner, 2026-10-10): a cap of
@@ -146,9 +148,9 @@ async function file(
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: options.ip ?? "203.0.113.9",
-      isLimited: false,
+      posture: limitsOff(),
     },
     {
       ...deps,
@@ -188,6 +190,8 @@ const owedEmail = z.object({
 });
 
 type OwedEmail = z.infer<typeof owedEmail>;
+const isValve = (email: OwedEmail) =>
+  email.email.template.kind === "takedown_valve";
 
 async function owed() {
   const rows = await core()
@@ -262,6 +266,7 @@ beforeEach(async () => {
   await resetSafetyTables();
   await core().delete(takedownRequests);
   await core().delete(takedownBlocks);
+  await core().delete(rateLimits);
   Reflect.set(env, "ADMIN_USER_IDS", "op-one,op-two");
 });
 
@@ -610,6 +615,57 @@ describe("the valve", () => {
         (email) => email.email.template.kind === "removal_requested",
       ),
     ).toStrictEqual([]);
+  });
+
+  it("alerts each operator once an hour, even after the first alert was sent", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, NOW);
+    await file("one@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.1",
+    });
+    expect(await owedWhere(isValve)).toHaveLength(2);
+    // Sent: a sent row is deleted, so the hour's dedupe key is free again.
+    await core().delete(outbox);
+    await file("two@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.2",
+      now: NOW + 60,
+    });
+    expect(await owedWhere(isValve)).toStrictEqual([]);
+  });
+
+  it("spends none of the hour's alert on a request it did not quiet", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR - 1, NOW);
+    const held = await file("one@example.com", entryLink(await sharedEntry()));
+    expect(held.holdState).toBe("held");
+    const quieted = await file(
+      "two@example.com",
+      entryLink(await sharedEntry()),
+      { ip: "198.51.100.2" },
+    );
+    expect(quieted.holdState).toBe("valve");
+    expect(
+      await owedWhere(
+        (email) => email.email.template.kind === "takedown_valve",
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("alerts once the hour's count is over", async () => {
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, NOW);
+    await file("one@example.com", entryLink(await sharedEntry()));
+    await core().delete(outbox);
+    const later = NOW + 3600;
+    await heldThisHour(TAKEDOWN_VALVE_PER_HOUR, later);
+    await file("two@example.com", entryLink(await sharedEntry()), {
+      ip: "198.51.100.2",
+      now: later,
+    });
+    const valve = await owedWhere(
+      (email) => email.email.template.kind === "takedown_valve",
+    );
+    expect(valve.map((email) => email.dedupeKey)).toStrictEqual([
+      `takedown_valve:${String(valveHour(later))}:op-one`,
+      `takedown_valve:${String(valveHour(later))}:op-two`,
+    ]);
   });
 
   it("counts every request filed in the hour, whatever became of it, from the hour's first second (R62·349)", async () => {
@@ -1261,9 +1317,9 @@ describe("the poster's username (round 37 #59g)", () => {
         posterUsername: "maya_runs",
         isAttested: true,
         idempotencyKey: newUlid(),
-        attempt: "token",
+        attempt: { token: "token" },
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: limitsOff(),
       },
       deps,
       NOW,
@@ -1298,9 +1354,9 @@ describe("the poster's username (round 37 #59g)", () => {
         posterUsername: "someone_else",
         isAttested: true,
         idempotencyKey: newUlid(),
-        attempt: "token",
+        attempt: { token: "token" },
         remoteIp: "203.0.113.9",
-        isLimited: false,
+        posture: limitsOff(),
       },
       deps,
       NOW,
@@ -1907,9 +1963,9 @@ function fileAlone(index: number, location: string) {
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: `203.0.113.${String(index)}`,
-      isLimited: false,
+      posture: limitsOff(),
     },
     deps,
     NOW,
@@ -1996,9 +2052,9 @@ describe("the limits, for requests sent together", () => {
             description: "",
             isAttested: true,
             idempotencyKey: newUlid(),
-            attempt: "token",
+            attempt: { token: "token" },
             remoteIp: "203.0.113.9",
-            isLimited: false,
+            posture: limitsOff(),
           },
           deps,
           NOW,
@@ -2023,9 +2079,9 @@ describe("a request that names nothing a hold moves", () => {
           description: "",
           isAttested: true,
           idempotencyKey: newUlid(),
-          attempt: "token",
+          attempt: { token: "token" },
           remoteIp: `203.0.113.${String(index)}`,
-          isLimited: false,
+          posture: limitsOff(),
         },
         { ...deps, purge: spy.purge },
         NOW,
@@ -2497,9 +2553,9 @@ describe("what a request that held something already out of view tells", () => {
         description: "",
         isAttested: true,
         idempotencyKey: newUlid(),
-        attempt: "token",
+        attempt: { token: "token" },
         remoteIp: "198.51.100.72",
-        isLimited: false,
+        posture: limitsOff(),
       },
       deps,
       NOW,
@@ -2615,9 +2671,9 @@ function requestFor(email: string, location: string, key = newUlid()) {
     description: "",
     isAttested: true as const,
     idempotencyKey: key,
-    attempt: "token",
+    attempt: { token: "token" },
     remoteIp: "203.0.113.9",
-    isLimited: false,
+    posture: limitsOff(),
   };
 }
 
@@ -2643,6 +2699,48 @@ describe("what a request reads back, and its receipt's words", () => {
 
     expect(readsById(elsewhereReads.statements)).toStrictEqual([]);
     expect(readsById(oursReads.statements)).toHaveLength(1);
+  });
+
+  it("alerts every operator once when one confirm is pressed twice at once", async () => {
+    const { request } = await pastTheCap();
+    const token = await confirmTokenFor(request.id);
+    const effects = { oweWhere: oweInCoreWhere, purge: noPurge };
+
+    await Promise.all([
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+      confirmTakedownRequest(core(), token, effects, NOW + 61),
+    ]);
+
+    const alerts = await owedWhere((email) =>
+      email.dedupeKey.startsWith(`removal_requested:${request.id}:`),
+    );
+    expect(alerts.map((email) => email.dedupeKey)).toStrictEqual([
+      `removal_requested:${request.id}:op-one`,
+      `removal_requested:${request.id}:op-two`,
+    ]);
+  });
+
+  it("alerts every operator once when one confirm is pressed twice in the same second", async () => {
+    const { request } = await pastTheCap();
+    const token = await confirmTokenFor(request.id);
+    const effects = { oweWhere: oweInCoreWhere, purge: noPurge };
+
+    // Both presses read the row unconfirmed and claim the same moment, so
+    // the losing batch's alerts match the winner's claim; the alert's key
+    // keeps it owed once. If the drain sends the first between the two
+    // batches, the second is owed again: watch item #1865.
+    await Promise.all([
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+      confirmTakedownRequest(core(), token, effects, NOW + 60),
+    ]);
+
+    const alerts = await owedWhere((email) =>
+      email.dedupeKey.startsWith(`removal_requested:${request.id}:`),
+    );
+    expect(alerts.map((email) => email.dedupeKey)).toStrictEqual([
+      `removal_requested:${request.id}:op-one`,
+      `removal_requested:${request.id}:op-two`,
+    ]);
   });
 
   it("answers a second confirm from the one read of its token", async () => {

@@ -49,7 +49,7 @@ import {
 import { oweInCore } from "../queue-fakes";
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { captureException } from "../../src/modules/ops/sentry";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 
 /**
 The drains' registry, as production assembles it (no linker). Built when a

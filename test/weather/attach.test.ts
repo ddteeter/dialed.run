@@ -11,7 +11,10 @@ import {
 import { env } from "../../src/env";
 import { newUlid, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { WEATHER_CALLS_PER_DAY } from "../../src/modules/weather/budget";
+import {
+  spendNothing,
+  WEATHER_CALLS_PER_DAY,
+} from "../../src/modules/weather/budget";
 import { countRow } from "../rate-limit-rows";
 import { runInD1Scope, scopedDb } from "../../src/lib/sql/d1-session";
 import {
@@ -880,7 +883,7 @@ describe("only settled hours are fetched (D-156)", () => {
     });
     vi.setSystemTime(new Date((OBSERVATION_HOUR_EPOCH + 600) * 1000));
     mockVisualCrossing();
-    await timeZoneAt(43.07, -73.07);
+    await timeZoneAt(43.07, -73.07, spendNothing);
     vi.restoreAllMocks();
 
     vi.setSystemTime(new Date(SETTLES.first * 1000));

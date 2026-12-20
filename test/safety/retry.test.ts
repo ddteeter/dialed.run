@@ -142,7 +142,7 @@ describe("what the sweep hands the classifier", () => {
 
   it("passes the stored content type through", async () => {
     const seen: string[] = [];
-    const spy: Classify = (params) => {
+    const spy: Classify = (_receipt, params) => {
       seen.push(params.contentType);
       return Promise.resolve({ flagged: false, scores: scores() });
     };
@@ -167,7 +167,7 @@ describe("what the sweep hands the classifier", () => {
 
   it("falls back to jpeg when R2 kept no content type", async () => {
     const seen: string[] = [];
-    const spy: Classify = (params) => {
+    const spy: Classify = (_receipt, params) => {
       seen.push(params.contentType);
       return Promise.resolve({ flagged: false, scores: scores() });
     };
@@ -398,10 +398,10 @@ function answersAfterAReplace(
   verdict: Classify,
   then: () => Promise<void> = () => Promise.resolve(),
 ): Classify {
-  return async (params) => {
+  return async (receipt, params) => {
     await replacePhoto(garment.userId, garment.itemId);
     await then();
-    return verdict(params);
+    return verdict(receipt, params);
   };
 }
 
@@ -447,7 +447,7 @@ describe("a garment photo in the sweep", () => {
   it("is screened from the original the upload stored", async () => {
     const { itemId } = await pendingGarment();
     const seen: { size: number; contentType: string }[] = [];
-    const spy: Classify = (params) => {
+    const spy: Classify = (_receipt, params) => {
       seen.push({
         size: params.bytes.byteLength,
         contentType: params.contentType,

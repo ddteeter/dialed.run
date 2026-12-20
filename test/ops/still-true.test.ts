@@ -15,11 +15,8 @@ import {
 import type { EmailPayload } from "../../src/lib/contracts/email";
 import { REVOKE_UNDO_S } from "../../src/lib/contracts/access";
 import { newUlid } from "../../src/lib/ids";
-import {
-  operatorEmailMessage,
-  readOutboxRow,
-  type PayloadOf,
-} from "../../src/lib/sql/outbox";
+import { readOutboxRow, type PayloadOf } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage } from "../../src/modules/ops/outbox/email-message";
 import { closureEmailKey, emailDebt } from "../../src/modules/email";
 import {
   outboxInsert,
@@ -29,6 +26,7 @@ import {
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { isStillTrue } from "../../src/modules/ops/owed-email/still-true";
 import { core, fakeMail, quiet, seedUser } from "../email/helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * An owed email checks, when it is sent, that what it says is still so
@@ -446,6 +444,7 @@ async function settleSummary(requests: readonly string[] | undefined) {
   const mail = fakeMail();
   const debt = oweOutbox(
     operatorEmailMessage(
+      new Uncounted("cron"),
       {
         to: { userId },
         template: {
@@ -597,6 +596,7 @@ describe("the removal reminder (#1419)", () => {
       const mail = fakeMail();
       const debt = oweOutbox(
         operatorEmailMessage(
+          new Uncounted("cron"),
           { to: { userId }, template: REMINDER },
           `removal_reminder:x:${userId}`,
           { requests: [await requestWith("removed")] },
@@ -667,6 +667,7 @@ describe("the handler", () => {
     const mail = fakeMail();
     const debt = oweOutbox(
       emailDebt(
+        new Uncounted("operator"),
         { to: { userId }, template: REOPENED },
         { dedupeKey: `account_reopened:${userId}` },
       ),
@@ -686,6 +687,7 @@ describe("the handler", () => {
     const mail = fakeMail();
     const debt = oweOutbox(
       emailDebt(
+        new Uncounted("operator"),
         { to: { userId }, template: REOPENED },
         { dedupeKey: `account_reopened:${userId}` },
       ),
@@ -704,6 +706,7 @@ describe("a closure email after a Reopen and a new closure (#1417)", () => {
     const mail = fakeMail();
     const first = oweOutbox(
       emailDebt(
+        new Uncounted("operator"),
         { to: { userId }, template: CLOSED },
         closureEmailKey(userId, NOW),
       ),
@@ -717,6 +720,7 @@ describe("a closure email after a Reopen and a new closure (#1417)", () => {
       .where(eq(userProfiles.userId, userId));
     const age = oweOutbox(
       emailDebt(
+        new Uncounted("operator"),
         { to: { userId }, template: AGE },
         closureEmailKey(userId, later),
       ),
@@ -772,9 +776,14 @@ describe("the generation on the wire (law 9)", () => {
 
   it("is written by emailDebt only when given", () => {
     expect(
-      emailDebt(email, { dedupeKey: "k", generation: PURGE_AFTER }).payload,
+      emailDebt(new Uncounted("claimed"), email, {
+        dedupeKey: "k",
+        generation: PURGE_AFTER,
+      }).payload,
     ).toStrictEqual({ dedupeKey: "k", email, generation: PURGE_AFTER });
-    expect(emailDebt(email, { dedupeKey: "k" }).payload).toStrictEqual({
+    expect(
+      emailDebt(new Uncounted("claimed"), email, { dedupeKey: "k" }).payload,
+    ).toStrictEqual({
       dedupeKey: "k",
       email,
     });

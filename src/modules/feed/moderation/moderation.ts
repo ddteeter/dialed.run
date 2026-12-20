@@ -128,6 +128,7 @@ import {
   type Statements,
 } from "../entries";
 import { runDayOf } from "./run-day";
+import { Uncounted } from "../../ops/limits";
 
 /**
  * The handle every writer here shares: drizzle's own default schema type,
@@ -472,6 +473,7 @@ async function authorNotice(
   );
   const debt = oweOutbox(
     emailDebt(
+      new Uncounted("operator"),
       {
         to: { userId: target.ownerId },
         template: {
@@ -530,7 +532,7 @@ export async function moderateContent(
   db: PrimaryCoreDb,
   input: ModerateInput,
   report: Report = captureException,
-  purge: PurgeTags = purgePublicPages,
+  purge: PurgeTags = purgePublicPages(new Uncounted("operator")),
 ): Promise<ModerateOutcome> {
   const isRepeat = await wasAnswered(db, input);
   const target = await targetOf(db, input.subjectType, input.subjectId);

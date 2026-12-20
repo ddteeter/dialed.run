@@ -24,7 +24,6 @@ import type { NotificationKind } from "../../src/modules/notifications/service";
 import { sweepRateLimits } from "../../src/modules/ops/limits";
 import { forgetMaker } from "../../src/modules/products";
 import { forgetManualBands } from "../../src/modules/weather";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
 import {
   actionKeepers,
   moderationRecordDeletes,
@@ -32,6 +31,7 @@ import {
 } from "../../src/modules/safety/reports/retention";
 import { purgeExpiredQuarantine } from "../../src/modules/safety/takedowns/quarantine";
 import { countedKeys, groupKeys, groupRows } from "../rate-limit-rows";
+import { purgePublicPages } from "../operator-purge";
 
 /**
  * Design 264 (design 261 ruling 7): every column in the schema that holds

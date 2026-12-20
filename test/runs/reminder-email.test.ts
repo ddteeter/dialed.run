@@ -46,6 +46,8 @@ import {
   weatherLater,
 } from "../queue-fakes";
 import { beforeEachWriteBatch } from "../before-write-batch";
+import { written } from "../written-message";
+import { Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -108,7 +110,8 @@ function runsCounted(
 
 describe("owedReminderEmail: whether a landing owes the email", () => {
   it("owes it while today's has not gone: held 20 minutes, keyed by the runner's day, naming its landing", () => {
-    expect(owed([])).toStrictEqual({
+    const debt = owed([]);
+    expect({ ...debt, message: written(debt?.message) }).toStrictEqual({
       message: {
         kind: "email",
         payload: {
@@ -471,12 +474,13 @@ describe("the consumer owes it in the bell row's batch", () => {
     const { userId, athleteId, email } = await connectedRunner();
     await deliver(reminderJob(athleteId));
     const [row] = await owedFor(userId);
-    const read = readOutboxRow(row?.kind ?? "", row?.payload ?? "");
+    if (row === undefined) throw new Error("no reminder email was owed");
     const mail = fakeMail();
     await drainLater(mail);
     expect(sentTo(mail, email)).toHaveLength(1);
-    if (!read.ok) throw new Error("the owed row did not parse");
-    await core().batch([outboxInsert(core(), oweOutbox(read.message))]);
+    // The row again, as its writer left it: a debt takes no message read
+    // back from a row.
+    await core().insert(outbox).values(row);
     await drainLater(mail);
     expect(sentTo(mail, email)).toHaveLength(1);
     expect(await owedFor(userId)).toStrictEqual([]);
@@ -663,6 +667,7 @@ A reminder email owed by a landing, as the consumer writes it.
 */
 function debtFor(userId: string, landedAt: number, day = "the day") {
   return emailDebt(
+    new Uncounted("claimed"),
     {
       to: { userId },
       template: { kind: "run_reminder", landedAt: "6:58 AM", runs: 1 },
@@ -781,6 +786,7 @@ describe("at send time", () => {
     const gone = `run_reminder:${userId}:gone`;
     const plain = `run_reminder:${userId}:plain`;
     const owedGone = emailDebt(
+      new Uncounted("claimed"),
       { to: { userId }, template },
       {
         dedupeKey: gone,
@@ -788,6 +794,7 @@ describe("at send time", () => {
       },
     );
     const owedPlain = emailDebt(
+      new Uncounted("claimed"),
       { to: { userId }, template },
       { dedupeKey: plain },
     );

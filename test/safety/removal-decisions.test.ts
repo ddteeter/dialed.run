@@ -41,6 +41,7 @@ import {
   shownBlockOf,
   shownRequestOf,
 } from "./helpers";
+import { limitsOff } from "../limits-posture";
 
 /**
  * An operator's decision on a `/takedown` request (design 136, D-117):
@@ -309,9 +310,9 @@ async function file(location: string): Promise<string> {
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: undefined,
-      isLimited: false,
+      posture: limitsOff(),
     },
     deps,
     NOW,

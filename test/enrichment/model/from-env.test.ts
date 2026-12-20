@@ -5,6 +5,7 @@ import {
   extractionModelFor,
   extractionModelFromEnv,
 } from "../../../src/modules/enrichment/model/from-env";
+import { Uncounted } from "../../../src/modules/ops/limits";
 
 /**
  * Whether there is a model at all. Unconfigured is the default and a
@@ -60,9 +61,11 @@ describe("the choice the eval makes (D-32)", () => {
     // #72 review), so the id is OpenAI's own and there is no router
     // provider to pin.
     const fetchImpl = answering();
-    await extractionModelFor("sk-key", fetchImpl)?.extract("100% merino", {
-      url: "https://shop.example.com/p",
-    });
+    await extractionModelFor("sk-key", fetchImpl)?.extract(
+      new Uncounted("owner only"),
+      "100% merino",
+      { url: "https://shop.example.com/p" },
+    );
 
     const body = sentBody(fetchImpl);
     expect(body.model).toBe("gpt-6-luna");

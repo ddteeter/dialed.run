@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { textUpTo } from "../../lib/sized";
+import { spendReceipt, type ReceiptFor } from "../ops/limits";
 import { MAX_BYTES, PageFetchError, readCapped } from "./bounds";
 import { parseJson } from "./html";
 
@@ -96,16 +97,29 @@ const failedSchema = z.object({
  */
 const scrapeResponseSchema = z.union([scrapedSchema, failedSchema]);
 
+/**
+ * What one proxy call is paid with: one of the day's proxy calls, or the
+ * owner's eval on their own machine and key (`eval/`).
+ */
+export type ProxyReceipt = ReceiptFor<"proxy-call" | "owner only">;
+
 export interface ProxiedPage {
   finalUrl: string;
   html: string;
 }
 
+/**
+ * The page through the proxy, paid with one of the day's proxy calls:
+ * the receipt is spent before the proxy is asked, so one receipt is one
+ * call.
+ */
 export async function scrapeThroughProxy(
   url: string,
   apiKey: string,
+  receipt: ProxyReceipt,
   fetchImpl: typeof fetch,
 ): Promise<ProxiedPage> {
+  spendReceipt(receipt, "proxy-call");
   const response = await fetchImpl(ENDPOINT, {
     method: "POST",
     signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),

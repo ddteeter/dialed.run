@@ -25,7 +25,7 @@ import {
   makeVerifiedUser,
   NOW,
 } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { newUlid } from "../../src/lib/ids";
 import { revisionOf } from "./helpers";
 

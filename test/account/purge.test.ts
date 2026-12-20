@@ -87,7 +87,7 @@ import {
 } from "../../src/modules/account/data/deletion-link";
 import { unbanUser } from "../../src/modules/safety/runners/bans";
 import { drainOutbox } from "../../src/modules/ops/outbox/outbox";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { Uncounted } from "../../src/modules/ops/limits";
 import {
   ONLY_THEIRS_GONE,
   seedAthleteGaveUp,
@@ -396,14 +396,18 @@ async function seedAccount(): Promise<Seeded> {
     core
       .insert(passwordAttempts)
       .values({ userId, windowStartedAt: NOW, attempts: 2 }),
-    // An ask waiting on its link under every address they are known by.
+    // An ask waiting on its link under every address they are known by,
+    // and one kept only as a marker past the address's links.
     core.insert(accessAsks).values(
-      [email, redeemedAs, movingTo(email)].map((address) => ({
-        id: newUlid(),
-        email: address.toLowerCase(),
-        tokenHash: newUlid(),
-        createdAt: NOW,
-      })),
+      [email, redeemedAs, movingTo(email), email].map((address, n) => {
+        const id = newUlid();
+        return {
+          id,
+          email: address.toLowerCase(),
+          tokenHash: n === 3 ? `unsent:${id}` : newUlid(),
+          createdAt: NOW,
+        };
+      }),
     ),
     // An access request under every address they are known by.
     core.insert(accessRequests).values(
@@ -1369,6 +1373,35 @@ describe("purgeDueAccounts — a full purge", () => {
     expect(others.handleLimits).toHaveLength(1);
   });
 
+  it("forgets an operator's busy-hour alert count", async () => {
+    const operator = await seedAccount();
+    const other = await seedAccount();
+    await core
+      .insert(rateLimits)
+      .values([
+        countRow("takedown-valve", operator.userId, 1, NOW - 1),
+        countRow("takedown-valve", other.userId, 1, NOW - 1),
+      ]);
+    await claim(operator.userId, NOW - 1);
+    const valveCounts = (userId: string) =>
+      core
+        .select({ subject: rateLimits.subject })
+        .from(rateLimits)
+        .where(
+          and(
+            eq(rateLimits.kind, "takedown-valve"),
+            eq(rateLimits.subject, userId),
+          ),
+        );
+
+    await purge([], depsAt(NOW).deps);
+
+    expect(await valveCounts(operator.userId)).toStrictEqual([]);
+    expect(await valveCounts(other.userId)).toStrictEqual([
+      { subject: other.userId },
+    ]);
+  });
+
   it("writes no retired handle for a runner who never chose one", async () => {
     const runner = await seedAccount();
     await core
@@ -2119,7 +2152,10 @@ describe("purgeDueAccounts — nobody signs in behind the purge", () => {
 
 describe("purgeDueAccounts — the Worker's own wiring", () => {
   it("purges the runner's pages from the Worker's own edge cache", () => {
-    expect(livePurgeDeps({ forgetMaker }).purgePages).toBe(purgePublicPages);
+    expect(livePurgeDeps({ forgetMaker }).purgePages).toHaveProperty(
+      "receipt",
+      new Uncounted("cron"),
+    );
   });
 
   it("revokes the Strava grant through the runs module, owed and queued", async () => {

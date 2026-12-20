@@ -17,7 +17,7 @@ import {
 } from "../auth/expired-rows";
 import { linkTypedGarments } from "../closet";
 import { backfillGenders } from "../closet/genders";
-import { sweepRateLimits } from "../ops/limits";
+import { sweepRateLimits, Uncounted } from "../ops/limits";
 import { sweepCopyrightHolds } from "../feed/moderation";
 import { fillMissingTimeZones } from "../onboarding";
 import { forgetMaker } from "../products";
@@ -670,7 +670,7 @@ async function runScreeningRetry(anomalies: string[]): Promise<void> {
 async function reconcileReportHides(anomalies: string[]): Promise<void> {
   const reconciled = await reconcileUnhiddenReports(
     oweInCore,
-    purgePublicPages,
+    purgePublicPages(new Uncounted("cron")),
   );
   if (reconciled.hidden > 0) {
     anomalies.push(

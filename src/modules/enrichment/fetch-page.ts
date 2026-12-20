@@ -3,7 +3,8 @@ import ipaddr from "ipaddr.js";
 import { MAX_PRODUCT_LINK_LENGTH } from "../../lib/contracts";
 import { withoutRootDot } from "../../lib/domain";
 import { PageFetchError, readCapped } from "./bounds";
-import { scrapeThroughProxy } from "./firecrawl";
+import { spendReceipt, type ReceiptFor } from "../ops/limits";
+import { scrapeThroughProxy, type ProxyReceipt } from "./firecrawl";
 import { refreshTarget } from "./meta-refresh";
 
 /**
@@ -196,6 +197,12 @@ export interface FetchedPage {
   via: "direct" | "proxy";
 }
 
+/**
+ * What one page is paid with: one of the hour's page fetches, or the
+ * owner's eval on their own machine (`eval/`).
+ */
+export type PageFetchReceipt = ReceiptFor<"page-fetch" | "owner only">;
+
 export interface FetchOptions {
   /**
    * The Firecrawl key, read from `env` by the consumer and passed in so this
@@ -205,11 +212,11 @@ export interface FetchOptions {
    */
   proxyApiKey?: string | undefined;
   /**
-   * Spends one of the day's proxy calls, answering whether one was left
-   * (`spend-limit.ts`). Over it, a refusal is a failed fetch, exactly as
-   * with no key.
+   * Counts one of the day's proxy calls, answering with the receipt the
+   * proxy spends when one was left (`spend-limit.ts`). Over it, a refusal
+   * is a failed fetch, exactly as with no key.
    */
-  claimProxy: () => Promise<boolean>;
+  claimProxy: () => Promise<ProxyReceipt | undefined>;
   /**
    * The fetch to use. Absent means the platform's.
    */
@@ -241,23 +248,40 @@ async function refused(
   fetchImpl: typeof fetch,
   options: FetchOptions,
 ): Promise<FetchedPage> {
+  const proxy = await proxyFor(response, options);
+  if (proxy === undefined) {
+    throw new PageFetchError(`Page returned ${String(response.status)}`);
+  }
+  const proxied = await scrapeThroughProxy(
+    at.href,
+    proxy.key,
+    proxy.receipt,
+    fetchImpl,
+  );
+  assertShortEnough(proxied.finalUrl);
+  return { ...proxied, via: "proxy" };
+}
+
+/**
+ * The proxy's key and a paid call, for a refusal a proxy can answer, when
+ * there is a key and one of the day's calls is left.
+ */
+async function proxyFor(
+  response: Response,
+  options: FetchOptions,
+): Promise<{ key: string; receipt: ProxyReceipt } | undefined> {
+  const { proxyApiKey } = options;
   if (
-    REFUSALS.has(response.status) &&
     // An unset secret arrives as an empty string as often as undefined
     // (#1212), as `model/from-env.ts` says of the model's key.
-    options.proxyApiKey !== undefined &&
-    options.proxyApiKey !== "" &&
-    (await options.claimProxy())
+    proxyApiKey === undefined ||
+    proxyApiKey === "" ||
+    !REFUSALS.has(response.status)
   ) {
-    const proxied = await scrapeThroughProxy(
-      at.href,
-      options.proxyApiKey,
-      fetchImpl,
-    );
-    assertShortEnough(proxied.finalUrl);
-    return { ...proxied, via: "proxy" };
+    return undefined;
   }
-  throw new PageFetchError(`Page returned ${String(response.status)}`);
+  const receipt = await options.claimProxy();
+  return receipt === undefined ? undefined : { key: proxyApiKey, receipt };
 }
 
 /**
@@ -306,11 +330,18 @@ async function fetchHop(
  * browser on is a redirect whatever status it came with, so it counts
  * against the same limit and its target passes the same checks — the
  * proxied page's included, whose next hop is ours to make.
+ *
+ * **One page is one of the hour's page fetches**, whatever its hops: the
+ * receipt is spent first, before any hop is checked or asked, and every
+ * hop, redirect or refresh, is one turn of the one loop below, so
+ * `MAX_REDIRECTS` bounds what one receipt reaches.
  */
 export async function fetchProductPage(
   rawUrl: string,
+  receipt: PageFetchReceipt,
   options: FetchOptions,
 ): Promise<FetchedPage> {
+  spendReceipt(receipt, "page-fetch");
   const { fetchImpl = fetch } = options;
   const parsed = URL.parse(rawUrl);
   if (parsed === null) throw new PageFetchError("Unparseable URL");

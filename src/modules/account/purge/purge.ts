@@ -94,7 +94,7 @@ import { orSqlNull } from "../../../lib/sql/sql-null";
 import { nowSeconds } from "../../../lib/now";
 import type { PurgeTags } from "../../../lib/cache-tags";
 import { RATE_LIMIT_KINDS_BY_SUBJECT } from "../../../lib/contracts/rate-limits";
-import { forgetRateLimit, forgetSendLimits } from "../../ops/limits";
+import { forgetRateLimit, forgetSendLimits, Uncounted } from "../../ops/limits";
 import { deleteRuns, deleteRunsThrough } from "../../feed";
 import {
   outboxInsert,
@@ -222,7 +222,7 @@ export function livePurgeDeps(
     report: captureException,
     now: nowSeconds(),
     closedAddressSecret: env.CLOSED_ADDRESS_SECRET,
-    purgePages: purgePublicPages,
+    purgePages: purgePublicPages(new Uncounted("cron")),
     ...handedIn,
   };
 }

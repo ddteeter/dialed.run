@@ -19,6 +19,7 @@ import {
   RESET_LINK_TTL_S,
   deploymentOrigin,
 } from "../../src/modules/auth/create-auth";
+import { LimitsPosture } from "../../src/modules/ops/limits";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
 import { inBackground } from "./background";
@@ -308,10 +309,10 @@ describe("the password breach screen", () => {
 
 describe("the deployment's posture, from its own origin (OPS-4)", () => {
   it("secures cookies and rate limits on an https origin", () => {
-    expect(deploymentPosture("https://dialed.run")).toStrictEqual({
-      secureCookies: true,
-      rateLimited: true,
-    });
+    const { limits, ...rest } = deploymentPosture("https://dialed.run");
+    expect(rest).toStrictEqual({ secureCookies: true, rateLimited: true });
+    expect(limits).toBeInstanceOf(LimitsPosture);
+    expect(limits.isLimited).toBe(true);
   });
 
   it.each([
@@ -321,10 +322,10 @@ describe("the deployment's posture, from its own origin (OPS-4)", () => {
     // — which is exactly the case under test.
     ["an https-looking host on http", ["http:", "//https.example"].join("")],
   ])("does neither on %s", (_label, baseUrl) => {
-    expect(deploymentPosture(baseUrl)).toStrictEqual({
-      secureCookies: false,
-      rateLimited: false,
-    });
+    const { limits, ...rest } = deploymentPosture(baseUrl);
+    expect(rest).toStrictEqual({ secureCookies: false, rateLimited: false });
+    expect(limits).toBeInstanceOf(LimitsPosture);
+    expect(limits.isLimited).toBe(false);
   });
 
   it("says so explicitly in the options, whatever NODE_ENV is", () => {

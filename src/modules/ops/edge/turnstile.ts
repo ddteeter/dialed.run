@@ -13,6 +13,7 @@
  * access is task 126's.
  */
 import type { TurnstileAction } from "../../../lib/turnstile-actions";
+import { isCheckableToken } from "../../../lib/turnstile-token";
 import { z } from "zod";
 
 import { env } from "../../../env";
@@ -25,12 +26,6 @@ import { captureException } from "../sentry";
 Law 4: every outbound fetch is bounded.
 */
 const TIMEOUT_MS = 10_000;
-
-/**
- * Cloudflare's documented cap on a token's length. Anything longer is not
- * a token, and is refused without spending a call on it.
- */
-const MAX_TOKEN_LENGTH = 2048;
 
 /**
  * The most the answer may weigh. Cloudflare's is a few hundred bytes;
@@ -157,9 +152,7 @@ export async function verifyTurnstile(
   verifyUrl: string = siteverifyUrl(undefined, secret),
 ): Promise<TurnstileVerdict> {
   if (secret === undefined || secret === "") return refuse("missing-secret");
-  if (token === undefined || token === "" || token.length > MAX_TOKEN_LENGTH) {
-    return refuse("missing-token");
-  }
+  if (!isCheckableToken(token)) return refuse("missing-token");
   const body = new URLSearchParams({ secret, response: token });
   if (remoteIp !== undefined) body.set("remoteip", remoteIp);
   let response: Response;

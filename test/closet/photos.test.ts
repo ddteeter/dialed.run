@@ -60,6 +60,8 @@ import {
 import { outboxHandlers as registryWith } from "../../src/modules/dispatch/outbox-handlers";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
+import { withoutClassifierKey } from "../without-classifier-key";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -73,6 +75,8 @@ function outboxHandlers() {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+withoutClassifierKey();
 
 function db() {
   return primaryCoreDb();
@@ -385,8 +389,11 @@ describe("what the pipeline stores and refuses", () => {
       name: "Screened as jpeg",
     });
     const seen: string[] = [];
-    const classify: Classify = ({ contentType }) => {
-      seen.push(contentType);
+    const classify: Classify = (receipt, { contentType }) => {
+      seen.push(
+        receipt instanceof Counted ? receipt.kind : receipt.reason,
+        contentType,
+      );
       return Promise.resolve({
         flagged: false,
         scores: Object.fromEntries(
@@ -404,7 +411,7 @@ describe("what the pipeline stores and refuses", () => {
       classify,
     );
 
-    expect(seen).toStrictEqual(["image/jpeg"]);
+    expect(seen).toStrictEqual(["photo-runner", "image/jpeg"]);
   });
 
   it("refuses an empty file before it reaches the decoder", async () => {

@@ -40,9 +40,8 @@ import {
   readOutboxRow,
   scheduledOutboxKinds,
   type OutboxKind,
-  type OutboxMessage,
-  type OutboxMessageOf,
 } from "../../../lib/sql/outbox";
+import type { OwableMessage, OwableMessageOf } from "./email-message";
 import {
   boundHandler,
   OWED_AGAIN,
@@ -127,7 +126,10 @@ export function backoffSeconds(attempts: number): number {
  */
 export interface OutboxDebt {
   readonly id: string;
-  readonly message: OutboxMessage;
+  /**
+  An email's only as its builder made it (`OwableMessage`).
+  */
+  readonly message: OwableMessage;
   /**
    * The earliest the drain may work it, in epoch seconds — task 127's
    * reminder, 20 minutes after the run lands. Omitted, it is due once the
@@ -147,14 +149,16 @@ export interface OutboxDebt {
 One kind's debt: what a fast path for that kind settles.
 */
 export type OutboxDebtOf<K extends OutboxKind> = OutboxDebt & {
-  readonly message: OutboxMessageOf<K>;
+  readonly message: OwableMessageOf<K>;
 };
 
 /**
  * A debt for `message`, typed by the message, so the fast path that
- * settles it is checked against its kind's handler (design 256).
+ * settles it is checked against its kind's handler (design 256). An
+ * email's message is one a builder made: one written out here does not
+ * compile.
  */
-export function oweOutbox<M extends OutboxMessage>(
+export function oweOutbox<M extends OwableMessage>(
   message: M,
   notBefore?: number,
 ): OutboxDebt & { readonly message: M } {
@@ -166,7 +170,7 @@ export function oweOutbox<M extends OutboxMessage>(
  * fast path (#1220): its row waits out the grace, as every fast path's
  * does, where its kind's rows are otherwise due at once.
  */
-export function oweFastPathed<M extends OutboxMessage>(
+export function oweFastPathed<M extends OwableMessage>(
   message: M,
 ): OutboxDebt & { readonly message: M } {
   return { ...oweOutbox(message), hasFastPath: true };

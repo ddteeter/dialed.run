@@ -19,7 +19,7 @@
  *   for the hourly sweep, as it does when fetches are spent. The Desk's
  *   "Re-run extraction" is the operator's own press and is not counted.
  *
- * Each count is one upsert (`isWithinRateLimit`), so two requests at
+ * Each count is one upsert (`countWithin`), so two requests at
  * once cannot both read the last one free; the daily sweep and the purge
  * treat them as they treat the send limits.
  */
@@ -29,14 +29,15 @@ import {
   GLOBAL_SUBJECT,
   type RateLimitKind,
 } from "../../lib/contracts/rate-limits";
-import type { ExtractionModel } from "../../lib/contracts";
 import { nowSeconds } from "../../lib/now";
 import {
   claimRateLimit,
+  countWithin,
   forgetRateLimit,
-  isWithinRateLimit,
+  type ReceiptFor,
   type SendClaim,
 } from "../ops/limits";
+import type { CountedExtractionModel, ModelTurn } from "./model/counted";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -50,21 +51,36 @@ export const PROXY_CALLS_PER_PRODUCT_PER_DAY = 1;
 export const MODEL_CALLS_PER_HOUR = 200;
 
 /**
- * A count with a subject of its own (a runner, a product): one more spent
- * at `now`, answering whether it was within `limit` for the window.
+ * One more of `kind` spent at `now` for `subject`, with the receipt the
+ * call it pays for spends when it was within `limit` for the window.
+ * Called on each use, never to build a closure at module scope, where
+ * Stryker counts its code as static (design 283).
  */
-function perSubject(kind: RateLimitKind, limit: number, windowS: number) {
-  return (db: Db, subject: string, now = nowSeconds()): Promise<boolean> =>
-    isWithinRateLimit(db, kind, subject, limit, windowS, now);
+function claimWithin<K extends RateLimitKind>(
+  db: Db,
+  count: Readonly<{ kind: K; subject: string; limit: number; windowS: number }>,
+  now: number,
+) {
+  const { kind, subject, limit, windowS } = count;
+  return countWithin(db, kind, subject, limit, windowS, now);
 }
 
 /**
-A count across everyone, under `GLOBAL_SUBJECT`.
-*/
-function acrossEveryone(kind: RateLimitKind, limit: number, windowS: number) {
-  const isWithinForSubject = perSubject(kind, limit, windowS);
-  return (db: Db, now = nowSeconds()): Promise<boolean> =>
-    isWithinForSubject(db, GLOBAL_SUBJECT, now);
+ * One more of `kind` across everyone: the count whose subject is the
+ * global one.
+ */
+function claimGlobal<K extends RateLimitKind>(
+  db: Db,
+  kind: K,
+  limit: number,
+  windowS: number,
+  now: number,
+) {
+  return claimWithin(
+    db,
+    { kind, subject: GLOBAL_SUBJECT, limit, windowS },
+    now,
+  );
 }
 
 /**
@@ -101,31 +117,45 @@ export async function canSpendRunnerRequest(
 }
 
 /**
-One page fetch this hour, if any is left.
+One page fetch this hour, if any is left: the receipt `fetchProductPage` spends.
 */
-export const canSpendPageFetch = acrossEveryone(
-  "page-fetch",
-  PAGE_FETCHES_PER_HOUR,
-  HOUR_S,
-);
+export function claimPageFetch(
+  db: Db,
+  now = nowSeconds(),
+): Promise<ReceiptFor<"page-fetch"> | undefined> {
+  return claimGlobal(db, "page-fetch", PAGE_FETCHES_PER_HOUR, HOUR_S, now);
+}
 
 /**
-One proxy call today, if any is left.
+One proxy call today, if any is left: the receipt the proxy spends.
 */
-export const canSpendProxyCall = acrossEveryone(
-  "proxy-call",
-  PROXY_CALLS_PER_DAY,
-  DAY_S,
-);
+export function claimProxyCall(
+  db: Db,
+  now = nowSeconds(),
+): Promise<ReceiptFor<"proxy-call"> | undefined> {
+  return claimGlobal(db, "proxy-call", PROXY_CALLS_PER_DAY, DAY_S, now);
+}
 
 /**
 One proxy call today for this product, if it has not had one.
 */
-export const canSpendProductProxyCall = perSubject(
-  "proxy-product",
-  PROXY_CALLS_PER_PRODUCT_PER_DAY,
-  DAY_S,
-);
+export async function canSpendProductProxyCall(
+  db: Db,
+  productId: string,
+  now = nowSeconds(),
+): Promise<boolean> {
+  const counted = await claimWithin(
+    db,
+    {
+      kind: "proxy-product",
+      subject: productId,
+      limit: PROXY_CALLS_PER_PRODUCT_PER_DAY,
+      windowS: DAY_S,
+    },
+    now,
+  );
+  return counted !== undefined;
+}
 
 /**
  * The product's proxy count, forgotten: one statement, for a call the
@@ -136,43 +166,48 @@ export function forgetProductProxyCall(db: Db, productId: string) {
 }
 
 /**
-One model call this hour, if any is left.
+One model call this hour, if any is left: the receipt the model spends.
 */
-export const canSpendModelCall = acrossEveryone(
-  "model-call",
-  MODEL_CALLS_PER_HOUR,
-  HOUR_S,
-);
+export function claimModelCall(
+  db: Db,
+  now = nowSeconds(),
+): Promise<ReceiptFor<"model-call"> | undefined> {
+  return claimGlobal(db, "model-call", MODEL_CALLS_PER_HOUR, HOUR_S, now);
+}
 
 /**
- * Whether the consumer may not ask the model now: one is configured and
- * the hour's model calls are spent (`spend-limit.ts`). Asked before the
- * ladder reads the page, and over it nothing is written to the product: it
- * stays `pending` for the hourly sweep. Writing the deterministic answer
- * alone would mark the product `done`, which is never claimed again. The Desk's re-run is
- * the operator's own press and does not ask (owner, 2026-11-21).
+ * The model's turn for a page the consumer is about to read: `spent` when
+ * one is configured and the hour's model calls are spent, else the model
+ * with the receipt its one call spends, or nothing when there is no model.
+ * Asked before the ladder reads the page, and over it nothing is written
+ * to the product: it stays `pending` for the hourly sweep. Writing the
+ * deterministic answer alone would mark the product `done`, which is
+ * never claimed again. The Desk's re-run is the operator's own press and
+ * does not ask (owner, 2026-11-21): `operatorTurn`.
  */
-export async function isModelCallSpent(
+export async function claimModelTurn(
   db: Db,
-  model: ExtractionModel | undefined,
-): Promise<boolean> {
-  return model !== undefined && !(await canSpendModelCall(db));
+  model: CountedExtractionModel | undefined,
+): Promise<ModelTurn | "spent" | undefined> {
+  if (model === undefined) return undefined;
+  const receipt = await claimModelCall(db);
+  return receipt === undefined ? "spent" : { model, receipt };
 }
 
 /**
  * One proxy call for this product, or this link's read (design 318, its
  * id as the subject): the product's own count for the day
  * first, so a product that has had its call spends nothing shared, then
- * the day's count across everyone. When the day's count refuses, the
- * product's count is forgotten, so the product has its call still when
- * the day's count has room again.
+ * the day's count across everyone, whose receipt the call spends. When
+ * the day's count refuses, the product's count is forgotten, so the
+ * product has its call still when the day's count has room again.
  */
-export async function canSpendProxyFor(
+export async function claimProxyFor(
   db: Db,
   productId: string,
-): Promise<boolean> {
-  if (!(await canSpendProductProxyCall(db, productId))) return false;
-  if (await canSpendProxyCall(db)) return true;
-  await forgetProductProxyCall(db, productId);
-  return false;
+): Promise<ReceiptFor<"proxy-call"> | undefined> {
+  if (!(await canSpendProductProxyCall(db, productId))) return undefined;
+  const receipt = await claimProxyCall(db);
+  if (receipt === undefined) await forgetProductProxyCall(db, productId);
+  return receipt;
 }

@@ -12,7 +12,7 @@ import { score } from "../../../src/modules/call/scorer";
 import { createItem } from "../../../src/modules/closet/service";
 import { attachKit, submitVerdict } from "../../../src/modules/feed/entries";
 import { saveCalibration } from "../../../src/modules/onboarding/profile";
-import { purgePublicPages } from "../../../src/modules/ops/public-web";
+import { purgePublicPages } from "../../operator-purge";
 import { createManualRun } from "../../../src/modules/runs/service";
 import {
   attachObservation,

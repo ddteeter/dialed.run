@@ -39,7 +39,7 @@ import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
 import { runGuarded } from "../../../lib/sql/batch-guard";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { StravaApiError } from "./api";
-import type { StravaApi, StravaConfig } from "./api";
+import type { ExchangeReceipt, StravaApi, StravaConfig } from "./api";
 import {
   disconnectedEmail,
   disconnectionWrites,
@@ -49,7 +49,7 @@ import {
 } from "./deauthorize";
 import type { RevokeJob } from "../queue-messages";
 import { nowSeconds } from "../../../lib/now";
-import { isWithinRateLimit } from "../../ops/limits";
+import { countWithin } from "../../ops/limits";
 
 export interface RevokeQueueProducer {
   send(message: RevokeJob): Promise<unknown>;
@@ -292,11 +292,12 @@ new grant with it.
 */
 export async function completeStravaConnect(
   db: CoreDb,
+  receipt: ExchangeReceipt,
   api: StravaApi,
   userId: string,
   code: string,
 ): Promise<void> {
-  const tokens = await api.exchangeCode(code);
+  const tokens = await api.exchangeCode(receipt, code);
   const connection = {
     athleteId: tokens.athleteId,
     refreshToken: tokens.refreshToken,
@@ -373,9 +374,10 @@ export async function connectFromCallback(
   if (api === undefined) {
     return { ok: false, reason: "Strava isn't configured yet.", full: false };
   }
-  if (!(await isWithinExchanges(db, userId))) return NOT_CONNECTED;
+  const receipt = await countExchange(db, userId);
+  if (receipt === undefined) return NOT_CONNECTED;
   try {
-    await completeStravaConnect(db, api, userId, outcome.code);
+    await completeStravaConnect(db, receipt, api, userId, outcome.code);
     return { ok: true };
   } catch (error) {
     if (isCapacityRefusal(error)) {
@@ -402,11 +404,14 @@ const NOT_CONNECTED = {
 } as const;
 
 /**
- * Counts one exchange for the runner, before it is made, and says
- * whether it is within `STRAVA_EXCHANGES_PER_HOUR`.
+ * Counts one exchange for the runner, before it is made, and hands back
+ * its receipt while it is within `STRAVA_EXCHANGES_PER_HOUR`.
  */
-function isWithinExchanges(db: CoreDb, userId: string): Promise<boolean> {
-  return isWithinRateLimit(
+function countExchange(
+  db: CoreDb,
+  userId: string,
+): Promise<ExchangeReceipt | undefined> {
+  return countWithin(
     db,
     "strava-connect-runner",
     userId,

@@ -49,6 +49,7 @@ import {
   stillPendingHold,
 } from "../../safety/takedowns";
 import { moderateContent } from "./moderation";
+import { Uncounted } from "../../ops/limits";
 
 type Db = Parameters<typeof moderateContent>[0];
 
@@ -77,7 +78,7 @@ export async function decideRemovalRequest(
   requestId: string,
   decision: RemovalDecision,
   now = nowSeconds(),
-  purge: PurgeTags = purgePublicPages,
+  purge: PurgeTags = purgePublicPages(new Uncounted("operator")),
 ): Promise<RemovalDecisionResult> {
   const request = await firstRowWhere(
     db,
@@ -130,6 +131,7 @@ export async function decideRemovalRequest(
       : undefined,
   );
   const told = emailDebt(
+    new Uncounted("operator"),
     {
       to: { address: request.requesterEmail },
       template: {

@@ -1,5 +1,6 @@
-import type { EmailPayload } from "../../lib/contracts/email";
-import type { OutboxMessageOf, ReminderEmailRef } from "../../lib/sql/outbox";
+import type { OwedEmail } from "../../lib/contracts/email-table";
+import type { ReminderEmailRef } from "../../lib/sql/outbox";
+import { BuiltEmailMessage, type EmailReceipt } from "../ops/outbox";
 
 /**
  * An email owed, as an outbox message (law 8c): pass it to ops'
@@ -16,26 +17,30 @@ import type { OutboxMessageOf, ReminderEmailRef } from "../../lib/sql/outbox";
  * marked when it is sent. `generation` names the state the email was owed
  * for, where its kind's check needs one (design 314): a deletion's
  * `purge_after`.
+ *
+ * It owes only what the email table lets be owed (`OwedEmail`): no
+ * operator's mail, no live link, and no field its handler fills at the
+ * send. A debt takes an email's message only as a `BuiltEmailMessage`,
+ * which this and `operatorEmailMessage` return. `receipt` is what bounds
+ * it, as the email table's row says (`countedBy`).
  */
-export function emailDebt(
-  payload: EmailPayload,
+export function emailDebt<E extends OwedEmail>(
+  receipt: EmailReceipt<E["template"]["kind"]>,
+  payload: E,
   options: Readonly<{
     dedupeKey: string;
     reminder?: ReminderEmailRef;
     generation?: number;
   }>,
-): OutboxMessageOf<"email"> {
-  return {
-    kind: "email",
-    payload: {
-      dedupeKey: options.dedupeKey,
-      email: payload,
-      ...(options.reminder !== undefined && { reminder: options.reminder }),
-      ...(options.generation !== undefined && {
-        generation: options.generation,
-      }),
-    },
-  };
+): BuiltEmailMessage<"email"> {
+  return BuiltEmailMessage.owed(receipt, {
+    dedupeKey: options.dedupeKey,
+    email: payload,
+    ...(options.reminder !== undefined && { reminder: options.reminder }),
+    ...(options.generation !== undefined && {
+      generation: options.generation,
+    }),
+  });
 }
 
 /**

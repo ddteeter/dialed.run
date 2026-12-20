@@ -1,7 +1,11 @@
+import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it, vi } from "vitest";
 
 import { MAX_BYTES } from "../../src/modules/enrichment/bounds";
 import { scrapeThroughProxy } from "../../src/modules/enrichment/firecrawl";
+import { env } from "../../src/env";
+import { newUlid } from "../../src/lib/ids";
+import { countWithin, Uncounted } from "../../src/modules/ops/limits";
 
 /**
  * The proxy is a network response like any other: parsed, bounded, and
@@ -12,6 +16,14 @@ import { scrapeThroughProxy } from "../../src/modules/enrichment/firecrawl";
 
 const URL_UNDER_TEST = "https://shop.example.com/products/tee";
 const KEY = "fc-test-key";
+
+/**
+ * A call made outside any count, the receipt every case here that is not
+ * about the count hands in. Built on each use (design 283).
+ */
+function uncountedCall(): Uncounted<"owner only"> {
+  return new Uncounted("owner only");
+}
 
 function envelope(rawHtml: string, metadata?: Record<string, unknown>): string {
   return JSON.stringify({
@@ -54,7 +66,12 @@ The message a proxy failure throws, for an error the proxy wrote.
 async function failureFor(error: string): Promise<string> {
   const body = JSON.stringify({ success: false, error });
   try {
-    await scrapeThroughProxy(URL_UNDER_TEST, KEY, answers(body));
+    await scrapeThroughProxy(
+      URL_UNDER_TEST,
+      KEY,
+      uncountedCall(),
+      answers(body),
+    );
   } catch (error_) {
     return error_ instanceof Error ? error_.message : "";
   }
@@ -62,9 +79,44 @@ async function failureFor(error: string): Promise<string> {
 }
 
 describe("scrapeThroughProxy", () => {
+  it("spends one of the day's calls on one call, and refuses a second before asking", async () => {
+    const receipt = await countWithin(
+      drizzle(env.DIALED_CORE),
+      "proxy-call",
+      newUlid(),
+      1,
+      86_400,
+    );
+    if (receipt === undefined) throw new Error("the first count is allowed");
+    await scrapeThroughProxy(
+      URL_UNDER_TEST,
+      KEY,
+      receipt,
+      answers(envelope("<html>tee</html>")),
+    );
+    const again = answers(envelope("<html>tee</html>"));
+    await expect(
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, receipt, again),
+    ).rejects.toThrow("A proxy-call count spent twice");
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  it("refuses a look-alike of an owner's call before asking", async () => {
+    const fetchImpl = answers(envelope("<html>tee</html>"));
+    await expect(
+      scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        { reason: "owner only" },
+        fetchImpl,
+      ),
+    ).rejects.toThrow("Not a receipt");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("posts the URL to the scrape endpoint with the key, asking for raw HTML on auto proxy", async () => {
     const fetchImpl = answers(envelope("<html>tee</html>"));
-    await scrapeThroughProxy(URL_UNDER_TEST, KEY, fetchImpl);
+    await scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), fetchImpl);
 
     const [endpoint, init] = fetchImpl.mock.calls[0] ?? [];
     expect(endpoint).toBe("https://api.firecrawl.dev/v2/scrape");
@@ -90,7 +142,12 @@ describe("scrapeThroughProxy", () => {
         url: "https://shop.example.com/products/tee-2026",
       }),
     );
-    const page = await scrapeThroughProxy(URL_UNDER_TEST, KEY, fetchImpl);
+    const page = await scrapeThroughProxy(
+      URL_UNDER_TEST,
+      KEY,
+      uncountedCall(),
+      fetchImpl,
+    );
     expect(page).toStrictEqual({
       html: "<html>tee</html>",
       finalUrl: "https://shop.example.com/products/tee-2026",
@@ -101,6 +158,7 @@ describe("scrapeThroughProxy", () => {
     const page = await scrapeThroughProxy(
       URL_UNDER_TEST,
       KEY,
+      uncountedCall(),
       answers(envelope("<html>tee</html>")),
     );
     expect(page.finalUrl).toBe(URL_UNDER_TEST);
@@ -108,7 +166,12 @@ describe("scrapeThroughProxy", () => {
 
   it("reports the proxy's own status when the API call fails", async () => {
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, answers("busy", 502)),
+      scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        uncountedCall(),
+        answers("busy", 502),
+      ),
     ).rejects.toThrow(/Proxy returned 502/u);
   });
 
@@ -118,7 +181,7 @@ describe("scrapeThroughProxy", () => {
       error: "Insufficient credits",
     });
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, answers(body)),
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), answers(body)),
     ).rejects.toThrow(/Proxy failed: Insufficient credits/u);
   });
 
@@ -165,14 +228,19 @@ describe("scrapeThroughProxy", () => {
 
   it("treats a response that is not JSON as a failed fetch, not a crash", async () => {
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, answers("<html>gateway</html>")),
+      scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        uncountedCall(),
+        answers("<html>gateway</html>"),
+      ),
     ).rejects.toThrow(/did not match/u);
   });
 
   it("treats JSON of the wrong shape the same way", async () => {
     const body = JSON.stringify({ success: true, data: { markdown: "# tee" } });
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, answers(body)),
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), answers(body)),
     ).rejects.toThrow(/did not match/u);
   });
 
@@ -181,7 +249,7 @@ describe("scrapeThroughProxy", () => {
     // page's status beside it. That is a page we did not get, not a page.
     const body = envelope("<html>challenge</html>", { statusCode: 403 });
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, answers(body)),
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), answers(body)),
     ).rejects.toThrow(/403 through the proxy/u);
   });
 
@@ -190,12 +258,22 @@ describe("scrapeThroughProxy", () => {
     // 300 are not. Four cases because `<` and `<=` differ on exactly these.
     for (const statusCode of [200, 299]) {
       const fetchImpl = proxyAnswering("<html>ok</html>", { statusCode });
-      const page = await scrapeThroughProxy(URL_UNDER_TEST, KEY, fetchImpl);
+      const page = await scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        uncountedCall(),
+        fetchImpl,
+      );
       expect(page.html, String(statusCode)).toBe("<html>ok</html>");
     }
     for (const statusCode of [199, 300]) {
       const fetchImpl = proxyAnswering("<html>no</html>", { statusCode });
-      const attempt = scrapeThroughProxy(URL_UNDER_TEST, KEY, fetchImpl);
+      const attempt = scrapeThroughProxy(
+        URL_UNDER_TEST,
+        KEY,
+        uncountedCall(),
+        fetchImpl,
+      );
       await expect(attempt, String(statusCode)).rejects.toThrow(
         /through the proxy/u,
       );
@@ -209,13 +287,14 @@ describe("scrapeThroughProxy", () => {
     const page = await scrapeThroughProxy(
       URL_UNDER_TEST,
       KEY,
+      uncountedCall(),
       proxyAnswering(exact),
     );
     expect(page.html).toHaveLength(MAX_BYTES);
 
     const oneOver = proxyAnswering(`${exact}x`);
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, oneOver),
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), oneOver),
     ).rejects.toThrow(/exceeded/u);
   });
 
@@ -239,7 +318,12 @@ describe("scrapeThroughProxy", () => {
     const roomy = envelope(withinCap);
     expect(withinCap.length).toBeLessThanOrEqual(MAX_BYTES);
     expect(roomy.length).toBeGreaterThan(MAX_BYTES);
-    const page = await scrapeThroughProxy(URL_UNDER_TEST, KEY, answers(roomy));
+    const page = await scrapeThroughProxy(
+      URL_UNDER_TEST,
+      KEY,
+      uncountedCall(),
+      answers(roomy),
+    );
     expect(page.html).toHaveLength(withinCap.length);
 
     const onlyQuotes = '"'.repeat(7 * tenth);
@@ -248,7 +332,7 @@ describe("scrapeThroughProxy", () => {
     expect(bloated.length).toBeGreaterThan(MAX_BYTES * 1.25);
     const tooBig = answers(bloated);
     await expect(
-      scrapeThroughProxy(URL_UNDER_TEST, KEY, tooBig),
+      scrapeThroughProxy(URL_UNDER_TEST, KEY, uncountedCall(), tooBig),
     ).rejects.toThrow(/exceeded/u);
   });
 });

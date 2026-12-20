@@ -43,9 +43,11 @@ import {
   previousCalendarDay,
 } from "../../../lib/dates";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import type { OutboxMessage, ReminderEmailRef } from "../../../lib/sql/outbox";
+import type { ReminderEmailRef } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
+import type { OwableMessage } from "../../ops/outbox";
 import type { CoreDb } from "../core-db";
+import { Uncounted } from "../../ops/limits";
 
 /**
 How long after the run lands its email is held (round 26 #19).
@@ -159,6 +161,8 @@ export interface Landing {
 /**
  * The email this reminder owes, or none when today's email already went.
  * A redelivered event never gets here — the consumer stops at its claim.
+ * Uncounted for that reason: the consumer owes it only in the batch of
+ * the event's guarded claim, which lands once.
  */
 export function owedReminderEmail(
   history: Readonly<{
@@ -166,7 +170,7 @@ export function owedReminderEmail(
     emailed: readonly EmailedDay[];
   }>,
   landing: Landing,
-): { readonly message: OutboxMessage; readonly notBefore: number } | undefined {
+): { readonly message: OwableMessage; readonly notBefore: number } | undefined {
   const today = calendarDay(landing.at, landing.zone);
   const yesterday = previousCalendarDay(landing.at, landing.zone);
   const coveredOn = (day: string) =>
@@ -183,6 +187,7 @@ export function owedReminderEmail(
   ).length;
   return {
     message: emailDebt(
+      new Uncounted("claimed"),
       {
         to: { userId: landing.userId },
         template: {

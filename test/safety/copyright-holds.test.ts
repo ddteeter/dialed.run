@@ -67,7 +67,8 @@ import {
   makeUser,
   resetSafetyTables,
 } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
+import { limitsOff } from "../limits-posture";
 
 /**
  * D-130, design 149: a copyright takedown hides for 30 days; a counter-
@@ -2656,9 +2657,9 @@ async function fileRequest(location: string): Promise<void> {
       description: "",
       isAttested: true,
       idempotencyKey: newUlid(),
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: "203.0.113.9",
-      isLimited: false,
+      posture: limitsOff(),
     },
     {
       verify: () => Promise.resolve({ ok: true }),

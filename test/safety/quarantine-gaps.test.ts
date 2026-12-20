@@ -71,7 +71,17 @@ import {
   opened,
   resetSafetyTables,
 } from "./helpers";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
+import { Uncounted } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
+*/
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * Design 157 (C17): what a quarantine keeps of its uploader, garment
@@ -206,6 +216,7 @@ async function screen(
 ): Promise<string> {
   return screenPhoto(
     { scope, photoId, bytes: BYTES, contentType: "image/jpeg" },
+    uncounted(),
     classify,
   );
 }

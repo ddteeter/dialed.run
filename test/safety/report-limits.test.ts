@@ -520,6 +520,30 @@ describe("a reporter's reports a day (design 232)", () => {
     expect(filed).toStrictEqual([{ subjectId: last }]);
   });
 
+  it("alerts the operators on the last report it files, and not on the one it refuses", async () => {
+    Reflect.set(env, "ADMIN_USER_IDS", "op-one");
+    const reporter = await makeUser();
+    await standing("report-runner", reporter, REPORTS_PER_DAY - 1, 60);
+    const last = await kit();
+    const over = await kit();
+
+    for (const subjectId of [last, over]) {
+      await report({
+        reporterId: reporter,
+        subjectType: "entry",
+        subjectId,
+        reason: "intimate",
+      });
+    }
+
+    const alerts = await core()
+      .select({ dedupeKey: outbox.dedupeKey })
+      .from(outbox);
+    expect(alerts).toStrictEqual([
+      { dedupeKey: `removal_due:entry:${last}:op-one` },
+    ]);
+  });
+
   it("counts the whole day, and starts over once it is past", async () => {
     const reporter = await makeUser();
     const other = await makeUser();

@@ -7,12 +7,15 @@ import { LAST_SECOND } from "../../src/lib/sized";
 import {
   DEDUPE_KEY_MAX,
   dedupeKeyFor,
-  operatorEmailMessage,
   outboxKinds,
   readOutboxRow,
   scheduledOutboxKinds,
   SUMMARY_NAMES_AT_MOST,
 } from "../../src/lib/sql/outbox";
+import { operatorEmailMessage } from "../../src/modules/ops/outbox/email-message";
+import { written } from "../written-message";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { countedFor } from "../email-receipts";
 
 describe("outboxKinds", () => {
   it("is read from the union, so a new kind is drained without a second list", () => {
@@ -41,9 +44,17 @@ describe("scheduledOutboxKinds", () => {
   });
 });
 
+/**
+A cron's receipt, built on each use (design 283: never at module scope).
+*/
+function cron(): Uncounted<"cron"> {
+  return new Uncounted("cron");
+}
+
 describe("operatorEmailMessage (design 232)", () => {
-  it("owes an operator's email as its own kind, keyed by its writer", () => {
+  it("owes an operator's email as its own kind, keyed by its writer", async () => {
     const message = operatorEmailMessage(
+      await countedFor("takedown-valve"),
       {
         to: { userId: "op-one" },
         template: { kind: "takedown_valve", perHour: 10 },
@@ -51,7 +62,7 @@ describe("operatorEmailMessage (design 232)", () => {
       "takedown_valve:1:op-one",
     );
 
-    expect(message).toStrictEqual({
+    expect(written(message)).toStrictEqual({
       kind: "operator_email",
       payload: {
         dedupeKey: "takedown_valve:1:op-one",
@@ -73,7 +84,7 @@ describe("operatorEmailMessage (design 232)", () => {
       template: { kind: "removal_reminder", dueAt: 100 },
     } as const;
     const removal = { kind: "report", id: "q1" } as const;
-    const message = operatorEmailMessage(email, "removal_reminder:k", {
+    const message = operatorEmailMessage(cron(), email, "removal_reminder:k", {
       removal,
     });
     expect(message.payload).toStrictEqual({
@@ -83,17 +94,17 @@ describe("operatorEmailMessage (design 232)", () => {
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
     // The opening it was owed for (#1466): an Approve's time, or null.
     // Parsed rather than written: `unicorn/no-null` forbids the literal.
     const never = z.null().parse(JSON.parse("null"));
     for (const approvedAt of [never, 1_800_000_000]) {
-      const opened = operatorEmailMessage(email, "removal_reminder:k", {
+      const opened = operatorEmailMessage(cron(), email, "removal_reminder:k", {
         removal: { ...removal, approvedAt },
       });
       expect(
         readOutboxRow("operator_email", JSON.stringify(opened.payload)),
-      ).toStrictEqual({ ok: true, message: opened });
+      ).toStrictEqual({ ok: true, message: written(opened) });
     }
     for (const bad of [
       { kind: "photo", id: "q1" },
@@ -121,6 +132,7 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
 
   it("carries them, which read back whole", () => {
     const message = operatorEmailMessage(
+      cron(),
       summary,
       "removal_reminder_summary:k",
       {
@@ -134,18 +146,22 @@ describe("a removal reminder summary's requests (#1467, law 9)", () => {
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
   });
 
   it("reads a summary without them, as an earlier deploy owed it, and refuses a malformed list", () => {
-    const message = operatorEmailMessage(summary, "removal_reminder_summary:k");
+    const message = operatorEmailMessage(
+      cron(),
+      summary,
+      "removal_reminder_summary:k",
+    );
     expect(message.payload).toStrictEqual({
       dedupeKey: "removal_reminder_summary:k",
       email: summary,
     });
     expect(
       readOutboxRow("operator_email", JSON.stringify(message.payload)),
-    ).toStrictEqual({ ok: true, message });
+    ).toStrictEqual({ ok: true, message: written(message) });
     for (const bad of [[""], "r1", [1]]) {
       expect(
         readOutboxRow(

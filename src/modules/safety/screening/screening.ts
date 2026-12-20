@@ -51,6 +51,7 @@ import {
   type CategoryScores,
   type ScreenDecision,
 } from "./classifier/moderation";
+import type { Receipt } from "../../ops/limits";
 import { captureException } from "../../ops/sentry";
 import { ceilingReading } from "../limits";
 import { screeningNotice } from "../notices";
@@ -94,10 +95,19 @@ export interface PhotoToScreen {
  * purpose: this is the whole contract, so a fake in a test is a function
  * and not a mock framework.
  */
-export type Classify = (params: {
-  bytes: Uint8Array;
-  contentType: string;
-}) => Promise<{ flagged: boolean; scores: CategoryScores }>;
+export type Classify = (
+  receipt: PhotoReceipt,
+  params: {
+    bytes: Uint8Array;
+    contentType: string;
+  },
+) => Promise<{ flagged: boolean; scores: CategoryScores }>;
+
+/**
+ * What one classifier call takes: a count of the runner's day's photo
+ * uploads, or the reason the retry sweep needs none.
+ */
+export type PhotoReceipt = Receipt<"photo-runner">;
 
 /**
  * `held_back`: a flag over the classifier breaker's ceiling (design 164),
@@ -164,13 +174,14 @@ export async function deferOnFailure<T, const F>(
  */
 export async function screenPhoto(
   photo: PhotoToScreen,
+  receipt: PhotoReceipt,
   classify: Classify | undefined,
   holdsOf: () => CategoryScores | undefined = configuredHolds,
   report: Report = captureException,
 ): Promise<ScreenOutcome> {
   return deferOnFailure(
     photo,
-    () => screenAndRecord(photo, classify, holdsOf, report),
+    () => screenAndRecord(photo, receipt, classify, holdsOf, report),
     report,
     "deferred",
   );
@@ -181,6 +192,7 @@ export async function screenPhoto(
 */
 async function screenAndRecord(
   photo: PhotoToScreen,
+  receipt: PhotoReceipt,
   classify: Classify | undefined,
   holdsOf: () => CategoryScores | undefined,
   report: Report,
@@ -204,7 +216,7 @@ async function screenAndRecord(
   // produced the same `deferred`. A classifier that throws synchronously
   // rather than rejecting is a bug in this repo, not an upstream outage,
   // and surfaces as one: in Sentry, through `screenPhoto`'s report.
-  const answer = classify({
+  const answer = classify(receipt, {
     bytes: photo.bytes,
     contentType: photo.contentType,
   });

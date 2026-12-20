@@ -24,12 +24,18 @@ import { TURNSTILE_ACTIONS } from "../../../lib/turnstile-actions";
 import { deliverEmail, type EmailDeps } from "../../email";
 import {
   claimEmailSend,
+  countInBatch,
   countLimit,
   limitAllowed,
   limitClaimOf,
+  Uncounted,
+  type LimitsPosture,
+  type ReceiptFor,
 } from "../../ops/limits";
+import type { EmailReceipt } from "../../ops/outbox";
 import type { TurnstileAttempt, TurnstileVerdict } from "../../ops/edge";
 import { turnstileAttempt } from "../../ops/edge";
+import { isCheckableToken } from "../../../lib/turnstile-token";
 import { isClosedAddress } from "./closed-addresses";
 import { confirmRedemption, inviteStanding, redeemInvite } from "./invites";
 import { currentTermsVersion, signUpAcceptances } from "../terms";
@@ -138,6 +144,11 @@ export function accessConfirmUrl(origin: string, token: string): string {
  * request is not refused as a sixth, and a repeat that races its first
  * is caught by the ask's guarded insert. The marketing site's form sends
  * none, and each of its requests is new.
+ *
+ * The visitor's count comes before Turnstile's check, and counts a
+ * request Turnstile then refuses: a visitor past it costs no call out. A
+ * request with no token to check is refused before the count, as
+ * Turnstile would refuse it, so it writes nothing.
  */
 export async function requestAccess(
   db: PrimaryCoreDb,
@@ -145,7 +156,7 @@ export async function requestAccess(
     email: string;
     note: string;
     attempt: TurnstileAttempt;
-    isLimited: boolean;
+    posture: LimitsPosture;
     blockedRegion: BlockedRegion | undefined;
     idempotencyKey: string | undefined;
   }>,
@@ -153,16 +164,17 @@ export async function requestAccess(
   mail: Readonly<{ deps: EmailDeps; background: Background }>,
   now = nowSeconds(),
 ): Promise<AccessRequestResult> {
-  const verdict = await verify(input.attempt);
-  if (!verdict.ok) return { status: "refused" };
   const email = input.email.toLowerCase();
   if (await isRepeat(db, email, input.idempotencyKey))
     return { status: "sent" };
-  if (input.isLimited) {
+  if (!isCheckableToken(input.attempt.token)) return { status: "refused" };
+  if (input.posture.isLimited) {
     const visitor = input.attempt.remoteIp ?? "unknown";
     const claim = await claimEmailSend(db, "access", visitor, now);
     if (!claim.isAllowed) return { status: "limited", until: claim.until };
   }
+  const verdict = await verify(input.attempt);
+  if (!verdict.ok) return { status: "refused" };
   const { token, hash } = await newConfirmToken();
   const ask = {
     id: newUlid(),
@@ -173,12 +185,14 @@ export async function requestAccess(
     createdAt: now,
     idempotencyKey: input.idempotencyKey,
   };
-  const isKept = input.isLimited
-    ? await isCountedAskKept(db, ask, now)
-    : await isAskKept(db, ask);
-  if (isKept) {
+  const receipt = input.posture.isLimited
+    ? await countedAskReceipt(db, ask, now)
+    : await keptAskReceipt(db, ask, input.posture);
+  if (receipt !== undefined) {
     const { background } = mail;
-    background.keepAlive(sendConfirmLink(db, ask.email, token, mail));
+    background.keepAlive(
+      sendConfirmLink(db, receipt, { email: ask.email, token }, mail),
+    );
   }
   return { status: "sent" };
 }
@@ -212,13 +226,18 @@ type NewAsk = Readonly<{
 }>;
 
 /**
- * Keep the ask, and say whether its link may go. The insert is guarded:
- * a repeat of a key already kept for the address changes no row and
- * rolls its batch back, so it counts nothing and its link does not go.
+ * Keep the ask where the deployment does not limit, and hand back the
+ * receipt its link goes with, or none when it may not go. The insert is
+ * guarded: a repeat of a key already kept for the address changes no row
+ * and rolls its batch back, so its link does not go.
  */
-async function isAskKept(db: Db, ask: NewAsk): Promise<boolean> {
+async function keptAskReceipt(
+  db: Db,
+  ask: NewAsk,
+  posture: LimitsPosture,
+): Promise<Uncounted<"limits off"> | undefined> {
   const result = await runGuarded(db, keptAsk(db, ask));
-  return result.ok;
+  return result.ok ? new Uncounted("limits off", posture) : undefined;
 }
 
 function keptAsk(db: Db, ask: NewAsk) {
@@ -230,39 +249,66 @@ function keptAsk(db: Db, ask: NewAsk) {
 }
 
 /**
- * `isAskKept`, on a real deployment: the address's count follows the
- * insert in its batch, and the ask is deleted again where that count
- * refused it, so an ask past the limit is never kept.
+ * What an ask past its address's limit keeps in place of its token's
+ * hash: not hex, so no token hashes to it and the ask can never be
+ * confirmed. Unique by the ask's id, as the column requires.
  */
-async function isCountedAskKept(
+function unsentHash(askId: string): string {
+  return `unsent:${askId}`;
+}
+
+/**
+ * `keptAskReceipt`, on a real deployment: the address's count follows the
+ * insert in its batch, and where that count refused the ask, the ask is
+ * kept only as a marker. Its note and region go, and its token's hash is
+ * one no token has, so it sends nothing, confirms nothing and counts
+ * toward nothing. It stays for its retry, which finds it as a repeat and
+ * answers as a kept ask's retry does, and the daily sweep and the
+ * address's purge take it as they take any ask. An ask with no key (the
+ * marketing site's form) has no retry to find it, so it is not kept at
+ * all: nothing of the address stays for it.
+ */
+async function countedAskReceipt(
   db: Db,
   ask: NewAsk,
   now: number,
-): Promise<boolean> {
-  const refused = not(limitAllowed("access-confirm-to", ask.email));
-  // batch-unguarded -- it deletes only an ask the count before it
-  // refused, and an allowed ask is meant to stay
-  const unkept = db
-    .delete(accessAsks)
-    .where(and(eq(accessAsks.id, ask.id), refused));
+): Promise<ReceiptFor<"access-confirm-to"> | undefined> {
+  const counted = countInBatch(db, "access-confirm-to", ask.email, now);
+  const refused = and(eq(accessAsks.id, ask.id), not(counted.allowed));
   const result = await runGuarded(db, [
     ...keptAsk(db, ask),
-    countLimit(db, "access-confirm-to", ask.email, now),
-    unkept,
+    counted.count,
+    ask.idempotencyKey === undefined
+      ? // batch-unguarded -- it deletes only an ask the count before it
+        // refused, and an allowed ask is meant to stay as it is
+        db.delete(accessAsks).where(refused)
+      : // batch-unguarded -- it marks only an ask the count before it
+        // refused, and an allowed ask is meant to stay as it is
+        db
+          .update(accessAsks)
+          .set({
+            note: sql`NULL`,
+            blockedRegion: sql`NULL`,
+            tokenHash: unsentHash(ask.id),
+          })
+          .where(refused),
   ]);
-  return (
-    result.ok && limitClaimOf("access-confirm-to", result.results[2]).isAllowed
-  );
+  return result.ok &&
+    limitClaimOf("access-confirm-to", result.results[2]).isAllowed
+    ? counted.receipt
+    : undefined;
 }
 
 async function sendConfirmLink(
   db: Db,
-  email: string,
-  token: string,
+  receipt: EmailReceipt<"access_confirm">,
+  link: Readonly<{ email: string; token: string }>,
   mail: Readonly<{ deps: EmailDeps; background: Background }>,
 ): Promise<void> {
+  const { email, token } = link;
   try {
     await deliverEmail(
+      receipt,
       db,
       {
         to: { address: email },
@@ -311,7 +357,7 @@ export type AccessConfirmResult =
  */
 export async function confirmAccessAsk(
   db: PrimaryCoreDb,
-  input: Readonly<{ token: string; isLimited: boolean }>,
+  input: Readonly<{ token: string; posture: LimitsPosture }>,
   now = nowSeconds(),
 ): Promise<AccessConfirmResult> {
   const ask = await firstRowWhere(
@@ -345,7 +391,7 @@ export async function confirmAccessAsk(
     db.update(accessAsks).set({ confirmedAt: now }).where(unconfirmed),
     "ask-confirmed",
   );
-  const result = await (input.isLimited
+  const result = await (input.posture.isLimited
     ? runGuarded(db, [
         ...held,
         ...confirmed,

@@ -31,6 +31,7 @@ import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { core, fakeMail, owedTo, seedUser } from "../email/helpers";
+import { countedKeys } from "../rate-limit-rows";
 
 /**
  * Deleting an account (task 126, ACC-9) on real D1: the proof it asks
@@ -457,6 +458,27 @@ describe("requestAccountDeletion", () => {
     const nextDay = NOW + 86_400;
     expect(await ask(nextDay)).toMatchObject({ keptAlive: 1 });
     expect(mail.sent).toHaveLength(4);
+  });
+
+  it("counts the email in the batch that schedules it", async () => {
+    const mail = fakeMail();
+    const fx = effectsFor(mail);
+    const { userId } = await seedUser();
+    await withPassword(userId);
+    await requestAccountDeletion(
+      db,
+      {
+        userId,
+        currentPassword: "hunter22",
+        checkPassword: checks({ status: "own" }),
+        signedInAt: NOW,
+        idempotencyKey: newUlid(),
+      },
+      fx.effects,
+      NOW,
+    );
+    await fx.settled();
+    expect(await countedKeys(db)).toContain(`deletion-notice:${userId}`);
   });
 
   it("names the email's day on the runner's home zone (R-96 (3))", async () => {

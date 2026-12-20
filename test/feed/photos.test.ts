@@ -57,16 +57,20 @@ import {
   resetTables,
 } from "./helpers";
 import { deleteEntryPhoto } from "../../src/modules/feed/entries/retract";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
+import { Counted } from "../../src/modules/ops/limits/rate-limit";
+import { withoutClassifierKey } from "../without-classifier-key";
 
 // A real JPEG: every stored photo is decoded and re-encoded (task 128 ·
 // SAF-1), so three made-up bytes would be refused before they reached R2.
 const JPEG_BYTES = new Uint8Array(await tinyJpeg()).buffer;
 // Earlier the same day: inside the day's upload count.
 const TWO_HOURS_S = 2 * 60 * 60;
+
+withoutClassifierKey();
 
 describe("entry photos", () => {
   beforeEach(resetTables);
@@ -321,8 +325,11 @@ describe("entry photos: the rules, and what they say", () => {
   it("screens the re-encoded jpeg, labelled as jpeg, whatever the upload's own type was", async () => {
     const { userId, entryId } = await ownEntry();
     const seen: string[] = [];
-    const classify: Classify = ({ contentType }) => {
-      seen.push(contentType);
+    const classify: Classify = (receipt, { contentType }) => {
+      seen.push(
+        receipt instanceof Counted ? receipt.kind : receipt.reason,
+        contentType,
+      );
       return Promise.resolve({
         flagged: false,
         scores: Object.fromEntries(
@@ -342,7 +349,7 @@ describe("entry photos: the rules, and what they say", () => {
       { classify },
     );
 
-    expect(seen).toStrictEqual(["image/jpeg"]);
+    expect(seen).toStrictEqual(["photo-runner", "image/jpeg"]);
   });
 
   it("asks the public photo reconcile about the kit once the photo is screened", async () => {

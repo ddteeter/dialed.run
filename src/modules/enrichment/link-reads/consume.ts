@@ -5,6 +5,7 @@ import { linkReads } from "../../../db/schema-core";
 import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import type { ReceiptFor } from "../../ops/limits";
 import { beforeStored } from "../bounds";
 import type { EnrichmentDeps } from "../deps";
 import { fetchProductPage } from "../fetch-page";
@@ -13,11 +14,8 @@ import { runLadder, type LadderResult } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
-import {
-  canSpendPageFetch,
-  canSpendProxyFor,
-  isModelCallSpent,
-} from "../spend-limit";
+import type { ModelTurn } from "../model/counted";
+import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
 
@@ -91,8 +89,9 @@ export async function processReadJob(
     }
     // After the page is stored, so the next try reads it rather than
     // fetching it again.
-    if (await isModelCallSpent(deps.db, deps.model)) return;
-    await finishRead(deps, row, page);
+    const turn = await claimModelTurn(deps.db, deps.model);
+    if (turn === "spent") return;
+    await finishRead(deps, turn, row, page);
   } catch (error) {
     if (!isTerminalFailure(error)) throw error;
     deps.captureException(error, { surface: "link-read", readId: row.id });
@@ -121,19 +120,21 @@ async function pageFor(
       };
     }
   }
-  return (await canSpendPageFetch(deps.db))
-    ? beforeStored(() => fetchAndStore(deps, row))
-    : "deferred";
+  const receipt = await claimPageFetch(deps.db);
+  return receipt === undefined
+    ? "deferred"
+    : beforeStored(() => fetchAndStore(deps, receipt, row));
 }
 
 async function fetchAndStore(
   deps: EnrichmentDeps,
+  receipt: ReceiptFor<"page-fetch">,
   row: ReadRow,
 ): Promise<Page | "miss"> {
-  const page = await fetchProductPage(row.url, {
-    fetchImpl: deps.fetchImpl ?? fetch,
+  const page = await fetchProductPage(row.url, receipt, {
+    fetchImpl: deps.fetchImpl,
     proxyApiKey: deps.proxyApiKey,
-    claimProxy: () => canSpendProxyFor(deps.db, row.id),
+    claimProxy: () => claimProxyFor(deps.db, row.id),
   });
   // Denied first, so a denied landing is recorded wherever it lands.
   if (
@@ -169,11 +170,12 @@ async function fetchAndStore(
  */
 async function finishRead(
   deps: EnrichmentDeps,
+  turn: ModelTurn | undefined,
   row: ReadRow,
   page: Page,
 ): Promise<void> {
   const result = (deps.ladder ?? runLadder)(new URL(page.url), page.html);
-  const rung = await rungAfterModel(deps.model, result, page);
+  const rung = await rungAfterModel(turn, result, page);
   // An existing product the page is, unless a save named one while it ran
   // (design 364 §5). The decision's id is the claim's, so a redelivery
   // logs it once, and a read claimed again after it failed logs its own.

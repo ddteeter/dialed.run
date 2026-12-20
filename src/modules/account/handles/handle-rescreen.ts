@@ -29,6 +29,7 @@ import { accountDeletions, userProfiles } from "../../../db/schema-core";
 import { coreDb, env } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { Uncounted } from "../../ops/limits";
 import { captureException } from "../../ops/sentry";
 import { enqueueForReview } from "../../safety/review";
 import { screenHandle, type HandleScreenVerdict } from "./handle-screen";
@@ -222,7 +223,7 @@ export async function rescreenWithKey(
   await rescreenHandles(
     db,
     (handle, userId) =>
-      screenHandle(handle, {
+      screenHandle(new Uncounted("cron"), handle, {
         apiKey,
         report: (error) => {
           failures.push({ error, userId });

@@ -107,8 +107,12 @@ export async function forecast(
   const key = cacheKeyFor(lat, lng, at);
   const stored = await freshForecastRow(key, nowSeconds());
   if (stored) return toWeatherObservation(stored);
-  await spend();
-  const observation = await weatherProvider().forecast(lat, lng, at);
+  const observation = await weatherProvider().forecast(
+    await spend(),
+    lat,
+    lng,
+    at,
+  );
   await storeForecast(key, observation, nowSeconds());
   return observation;
 }

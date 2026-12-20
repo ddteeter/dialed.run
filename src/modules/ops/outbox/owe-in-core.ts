@@ -2,7 +2,7 @@ import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { coreDb, primaryCoreDb } from "../../../env";
-import type { OutboxMessage } from "../../../lib/sql/outbox";
+import type { OwableMessage } from "./email-message";
 import type { PayloadOf } from "./handler";
 import {
   outboxInsert,
@@ -18,7 +18,7 @@ import { storageHandlers } from "./storage-handlers";
  * deauthorization's email) and safety's reports (design 136, the removal
  * alert). Handed in rather than imported there.
  */
-export function oweInCore(message: OutboxMessage, notBefore?: number) {
+export function oweInCore(message: OwableMessage, notBefore?: number) {
   return outboxInsert(coreDb(), oweOutbox(message, notBefore));
 }
 
@@ -29,7 +29,7 @@ export function oweInCore(message: OutboxMessage, notBefore?: number) {
  * own row says.
  */
 export function oweInCoreWhere(
-  message: OutboxMessage,
+  message: OwableMessage,
   from: Readonly<{ table: SQLiteTable; where: SQL }>,
 ) {
   return outboxInsertWhere(coreDb(), oweOutbox(message), from);

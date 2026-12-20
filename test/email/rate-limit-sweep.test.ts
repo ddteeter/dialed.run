@@ -114,9 +114,8 @@ describe("sweepRateLimits", () => {
     await sweepRateLimits(db, NOW);
 
     expect(await isKept(`verify:${address}`)).toBe(false);
-    expect(await claimEmailSend(db, "verify", address, NOW)).toStrictEqual({
-      isAllowed: true,
-    });
+    const claim = await claimEmailSend(db, "verify", address, NOW);
+    expect(claim.isAllowed && claim.receipt.kind).toBe("verify");
   });
 });
 

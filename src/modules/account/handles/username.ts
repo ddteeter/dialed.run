@@ -48,7 +48,7 @@ import {
 } from "../../../lib/contracts/profanity";
 import { followRowsNaming, followRowsOpeningWith } from "../../notifications";
 import { keyedTarget, keyRow } from "../../ops/create-keys";
-import { claimLimit } from "../../ops/limits";
+import { claimLimit, Uncounted } from "../../ops/limits";
 import { purgePublicPages } from "../../ops/public-web";
 import { isPlaceholderHandle } from "../../safety/runners";
 import type { ScreenHandle } from "./handle-screen";
@@ -593,7 +593,7 @@ export async function claimUsername(
       viewer: homeZoneOf(profile?.timeZone),
     };
   }
-  const verdict = await screen(typed);
+  const verdict = await screen(claim.receipt, typed);
   if (verdict === "flagged") return refused;
   const taken = async (): Promise<HandleClaim> => ({
     kind: "taken",
@@ -833,7 +833,7 @@ async function lockOwnHistoryHandle(
 export async function forceRename(
   db: PrimaryCoreDb,
   request: ForceRenameRequest,
-  purge: PurgeTags = purgePublicPages,
+  purge: PurgeTags = purgePublicPages(new Uncounted("operator")),
 ): Promise<ForcedRename> {
   const { userId, reason } = request;
   const profile = await profileOf(db, userId);

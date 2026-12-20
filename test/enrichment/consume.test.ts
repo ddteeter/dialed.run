@@ -919,10 +919,11 @@ describe("handleEnrichmentBatch: failures", () => {
     const messages = [jobFor(bad, "bad"), jobFor(good, "good")];
     // The model fails on the broken page only: an error the queue retries.
     const model = {
-      extract: vi.fn((_text: string, hint: { url: string }) =>
-        hint.url.includes("broken")
-          ? Promise.reject(new Error("upstream"))
-          : Promise.resolve({ fabricComposition: { verbatim: COMPOSITION } }),
+      extract: vi.fn(
+        (_receipt: unknown, _text: string, hint: { url: string }) =>
+          hint.url.includes("broken")
+            ? Promise.reject(new Error("upstream"))
+            : Promise.resolve({ fabricComposition: { verbatim: COMPOSITION } }),
       ),
     };
 
@@ -1094,6 +1095,19 @@ describe("reextract", () => {
     expect(edited.fabricComposition).toBe("hand-edited");
     const [after] = await snapshotsOf(productId);
     expect(after?.rung).toBe("llm");
+  });
+
+  it("re-reads the stored page with the ladder alone when no model is configured", async () => {
+    const productId = await pendingProduct();
+    await consumeWith(productId, depsWithoutModel(serving(PAGE)));
+    const fetchImpl = serving(PAGE);
+
+    await reextract(depsWithoutModel(fetchImpl), productId);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const [snapshot] = await snapshotsOf(productId);
+    expect(snapshot?.rung).not.toBe("llm");
+    expect(await statusOf(productId)).toBe("done");
   });
 
   it("does nothing for a product that has never been snapshotted", async () => {
@@ -1784,6 +1798,32 @@ describe("handleEnrichmentBatch: the spend ceilings", () => {
     await db().delete(rateLimits);
   });
 
+  it("spends no page fetch on a page stored inside the reuse window", async () => {
+    const productId = await pendingProduct();
+    const fetchedAt = Date.now() - 60 * 1000;
+    const r2Key = `products/${productId}/snapshot-${String(fetchedAt)}.html`;
+    await env.MEDIA.put(r2Key, PAGE);
+    await db().insert(productSnapshots).values({
+      id: newUlid(),
+      productId,
+      url: URL_UNDER_TEST,
+      r2Key,
+      rung: "text",
+      fetchedAt,
+    });
+    const fetchImpl = serving(PAGE);
+
+    await handleEnrichmentBatch(
+      batchOf("dialed-enrichment", [jobFor(productId)]),
+      depsWith(fetchImpl),
+    );
+
+    expect(await statusOf(productId)).toBe("done");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await limitCountOf("page-fetch")).toBeUndefined();
+    expect(await limitCountOf("model-call")).toBe(1);
+  });
+
   it("counts each page fetch against the hour", async () => {
     const productId = await pendingProduct();
     await handleEnrichmentBatch(
@@ -2040,10 +2080,15 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
       extractionTries: 2,
     });
     const deps = depsWith(serving(PAGE));
+    const job = jobFor(productId);
 
-    await consumeWith(productId, deps);
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [job]), deps);
 
     expect(deps.model.extract).not.toHaveBeenCalled();
+    // Deferred to the sweep, not retried as a failure.
+    expect(job.ack).toHaveBeenCalledTimes(1);
+    expect(job.retry).not.toHaveBeenCalled();
+    expect(deps.captureException).not.toHaveBeenCalled();
     const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("pending");
     expect(row.extractionError).toBe("Page returned 403");
@@ -2075,10 +2120,14 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
       .where(eq(products.id, productId));
     await spentAlready("model-call", MODEL_CALLS_PER_HOUR);
     const deps = depsWith(serving(PAGE));
+    const job = jobFor(productId);
 
-    await consumeWith(productId, deps);
+    await handleEnrichmentBatch(batchOf("dialed-enrichment", [job]), deps);
 
     expect(deps.model.extract).not.toHaveBeenCalled();
+    expect(job.ack).toHaveBeenCalledTimes(1);
+    expect(job.retry).not.toHaveBeenCalled();
+    expect(deps.captureException).not.toHaveBeenCalled();
     const row = await rowOf(productId);
     expect(row.extractionStatus).toBe("pending");
     expect(row.extractionError).toBe("Page returned 403");
@@ -2113,6 +2162,12 @@ describe("handleEnrichmentBatch: the hour's model calls", () => {
     await reextract(deps, productId);
 
     expect(deps.model.extract).toHaveBeenCalledTimes(1);
+    // Paid with the operator's own press.
+    expect(deps.model.extract).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "operator" }),
+      expect.any(String),
+      expect.anything(),
+    );
     expect(await limitCountOf("model-call")).toBe(MODEL_CALLS_PER_HOUR);
   });
 });

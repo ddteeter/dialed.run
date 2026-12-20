@@ -28,8 +28,9 @@ import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { newUlid } from "../../../lib/ids";
 import { nowSeconds } from "../../../lib/now";
 import { STRAVA_DISCONNECTED_LINE } from "../../../lib/contracts/email";
-import type { OutboxMessage } from "../../../lib/sql/outbox";
 import { emailDebt } from "../../email";
+import { Uncounted } from "../../ops/limits";
+import type { OwableMessage } from "../../ops/outbox";
 import { notificationInsert } from "../../notifications";
 import type { CoreDb } from "../core-db";
 import { reminderSubjectPrefix } from "../queue-messages";
@@ -50,9 +51,12 @@ export const STRAVA_REVOKED_BODY = STRAVA_DISCONNECTED_LINE;
  * own disconnect in the app (`oauth.ts`'s `disconnectStravaAndTell`,
  * legal-readiness C3). Keyed by the runner and the moment of the
  * disconnect, so a repeat of the same one owes the same outbox row.
+ * Uncounted: both owe it only in the batch of the connection's guarded
+ * delete, which lands once.
  */
-export function disconnectedEmail(userId: string, at: number): OutboxMessage {
+export function disconnectedEmail(userId: string, at: number): OwableMessage {
   return emailDebt(
+    new Uncounted("claimed"),
     { to: { userId }, template: { kind: "strava_disconnected" } },
     { dedupeKey: `strava_disconnected:${userId}:${String(at)}` },
   );
@@ -66,7 +70,7 @@ export function disconnectedEmail(userId: string, at: number): OutboxMessage {
  * failed import's file is (epoch seconds).
  */
 export type Owe = (
-  message: OutboxMessage,
+  message: OwableMessage,
   notBefore?: number,
 ) => BatchItem<"sqlite">;
 

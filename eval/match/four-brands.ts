@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { isHomeLanding } from "../../src/modules/enrichment/home-landing";
 import { fetchProductPage } from "../../src/modules/enrichment/fetch-page";
 import { runLadder } from "../../src/modules/enrichment/ladder";
+import { Uncounted } from "../../src/modules/ops/limits";
 import { messageOf } from "../arms/record";
 import { secret } from "../secrets";
 import { appendRecord } from "./records";
@@ -62,14 +63,19 @@ async function main(): Promise<void> {
     let proxyCalls = 0;
     const started = performance.now();
     try {
-      const fetched = await fetchProductPage(page.url, {
-        proxyApiKey,
-        claimProxy: () => {
-          proxyCalls += 1;
-          return Promise.resolve(true);
+      // The owner's own machine and key: counted here, not in `rate_limits`.
+      const fetched = await fetchProductPage(
+        page.url,
+        new Uncounted("owner only"),
+        {
+          proxyApiKey,
+          claimProxy: () => {
+            proxyCalls += 1;
+            return Promise.resolve(new Uncounted("owner only"));
+          },
+          fetchImpl: noting(hops),
         },
-        fetchImpl: noting(hops),
-      });
+      );
       const { extracted, rung } = runLadder(
         new URL(fetched.finalUrl),
         fetched.html,

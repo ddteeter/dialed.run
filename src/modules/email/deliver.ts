@@ -18,6 +18,8 @@ import {
   type EmailRecipient,
 } from "../../lib/contracts/email";
 import { textUpTo } from "../../lib/sized";
+import { checkReceipt } from "../ops/limits";
+import type { EmailReceipt } from "../ops/outbox";
 import { isEmailWanted } from "./preferences";
 import { renderEmail } from "./render";
 import { unsubscribeUrl } from "./unsubscribe";
@@ -258,12 +260,18 @@ async function send(
  *
  * An optional email carries `List-Unsubscribe` with one-click (RFC 8058):
  * a mail client's own unsubscribe button POSTs the same signed link.
+ *
+ * `receipt` is what bounds it, as the email table's row says
+ * (`countedBy`): checked, not spent. An owed email takes none here
+ * (`deliverOwedEmail`): it was counted when its debt was built.
  */
-export async function deliverEmail(
+export async function deliverEmail<E extends EmailPayload>(
+  receipt: EmailReceipt<E["template"]["kind"]>,
   db: Db,
-  payload: EmailPayload,
+  payload: E,
   deps: EmailDeps = emailDepsFromEnv(),
 ): Promise<"sent" | "skipped"> {
+  checkReceipt(receipt);
   const sent = await send(db, payload, deps);
   return sent.status;
 }

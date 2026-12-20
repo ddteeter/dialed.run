@@ -46,10 +46,11 @@ import {
 import { emailDebt } from "../../email";
 import { viewerZone } from "../../notifications";
 import { keyRow, keyedTarget, type CreateKind } from "../../ops/create-keys";
-import { countLimit, limitAllowed } from "../../ops/limits";
+import { countInBatch } from "../../ops/limits";
 import {
   outboxInsertWhere,
   oweOutbox,
+  type EmailReceipt,
   type OutboxDebt,
 } from "../../ops/outbox";
 import { liveTokenLink, noPasswordHeld } from "./link";
@@ -202,10 +203,11 @@ function mintBatch(
     token: ApiTokenView;
     hash: string;
     debt: OutboxDebt;
+    day: Omit<ReturnType<typeof countInBatch>, "receipt">;
   }>,
   now: number,
 ) {
-  const { keyed, link, token, hash, debt } = mint;
+  const { keyed, link, token, hash, debt, day } = mint;
   const { userId } = keyed;
   const key = keyRow(db, { ...keyed, targetId: token.id, while: sql`1` });
   const held = db
@@ -218,10 +220,9 @@ function mintBatch(
     { ...token, userId, tokenHash: hash },
     underCap,
   );
-  const allowed = limitAllowed("api-token-runner", userId);
   const owed = {
     table: apiTokens,
-    where: sql`${eq(apiTokens.id, token.id)} AND ${allowed}`,
+    where: sql`${eq(apiTokens.id, token.id)} AND ${day.allowed}`,
   };
   const spend =
     link === undefined
@@ -235,7 +236,7 @@ function mintBatch(
     ...guarded(db, key, "api-token-key"),
     ...spend,
     ...guarded(db, db.insert(apiTokens).select(row), "api-token-cap"),
-    countLimit(db, "api-token-runner", userId, now),
+    day.count,
     ...guarded(db, outboxInsertWhere(db, debt, owed, now), "api-token-day"),
   ] as const;
 }
@@ -246,6 +247,7 @@ function mintBatch(
  * foot that says to sign out everywhere. Never its value.
  */
 function tokenEmail(
+  receipt: EmailReceipt<"api_token_created">,
   userId: string,
   token: ApiTokenView,
   timing: Readonly<{ zone: ViewerZone; hasPassword: boolean }>,
@@ -253,6 +255,7 @@ function tokenEmail(
   const { expiresAt } = token;
   const { zone } = timing;
   return emailDebt(
+    receipt,
     {
       to: { userId },
       template: {
@@ -367,10 +370,13 @@ export async function createApiToken(
     lastUsedAt: undefined,
     expiresAt,
   };
-  const debt = oweOutbox(tokenEmail(userId, token, { zone, hasPassword }));
+  const day = countInBatch(db, "api-token-runner", userId, now);
+  const debt = oweOutbox(
+    tokenEmail(day.receipt, userId, token, { zone, hasPassword }),
+  );
   const made = await runGuarded(
     db,
-    mintBatch(db, { keyed, link, token, hash, debt }, now),
+    mintBatch(db, { keyed, link, token, hash, debt, day }, now),
   );
   if (!made.ok) {
     return isMissed(made.missed)

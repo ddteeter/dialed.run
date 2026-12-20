@@ -17,6 +17,13 @@ import { climateNormalsFor } from "../../src/modules/weather/normals";
 import { timeZoneAtFor } from "../../src/modules/weather/zone";
 import { forecastFor } from "../../src/modules/weather";
 import { mockVisualCrossing } from "./fixtures/visual-crossing-observation";
+import {
+  visualCrossingSummerStatsFixture,
+  visualCrossingWinterStatsFixture,
+} from "./fixtures/visual-crossing-stats";
+import { weatherProvider } from "../../src/modules/weather/provider";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { Counted, spendReceipt } from "../../src/modules/ops/limits/rate-limit";
 import { countRow } from "../rate-limit-rows";
 
 /**
@@ -67,7 +74,9 @@ describe("runnerWeatherBudget", () => {
       .where(eq(rateLimits.subject, userId));
     expect(row).toMatchObject({ kind: "weather-runner", count: 1 });
     await spendAll(newUlid());
-    await expect(runnerWeatherBudget(userId)()).resolves.toBeUndefined();
+    await expect(runnerWeatherBudget(userId)()).resolves.toBeInstanceOf(
+      Counted,
+    );
   });
 
   it("holds a count begun earlier in the day", async () => {
@@ -94,8 +103,65 @@ describe("runnerWeatherBudget", () => {
     expect(isWeatherBudgetSpent(new Error("provider down"))).toBe(false);
   });
 
-  it("counts nothing for a call no runner caused", async () => {
-    await expect(spendNothing()).resolves.toBeUndefined();
+  it("hands back a receipt for the runner's call", async () => {
+    const receipt = await runnerWeatherBudget(newUlid())();
+    expect(receipt instanceof Counted && receipt.kind).toBe("weather-runner");
+  });
+
+  it("counts nothing for a call no runner caused, and says so", async () => {
+    await expect(spendNothing()).resolves.toStrictEqual(new Uncounted("cron"));
+  });
+});
+
+describe("the provider's door", () => {
+  it("takes one receipt for one request", async () => {
+    const fetchSpy = mockVisualCrossing();
+    const receipt = await runnerWeatherBudget(newUlid())();
+    const provider = weatherProvider();
+
+    await provider.forecast(receipt, 66.21, 26.21, new Date());
+    await expect(
+      provider.forecast(receipt, 66.21, 26.21, new Date()),
+    ).rejects.toThrow("A weather-runner count spent twice");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks one receipt for each request normals make", async () => {
+    const fetchSpy = mockVisualCrossing();
+    const place = { kind: "coordinates", lat: 44.98, lng: -93.27 } as const;
+    const receipt = await runnerWeatherBudget(newUlid())();
+
+    await expect(
+      weatherProvider().climateNormals([receipt], place),
+    ).rejects.toThrow(new TypeError("Normals make 2 requests, paid for 1"));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("spends each of the receipts normals are paid with", async () => {
+    // Winter probe first, then summer: the order the adapter asks in.
+    const bodies = [
+      visualCrossingWinterStatsFixture,
+      visualCrossingSummerStatsFixture,
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json(bodies.shift()))),
+    );
+    const place = { kind: "coordinates", lat: 44.98, lng: -93.27 } as const;
+    const userId = newUlid();
+    const receipts = [
+      await runnerWeatherBudget(userId)(),
+      await runnerWeatherBudget(userId)(),
+    ];
+
+    expect(
+      await weatherProvider().climateNormals(receipts, place),
+    ).toStrictEqual({ winterLowC: -12.1, summerHighC: 28.7 });
+    for (const receipt of receipts) {
+      expect(() => {
+        spendReceipt(receipt, "weather-runner");
+      }).toThrow("A weather-runner count spent twice");
+    }
   });
 });
 

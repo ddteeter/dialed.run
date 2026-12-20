@@ -23,6 +23,17 @@ import { oweInCore } from "../queue-fakes";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { limitsOff } from "../limits-posture";
+
+/**
+A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
+*/
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * C6: an undecided removal is never undone by itself. What a removal
@@ -50,9 +61,9 @@ function takedownOf(location: string) {
     description: "",
     isAttested: true as const,
     idempotencyKey: newUlid(),
-    attempt: "token",
+    attempt: { token: "token" },
     remoteIp: "203.0.113.9",
-    isLimited: false,
+    posture: limitsOff(),
   };
 }
 
@@ -108,6 +119,7 @@ async function screenedClean(photoId: string) {
       bytes: new Uint8Array([1]),
       contentType: "image/jpeg",
     },
+    uncounted(),
     () => Promise.resolve({ flagged: false, scores: zeroes }),
   );
 }

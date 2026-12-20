@@ -18,6 +18,7 @@ import { counted } from "../../../lib/counted";
 import { env } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 
+import { Uncounted } from "../../ops/limits";
 import { captureException } from "../../ops/sentry";
 
 import type { Classify, Report } from "./screening";
@@ -237,6 +238,7 @@ async function screenOne(
       bytes,
       contentType: contentTypeOf(object),
     },
+    new Uncounted("cron"),
     classify,
     undefined,
     report,

@@ -43,10 +43,12 @@ import { nowSeconds } from "../../../lib/now";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { orSqlNull } from "../../../lib/sql/sql-null";
 
+import { Uncounted } from "../../ops/limits";
 import {
   operatorEmailMessage,
-  type OutboxMessage,
-} from "../../../lib/sql/outbox";
+  type EmailReceipt,
+  type OwableMessage,
+} from "../../ops/outbox";
 import {
   hiddenByReport,
   REMOVAL_DUE_SECONDS,
@@ -80,7 +82,7 @@ import {
  * the hourly firing, since `ops` imports this module and so cannot be
  * imported by it (the runs consumer's `owe`, for the same reason).
  */
-export type OweEmail = (message: OutboxMessage) => BatchItem<"sqlite">;
+export type OweEmail = (message: OwableMessage) => BatchItem<"sqlite">;
 
 /**
  * One alert per operator that `subjectId` was hidden as an intimate image
@@ -90,6 +92,7 @@ export type OweEmail = (message: OutboxMessage) => BatchItem<"sqlite">;
  */
 function removalAlerts(
   owe: OweEmail,
+  receipt: EmailReceipt<"removal_due">,
   subjectType: ReportSubjectType,
   subjectId: string,
   reportedAt: number,
@@ -100,6 +103,7 @@ function removalAlerts(
   return adminUserIds().map((userId) =>
     owe(
       operatorEmailMessage(
+        receipt,
         {
           to: { userId },
           template: {
@@ -190,8 +194,8 @@ export async function fileReport(
 ): Promise<FileReportResult> {
   const repeat = await repeatOf(input);
   if (repeat !== undefined) return repeat;
-  const refused = await reportRefusalOf(primaryCoreDb(), input, nowSeconds());
-  if (refused !== undefined) return { status: refused };
+  const receipt = await reportRefusalOf(primaryCoreDb(), input, nowSeconds());
+  if (typeof receipt === "string") return { status: receipt };
   const database = db();
   const reportedAt = nowSeconds();
   const reportId = newUlid();
@@ -276,7 +280,13 @@ export async function fileReport(
 
   const isAtOnce = reasonsOnTheClock.includes(input.reason);
   const alerts = isAtOnce
-    ? removalAlerts(owe, input.subjectType, input.subjectId, reportedAt)
+    ? removalAlerts(
+        owe,
+        receipt,
+        input.subjectType,
+        input.subjectId,
+        reportedAt,
+      )
     : [];
   const canHide = isAtOnce
     ? await isWithinAtOnceLimit(database, input.reporterId, reportedAt)
@@ -395,7 +405,13 @@ export async function reconcileUnhiddenReports(
     const alerts =
       row.firstAtOnce === null
         ? []
-        : removalAlerts(owe, row.subjectType, row.subjectId, row.firstAtOnce);
+        : removalAlerts(
+            owe,
+            new Uncounted("cron"),
+            row.subjectType,
+            row.subjectId,
+            row.firstAtOnce,
+          );
     const isAtOnce = row.firstAtOnce !== null;
     const canHide = await canHideNow(isAtOnce, now);
     await hidePendingReview(row.subjectType, row.subjectId, alerts, purge, {

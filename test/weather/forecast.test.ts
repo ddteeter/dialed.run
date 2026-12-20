@@ -7,7 +7,10 @@ import {
   weatherObservations,
 } from "../../src/db/schema-weather";
 import { env } from "../../src/env";
-import { WeatherBudgetSpentError } from "../../src/modules/weather/budget";
+import {
+  WeatherBudgetSpentError,
+  spendNothing,
+} from "../../src/modules/weather/budget";
 import { forecast, sweepForecasts } from "../../src/modules/weather/forecast";
 import { upsertRealObservation } from "../../src/modules/weather/store";
 import {
@@ -28,7 +31,7 @@ const HOUR = 3600;
 const SEVEN = visualCrossingHours[1].datetimeEpoch;
 const SEVEN_BUCKET = SEVEN / HOUR;
 const AT = new Date(SEVEN * 1000);
-const counted = () => Promise.resolve();
+const counted = spendNothing;
 
 afterEach(() => {
   vi.restoreAllMocks();

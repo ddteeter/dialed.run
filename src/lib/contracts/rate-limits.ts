@@ -93,7 +93,9 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
    * - `handle-runner` — the handle claims one runner makes in an hour
    *   that reach the moderation check;
    * - `api-token-runner` — the read tokens one runner makes in a day
-   *   (design 346).
+   *   (design 346);
+   * - `takedown-valve` — the busy-hour alerts one operator is owed in an
+   *   hour from the first, under the operator's own id.
    */
   runner: [
     "change-runner",
@@ -111,6 +113,7 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
     "shared-row-runner",
     "handle-runner",
     "api-token-runner",
+    "takedown-valve",
   ],
   /**
    * `GLOBAL_SUBJECT`, a count kept across everyone:

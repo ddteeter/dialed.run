@@ -24,8 +24,10 @@ export async function climateNormals(
   spend: SpendWeatherCall,
 ): Promise<ClimateNormals> {
   // One count for each request the read makes upstream.
-  await Promise.all(Array.from({ length: NORMALS_REQUESTS }, () => spend()));
-  return weatherProvider().climateNormals(place);
+  const receipts = await Promise.all(
+    Array.from({ length: NORMALS_REQUESTS }, () => spend()),
+  );
+  return weatherProvider().climateNormals(receipts, place);
 }
 
 /**

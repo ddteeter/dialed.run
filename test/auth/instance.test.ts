@@ -26,6 +26,11 @@ Any function: an option that must be wired, whatever it closes over.
 const A_FUNCTION: unknown = expect.any(Function);
 
 /**
+Any signal: the lookup's timeout, whatever its time.
+*/
+const A_SIGNAL: unknown = expect.any(AbortSignal);
+
+/**
 Not a real secret: joined so sonarjs's hard-coded-credential scan (which
 matches string literals) does not mistake a fixture password for one.
 */
@@ -42,16 +47,32 @@ function signUp() {
 
 describe("the app auth instance", () => {
   it("guards sign-up with Turnstile, failing closed with no secret (ACC-5)", async () => {
+    // The password's breach check answers first: only its hash's first
+    // five characters leave the Worker, and the range comes back empty.
+    const range = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(new Response("")));
     // The test bindings set no Turnstile secret, so the wired gate must
     // refuse: this is the proof the gate is on the instance at all. Inside
     // a request's scope, as the Worker opens one (design 370 §A4).
     await expect(
       inPlacement(new Request("https://dialed.test/"), signUp),
     ).rejects.toMatchObject({ body: { code: "TURNSTILE_REFUSED" } });
+    expect(range.mock.calls).toHaveLength(1);
+    const call = range.mock.calls[0];
+    expect(call?.[0]).toMatch(
+      /^https:\/\/api\.pwnedpasswords\.com\/range\/[0-9A-F]{5}$/u,
+    );
+    // Exactly these: no method (a GET), no body, nothing but the prefix.
+    expect(call?.[1]).toStrictEqual({
+      headers: { "Add-Padding": "true" },
+      signal: A_SIGNAL,
+    });
     // Outside any, the wired gate has no placement to read and refuses.
     await expect(signUp()).rejects.toThrow(
       "A sign-up ran outside a placed request",
     );
+    range.mockRestore();
   });
 
   it("is configured, not empty", () => {

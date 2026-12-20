@@ -376,31 +376,14 @@ export function readOutboxRow(kind: string, payload: string): ReadOutboxRow {
 }
 
 /**
- * An email owed to an operator, as an outbox message (design 232): the
- * `operator_email` kind, drained ahead of every other email. `dedupeKey`
- * names "the same email", as `email`'s does; `about` what the send checks
- * again: for a reminder, the removal it is about (#1419), and for a
- * reminder summary, the requests it counts (#1467).
+ * The kinds that carry an email, read from the union: a kind added with an
+ * `email` in its payload is one of them, and is not owed until ops'
+ * `BuiltEmailMessage` has a maker for it.
  */
-export function operatorEmailMessage(
-  email: EmailPayload,
-  dedupeKey: string,
-  about: {
-    readonly removal?: RemovalRef;
-    readonly requests?: readonly string[];
-  } = {},
-): OutboxMessageOf<"operator_email"> {
-  const { removal, requests } = about;
-  return {
-    kind: "operator_email",
-    payload: {
-      dedupeKey,
-      email,
-      ...(removal !== undefined && { removal }),
-      ...(requests !== undefined && { requests: [...requests] }),
-    },
-  };
-}
+export type EmailOutboxKind = Extract<
+  OutboxMessage,
+  { payload: { email: unknown } }
+>["kind"];
 
 /**
  * One kind's payload, as its handler receives it.

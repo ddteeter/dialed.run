@@ -24,7 +24,6 @@ import type { EmailTemplate } from "../../../lib/contracts/email";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
-import { operatorEmailMessage } from "../../../lib/sql/outbox";
 import { adminUserIds } from "../../safety/rules";
 import {
   claimDayStatement,
@@ -34,9 +33,15 @@ import {
   todayCounts,
   type TodayCounts,
 } from "../desk";
-import { outboxInsert, oweFastPathed, type OutboxDebtOf } from "../outbox";
+import {
+  operatorEmailMessage,
+  outboxInsert,
+  oweFastPathed,
+  type OutboxDebtOf,
+} from "../outbox";
 import { settleOwedEmail } from "../owed-email";
 import { captureException } from "../sentry";
+import { Uncounted } from "../limits";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -143,6 +148,7 @@ export async function oweDigestEmail(
       // drain in the meantime must not send it too (#1220).
       oweFastPathed(
         operatorEmailMessage(
+          new Uncounted("cron"),
           { to: { userId }, template },
           `digest:${template.day}:${userId}`,
         ),

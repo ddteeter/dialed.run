@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type {
-  ExtractedProduct,
-  ExtractionModel,
-} from "../../../src/lib/contracts";
+import type { ExtractedProduct } from "../../../src/lib/contracts";
+import type { CountedExtractionModel } from "../../../src/modules/enrichment/model/counted";
 import { modelPass } from "../../../src/modules/enrichment/model/rung";
+import { Uncounted } from "../../../src/modules/ops/limits";
 
 /**
  * When the model is worth asking, and what comes back.
@@ -26,8 +25,11 @@ function modelAnswering(found: ExtractedProduct) {
   return { extract: vi.fn(() => Promise.resolve(found)) };
 }
 
-function deps(model: ExtractionModel) {
-  return { model };
+/**
+The model's turn, paid outside any count (the receipt is not this file's subject).
+*/
+function deps(model: CountedExtractionModel) {
+  return { model, receipt: new Uncounted("owner only") };
 }
 
 function page() {
@@ -40,14 +42,17 @@ function page() {
 describe("modelPass", () => {
   it("fills a blank the deterministic rungs left, and says it did", async () => {
     const model = modelAnswering(MERINO);
-    const pass = await modelPass(deps(model), {}, page());
+    const turn = deps(model);
+    const pass = await modelPass(turn, {}, page());
 
     expect(pass.didContribute).toBe(true);
     expect(pass.extracted.fabricComposition?.verbatim).toBe("100% merino wool");
-    // The page as prose, not as markup.
-    expect(model.extract).toHaveBeenCalledWith("100% merino wool", {
-      url: "https://shop.example.com/products/tee",
-    });
+    // The page as prose, not as markup, paid with the turn's receipt.
+    expect(model.extract).toHaveBeenCalledWith(
+      turn.receipt,
+      "100% merino wool",
+      { url: "https://shop.example.com/products/tee" },
+    );
   });
 
   it("never overwrites what a shop declared", async () => {
@@ -80,7 +85,7 @@ describe("modelPass", () => {
     // `requestEnrichment` never claims a `done` row again — so one
     // transient outage would permanently cost that product its
     // composition. The queue's retry is the mechanism (law 3).
-    const failing: ExtractionModel = {
+    const failing: CountedExtractionModel = {
       extract: () => Promise.reject(new Error("upstream")),
     };
 

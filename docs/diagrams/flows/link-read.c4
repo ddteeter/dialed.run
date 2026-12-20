@@ -73,7 +73,7 @@ views {
         **Guard: the status.** A job for a read that is `done` or `failed` is a redelivery, and is acked and ignored.
       '''
     }
-    // source: src/modules/enrichment/link-reads/consume.ts pageFor, fetchAndStore, markReadFailed; src/modules/enrichment/home-landing.ts isHomeLanding; src/modules/enrichment/bounds.ts beforeStored; src/modules/enrichment/fetch-page.ts fetchProductPage; src/modules/enrichment/spend-limit.ts canSpendPageFetch, PAGE_FETCHES_PER_HOUR (200), canSpendProxyFor, PROXY_CALLS_PER_PRODUCT_PER_DAY (1, the read's id as the subject)
+    // source: src/modules/enrichment/link-reads/consume.ts pageFor, fetchAndStore, markReadFailed; src/modules/enrichment/home-landing.ts isHomeLanding; src/modules/enrichment/bounds.ts beforeStored; src/modules/enrichment/fetch-page.ts fetchProductPage; src/modules/enrichment/spend-limit.ts claimPageFetch, PAGE_FETCHES_PER_HOUR (200), claimProxyFor, PROXY_CALLS_PER_PRODUCT_PER_DAY (1, the read's id as the subject)
     cf.app.enrichment.readConsumer -> shop 'fetches the page' {
       notes '''
         **Bounded.** The product\'s fetch, with its bounds and its proxy: one of 200 page fetches an hour, shared by everyone, and one proxy call a read a day. Over the hour\'s fetches the job is acked and the read stays `pending` for the sweep.
@@ -94,7 +94,7 @@ views {
         Its own prefix, so nothing that walks a product\'s pages finds it until a save names the product.
       '''
     }
-    // source: src/modules/enrichment/link-reads/consume.ts processReadJob, finishRead; src/modules/enrichment/model-turn.ts rungAfterModel, isTerminalFailure; src/modules/enrichment/spend-limit.ts isModelCallSpent, MODEL_CALLS_PER_HOUR (200); src/modules/enrichment/model/from-env.ts extractionModelFor
+    // source: src/modules/enrichment/link-reads/consume.ts processReadJob, finishRead; src/modules/enrichment/model-turn.ts rungAfterModel, isTerminalFailure; src/modules/enrichment/spend-limit.ts claimModelTurn, MODEL_CALLS_PER_HOUR (200); src/modules/enrichment/model/from-env.ts extractionModelFor
     cf.app.enrichment.readConsumer -> openai 'runs the ladder, then asks the extraction model' {
       notes '''
         **Bounded.** The product\'s ladder and model, and the same 200 model calls an hour, shared by everyone. Over them the job is acked with the page kept, and the read stays `pending` for the sweep.

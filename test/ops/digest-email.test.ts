@@ -21,6 +21,7 @@ import {
 import { emailHandler } from "../../src/modules/ops/owed-email/owed-email";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { fakeMail, seedUser } from "../email/helpers";
+import { written } from "../written-message";
 
 /**
  * The morning digest by email (task 125 · OPS-11; Operator Screens D5):
@@ -148,7 +149,7 @@ describe("oweDigestEmail", () => {
       { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
       { nextAttemptAt: now + OUTBOX_FAST_PATH_GRACE_S },
     ]);
-    expect(settled.map((debt) => debt.message)).toStrictEqual(
+    expect(settled.map((debt) => written(debt.message))).toStrictEqual(
       ["op-a", "op-b"].map((userId) => ({
         kind: "operator_email",
         payload: {

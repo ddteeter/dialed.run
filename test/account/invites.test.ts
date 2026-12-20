@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { countedKeys } from "../rate-limit-rows";
+import { countRow, countedKeys } from "../rate-limit-rows";
 
 import { user } from "../../src/db/schema-auth";
 import {
@@ -41,9 +41,12 @@ import {
   revokeInviteCode,
 } from "../../src/modules/account/access/invites";
 import type { InviteAnswer } from "../../src/modules/account/access/invites";
+import { forgetAnsweredRequests } from "../../src/modules/account/access/answered-requests";
 import type { TurnstileAttempt } from "../../src/modules/ops/edge";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { fakeMail, ORIGIN, owedTo } from "../email/helpers";
+import type { LimitsPosture } from "../../src/modules/ops/limits";
+import { limitsOff, limitsOn } from "../limits-posture";
 
 /**
 Send invite's code, parsed out of its answer: a refusal or nothing fails the test here.
@@ -1083,7 +1086,7 @@ async function askAs(
     email?: string;
     note?: string;
     blockedRegion?: "MS" | "TN";
-    isLimited?: boolean;
+    posture?: LimitsPosture;
     attempt?: TurnstileAttempt;
     idempotencyKey?: string | undefined;
   }>,
@@ -1095,7 +1098,7 @@ async function askAs(
       email: input.email ?? "sam@x.test",
       note: input.note ?? "",
       attempt: input.attempt ?? ATTEMPT,
-      isLimited: input.isLimited ?? false,
+      posture: input.posture ?? limitsOff(),
       blockedRegion: input.blockedRegion,
       // A fresh mount's key, as Au5's form sends one, unless the test
       // names one (or none, as the marketing site's form sends).
@@ -1114,7 +1117,32 @@ async function askAs(
 The ask's link opened, on a deployment that limits or not.
 */
 function confirmAt(token: string, now: number, isLimited = false) {
-  return confirmAccessAsk(db, { token, isLimited }, now);
+  return confirmAccessAsk(
+    db,
+    { token, posture: isLimited ? limitsOn() : limitsOff() },
+    now,
+  );
+}
+
+/**
+One ask from Au5's form on a real deployment, under the form's key.
+*/
+function limitedAsk(key: string) {
+  return {
+    email: "sam@x.test",
+    note: "Hi.",
+    attempt: ATTEMPT,
+    posture: limitsOn(),
+    blockedRegion: "MS" as const,
+    idempotencyKey: key,
+  };
+}
+
+/**
+Whether a stored token hash is one a token could have: SHA-256, in hex.
+*/
+function isHash(tokenHash: string): boolean {
+  return /^[\da-f]{64}$/u.test(tokenHash);
 }
 
 /**
@@ -1183,7 +1211,7 @@ describe("requestAccess (Au5)", () => {
           email: "sam@x.test",
           note: "",
           attempt: ATTEMPT,
-          isLimited: true,
+          posture: limitsOn(),
           blockedRegion: undefined,
           idempotencyKey: newUlid(),
         },
@@ -1194,14 +1222,64 @@ describe("requestAccess (Au5)", () => {
     await asking.settled();
     expect(seen).toStrictEqual([ATTEMPT]);
     expect(await db.select().from(accessAsks)).toStrictEqual([]);
-    expect(await db.select().from(rateLimits)).toStrictEqual([]);
+    // Counted before it was checked, so a refusal spends one too.
+    expect(await countedKeys(db)).toStrictEqual(["access:203.0.113.9"]);
+    expect(asking.mail.sent).toStrictEqual([]);
+  });
+
+  it("refuses a request with no token before counting it", async () => {
+    const asking = askMail();
+    const { seen, verify } = verifyAs(true);
+    expect(
+      await requestAccess(
+        db,
+        {
+          email: "sam@x.test",
+          note: "",
+          attempt: { ...ATTEMPT, token: undefined },
+          posture: limitsOn(),
+          blockedRegion: undefined,
+          idempotencyKey: newUlid(),
+        },
+        verify,
+        asking.sending,
+        1000,
+      ),
+    ).toStrictEqual({ status: "refused" });
+    expect(seen).toStrictEqual([]);
+    expect(await countedKeys(db)).toStrictEqual([]);
+  });
+
+  it("asks Turnstile nothing for a visitor past their count", async () => {
+    const asking = askMail();
+    await db
+      .insert(rateLimits)
+      .values(countRow("access", "203.0.113.9", EMAIL_SENDS_PER_HOUR, 1000));
+    const { seen, verify } = verifyAs(true);
+    expect(
+      await requestAccess(
+        db,
+        {
+          email: "sam@x.test",
+          note: "",
+          attempt: ATTEMPT,
+          posture: limitsOn(),
+          blockedRegion: undefined,
+          idempotencyKey: newUlid(),
+        },
+        verify,
+        asking.sending,
+        1000,
+      ),
+    ).toStrictEqual({ status: "limited", until: 1000 + 3600 });
+    expect(seen).toStrictEqual([]);
     expect(asking.mail.sent).toStrictEqual([]);
   });
 
   it("limits a visitor to five an hour on a real deployment, keyed by their address, and counts nothing for an address past it", async () => {
     const asking = askMail();
     const ask = (email: string, attempt: TurnstileAttempt) =>
-      askAs(asking, { email, attempt, isLimited: true }, 1000);
+      askAs(asking, { email, attempt, posture: limitsOn() }, 1000);
     for (const n of [1, 2, 3, 4, 5]) {
       expect(await ask(`${String(n)}@x.test`, ATTEMPT)).toStrictEqual({
         status: "sent",
@@ -1233,7 +1311,7 @@ describe("requestAccess (Au5)", () => {
         {
           email: `asker-${String(n)}@x.test`,
           attempt: { ...ATTEMPT, remoteIp },
-          isLimited: true,
+          posture: limitsOn(),
         },
         1000,
       );
@@ -1252,7 +1330,7 @@ describe("requestAccess (Au5)", () => {
     expect(await ask(99, "2001:db8:1:3::1")).toStrictEqual({ status: "sent" });
   });
 
-  it("sends one address three links a day on a real deployment, whoever asks, and answers the same past them, keeping and sending nothing", async () => {
+  it("sends one address three links a day on a real deployment, whoever asks, and answers the same past them, keeping only a marker and sending nothing", async () => {
     const asking = askMail();
     const ask = (n: number, now: number) =>
       askAs(
@@ -1261,7 +1339,7 @@ describe("requestAccess (Au5)", () => {
           email: "Sam@X.test",
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: limitsOn(),
         },
         now,
       );
@@ -1270,22 +1348,127 @@ describe("requestAccess (Au5)", () => {
     expect(asking.mail.sent).toHaveLength(3);
     const notes = async () => {
       const rows = await db
-        .select({ note: accessAsks.note })
+        .select({ note: accessAsks.note, tokenHash: accessAsks.tokenHash })
         .from(accessAsks)
         .orderBy(accessAsks.createdAt, accessAsks.note);
-      return rows.map((row) => row.note);
+      return rows.map((row) => (isHash(row.tokenHash) ? row.note : "marker"));
     };
-    expect(await notes()).toStrictEqual(["Ask 1.", "Ask 2.", "Ask 3."]);
+    // The fourth keeps no note: a marker sorts first, by its empty note.
+    expect(await notes()).toStrictEqual([
+      "marker",
+      "Ask 1.",
+      "Ask 2.",
+      "Ask 3.",
+    ]);
     // Asks spend the address's links, never its confirmed asks.
     expect(await countedKeys(db)).not.toContain("access-to:sam@x.test");
     expect(await ask(5, 1000 + 86_400)).toStrictEqual({ status: "sent" });
     expect(asking.mail.sent).toHaveLength(4);
     expect(await notes()).toStrictEqual([
+      "marker",
       "Ask 1.",
       "Ask 2.",
       "Ask 3.",
       "Ask 5.",
     ]);
+  });
+
+  it("keeps nothing of an ask with no key past the address's links, and sends nothing", async () => {
+    const asking = askMail();
+    const ask = (n: number) =>
+      askAs(
+        asking,
+        {
+          email: "Sam@X.test",
+          note: `Ask ${String(n)}.`,
+          attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
+          posture: limitsOn(),
+          idempotencyKey: undefined,
+        },
+        1000,
+      );
+    for (const n of [1, 2, 3]) await ask(n);
+    expect(await ask(4)).toStrictEqual({ status: "sent" });
+    expect(asking.mail.sent).toHaveLength(3);
+    const rows = await db
+      .select({ note: accessAsks.note, tokenHash: accessAsks.tokenHash })
+      .from(accessAsks)
+      .orderBy(accessAsks.note);
+    expect(rows.map((row) => row.note)).toStrictEqual([
+      "Ask 1.",
+      "Ask 2.",
+      "Ask 3.",
+    ]);
+    expect(rows.every((row) => isHash(row.tokenHash))).toBe(true);
+  });
+
+  it("answers a retry of an ask past the address's links as it answers a retry of a kept one", async () => {
+    const asking = askMail();
+    const keys = [newUlid(), newUlid(), newUlid(), newUlid()];
+    for (const key of keys) {
+      await requestAccess(
+        db,
+        limitedAsk(key),
+        verifyAs(true).verify,
+        asking.sending,
+        1000,
+      );
+    }
+    await asking.settled();
+    // The ask past the address's links sends nothing, so nothing fails.
+    expect(asking.reports).toStrictEqual([]);
+    // Each retry's token is spent: Turnstile would refuse any that got to it.
+    const { seen, verify } = verifyAs(false);
+    const retry = (key: string) =>
+      requestAccess(db, limitedAsk(key), verify, asking.sending, 1001);
+    const kept = await retry(keys[2] ?? "");
+    const unsent = await retry(keys[3] ?? "");
+    expect(kept).toStrictEqual({ status: "sent" });
+    expect(JSON.stringify(unsent)).toBe(JSON.stringify(kept));
+    expect(seen).toStrictEqual([]);
+    expect(asking.mail.sent).toHaveLength(3);
+    const [marker] = await db
+      .select()
+      .from(accessAsks)
+      .where(eq(accessAsks.idempotencyKey, keys[3] ?? ""));
+    expect(marker?.note).toBeNull();
+    expect(marker?.blockedRegion).toBeNull();
+    expect(marker?.confirmedAt).toBeNull();
+    expect(marker?.createdAt).toBe(1000);
+    expect(isHash(marker?.tokenHash ?? "")).toBe(false);
+    // Unique by the ask's id, as the column requires.
+    expect(marker?.tokenHash).toBe(`unsent:${marker?.id ?? ""}`);
+  });
+
+  it("confirms a marker by no token, and lists and sweeps past it", async () => {
+    const asking = askMail();
+    const keys = [newUlid(), newUlid(), newUlid(), newUlid()];
+    for (const key of keys) {
+      await requestAccess(
+        db,
+        limitedAsk(key),
+        verifyAs(true).verify,
+        asking.sending,
+        1000,
+      );
+    }
+    await asking.settled();
+    const [marker] = await db
+      .select({ id: accessAsks.id, tokenHash: accessAsks.tokenHash })
+      .from(accessAsks)
+      .where(eq(accessAsks.idempotencyKey, keys[3] ?? ""));
+    const notFound = { status: "not_found" };
+    for (const token of [
+      marker?.tokenHash ?? "",
+      `unsent:${marker?.id ?? ""}`,
+      "0".repeat(64),
+    ]) {
+      expect(await confirmAt(token, 1001, true)).toStrictEqual(notFound);
+    }
+    const desk = await accessDesk(db);
+    expect(desk.waiting).toBe(0);
+    await forgetAnsweredRequests(db, 1000 + ACCESS_CONFIRM_S + 1);
+    expect(await db.select().from(accessAsks)).toStrictEqual([]);
   });
 
   it("does not limit where the deployment does not", async () => {
@@ -1306,11 +1489,19 @@ describe("requestAccess (Au5)", () => {
       const ask = (now: number) =>
         askAs(
           asking,
-          { isLimited, idempotencyKey: key, note: String(now) },
+          {
+            posture: isLimited ? limitsOn() : limitsOff(),
+            idempotencyKey: key,
+            note: String(now),
+          },
           now,
         );
-      expect(await ask(5)).toStrictEqual({ status: "sent" });
-      expect(await ask(6)).toStrictEqual({ status: "sent" });
+      const first = await ask(5);
+      const again = await ask(6);
+      expect(first).toStrictEqual({ status: "sent" });
+      // The server function's body is this answer as it is, so a retry
+      // answers byte for byte as the request it repeats did.
+      expect(JSON.stringify(again)).toBe(JSON.stringify(first));
       expect(await db.select().from(accessAsks)).toMatchObject([
         { note: "5", createdAt: 5, idempotencyKey: key },
       ]);
@@ -1324,13 +1515,14 @@ describe("requestAccess (Au5)", () => {
     const ask = (n: number, idempotencyKey = newUlid()) =>
       askAs(
         asking,
-        { email: `${String(n)}@x.test`, isLimited: true, idempotencyKey },
+        { email: `${String(n)}@x.test`, posture: limitsOn(), idempotencyKey },
         1000,
       );
     for (const n of [1, 2, 3, 4]) await ask(n);
     const key = newUlid();
-    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
-    expect(await ask(5, key)).toStrictEqual({ status: "sent" });
+    const fifth = await ask(5, key);
+    expect(fifth).toStrictEqual({ status: "sent" });
+    expect(JSON.stringify(await ask(5, key))).toBe(JSON.stringify(fifth));
     expect(await db.select().from(accessAsks)).toHaveLength(5);
     expect(asking.mail.sent).toHaveLength(5);
     const [visitor] = await db
@@ -1347,7 +1539,7 @@ describe("requestAccess (Au5)", () => {
       askAs(
         asking,
         {
-          isLimited: true,
+          posture: limitsOn(),
           idempotencyKey: key,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
         },
@@ -1384,7 +1576,11 @@ describe("requestAccess (Au5)", () => {
   it("keeps every request that carries no key, as the marketing site's form sends", async () => {
     const asking = askMail();
     for (const now of [5, 6]) {
-      await askAs(asking, { idempotencyKey: undefined, isLimited: true }, now);
+      await askAs(
+        asking,
+        { idempotencyKey: undefined, posture: limitsOn() },
+        now,
+      );
     }
     expect(await db.select().from(accessAsks)).toMatchObject([
       { idempotencyKey: NOTHING },
@@ -1393,7 +1589,7 @@ describe("requestAccess (Au5)", () => {
     expect(asking.mail.sent).toHaveLength(2);
   });
 
-  it("keeps no ask past the address's links, so the same request the next day is kept and sent", async () => {
+  it("keeps an ask past the address's links as a marker: its key sends nothing the next day, and a fresh form's ask is kept and sent", async () => {
     const asking = askMail();
     const ask = (n: number, now: number, idempotencyKey = newUlid()) =>
       askAs(
@@ -1401,7 +1597,7 @@ describe("requestAccess (Au5)", () => {
         {
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: limitsOn(),
           idempotencyKey,
         },
         now,
@@ -1409,9 +1605,14 @@ describe("requestAccess (Au5)", () => {
     for (const n of [1, 2, 3]) await ask(n, 1000);
     const key = newUlid();
     expect(await ask(4, 1000, key)).toStrictEqual({ status: "sent" });
-    expect(await db.select().from(accessAsks)).toHaveLength(3);
-    expect(await ask(4, 1000 + 86_400, key)).toStrictEqual({ status: "sent" });
     expect(await db.select().from(accessAsks)).toHaveLength(4);
+    expect(asking.mail.sent).toHaveLength(3);
+    // The same form, its answer lost, sent again the next day (owner,
+    // 2026-12-12: answered as any retry is, and the reload sends one).
+    expect(await ask(4, 1000 + 86_400, key)).toStrictEqual({ status: "sent" });
+    expect(asking.mail.sent).toHaveLength(3);
+    expect(await ask(5, 1000 + 86_400)).toStrictEqual({ status: "sent" });
+    expect(await db.select().from(accessAsks)).toHaveLength(5);
     expect(asking.mail.sent).toHaveLength(4);
   });
 
@@ -1458,7 +1659,14 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "answers a blocked state's receipt for an ask placed there, and tags its request (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { blockedRegion: "MS", isLimited }, 5);
+      await askAs(
+        asking,
+        {
+          blockedRegion: "MS",
+          posture: isLimited ? limitsOn() : limitsOff(),
+        },
+        5,
+      );
       const [token = ""] = tokensSent(asking.mail);
       expect(await confirmAt(token, 6, isLimited)).toStrictEqual({
         status: "confirmed",
@@ -1473,7 +1681,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
 
   it("answers a second open with the same receipt and writes nothing", async () => {
     const asking = askMail();
-    await askAs(asking, { isLimited: true }, 5);
+    await askAs(asking, { posture: limitsOn() }, 5);
     const [token = ""] = tokensSent(asking.mail);
     await confirmAt(token, 6, true);
     const before = await db.select().from(accessRequests);
@@ -1646,7 +1854,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
         {
           note: `Ask ${String(n)}.`,
           attempt: { ...ATTEMPT, remoteIp: `198.51.100.${String(n)}` },
-          isLimited: true,
+          posture: limitsOn(),
         },
         now,
       );
@@ -1675,7 +1883,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "counts two opens of one link at once as one confirmed ask, and puts one request on D7 (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { isLimited }, 5);
+      await askAs(asking, { posture: isLimited ? limitsOn() : limitsOff() }, 5);
       const [token = ""] = tokensSent(asking.mail);
       const receipt = {
         status: "confirmed",
@@ -1709,7 +1917,7 @@ describe("confirmAccessAsk (Au5's link)", () => {
     "answers an ask the sweep took after the link was read as unknown, writing nothing (limited: %s)",
     async (isLimited) => {
       const asking = askMail();
-      await askAs(asking, { isLimited }, 5);
+      await askAs(asking, { posture: isLimited ? limitsOn() : limitsOff() }, 5);
       const [token = ""] = tokensSent(asking.mail);
       const batch = db.batch.bind(db);
       vi.spyOn(db, "batch").mockImplementationOnce(async (items) => {

@@ -18,7 +18,10 @@ import type { drizzle } from "drizzle-orm/d1";
 
 import { session, user, verification } from "../../../db/schema-auth";
 import { emailVerifications } from "../../../db/schema-core";
-import type { StillWorkingToken } from "../../../lib/contracts/email";
+import type {
+  EmailPayload,
+  StillWorkingToken,
+} from "../../../lib/contracts/email";
 import { address } from "../../../lib/contracts/email-kinds";
 import { newUlid } from "../../../lib/ids";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
@@ -38,9 +41,16 @@ import {
   claimEmailSend,
   claimRunnerChange,
   claimLimit,
+  Uncounted,
+  type LimitsPosture,
 } from "../../ops/limits";
 import { keyRow, keyedTarget } from "../../ops/create-keys";
-import { type OutboxDebtOf, outboxInsert, oweOutbox } from "../../ops/outbox";
+import {
+  type EmailReceipt,
+  type OutboxDebtOf,
+  outboxInsert,
+  oweOutbox,
+} from "../../ops/outbox";
 import { settleOwedEmail } from "../../ops/owed-email";
 import {
   CONFIRM_PURPOSES,
@@ -75,6 +85,7 @@ async function sendConfirmLink(
   db: Db,
   account: Account,
   deps: EmailDeps,
+  receipt: EmailReceipt<"verify_email">,
 ): Promise<void> {
   const token = await issueEmailLink(db, {
     userId: account.id,
@@ -82,6 +93,7 @@ async function sendConfirmLink(
     email: account.email,
   });
   await deliverEmail(
+    receipt,
     db,
     {
       to: { userId: account.id },
@@ -124,6 +136,7 @@ async function sendConfirmationTo(
   db: Db,
   email: string,
   deps: EmailDeps,
+  receipt: EmailReceipt<"verify_email" | "existing_account">,
 ): Promise<void> {
   const account = await firstRowWhere(
     db,
@@ -133,12 +146,13 @@ async function sendConfirmationTo(
   if (account === undefined) return;
   if (account.emailVerified) {
     await deliverEmail(
+      receipt,
       db,
       { to: { userId: account.id }, template: { kind: "existing_account" } },
       deps,
     );
   } else {
-    await sendConfirmLink(db, account, deps);
+    await sendConfirmLink(db, account, deps, receipt);
   }
 }
 
@@ -151,9 +165,10 @@ async function sendReported(
   email: string,
   deps: EmailDeps,
   report: Report,
+  receipt: EmailReceipt<"verify_email" | "existing_account">,
 ): Promise<void> {
   try {
-    await sendConfirmationTo(db, email, deps);
+    await sendConfirmationTo(db, email, deps, receipt);
   } catch (error) {
     // Never the address (law 7): the surface is enough to find it.
     report(error, { surface: "resend-confirmation" });
@@ -169,11 +184,11 @@ export type ResendAnswer =
 
 /**
  * Who pressed Resend: the visitor's IP (`undefined` with no request) and
- * whether this deployment limits (`deploymentPosture`'s `rateLimited`).
+ * whether this deployment limits (`deploymentPosture`'s `limits`).
  */
 export interface ResendVisitor {
   readonly ip: string | undefined;
-  readonly isLimited: boolean;
+  readonly posture: LimitsPosture;
 }
 
 /**
@@ -188,7 +203,7 @@ export async function resendConfirmation(
   background: Background,
   now = nowSeconds(),
 ): Promise<ResendAnswer> {
-  if (input.visitor.isLimited) {
+  if (input.visitor.posture.isLimited) {
     const visitor = input.visitor.ip ?? "unknown";
     const claim = await claimLimit(db, "resend-visitor", visitor, now);
     if (!claim.isAllowed) {
@@ -200,7 +215,9 @@ export async function resendConfirmation(
   const email = parsed.data;
   const claim = await claimEmailSend(db, "verify", email, now);
   if (!claim.isAllowed) return { status: "limited", until: claim.until };
-  background.keepAlive(sendReported(db, email, deps, background.report));
+  background.keepAlive(
+    sendReported(db, email, deps, background.report, claim.receipt),
+  );
   return { status: "sent" };
 }
 
@@ -262,8 +279,11 @@ export function authMail(
   return {
     newAccount: (account) =>
       quietly("verify-email", account.id, async () => {
+        // Counted, so a Resend after it sees this send in the address's
+        // hour, but not waited on: the account was just made, and its
+        // row's insert is what lets this link go once.
         await claimEmailSend(db, "verify", account.email);
-        await sendConfirmLink(db, account, deps());
+        await sendConfirmLink(db, account, deps(), new Uncounted("claimed"));
       }),
     existingAccount: (account) =>
       quietly("existing-account-email", account.id, async () => {
@@ -272,6 +292,7 @@ export function authMail(
         const claim = await claimEmailSend(db, "verify", account.email);
         if (!claim.isAllowed) return;
         await deliverEmail(
+          claim.receipt,
           db,
           {
             to: { userId: account.id },
@@ -290,6 +311,7 @@ export function authMail(
         const mail = deps();
         const tokens = await tokensOrNone(stillWorking, account.id, report);
         await deliverEmail(
+          claim.receipt,
           db,
           {
             to: { userId: account.id },
@@ -473,8 +495,10 @@ export async function confirmEmail(
     return isSpent ? confirmed : USED;
   }
 
+  // Built for the batch that spends the link, which lands once.
   const notice = oweOutbox(
     emailDebt(
+      new Uncounted("claimed"),
       {
         to: { address: current },
         template: { kind: "email_changed", newEmail: link.email },
@@ -599,16 +623,18 @@ type ChangeMail =
   | { readonly debt: OutboxDebtOf<"email"> }
   | {
       readonly write: Awaited<ReturnType<typeof emailLinkWrite>>["write"];
-      readonly message: Parameters<typeof deliverEmail>[1];
+      readonly message: EmailPayload & {
+        readonly template: { readonly kind: "email_change" };
+      };
     };
 
 async function changeMail(
   db: Db,
-  userId: string,
-  email: string,
-  origin: string,
+  receipt: EmailReceipt<"existing_account">,
+  request: Readonly<{ userId: string; email: string; origin: string }>,
   now: number,
 ): Promise<ChangeMail> {
+  const { userId, email, origin } = request;
   const holder = await firstColumnWhere(
     db,
     user,
@@ -617,6 +643,7 @@ async function changeMail(
   );
   if (holder !== undefined) {
     const notice = emailDebt(
+      receipt,
       { to: { userId: holder }, template: { kind: "existing_account" } },
       { dedupeKey: `email_change_taken:${userId}:${newUlid()}` },
     );
@@ -687,7 +714,12 @@ export async function requestEmailChange(
   const email = request.newEmail.toLowerCase();
   const claim = await claimEmailSend(db, "change", email, now);
   if (!claim.isAllowed) return { status: "limited", until: claim.until };
-  const mail = await changeMail(db, userId, email, deps.origin, now);
+  const mail = await changeMail(
+    db,
+    claim.receipt,
+    { userId, email, origin: deps.origin },
+    now,
+  );
   // The key first, and guarded: a twin of this press that ran alongside
   // it and wrote the key first leaves this one writing nothing, so it
   // neither replaces a later request's link nor owes a second notice.
@@ -712,7 +744,7 @@ export async function requestEmailChange(
     if (linked.ok) {
       owed.keepAlive(
         reported(
-          () => deliverEmail(db, mail.message, deps),
+          () => deliverEmail(claim.receipt, db, mail.message, deps),
           owed.report,
           "email-change-link",
         ),

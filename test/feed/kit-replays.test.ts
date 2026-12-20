@@ -22,7 +22,7 @@ import {
   submitVerdict,
 } from "../../src/modules/feed/entries/entries";
 import { retractEntry } from "../../src/modules/feed/entries/retract";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { beforeNextRead } from "../before-next-read";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import {

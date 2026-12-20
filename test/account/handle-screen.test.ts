@@ -7,6 +7,18 @@ import {
   screenHandle,
 } from "../../src/modules/account/handles/handle-screen";
 import { MODERATION_MODEL } from "../../src/modules/safety/screening";
+import { drizzle } from "drizzle-orm/d1";
+import { newUlid } from "../../src/lib/ids";
+import { Uncounted, claimLimit } from "../../src/modules/ops/limits";
+
+/**
+A receipt for a screen the test asks outside any count.
+Built on each use, never at module scope, where Stryker would count the
+receipt's own code as static (design 283).
+*/
+function uncounted(): Uncounted<"free"> {
+  return new Uncounted("free");
+}
 
 /**
  * OpenAI's moderation of a handle at claim time (task 126; owner,
@@ -29,11 +41,28 @@ function reporter() {
 }
 
 describe("screenHandle", () => {
+  it("spends its receipt: one claim is one call", async () => {
+    const fetchImpl = answering({ results: [{ flagged: false }] });
+    const claim = await claimLimit(
+      drizzle(env.DIALED_CORE),
+      "handle-runner",
+      newUlid(),
+    );
+    if (!claim.isAllowed) throw new Error("expected an allowed claim");
+    const options = { apiKey: "k", fetchImpl, report: vi.fn() };
+
+    expect(await screenHandle(claim.receipt, "first", options)).toBe("clear");
+    await expect(
+      screenHandle(claim.receipt, "second", options),
+    ).rejects.toThrow("A handle-runner count spent twice");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("asks about the handle as words, with the key, on safety's model", async () => {
     const fetchImpl = answering({ results: [{ flagged: false }] });
     const { report, reports } = reporter();
     expect(
-      await screenHandle("quiet_mile", {
+      await screenHandle(uncounted(), "quiet_mile", {
         apiKey: "sk-test",
         fetchImpl,
         report,
@@ -62,7 +91,11 @@ describe("screenHandle", () => {
       results: [{ flagged: false }, { flagged: true }],
     });
     expect(
-      await screenHandle("x", { apiKey: "k", fetchImpl, report: vi.fn() }),
+      await screenHandle(uncounted(), "x", {
+        apiKey: "k",
+        fetchImpl,
+        report: vi.fn(),
+      }),
     ).toBe("flagged");
   });
 
@@ -70,9 +103,9 @@ describe("screenHandle", () => {
     const fetchImpl = answering({ results: [{ flagged: true }] });
     const report = vi.fn();
     for (const apiKey of [undefined, ""]) {
-      expect(await screenHandle("x", { apiKey, fetchImpl, report })).toBe(
-        "unknown",
-      );
+      expect(
+        await screenHandle(uncounted(), "x", { apiKey, fetchImpl, report }),
+      ).toBe("unknown");
     }
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(report).not.toHaveBeenCalled();
@@ -91,7 +124,11 @@ describe("screenHandle", () => {
     async (_, fetchImpl) => {
       const { report, reports } = reporter();
       expect(
-        await screenHandle("secret_handle", { apiKey: "k", fetchImpl, report }),
+        await screenHandle(uncounted(), "secret_handle", {
+          apiKey: "k",
+          fetchImpl,
+          report,
+        }),
       ).toBe("unknown");
       expect(reports).toHaveLength(1);
       expect(reports[0]?.context).toStrictEqual({ surface: "handle-screen" });
@@ -101,7 +138,7 @@ describe("screenHandle", () => {
 
   it("names the status it was refused with", async () => {
     const { report, reports } = reporter();
-    await screenHandle("x", {
+    await screenHandle(uncounted(), "x", {
       apiKey: "k",
       fetchImpl: answering({}, 503),
       report,
@@ -120,7 +157,9 @@ describe("handleScreenFromEnv", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ results: [{ flagged: true }] }));
     const report = vi.fn();
-    expect(await handleScreenFromEnv(report)("anything")).toBe("flagged");
+    expect(await handleScreenFromEnv(report)(uncounted(), "anything")).toBe(
+      "flagged",
+    );
     const init = fetchSpy.mock.calls[0]?.[1];
     expect(init?.headers).toMatchObject({
       authorization: `Bearer ${String(env.OPENAI_API_KEY)}`,
@@ -131,7 +170,9 @@ describe("handleScreenFromEnv", () => {
   it("reports through the reporter it was given", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("down"));
     const report = vi.fn();
-    expect(await handleScreenFromEnv(report)("anything")).toBe("unknown");
+    expect(await handleScreenFromEnv(report)(uncounted(), "anything")).toBe(
+      "unknown",
+    );
     expect(report).toHaveBeenCalledTimes(1);
   });
 });
@@ -141,7 +182,7 @@ describe("the answer's size", () => {
     const clear = Array.from({ length: 63 }, () => ({ flagged: false }));
     const most = { results: [...clear, { flagged: true }] };
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answering(most),
         report: vi.fn(),
@@ -149,7 +190,7 @@ describe("the answer's size", () => {
     ).toBe("flagged");
     const more = { results: [{ flagged: false }, ...most.results] };
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answering(more),
         report: vi.fn(),
@@ -185,7 +226,7 @@ describe("the answer's body", () => {
   it("is not read past its limit: a body that never ends fails open", async () => {
     const { report, reports } = reporter();
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answeringWithoutEnd(),
         report,
@@ -197,7 +238,7 @@ describe("the answer's body", () => {
   it("is read up to its limit, and no further", async () => {
     const { report, reports } = reporter();
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answerOf(ANSWER_MAX_BYTES),
         report,
@@ -206,7 +247,7 @@ describe("the answer's body", () => {
     expect(reports).toStrictEqual([]);
 
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answerOf(ANSWER_MAX_BYTES + 1),
         report,

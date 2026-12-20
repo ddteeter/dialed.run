@@ -39,7 +39,7 @@ import {
 } from "./helpers";
 
 import { nowSeconds } from "../../src/lib/now";
-import { purgePublicPages } from "../../src/modules/ops/public-web";
+import { purgePublicPages } from "../operator-purge";
 import { revisionOf } from "./helpers";
 /**
  * The write path's refusals and the detail read's fallbacks.

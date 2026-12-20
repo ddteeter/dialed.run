@@ -150,6 +150,11 @@
       // problem schema are in `problems.ts` beside it, which stays in scope.
       // Owner-approved 2026-12-13.
       "src/lib/contracts/api-v1/problem-table.ts", // problem codes: rows only, no behaviour
+      // The fetch registry's rows: one per file that reaches the network,
+      // every one with the same fields, split from `fetch-sinks.ts` so the
+      // ignore covers the table and not the code that reads it -- same
+      // shape as `tap-list-data.ts` (R-34). Owner-approved 2026-12-12.
+      "eslint/fetch-sinks-data.ts", // fetch registry: sink rows and their types only, no behaviour
     ],
   },
 }

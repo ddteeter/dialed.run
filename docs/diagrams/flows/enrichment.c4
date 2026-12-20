@@ -106,7 +106,7 @@ views {
         **Guard: the status.** A job for a product that is `done` (a redelivery after success) or `none` (sent without the claim) is acked and ignored.
       '''
     }
-    // source: src/modules/enrichment/consume.ts extractPending, fetchAndExtract, canSpendPageFetch, markFailed; src/modules/enrichment/spend-limit.ts PAGE_FETCHES_PER_HOUR (200)
+    // source: src/modules/enrichment/consume.ts extractPending, fetchAndExtract, markFailed; src/modules/enrichment/spend-limit.ts claimPageFetch, PAGE_FETCHES_PER_HOUR (200); src/modules/enrichment/fetch-page.ts fetchProductPage (spends the receipt before its first hop)
     cf.app.enrichment.consumer -> shop 'fetches, stores and reads the page' {
       notes '''
         **Guard: the stored page.** A page this product stored in the last hour is read again rather than fetched again, so a redelivery never pays for a second fetch.
@@ -154,7 +154,7 @@ views {
       '''
     }
     opt 'the shop refuses a Worker (401, 403, 429, 503 or 520), a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
-      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, fetchProductPage (proxyApiKey); src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts canSpendProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), canSpendProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall
+      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, fetchProductPage (proxyApiKey); src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts claimProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), claimProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall
       cf.app.enrichment.consumer -> firecrawl 'fetches the page through the proxy' {
         notes '''
           **Bounded.** One proxy call a product a day, asked first, so a product\'s later tries that day go direct and spend nothing shared. Then 150 proxy calls a day, shared by everyone, and at most one a page. When the day\'s calls refuse, the product\'s call is given back, so it has it still once the day has room. The proxy call has 30 seconds.
@@ -187,7 +187,7 @@ views {
         **Before the ladder runs.** The row is written with no rung yet, so a read that throws leaves a page the retry finds and reads again instead of fetching it again. The rung that read it is set with the write-back.
       '''
     }
-    // source: src/modules/enrichment/model/rung.ts modelPass; src/modules/enrichment/model/chat-completions.ts createChatCompletionsModel, TIMEOUT_MS, MAX_ANSWER_TOKENS, UnreadableAnswerError; src/modules/enrichment/model/from-env.ts extractionModelFromEnv; src/modules/enrichment/consume.ts latestSnapshot, markFailed; src/modules/enrichment/spend-limit.ts isModelCallSpent, canSpendModelCall, MODEL_CALLS_PER_HOUR (200)
+    // source: src/modules/enrichment/model/rung.ts modelPass; src/modules/enrichment/model/chat-completions.ts createChatCompletionsModel, TIMEOUT_MS, MAX_ANSWER_TOKENS, UnreadableAnswerError; src/modules/enrichment/model/from-env.ts extractionModelFromEnv; src/modules/enrichment/consume.ts latestSnapshot, markFailed; src/modules/enrichment/spend-limit.ts claimModelTurn, claimModelCall, MODEL_CALLS_PER_HOUR (200)
     cf.app.enrichment.consumer -> openai 'asks the model for what the page left blank' {
       notes '''
         **Bounded.** 200 model calls an hour, shared by everyone, counted before the ladder reads the stored page, a re-read of one included. Over that, the job is acked and the product stays `pending` for the sweep, with the page kept for it: a stored page no rung has read is read on the next try whatever its age. The Desk\'s re-run is not counted. The answer is capped at 4,000 tokens, and a field the contract refuses is dropped, keeping the rest.

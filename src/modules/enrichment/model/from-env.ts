@@ -1,4 +1,4 @@
-import type { ExtractionModel } from "../../../lib/contracts";
+import type { CountedExtractionModel } from "./counted";
 import { env } from "../../../env";
 import {
   createChatCompletionsModel,
@@ -47,7 +47,7 @@ const REASONING_EFFORT = "none";
 export function extractionModelFor(
   apiKey: string | undefined,
   fetchImpl?: typeof fetch,
-): ExtractionModel | undefined {
+): CountedExtractionModel | undefined {
   // An unset secret arrives as an empty string as often as it does
   // undefined — `modules/ops/sentry/sentry.ts` records the same trap for the DSN,
   // where an empty value made the reporter throw on construction.
@@ -60,6 +60,6 @@ export function extractionModelFor(
   });
 }
 
-export function extractionModelFromEnv(): ExtractionModel | undefined {
+export function extractionModelFromEnv(): CountedExtractionModel | undefined {
   return extractionModelFor(env.OPENAI_API_KEY);
 }

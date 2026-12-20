@@ -30,6 +30,8 @@ import {
 } from "../../src/modules/email/preferences";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { claimEmailSend, forgetSendLimits } from "../../src/modules/ops/limits";
+import type { CountedClaim } from "../../src/modules/ops/limits/rate-limit";
+import type { SendLimitKind } from "../../src/lib/contracts/rate-limits";
 import { deliverOwedEmail, EMAIL_FROM } from "../../src/modules/email/deliver";
 import {
   SEND_WINDOW_S,
@@ -60,6 +62,9 @@ import {
   SECRET,
   seedUser,
 } from "./helpers";
+import { written } from "../written-message";
+import { Uncounted } from "../../src/modules/ops/limits";
+import { countedFor } from "../email-receipts";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -97,6 +102,7 @@ describe("deliverEmail", () => {
     const { userId, email } = await seedUser();
 
     const outcome = await deliverEmail(
+      await countedFor("verify"),
       db,
       { to: { userId }, template: { kind: "existing_account" } },
       mail,
@@ -123,6 +129,7 @@ describe("deliverEmail", () => {
   it("writes to an address as given, account or not", async () => {
     const mail = fakeMail();
     await deliverEmail(
+      new Uncounted("claimed"),
       db,
       {
         to: { address: "someone@example.com" },
@@ -143,6 +150,7 @@ describe("deliverEmail", () => {
       .set({ email: "new@example.com" })
       .where(eq(user.id, userId));
     await deliverEmail(
+      await countedFor("verify"),
       db,
       { to: { userId }, template: { kind: "existing_account" } },
       mail,
@@ -154,6 +162,7 @@ describe("deliverEmail", () => {
     const mail = fakeMail();
     expect(
       await deliverEmail(
+        await countedFor("verify"),
         db,
         { to: { userId: "gone" }, template: { kind: "existing_account" } },
         mail,
@@ -167,6 +176,7 @@ describe("deliverEmail", () => {
     const { userId } = await seedUser({ isVerified: false });
     expect(
       await deliverEmail(
+        new Uncounted("claimed"),
         db,
         {
           to: { userId },
@@ -182,6 +192,7 @@ describe("deliverEmail", () => {
     const { userId } = await seedUser({ isVerified: false });
     expect(
       await deliverEmail(
+        new Uncounted("claimed"),
         db,
         { to: { userId }, template: { kind: "strava_disconnected" } },
         mail,
@@ -195,6 +206,7 @@ describe("deliverEmail", () => {
     const { userId } = await seedUser();
     expect(
       await deliverEmail(
+        new Uncounted("claimed"),
         db,
         { to: { userId }, template: { kind: "strava_disconnected" } },
         mail,
@@ -214,6 +226,7 @@ describe("deliverEmail", () => {
     const mail = fakeMail();
     expect(
       await deliverEmail(
+        new Uncounted("claimed"),
         db,
         {
           to: { address: "invitee@example.com" },
@@ -229,7 +242,12 @@ describe("deliverEmail", () => {
     const { userId } = await seedUser();
 
     expect(
-      await deliverEmail(db, { to: { userId }, template: REMINDER }, mail),
+      await deliverEmail(
+        new Uncounted("claimed"),
+        db,
+        { to: { userId }, template: REMINDER },
+        mail,
+      ),
     ).toBe("sent");
 
     const url = await unsubscribeUrl(ORIGIN, SECRET, userId, "run_reminder");
@@ -252,9 +270,14 @@ describe("deliverEmail", () => {
       { address: "someone@example.com" },
       { userId: declined.userId },
     ]) {
-      expect(await deliverEmail(db, { to, template: REMINDER }, mail)).toBe(
-        "skipped",
-      );
+      expect(
+        await deliverEmail(
+          new Uncounted("claimed"),
+          db,
+          { to, template: REMINDER },
+          mail,
+        ),
+      ).toBe("skipped");
     }
     expect(mail.sent).toHaveLength(0);
   });
@@ -265,10 +288,16 @@ describe("deliverEmail", () => {
     for (const secret of [undefined, ""]) {
       const unkeyed = { ...mail, secret };
       expect(
-        await deliverEmail(db, { to: { userId }, template: REMINDER }, unkeyed),
+        await deliverEmail(
+          new Uncounted("claimed"),
+          db,
+          { to: { userId }, template: REMINDER },
+          unkeyed,
+        ),
       ).toBe("skipped");
       expect(
         await deliverEmail(
+          await countedFor("verify"),
           db,
           { to: { userId }, template: { kind: "existing_account" } },
           unkeyed,
@@ -284,6 +313,7 @@ describe("deliverEmail", () => {
     const { userId } = await seedUser();
     await expect(
       deliverEmail(
+        await countedFor("verify"),
         db,
         { to: { userId }, template: { kind: "existing_account" } },
         mail,
@@ -503,12 +533,21 @@ describe("the unsubscribe link", () => {
   });
 });
 
+/**
+The kind an allowed claim's receipt counts, or "refused".
+*/
+function receiptKind(claim: CountedClaim<SendLimitKind>): string {
+  return claim.isAllowed ? claim.receipt.kind : "refused";
+}
+
 describe("claimEmailSend", () => {
   it("lets five go in an hour, refuses the sixth until the hour is up, then starts over", async () => {
     for (let n = 0; n < SENDS_PER_WINDOW; n += 1) {
       expect(
-        await claimEmailSend(db, "verify", "a@example.com", NOW + n),
-      ).toStrictEqual({ isAllowed: true });
+        receiptKind(
+          await claimEmailSend(db, "verify", "a@example.com", NOW + n),
+        ),
+      ).toBe("verify");
     }
     expect(
       await claimEmailSend(db, "verify", "A@example.com", NOW + 60),
@@ -523,8 +562,15 @@ describe("claimEmailSend", () => {
       ),
     ).toStrictEqual({ isAllowed: false, until: NOW + SEND_WINDOW_S });
     expect(
-      await claimEmailSend(db, "verify", "a@example.com", NOW + SEND_WINDOW_S),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(
+        await claimEmailSend(
+          db,
+          "verify",
+          "a@example.com",
+          NOW + SEND_WINDOW_S,
+        ),
+      ),
+    ).toBe("verify");
     const [row] = await db.select().from(rateLimits);
     expect(row).toStrictEqual({
       kind: "verify",
@@ -540,24 +586,28 @@ describe("claimEmailSend", () => {
       await claimEmailSend(db, "verify", "a@example.com", NOW);
     }
     expect(
-      await claimEmailSend(db, "reset", "a@example.com", NOW),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(await claimEmailSend(db, "reset", "a@example.com", NOW)),
+    ).toBe("reset");
     expect(
-      await claimEmailSend(db, "verify", "b@example.com", NOW),
-    ).toStrictEqual({ isAllowed: true });
+      receiptKind(await claimEmailSend(db, "verify", "b@example.com", NOW)),
+    ).toBe("verify");
   });
 });
 
 describe("the email outbox kind", () => {
   it("is keyed by its writer and held back until its notBefore", async () => {
     const payload = { to: { userId: "u1" }, template: REMINDER } as const;
-    const held = emailDebt(payload, { dedupeKey: "reminder:u1:2026-09-27" });
-    expect(held).toStrictEqual({
+    const held = emailDebt(new Uncounted("claimed"), payload, {
+      dedupeKey: "reminder:u1:2026-09-27",
+    });
+    expect(written(held)).toStrictEqual({
       kind: "email",
       payload: { dedupeKey: "reminder:u1:2026-09-27", email: payload },
     });
     expect(dedupeKeyFor(held)).toBe("reminder:u1:2026-09-27");
-    const now = emailDebt(payload, { dedupeKey: "k" });
+    const now = emailDebt(new Uncounted("claimed"), payload, {
+      dedupeKey: "k",
+    });
 
     const heldDebt = oweOutbox(held, NOW + 20 * 60 + 1);
     expect(heldDebt.notBefore).toBe(NOW + 20 * 60 + 1);
@@ -578,6 +628,7 @@ describe("the email outbox kind", () => {
     const mail = fakeMail();
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         { to: { userId }, template: { kind: "existing_account" } },
         { dedupeKey: "k1" },
       ),
@@ -593,6 +644,7 @@ describe("the email outbox kind", () => {
     const mail = fakeMail();
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         { to: { userId }, template: { kind: "existing_account" } },
         { dedupeKey: "sent-not-deleted" },
       ),
@@ -633,6 +685,7 @@ describe("the email outbox kind", () => {
     const mail = fakeMail();
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         { to: { userId }, template: { kind: "existing_account" } },
         { dedupeKey: "sent-and-due" },
       ),
@@ -656,6 +709,7 @@ describe("the email outbox kind", () => {
   it("leaves an unsent row that is not yet due to its fast path", async () => {
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         {
           to: { address: "a@example.com" },
           template: { kind: "existing_account" },
@@ -677,6 +731,7 @@ describe("the email outbox kind", () => {
   it("marks nothing for an email it skipped", async () => {
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         { to: { userId: "gone" }, template: { kind: "existing_account" } },
         { dedupeKey: "skipped" },
       ),
@@ -696,6 +751,7 @@ describe("the email outbox kind", () => {
     const reports: Record<string, string>[] = [];
     const debt = oweOutbox(
       emailDebt(
+        await countedFor("verify"),
         { to: { userId }, template: { kind: "existing_account" } },
         { dedupeKey: "k2" },
       ),
@@ -740,6 +796,7 @@ describe("the email outbox kind", () => {
       const { userId } = await seedUser();
       const debt = oweOutbox(
         emailDebt(
+          await countedFor("verify"),
           { to: { userId }, template: { kind: "existing_account" } },
           { dedupeKey: `hourly:${cron}` },
         ),
@@ -904,6 +961,7 @@ describe("an owed email", () => {
   it("sets no headers on a transactional email sent now", async () => {
     const mail = fakeMail();
     await deliverEmail(
+      await countedFor("verify"),
       db,
       {
         to: { address: "a@example.com" },
@@ -932,7 +990,7 @@ describe("who a reply goes to", () => {
     "sends $kind's reply — the appeal — to the appeals inbox, in the API field Cloudflare requires",
     async (template) => {
       const mail = fakeMail();
-      await deliverEmail(db, { to, template }, mail);
+      await deliverEmail(new Uncounted("operator"), db, { to, template }, mail);
       expect(mail.sent[0]?.replyTo).toBe("desk@dialed.run");
       // Cloudflare refuses a Reply-To header (`E_HEADER_USE_API_FIELD`).
       expect(mail.sent[0]?.headers).toBeUndefined();
@@ -942,6 +1000,7 @@ describe("who a reply goes to", () => {
   it("sets no reply address on any other email, so a reply goes to the From address", async () => {
     const mail = fakeMail();
     await deliverEmail(
+      new Uncounted("claimed"),
       db,
       { to, template: { kind: "email_changed", newEmail: "n@example.com" } },
       mail,

@@ -31,6 +31,7 @@ import {
   makeUser,
   resetTables,
 } from "../feed/helpers";
+import { limitsOff } from "../limits-posture";
 
 /**
  * The takedown review's copy search (D-142, design 146): every photo
@@ -462,9 +463,9 @@ describe("the Review rows that carry them", () => {
       signature: "Sam Runner",
       description: "",
       isAttested: true as const,
-      attempt: "token",
+      attempt: { token: "token" },
       remoteIp: "203.0.113.9",
-      isLimited: false,
+      posture: limitsOff(),
     };
     const deps = {
       verify: () => Promise.resolve({ ok: true }),
