@@ -60,7 +60,7 @@ model {
       description 'Claims the product, then sends EnrichJob'
     }
     consumer = offQueue 'enrichment consumer' {
-      technology 'off the queue: up to 30 seconds later, at least once'
+      technology 'off the queue: seconds later, at least once'
       description 'Fetches the page, stores it, extracts the specs'
     }
     deadLetter = offQueue 'enrichment dead-letter consumer' {
@@ -124,7 +124,7 @@ model {
   }
   extend cf.app.ops.publicWeb {
     purge = module 'purgePublicPages' {
-      description 'What every writer that changes a public page calls: purges its tags from the edge, and asks for its photos to be synced'
+      description 'What the writers that change a public page call: purges its tags from the edge, and asks for its photos to be synced. A photo upload asks only for the sync, and what brings a kit back is left to the sweep'
     }
     sync = module 'syncPublicPhotos' {
       description 'Makes the public photo bucket match the rule: runs after the response, kept alive by waitUntil, and hourly over everything'
