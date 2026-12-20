@@ -92,9 +92,10 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    typecheck, test, build" job runs, so don't run them again by hand
    before shipping; run one only to work a failure. `build` is a gate
    too: `postbuild` runs `check:bundle`. A lane dispatched by a
-   coordinator never runs `verify` (owner, 2026-10-24): it has no flag
-   to drop its Stryker analyzer, and the push gate runs that pass in
-   full. A branch that is behind main or conflicts with it is refused by
+   coordinator never runs `verify` (owner, 2026-10-24): the push gate
+   runs the same analyzers over the branch, Stryker included, and
+   `verify` skips Stryker (`"until": "push"` in
+   `guardrails.config.json`), so it would add nothing. A branch that is behind main or conflicts with it is refused by
    `guardrails ship` itself before the push.
    It doesn't run Stryker over all its changed files before shipping
    (owner, 2026-11-13). The push gate mutates the same files, seeded
