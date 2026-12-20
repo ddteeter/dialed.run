@@ -110,6 +110,7 @@ const NOT_A_SCHEMA = new Set([
   "config",
   "flattenError",
   "prettifyError",
+  "registry",
   "toJSONSchema",
   "treeifyError",
 ]);
@@ -1036,6 +1037,7 @@ describe("the checker", () => {
           "const w = z.preprocess(String, z.boolean());",
           "const x = z.toJSONSchema(a);",
           "z.config({ jitless: true });",
+          "const names = z.registry<{ id: string }>();",
           "const y = [z.prettifyError(e), z.treeifyError(e), z.flattenError(e)];",
         ].join("\n"),
       ),
