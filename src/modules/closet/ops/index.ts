@@ -6,5 +6,5 @@
  * door names them for the API.
  */
 export { getItemDetailWithPairs, listItems } from "./reads";
-export { getItemPhotoObject, itemPhotoResponse } from "./photo";
+export { itemPhotoResponse } from "./photo";
 export { isPhotoBeingChecked } from "../photo-url";

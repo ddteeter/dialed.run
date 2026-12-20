@@ -29,7 +29,9 @@ import {
   uiGroups,
 } from "../garments";
 import { photoSizes } from "../../garment-photo-key";
-import { celsius } from "../../sized";
+import { maxPhotoBytes } from "../../photo-constraints";
+import { celsius, COUNT_MAX } from "../../sized";
+import { RUN_METERS_MAX } from "../runs";
 import { PRODUCT_GENDERS } from "../product-genders";
 import { EXTRACTED_LIST_MAX, fabricPartSchema } from "../products";
 import {
@@ -77,7 +79,7 @@ The pieces a "pairs with" row names at most (`closet/service.ts`' limit).
 const PAIRS_MAX = 3;
 
 function countSchema() {
-  return z.number().int().min(0);
+  return z.number().int().min(0).max(COUNT_MAX);
 }
 
 /**
@@ -98,7 +100,7 @@ function attributesShape() {
  * (or warmer) exists to switch into.
  */
 function rangeSchema() {
-  const end = z.number().optional();
+  const end = celsius().optional();
   return z.strictObject({ lowC: end, highC: end });
 }
 
@@ -124,7 +126,11 @@ function recordSchema() {
     warmCount: count,
     coldCount: count,
     lastWornAt: instantSchema().optional(),
-    mileageM: z.number().min(0),
+    // At most every run counted, each at most the longest a run is.
+    mileageM: z
+      .number()
+      .min(0)
+      .max(COUNT_MAX * RUN_METERS_MAX),
     buckets: z.array(bucket).max(performanceBuckets.length),
     pairsWith: z.array(pairWithSchema()).max(PAIRS_MAX),
   });
@@ -257,7 +263,8 @@ function closetPieceDetailSchema<Photo extends z.ZodType>(
 /**
  * The closet's rows' answers: the list (`data`, the closet in the web's
  * order, and `totalCount`, the pieces before the filters a view applies)
- * and one piece. The list is unbounded, as the web's is.
+ * and one piece. The list is not paged, as the web's is not: it is held
+ * only to `COUNT_MAX`, more rows than a closet holds.
  */
 export function closetSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const photo = named(names, "ClosetPhoto", photoSchema());
@@ -268,7 +275,7 @@ export function closetSchemas(names: ApiSchemaNames = apiSchemaNames()) {
   const detail = closetPieceDetailSchema(names, photo);
   return {
     list: z.strictObject({
-      data: z.array(named(names, "ClosetPiece", listed)),
+      data: z.array(named(names, "ClosetPiece", listed)).max(COUNT_MAX),
       totalCount: countSchema(),
     }),
     one: z.strictObject({
@@ -325,5 +332,8 @@ export function closetQueryShape() {
  * object as it is, and the OpenAPI document writes it as binary.
  */
 export function photoBytesSchema() {
-  return z.string().meta({ format: "binary", contentMediaType: "image/webp" });
+  return z.string().max(maxPhotoBytes).meta({
+    format: "binary",
+    contentMediaType: "image/webp",
+  });
 }

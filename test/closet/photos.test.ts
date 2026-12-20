@@ -43,7 +43,7 @@ import {
   uploadPhotoFromForm,
   validatePhoto,
 } from "../../src/modules/closet/photos";
-import { getItemPhotoObject } from "../../src/modules/closet/ops";
+import { getItemPhotoObject } from "../../src/modules/closet/ops/photo";
 import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
