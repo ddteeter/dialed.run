@@ -302,6 +302,7 @@ describe("/v1/pieces/{pieceId}", () => {
             readBody: UNREAD,
             bodyType: undefined,
             connectingIp: undefined,
+            ifNoneMatch: undefined,
             params: { pieceId: itemId },
             query: {},
             holder,

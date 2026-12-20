@@ -105,9 +105,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "closet/functions.ts createItemFn": "pending",
   "closet/functions.ts deleteItemFn": "pending",
   "closet/functions.ts getDraftFn": "pending",
-  "closet/functions.ts getItemFn": "pending",
   "closet/functions.ts listDraftsFn": "pending",
-  "closet/functions.ts listItemsFn": "pending",
   "closet/functions.ts pasteDraftsFn": "pending",
   "closet/functions.ts readWaitingDraftsFn": "pending",
   "closet/functions.ts removeDraftFn": "pending",
@@ -261,7 +259,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "routes/api/strava.$key.ts GET": { webOnly: STRAVA_WEBHOOK },
   "routes/api/strava.$key.ts POST": { webOnly: STRAVA_WEBHOOK },
   "routes/api/vitals.ts POST": { replaced: APP_METRICS },
-  "routes/closet/photo.$itemId.$size.ts GET": "pending",
   "routes/desk/review-photo.$.tsx GET": "desk",
   "routes/feed/photo.$.tsx GET": "pending",
   "routes/og/default.ts GET": { webOnly: LINK_PREVIEW },
@@ -283,7 +280,15 @@ export const IS_PARITY_COMPLETE = false;
  * it (#765).
  */
 export type Mirror =
-  | { readonly mirrors: readonly [string, ...string[]] }
+  | {
+      readonly mirrors: readonly [string, ...string[]];
+      /**
+       * Why its functions cannot share a body with the row, which
+       * `ops-are-shared` otherwise holds them to (design 374 §B2). Only
+       * shrinks.
+       */
+      readonly answersApart?: string;
+    }
   | { readonly mirrorsNone: string };
 
 /**
@@ -310,11 +315,17 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  // The app's closet (design 374), through `closet/ops`.
+  closet: { mirrors: ["closet/functions.ts listItemsFn"] },
+  closetPiece: { mirrors: ["closet/functions.ts getItemFn"] },
+  closetPhoto: { mirrors: ["routes/closet/photo.$itemId.$size.ts GET"] },
   session: {
     mirrors: [
       "auth/functions.ts getSession",
       "auth/functions.ts signedInQuery",
       "account/functions.ts optionalAccountQuery",
     ],
+    answersApart:
+      "the web's read the session from its cookie, the app's from its bearer",
   },
 };

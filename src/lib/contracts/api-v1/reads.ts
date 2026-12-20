@@ -83,7 +83,7 @@ export function apiIdSchema() {
   return z.string().min(ID_LENGTH).max(ID_LENGTH).regex(ULID);
 }
 
-function instantSchema() {
+export function instantSchema() {
   return z.iso.datetime().max(INSTANT_LENGTH);
 }
 
@@ -239,16 +239,27 @@ export function pagesByScope<
  * facts, and whether it is on a shared run, on a public run, and whether
  * its runner's closet is public on the web.
  */
-function pieceShape() {
+/**
+ * What every piece the API answers holds, whoever reads it (design 374,
+ * the owner's ruling 2): a token's piece here, and the app's closet
+ * piece (`./closet.ts`), which extends it.
+ */
+export function pieceCoreShape() {
   return {
     id: apiIdSchema(),
     name: z.string().max(GARMENT_NAME_MAX),
     brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
-    model: z.string().max(MODEL_MAX).nullable(),
     category: z.enum(garmentCategories),
     type: z.string().max(TYPE_MAX).nullable(),
     retiredAt: instantSchema().nullable(),
     addedAt: instantSchema(),
+  };
+}
+
+function pieceShape() {
+  return {
+    ...pieceCoreShape(),
+    model: z.string().max(MODEL_MAX).nullable(),
     onSharedRun: z.boolean(),
     onPublicRun: z.boolean(),
     closetPublic: z.boolean(),

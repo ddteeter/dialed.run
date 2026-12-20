@@ -59,6 +59,12 @@ import type {
   SessionGateName,
 } from "../../lib/contracts/api-v1/sessions";
 import {
+  closetQueryShape,
+  closetSchemas,
+  photoBytesSchema,
+  photoSizeSchema,
+} from "../../lib/contracts/api-v1/closet";
+import {
   apiIdSchema,
   apiSchemaNames,
   onePieceSchemas,
@@ -76,9 +82,10 @@ import {
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
 import { apiAuth } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
-import { Refused, WithBearer, type ForwardRefusal } from "./answers";
+import { Refused, Served, WithBearer, type ForwardRefusal } from "./answers";
 import { apiMeta } from "./meta";
 import { forwardSignIn } from "./auth-forward";
+import { closetPhoto, closetPiece, closetPieces } from "./closet";
 import { onePiece, piecesPage } from "./pieces";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
 import { sessionView, signOut } from "./session-view";
@@ -112,6 +119,10 @@ export interface OperationInput {
   readonly readBody: BodyReader;
   readonly bodyType: string | undefined;
   readonly connectingIp: string | undefined;
+  /**
+  The request's `If-None-Match`, for a row that serves a stored object.
+  */
+  readonly ifNoneMatch: string | undefined;
 }
 
 /**
@@ -146,8 +157,9 @@ export const ISSUES_MAX = 10;
  * sign-in to send as `set-auth-token`; the issues its query or body
  * failed on; `not-found`, for path parameters its row refuses or a thing
  * the holder cannot read, which name nothing the API will show;
- * `too-large`, for a body past the ceiling; or `refused`, a forwarded
- * sign-in's refusal by its code.
+ * `too-large`, for a body past the ceiling; `refused`, a forwarded
+ * sign-in's refusal by its code; or `served`, a response a module made
+ * whole (the closet photo, design 374).
  */
 export type OperationResult =
   | {
@@ -158,7 +170,8 @@ export type OperationResult =
   | { readonly answer: "invalid"; readonly issues: QueryIssues }
   | { readonly answer: "not-found" }
   | { readonly answer: "too-large" }
-  | { readonly answer: "refused"; readonly code: ForwardRefusal };
+  | { readonly answer: "refused"; readonly code: ForwardRefusal }
+  | { readonly answer: "served"; readonly response: Response };
 
 /**
 What a row's `run` may answer besides a body: nothing here for this holder.
@@ -281,6 +294,7 @@ interface Parsed<
   readonly params: z.output<StrictObject<Params>>;
   readonly query: z.output<StrictObject<Query>>;
   readonly connectingIp: string | undefined;
+  readonly ifNoneMatch: string | undefined;
 }
 
 /**
@@ -473,6 +487,7 @@ async function answer<
       params: named.data,
       query: parsed.data,
       connectingIp: input.connectingIp,
+      ifNoneMatch: input.ifNoneMatch,
     },
     asked.value,
   );
@@ -497,7 +512,7 @@ function namedBy<Result extends OperationResult>(
 /**
  * What `run` answered, as a result. A body its schema refuses throws: a
  * reported 500, never a leak. So does a not-found or a refusal the row
- * does not name.
+ * does not name. A module's whole response is sent as it is, never parsed.
  */
 function resultOf(
   spec: Named,
@@ -507,6 +522,9 @@ function resultOf(
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
     return namedBy(spec, body.code, { answer: "refused", code: body.code });
+  }
+  if (body instanceof Served) {
+    return { answer: "served", response: body.response };
   }
   if (body instanceof WithBearer) {
     return {
@@ -703,6 +721,7 @@ export function operationRows(
 ): readonly Operation[] {
   const pieces = pieceSchemas(names);
   const runs = runsPageSchemas(runSchemas(names));
+  const closet = closetSchemas(names);
   return [
     openOperation({
       id: "meta",
@@ -800,6 +819,45 @@ export function operationRows(
       ...noInput(),
       response: apiSessionViewSchema(),
       run: sessionView,
+    }),
+    // The app's closet (design 374): the web's closet, through the same
+    // `closet/ops` reads, for a runner on the terms as the web asks.
+    sessionOperation({
+      id: "closet",
+      method: "GET",
+      path: "/v1/closet/pieces",
+      gate: "requireUserId",
+      params: z.strictObject({}),
+      query: z.strictObject(closetQueryShape()),
+      response: closet.list,
+      run: closetPieces,
+    }),
+    sessionOperation({
+      id: "closetPiece",
+      method: "GET",
+      path: "/v1/closet/pieces/:pieceId",
+      gate: "requireUserId",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({}),
+      problems: ["NOT_FOUND"],
+      response: closet.one,
+      run: async (input) => (await closetPiece(input)) ?? NOT_FOUND,
+    }),
+    // The photo's version rides the path as the web's does (`v`), for the
+    // cache alone: the row reads the stored photo whatever it says.
+    sessionOperation({
+      id: "closetPhoto",
+      method: "GET",
+      path: "/v1/closet/pieces/:pieceId/photos/:size",
+      gate: "requireUserId",
+      params: z.strictObject({
+        pieceId: apiIdSchema(),
+        size: photoSizeSchema(),
+      }),
+      query: z.strictObject({ v: z.string().max(40).optional() }),
+      problems: ["NOT_FOUND"],
+      response: photoBytesSchema(),
+      run: async (input) => (await closetPhoto(input)) ?? NOT_FOUND,
     }),
   ];
 }

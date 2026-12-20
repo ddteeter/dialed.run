@@ -250,7 +250,10 @@ const realGate: ApiDeps["gate"] = (headers) =>
 A row's path with each parameter given a value its schema takes.
 */
 function samplePath(path: string): string {
-  return path.replaceAll(/:\w+/gu, () => AN_ID);
+  return path.replaceAll(/:(\w+)/gu, (_, name: string) =>
+    // A photo's size is a word its schema reads, not an id.
+    name === "size" ? "card" : AN_ID,
+  );
 }
 
 async function served(

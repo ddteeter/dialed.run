@@ -80,6 +80,7 @@ export const BARE = {
   readBody: UNREAD,
   bodyType: undefined,
   connectingIp: undefined,
+  ifNoneMatch: undefined,
 };
 
 /**

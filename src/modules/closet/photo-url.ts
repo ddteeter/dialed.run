@@ -1,4 +1,4 @@
-import type { PhotoSize } from "../../lib/garment-photo-key";
+import { garmentVersionId, type PhotoSize } from "../../lib/garment-photo-key";
 import type { WardrobeItemRow } from "./service";
 
 /**
@@ -32,16 +32,7 @@ function servedAt(itemId: string, photoKey: string, size: PhotoSize): string {
   // upload writes under a new version of the key, and the version rides
   // the URL, so a replaced photo is a new address rather than a stale
   // cache entry. The route ignores the query; only the cache reads it.
-  return `/closet/photo/${itemId}/${size}?v=${photoVersion(photoKey)}`;
-}
-
-/**
- * A stored photo's version, which its address carries so a replaced photo
- * is a new address: the key's last segment. The app's photo paths carry
- * it the same way (design 374).
- */
-export function photoVersion(photoKey: string): string {
-  return String(photoKey.split("/").at(-1));
+  return `/closet/photo/${itemId}/${size}?v=${garmentVersionId(photoKey)}`;
 }
 
 /**
