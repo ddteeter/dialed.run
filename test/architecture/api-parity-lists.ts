@@ -274,6 +274,9 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   meta: { mirrorsNone: "the API's own version, which the web has no use for" },
   pieces: { mirrorsNone: TOKEN_READ },
   piece: { mirrorsNone: TOKEN_READ },
+  pieceRuns: { mirrorsNone: TOKEN_READ },
+  runs: { mirrorsNone: TOKEN_READ },
+  bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
   session: {

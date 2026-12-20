@@ -1,0 +1,81 @@
+views {
+  dynamic view readApiStory {
+    title 'A runner\'s own script reads their runs from the read API'
+
+    include
+      runner with {
+        description 'Their own script or site, holding a read token they made in Settings'
+      }
+    include
+      cf.coreDb with {
+        description 'The runner\'s runs, each run\'s kit and its pieces, and the token\'s row'
+      }
+    include
+      cf.weatherDb with {
+        description 'The observation at each run\'s place and hour, and the band its runner set'
+      }
+
+    // source: src/server.ts dispatchOf; src/modules/api/serve.ts serveApi; src/modules/api/match.ts matchOperation; src/modules/api/operations.ts operationRows
+    runner -> cf.app.api.serve 'asks GET /v1/runs on the API\'s host, with a read token' {
+      notes '''
+        **Guard: a read and nothing else.** A token\'s rows answer GET alone. A path the operation table does not name is a 404, and a method its rows do not answer is a 405, both before a token is looked at.
+      '''
+    }
+    // source: src/modules/api/serve.ts answered, RETRY_AFTER_S; src/modules/auth/api-tokens/holder.ts tokenHolder; src/modules/api/rate-limit.ts isWithinReadLimit; wrangler.jsonc ratelimits (limit 60, period 60)
+    cf.app.api.serve -> cf.app.auth.apiTokens 'asks whose token this is, and what it may read' {
+      notes '''
+        **Guard: the gate comes first.** A token the gate refuses is a 401 before the path\'s parameters, the query or If-None-Match are read, so a refused caller learns nothing about what exists.
+
+        **Bounded.** A token it lets through is then counted against that token\'s own limit, 60 requests a minute: past it the answer is a 429 with Retry-After, and nothing is read.
+      '''
+    }
+    // source: src/modules/api/runs.ts runsPage, runsSelect, inView, inWindow, zoneSelect; src/modules/safety/rules/visibility.ts publiclyVisibleEntry, worldVisibleEntry; src/db/schema-core.ts runs_user_started, entries_run
+    cf.app.api.serve -> cf.coreDb 'reads a page of the runner\'s runs, newest first, by the token\'s scope' {
+      notes '''
+        **Guard: the scope is in the statement.** A token for shared and public runs reads only runs whose kit a signed-in stranger could open; the dates, the cursor and the Garmin clause are in the same WHERE, before LIMIT, so a page is a page and never the survivors of one. One batch, with the runner\'s own time zone.
+
+        A query the row\'s schema refuses is a 400 naming the parameter, and nothing is read.
+      '''
+    }
+    // source: src/modules/api/runs.ts kitOf, kitSelect, onKitInView; src/lib/chunked.ts readInChunks; src/db/schema-core.ts outfitEntryItems
+    cf.app.api.serve -> cf.coreDb 'reads the pieces on the page\'s kits' {
+      notes '''
+        **Guard: by the kit and the token\'s runner.** A piece is read only when it is the runner\'s own, in the order it was put on the kit. A token for shared and public runs asks again here whether the kit is one it reads: this is a second read, and a kit made private since the first answers no piece. Read in chunks, under D1\'s cap on a statement\'s parameters.
+      '''
+    }
+    // source: src/modules/api/runs.ts readingsOf, runDeps; src/modules/weather/read.ts observationsForRuns, manualReadingsForRuns
+    cf.app.api.serve -> cf.app.weather 'asks for the conditions at each run on the page' {
+      notes '''
+        **Not a join.** The weather is a second database, so each run meets its reading by run id in code, after the page is chosen. An observation is found by the run\'s place and hour, which weather reads from the run\'s own row first. A token for shared and public runs asks for the observations alone: the band a runner set is not read for it.
+      '''
+    }
+    // source: src/modules/weather/read.ts observationsForRuns, manualReadingsForRuns, CELLS_PER_READ (30); src/modules/api/runs.ts readingsOf; src/modules/api/unavailable.ts UpstreamUnavailable; src/modules/api/serve.ts serveApi
+    cf.app.weather -> cf.weatherDb 'reads each run\'s observation, and the band its runner set' {
+      notes '''
+        **If it fails:** the answer is a 503, UPSTREAM_UNAVAILABLE, and the failure goes to Sentry with its cause. A run is never answered as if it had no band.
+      '''
+    }
+    // source: src/modules/api/run-shape.ts runOf, bandOf, observedBandOf, ownReadingOf; src/lib/contracts/api-v1/bands.ts bandIdAt; src/lib/contracts/api-v1/runs.ts runSchemas, runsPageSchemas; src/modules/api/operations.ts answer; src/modules/api/etag.ts conditional
+    runner <- cf.app.api.serve 'answers the page as JSON with an ETag, or 304' {
+      notes '''
+        **Guard: parsed on the way out.** The page goes through the schema for the token\'s scope, and every object in it is strict: a member the schema does not name is a 500, never sent. A token for shared and public runs gets what another runner sees of a shared kit: no title, no effort and no piece\'s flag, no moving time or climb, and the weather\'s band or none. A run carries its band\'s id and where it came from, and no temperature, wind or sky; for a token that reads everything, the band its runner set wins over the observation.
+
+        **Timing boundary: the request ends here.** Never stored by a cache. A caller that sends the ETag back in If-None-Match is answered 304 with no body: that saves the transfer, not the reads.
+      '''
+    }
+    // source: src/modules/api/serve.ts answered, touched; src/modules/api/deps.ts apiDeps; src/modules/auth/api-tokens/holder.ts touchApiToken, HOUR_S
+    cf.app.api.serve -[async]-> cf.app.auth.apiTokens 'marks the token used' {
+      notes '''
+        **Timing boundary: the read has answered.** The write runs under waitUntil, whatever the answer was past the gate: a 400, a 404, a 429 and a 304 too.
+
+        **Degrade, don\'t fail.** A failed write is reported to Sentry and changes no answer. **If it is lost**, the token\'s last-used time is stale until its next read; nothing re-drives it.
+      '''
+    }
+    // source: src/modules/auth/api-tokens/holder.ts touchApiToken, HOUR_S; src/db/schema-core.ts apiTokens
+    cf.app.auth.apiTokens -> cf.coreDb 'writes when the token was last used' {
+      notes '''
+        **Guard: at most once an hour.** The write is skipped when the token was used within the hour, so a token read every minute writes once an hour, and a repeat sets the same column again.
+      '''
+    }
+  }
+}

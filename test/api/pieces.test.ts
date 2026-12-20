@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -15,12 +15,9 @@ import {
   PAGE_MAX,
   piecesPageSchemas,
 } from "../../src/lib/contracts/api-v1/reads";
-import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
 import { newUlid } from "../../src/lib/ids";
-import { apiDeps } from "../../src/modules/api/deps";
 import { piecesSelect } from "../../src/modules/api/pieces";
 import { operationRows } from "../../src/modules/api/operations";
-import { serveApi } from "../../src/modules/api/serve";
 import {
   makeEntry,
   makeItem,
@@ -29,7 +26,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { UNREAD, apiGet, liveToken } from "./helpers";
+import { UNREAD, readApi, runnerWithToken } from "./helpers";
 
 const AN_ID = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
 
@@ -58,12 +55,6 @@ beforeEach(async () => {
   await resetTables();
 });
 
-async function runnerWithToken(scope: ApiTokenScope) {
-  const userId = await makeVerifiedUser();
-  const { token } = await liveToken({ scope }, userId);
-  return { userId, token };
-}
-
 /**
 A piece worn on one run whose kit has `audience`.
 */
@@ -79,13 +70,6 @@ async function wornOn(userId: string, audience: Audience, name = "Piece") {
   return { itemId, entryId };
 }
 
-async function read(path: string, token: string) {
-  return serveApi(apiGet(path, token), {
-    ...apiDeps(NOW),
-    keepAlive: vi.fn(),
-  });
-}
-
 async function bodyOf(response: Response): Promise<unknown> {
   expect(response.status).toBe(200);
   return response.json();
@@ -95,7 +79,7 @@ async function bodyOf(response: Response): Promise<unknown> {
 A page of the closet under an `everything` token, parsed.
 */
 async function everythingPage(path: string, token: string) {
-  const body = await bodyOf(await read(path, token));
+  const body = await bodyOf(await readApi(path, token));
   return piecesPageSchemas().everything.parse(body);
 }
 
@@ -131,7 +115,7 @@ describe("/v1/pieces", () => {
         retiredAt: NOW + 60,
       })
       .where(eq(wardrobeItems.id, String(newer)));
-    const body = await bodyOf(await read("/v1/pieces", token));
+    const body = await bodyOf(await readApi("/v1/pieces", token));
     expect(piecesPageSchemas().everything.parse(body)).toStrictEqual(body);
     expect(body).toStrictEqual({
       data: [
@@ -164,7 +148,7 @@ describe("/v1/pieces", () => {
     const { token } = await runnerWithToken("everything");
     const other = await makeVerifiedUser();
     await wornOn(other, "world");
-    const body = await bodyOf(await read("/v1/pieces", token));
+    const body = await bodyOf(await readApi("/v1/pieces", token));
     expect(body).toStrictEqual({ data: [], scope: "everything" });
   });
 
@@ -223,7 +207,7 @@ describe("/v1/pieces", () => {
       .update(outfitEntries)
       .set({ moderationStatus: "removed" })
       .where(eq(outfitEntries.id, hidden.entryId));
-    const body = await bodyOf(await read("/v1/pieces", token));
+    const body = await bodyOf(await readApi("/v1/pieces", token));
     const page = piecesPageSchemas().shared_and_public.parse(body);
     expect(page.scope).toBe("shared_and_public");
     expect(page.data.map(({ id }) => id).toSorted(byId)).toStrictEqual(
@@ -281,7 +265,7 @@ describe("/v1/pieces", () => {
     ["a cursor that is not base64url", "cursor=a%2Bb", "cursor"],
   ])("refuses %s as a 400 naming it", async (_, query, name) => {
     const { token } = await runnerWithToken("everything");
-    const response = await read(`/v1/pieces?${query}`, token);
+    const response = await readApi(`/v1/pieces?${query}`, token);
     expect(response.status).toBe(400);
     const problem: unknown = await response.json();
     expect(problem).toMatchObject({
@@ -294,7 +278,7 @@ describe("/v1/pieces/{pieceId}", () => {
   it("reads one piece of the holder's, in its scope's envelope", async () => {
     const { userId, token } = await runnerWithToken("everything");
     const itemId = await makeItem({ userId, name: "Shell" });
-    const body = await bodyOf(await read(`/v1/pieces/${itemId}`, token));
+    const body = await bodyOf(await readApi(`/v1/pieces/${itemId}`, token));
     expect(onePieceSchemas().everything.parse(body)).toStrictEqual(body);
     expect(body).toMatchObject({
       data: { id: itemId, name: "Shell" },
@@ -336,14 +320,16 @@ describe("/v1/pieces/{pieceId}", () => {
     const kept = await wornOn(userId, "private");
     const bodies = await Promise.all(
       [theirs.itemId, kept.itemId, newUlid()].map(async (id) => {
-        const response = await read(`/v1/pieces/${id}`, token);
+        const response = await readApi(`/v1/pieces/${id}`, token);
         expect(response.status).toBe(404);
         return response.text();
       }),
     );
     expect(new Set(bodies).size).toBe(1);
     const shown = await wornOn(userId, "runners");
-    const body = await bodyOf(await read(`/v1/pieces/${shown.itemId}`, token));
+    const body = await bodyOf(
+      await readApi(`/v1/pieces/${shown.itemId}`, token),
+    );
     expect(onePieceSchemas().shared_and_public.parse(body)).toMatchObject({
       data: { id: shown.itemId, onSharedRun: true },
     });
@@ -355,7 +341,7 @@ describe("/v1/pieces/{pieceId}", () => {
     "01j0abcdefghjkmnpqrstvwxyz",
   ])("answers %s, which is no id, as not found", async (id) => {
     const { token } = await runnerWithToken("everything");
-    const response = await read(`/v1/pieces/${id}`, token);
+    const response = await readApi(`/v1/pieces/${id}`, token);
     expect(response.status).toBe(404);
   });
 });

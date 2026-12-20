@@ -27,6 +27,7 @@ import {
 } from "../../src/modules/api/operations";
 import { ANY_BODY, ANY_SCOPED, apiGet, liveToken } from "./helpers";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
+import { UpstreamUnavailable } from "../../src/modules/api/unavailable";
 
 /**
  * The API host's one entry (design 346): the method first, then the
@@ -115,8 +116,54 @@ function rows(): readonly Operation[] {
       path: "/v1/hidden",
       params: z.strictObject({}),
       query: z.strictObject({}),
+      problems: ["NOT_FOUND"],
       response: ANY_SCOPED,
       run: () => NOT_FOUND,
+    }),
+    // A row that answers a not-found it does not name.
+    tokenOperation({
+      id: "unnamed-hidden",
+      path: "/v1/unnamed-hidden",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_SCOPED,
+      run: () => NOT_FOUND,
+    }),
+    tokenOperation({
+      id: "weather",
+      path: "/v1/weather",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      problems: ["UPSTREAM_UNAVAILABLE"],
+      response: ANY_SCOPED,
+      run: () => {
+        throw new UpstreamUnavailable(WEATHER_FAILURE);
+      },
+    }),
+    // A row whose weather read fails, and that does not name the code.
+    tokenOperation({
+      id: "unnamed-weather",
+      path: "/v1/unnamed-weather",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      problems: ["NOT_FOUND"],
+      response: ANY_SCOPED,
+      run: () => {
+        throw new UpstreamUnavailable(WEATHER_FAILURE);
+      },
+    }),
+    // A weather read that fails on a row that takes no token.
+    openOperation({
+      id: "open-weather",
+      method: "GET",
+      path: "/v1/open-weather",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      problems: ["UPSTREAM_UNAVAILABLE"],
+      response: ANY_BODY,
+      run: () => {
+        throw new UpstreamUnavailable(WEATHER_FAILURE);
+      },
     }),
     tokenOperation({
       id: "token-boom",
@@ -141,6 +188,11 @@ function rows(): readonly Operation[] {
     }),
   ];
 }
+
+/**
+What the test rows' weather read failed on.
+*/
+const WEATHER_FAILURE = new Error("the weather database is away");
 
 const HOLDER: TokenHolder = {
   userId: "u1",
@@ -540,6 +592,112 @@ describe("an apiToken row", () => {
 
   it("answers a thing the holder may not read as a made-up id's 404", async () => {
     await problemOf(await served("/v1/hidden"), "NOT_FOUND");
+  });
+
+  it("puts an ETag on a token row's 200, and answers 304 to a caller that holds it", async () => {
+    const first = await served(`/v1/mine/${AN_ID}`);
+    expect(first.status).toBe(200);
+    const etag = String(first.headers.get("etag"));
+    expect(etag).toMatch(/^"[\w-]{43}"$/u);
+    const deps = depsWith();
+    const again = await served(`/v1/mine/${AN_ID}`, {
+      init: { headers: { "if-none-match": `W/${etag}` } },
+      deps,
+    });
+    expect(again.status).toBe(304);
+    await expect(again.text()).resolves.toBe("");
+    expect(again.headers.get("etag")).toBe(etag);
+    expect(again.headers.get("cache-control")).toBe(NEVER_STORED);
+    // A 304 is an answer like any other: the token is marked used.
+    expect(deps.touch).toHaveBeenCalledExactlyOnceWith(HOLDER);
+    const other = await served(`/v1/mine/${AN_ID}?limit=5`, {
+      init: { headers: { "if-none-match": etag } },
+    });
+    expect(other.status).toBe(200);
+    expect(other.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("asks the gate before it reads If-None-Match: a refused token is a 401 whatever tag it sends", async () => {
+    const deps = depsWith({
+      gate: () =>
+        Promise.resolve({
+          held: false,
+          refusal: "TOKEN_REVOKED",
+          hasCredentials: true,
+        }),
+    });
+    const response = await served(`/v1/mine/${AN_ID}`, {
+      init: { headers: { "if-none-match": "*" } },
+      deps,
+    });
+    await problemOf(response, "TOKEN_REVOKED");
+    expect(response.headers.get("etag")).toBeNull();
+  });
+
+  it("puts no ETag on a problem or on a row that takes no token", async () => {
+    for (const path of [
+      "/v1/hidden",
+      "/v1/meta",
+      `/v1/mine/${AN_ID}?limit=x`,
+    ]) {
+      const response = await served(path, {
+        init: { headers: { "if-none-match": "*" } },
+      });
+      expect(response.status, path).not.toBe(304);
+      expect(response.headers.get("etag"), path).toBeNull();
+    }
+  });
+
+  it("answers a not-found its row does not name as a reported 500", async () => {
+    const report = vi.fn();
+    await problemOf(
+      await served("/v1/unnamed-hidden", { deps: depsWith({ report }) }),
+      "INTERNAL",
+    );
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      new Error("unnamed-hidden answered a NOT_FOUND it does not name"),
+      expect.objectContaining({ operation: "unnamed-hidden" }),
+    );
+  });
+
+  it("answers a weather read that failed as a 503, reports its cause, and marks the token used", async () => {
+    const deps = depsWith();
+    const response = await served("/v1/weather", { deps });
+    await problemOf(response, "UPSTREAM_UNAVAILABLE");
+    expect(response.headers.get("www-authenticate")).toBeNull();
+    expect(response.headers.get("etag")).toBeNull();
+    expect(deps.report).toHaveBeenCalledExactlyOnceWith(WEATHER_FAILURE, {
+      surface: "api",
+      operation: "weather",
+      userId: "u1",
+      tokenId: "t1",
+    });
+    expect(deps.touch).toHaveBeenCalledExactlyOnceWith(HOLDER);
+  });
+
+  it("reports only the class of what a weather read failed on, off a token's row", async () => {
+    const report = vi.fn();
+    await problemOf(
+      await served("/v1/open-weather", { deps: depsWith({ report }) }),
+      "UPSTREAM_UNAVAILABLE",
+    );
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      new Error("Error on an API row"),
+      { surface: "api", operation: "open-weather" },
+    );
+    expect(report.mock.calls[0]?.[0]).not.toBe(WEATHER_FAILURE);
+  });
+
+  it("answers a weather read that failed on a row that does not name it as a reported 500", async () => {
+    const report = vi.fn();
+    await problemOf(
+      await served("/v1/unnamed-weather", { deps: depsWith({ report }) }),
+      "INTERNAL",
+    );
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      expect.any(UpstreamUnavailable),
+      expect.objectContaining({ operation: "unnamed-weather" }),
+    );
   });
 
   it("marks the token used whatever it answered: a 400, a 404 and a 429 too", async () => {

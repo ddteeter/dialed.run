@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   bandFloorC,
+  bandFloorOf,
   bandLabel,
+  bandMiddleC,
   formatTemp,
   PRECIP_LEVELS,
   PRECIP_WORD,
@@ -170,5 +172,17 @@ describe("PRECIP_WORD", () => {
       wet: "rain",
     });
     expect(Object.keys(PRECIP_WORD)).toStrictEqual([...PRECIP_LEVELS]);
+  });
+});
+
+describe("bandMiddleC and bandFloorOf: a band the runner set", () => {
+  it("stores a band at its middle", () => {
+    expect(bandMiddleC(10)).toBe(12.5);
+    expect(bandMiddleC(-20)).toBe(-17.5);
+  });
+
+  it("finds the band a stored middle came from", () => {
+    expect(bandFloorOf(12.5)).toBe(10);
+    expect(bandFloorOf(bandMiddleC(-20))).toBe(-20);
   });
 });

@@ -25,17 +25,14 @@ import type { Conditions, ManualSky, RunDraft } from "../../lib/contracts";
 import { newUlid, ulidSchema } from "../../lib/ids";
 import type { Ulid } from "../../lib/ids";
 import type { CoreDb } from "./core-db";
+import { bandMiddleC } from "../../lib/contracts/temperature";
 import { selectOwnedRow } from "../../lib/sql/owned";
 import { isWithinRateLimit } from "../ops/limits";
 import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import type { WeatherReading } from "../weather";
-import {
-  bandMiddleC,
-  canRetryWeather,
-  canSetConditions,
-} from "./run-conditions";
+import { canRetryWeather, canSetConditions } from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
 import { viewerZone } from "../notifications";

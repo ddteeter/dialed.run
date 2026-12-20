@@ -17,6 +17,7 @@ import { z } from "zod";
 import { manualSkies } from "../../lib/contracts";
 import type { ManualSky, TempUnit } from "../../lib/contracts";
 import { bandForms } from "../../lib/contracts/measures";
+import { bandFloorOf } from "../../lib/contracts/temperature";
 import { textUpTo } from "../../lib/sized";
 
 /**
@@ -28,26 +29,6 @@ export const SET_CONDITION_BANDS: readonly number[] = Array.from(
   { length: 12 },
   (_, index) => -20 + index * 5,
 );
-
-/**
- * The temperature a chosen band is stored as: its middle. Stored with
- * `source='manual'`, so it never reaches a consensus aggregate — it only
- * dates the run into a band.
- */
-export function bandMiddleC(bandFloorC: number): number {
-  return bandFloorC + BAND_HALF_WIDTH_C;
-}
-
-/**
- * The band a stored middle came from — so a set run reads back as the
- * range the runner picked, "41–50°", and never as the midpoint (round 26,
- * item 2: *"Showing 45.5° would claim a precision nobody measured"*).
- */
-export function bandFloorOf(storedC: number): number {
-  return storedC - BAND_HALF_WIDTH_C;
-}
-
-const BAND_HALF_WIDTH_C = 2.5;
 
 /**
 The longest radio value a band has: "-20", a sign and two digits.

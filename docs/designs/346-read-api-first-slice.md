@@ -525,11 +525,26 @@ never a filter after `LIMIT`.
 
 **What a token reads, by scope:**
 
-|           | `everything`     | `shared_and_public`                                                                          |
-| --------- | ---------------- | -------------------------------------------------------------------------------------------- |
-| runs      | every run        | runs whose entry passes `publiclyVisibleEntry()`                                             |
-| pieces    | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
-| run title | yes              | never                                                                                        |
+|                    | `everything`     | `shared_and_public`                                                                          |
+| ------------------ | ---------------- | -------------------------------------------------------------------------------------------- |
+| runs               | every run        | runs whose entry passes `publiclyVisibleEntry()`                                             |
+| pieces             | the whole closet | pieces on at least one such run; any other is 404 `NOT_FOUND`, the same body as a made-up id |
+| run title          | yes              | never                                                                                        |
+| run effort         | yes              | never                                                                                        |
+| a kit piece's flag | yes              | never                                                                                        |
+| moving time, climb | yes              | always `null`                                                                                |
+| run band           | set, or observed | observed or `null`, never the one the runner set                                             |
+
+The last five follow one rule: a capped token reads what another
+signed-in runner sees of a shared kit in the app (owner, 2026-12-18 and
+2026-12-19; the design first held back the title alone). Title, effort
+and flag are shown to a kit's own runner alone. Moving time and climb
+are shown to others only on the open web's kit page, never on a shared
+kit's card or page, so the capped scope answers `null` for both on every
+run. Every screen another runner sees reads `observationsForRuns` alone,
+so under the capped scope a band the runner set is neither read nor
+answered, and the run's clock is the observation's zone, else the
+runner's.
 
 Each scope has its own schema, its keys pinned by a test
 (`test/lib/api-v1-reads.test.ts`), so a field added later is given to a
@@ -555,10 +570,12 @@ scope deliberately.
 
 **A run** (both run endpoints): `id`, `startedAt` (with its offset),
 `timeZone`, `title` (`everything` only), `distance`, `durationS`,
-`movingS`, `elevation`, `indoor`, `effort`, `band`, `verdict`, `kit`,
+`movingS`, `elevation`, `indoor`, `effort` (`everything` only), `band`,
+`verdict`, `kit`,
 `visibility`, `entryUrl` (public runs only), `source` and `device`.
 
-- **`kit[]`** is `id`, `name`, `flag`. The per-item note was cut (D-160).
+- **`kit[]`** is `id`, `name`, and under `everything` `flag`. The
+  per-item note was cut (D-160).
   The page's pieces are read by id and `user_id`, the holder's.
 - **`timeZone`** is `runZoneOf(observed, runner's)`, the rule the run
   screens use, or `null`, in which case `startedAt` is UTC.
@@ -572,7 +589,9 @@ scope deliberately.
   `observationsForRuns` and `manualReadingsForRuns` for every run on the
   page, a band winning, so a manual band on a run with no place is kept.
   The contract says a caller counting measured conditions skips
-  `manual`, as the app's own aggregates do.
+  `manual`, as the app's own aggregates do. That is `everything`'s
+  reading; `shared_and_public` answers `observed` or `null` (the scope
+  table above).
 - **`source`** is `runs.source` (`manual`, `file` or `garmin`). **`device`**
   is `runs.device_name`: for a `garmin` run, the credit line Garmin's API
   names ("Garmin", or "Garmin {model}"), the text `ui/GarminAttribution.tsx`
@@ -678,11 +697,96 @@ above.
    that read weather list `UPSTREAM_UNAVAILABLE` (503); and each scope's
    piece schema carries a name (zod `meta({ id })`, through a registry
    the document builds, since schemas are built on call) that the
-   piece answers reference rather than repeat. _Tested by_
-   `test/api/{piece-runs,runs,bands,etag,query-plans}.test.ts` and
-   `test/lib/api-v1.test.ts`. _Done when_ 130 §Test plan's cases for these
-   endpoints pass as rewritten below, and every statement plans as an
-   index `SEARCH`. Closes #438.
+   piece answers reference rather than repeat. §PR 5, as planned says
+   how. _Tested by_
+   `test/api/{piece-runs,runs,run-shape,bands,etag,query-plans}.test.ts`,
+   `test/lib/api-v1-{reads,runs,bands}.test.ts` and
+   `test/lib/temperature.test.ts`. _Done when_ 130 §Test plan's cases for
+   these endpoints pass as rewritten below, and every statement plans as
+   an index `SEARCH`. Closes #438.
+
+### PR 5, as planned (wave 31)
+
+What the entry above leaves open, settled before the code.
+
+- **Files.** `lib/contracts/api-v1/runs.ts` (a run per scope, the two
+  pages, the run queries and their cursor, the verdict's wire words) and
+  `bands.ts` (the band list, a band's id, `/v1/bands`' answer);
+  `modules/api/runs.ts` (the statements and the two pages),
+  `run-shape.ts` (a row, its kit and its conditions as a run; pure)
+  and `etag.ts`. `operations.ts` and `serve.ts` gain lines and
+  lose none (the session rows of design 370 land in the same files).
+- **A row names its own problems.** Each row carries `problems`: the
+  codes it can answer besides its frame's (the gate's, the limiter's, a
+  refused query or body, an unexpected throw). A read's own codes are
+  two: `NOT_FOUND`, for a row whose path names a thing, and
+  `UPSTREAM_UNAVAILABLE`, for one that reads weather. Design 370's
+  sign-in row names the refusals it forwards the same way. The list is
+  held true by the frame, not by a second copy: a `run` that answers
+  `NOT_FOUND` or a refusal, or throws the weather read's failure, on a
+  row that does not name the code is a reported 500; and a test holds
+  every row with a path parameter to `NOT_FOUND`.
+- **A weather read that fails** throws `UpstreamUnavailable` with its
+  cause; the frame reports the cause (law 7: the operation, the runner
+  and the token, never the request) and answers 503. The token is still
+  marked used.
+- **Names for the document.** `apiSchemaNames()` makes a zod registry
+  (`{ id }`), never the global one. `operationRows(names)` hands it to
+  the contract's builders, which build each scope's piece once
+  (`PieceRecordEverything`, `PieceRecordSharedAndPublic`) and each
+  scope's run once (`RunRecordEverything`, `RunRecordSharedAndPublic`),
+  add each to the registry, and build the answers that hold them over
+  those same schemas. So `z.toJSONSchema(answer, { metadata: names })`
+  writes a `$ref` to `#/$defs/<id>` where the piece or the run stands.
+  With no registry handed in, a row's schemas are as before. The run is
+  named for the reason the piece is: two answers hold it. An id is never
+  a row's id and a scope (`PieceEverything`): design 371's document
+  names each row's answer that way.
+- **`ETag`** is on every 200 a token's row answers, and on no other
+  response: `"` + the body's SHA-256 in base64url + `"`. `If-None-Match`
+  is read as a list, each member compared weakly, and `*` matches. A
+  match is a 304 with the `ETag`, `private, no-store` and no body.
+- **A run's instants and measures.** `startedAt` is written in
+  `timeZone` with its offset (`2026-03-03T06:42:00-05:00`), or in UTC
+  (`Z`) when `timeZone` is `null`, or when that zone's offset then had
+  seconds (Monrovia's until 1972), which an offset cannot say.
+  `distance` is `{ mi, km }` to two
+  places; `elevation` is `{ m, ft }` in whole units, or `null`. Each
+  measure's bound is the one a run is written under (`RUN_SECONDS_MAX`,
+  `RUN_METERS_MAX`, `RUN_CLIMB_METERS_MAX` in `lib/contracts/runs.ts`),
+  in the member's unit, so a run the app stored is one the API answers.
+  `verdict` is design 130's wire word (`way_cold`, `a_bit_cold`,
+  `dialed`, `a_bit_warm`, `way_warm`) or `null`, from a
+  `Record<VerdictValue, …>`; `kit` is in the order the pieces were put
+  on it, as the kit's page reads it, and `[]` for a run with no kit.
+- **A band's id** is `<floorC>-<ceilingC>c` (`0-5c`, `-5-0c`,
+  `-20--15c`). `/v1/bands` answers `{ data, scope }`, coldest first,
+  each band `id`, `floorC`, `ceilingC`, `labelC`, `labelF` (`bandLabel`'s
+  text), `guidePublished` and `guideUrl` (`null` until a guide exists).
+  The list runs from −60 °C to 60 °C (owner, 2026-12-15), wider than
+  the twelve bands R2b offers, because an observed feels-like is not
+  held to those (a winter run at −25 °C is one), and a run's `band.id`
+  must be an id the list holds. A reading outside the list has no band
+  (`null`).
+- **The run queries.** `asOf` and `to` take a date (through the end of
+  that UTC day) or an instant (through it); `since` and `from` take a
+  date (from the start of that UTC day) or an instant. `/v1/runs` with
+  both `from` and `since` starts at the later. `cursor` is the sort key
+  of the following page's first run, `started_at` then `id`, in
+  base64url; `limit` is as on `/v1/pieces`.
+- **The statements.** A piece's runs: the piece by id, owner and scope
+  (PR 4's read, so a piece outside the scope is a made-up id's 404),
+  the page from `entry_items_item` through each kit to its run, and the
+  runner's zone, in one batch. The window: `runs_user_started`, each
+  run's kit by `entries_run`. Both order by `started_at` then `id`,
+  newest first, and take the scope, the `garmin` clause, the dates and
+  the cursor in SQL. Then the page's kits (chunked by entry) and the
+  weather's two reads, joined in code.
+- **No new journey step.** The token's journey step (PR 4) already
+  crosses the gate and `server.ts`'s switch; the run reads are held by
+  the worker tests, and by the HTTP acceptance driver when design 371's
+  B3 hosts them.
+- **Nothing to deploy:** no binding, secret, migration or owner step.
 
 ## Contract touches
 

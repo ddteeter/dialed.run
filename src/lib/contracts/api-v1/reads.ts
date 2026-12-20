@@ -95,6 +95,74 @@ export function apiInstant(seconds: number): string {
 }
 
 /**
+ * JSON's `null`, for a member that has no value. Parsed, never written:
+ * the lint keeps the literal out of the app.
+ */
+export function apiNull(): null {
+  return z.null().parse(JSON.parse("null"));
+}
+
+/**
+ * The names the OpenAPI document gives the schemas more than one answer
+ * holds (design 346, PR 5): a registry of its own, never zod's global
+ * one, since every schema here is built on call and a second build would
+ * register each id again. The document's build makes one, hands it to
+ * the operation table, and reads it back with
+ * `z.toJSONSchema(answer, { metadata: names })`, which then writes a
+ * `$ref` to `#/$defs/<id>` wherever a named schema stands.
+ *
+ * An id is never a row's id followed by a scope (`PieceEverything`):
+ * the document names each row's answer that way.
+ */
+export type ApiSchemaNames = z.core.$ZodRegistry<{ id: string }>;
+
+export function apiSchemaNames(): ApiSchemaNames {
+  return z.registry<{ id: string }>();
+}
+
+/**
+`schema`, named `id` in `names`.
+*/
+export function named<Schema extends z.ZodType>(
+  names: ApiSchemaNames,
+  id: string,
+  schema: Schema,
+): Schema {
+  names.add(schema, { id });
+  return schema;
+}
+
+/**
+What an answer holds, for each scope a token may have.
+*/
+interface ByScope<Everything, SharedAndPublic> {
+  readonly everything: Everything;
+  readonly shared_and_public: SharedAndPublic;
+}
+
+/**
+ * Each scope's schema, named for the document: `<name>Everything` and
+ * `<name>SharedAndPublic`.
+ */
+export function namedByScope<
+  Everything extends z.ZodType,
+  SharedAndPublic extends z.ZodType,
+>(
+  names: ApiSchemaNames,
+  name: string,
+  schemas: ByScope<Everything, SharedAndPublic>,
+) {
+  return {
+    everything: named(names, `${name}Everything`, schemas.everything),
+    shared_and_public: named(
+      names,
+      `${name}SharedAndPublic`,
+      schemas.shared_and_public,
+    ),
+  } satisfies Record<ApiTokenScope, z.ZodType>;
+}
+
+/**
 An id as a cursor: its base64, unpadded (`CURSOR_CHARACTERS` says why that is base64url too).
 */
 export function cursorOf(id: string): string {
@@ -115,14 +183,55 @@ export function pageQueryShape() {
       .transform((cursor) => atob(cursor))
       .pipe(apiIdSchema())
       .optional(),
-    limit: z
-      .string()
-      .max(3)
-      .regex(/^\d+$/u)
-      .transform(Number)
-      .pipe(z.number().int().min(1).max(PAGE_MAX))
-      .optional(),
+    limit: limitSchema().optional(),
   };
+}
+
+/**
+A `limit` as a query gives it: a whole number from 1 to `PAGE_MAX`.
+*/
+export function limitSchema() {
+  return z
+    .string()
+    .max(3)
+    .regex(/^\d+$/u)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(PAGE_MAX));
+}
+
+/**
+ * A page of `item` under `scope`: at most `PAGE_MAX` of them, and the
+ * following page's cursor, absent on the last page.
+ */
+export function pageSchema<S extends ApiTokenScope, Item extends z.ZodType>(
+  scope: S,
+  item: Item,
+  cursorMax: number,
+) {
+  return z.strictObject({
+    data: z.array(item).max(PAGE_MAX),
+    next: z.string().max(cursorMax).regex(BASE64URL).optional(),
+    scope: z.literal(scope),
+  });
+}
+
+/**
+ * A page of each scope's `items`, by scope: the table hands every answer
+ * that holds an item the same schemas, so the document writes each
+ * scope's item once.
+ */
+export function pagesByScope<
+  Everything extends z.ZodType,
+  SharedAndPublic extends z.ZodType,
+>(items: ByScope<Everything, SharedAndPublic>, cursorMax: number) {
+  return {
+    everything: pageSchema("everything", items.everything, cursorMax),
+    shared_and_public: pageSchema(
+      "shared_and_public",
+      items.shared_and_public,
+      cursorMax,
+    ),
+  } satisfies Record<ApiTokenScope, z.ZodType>;
 }
 
 /**
@@ -147,47 +256,42 @@ function pieceShape() {
 }
 
 /**
- * Each scope's piece. The same members today; a member one scope must
- * not read is added to the other alone.
+ * Each scope's piece, named for the document. The same members today; a
+ * member one scope must not read is added to the other alone.
  */
-export function pieceSchemas() {
-  return {
+export function pieceSchemas(names: ApiSchemaNames = apiSchemaNames()) {
+  return namedByScope(names, "PieceRecord", {
     everything: z.strictObject(pieceShape()),
     shared_and_public: z.strictObject(pieceShape()),
-  } satisfies Record<ApiTokenScope, z.ZodType>;
+  });
 }
 
 export type ApiPiece = z.infer<
   z.ZodObject<ReturnType<typeof pieceShape>, z.core.$strict>
 >;
 
+type PieceSchemas = ReturnType<typeof pieceSchemas>;
+
 /**
-`/v1/pieces`: a page of the closet, newest first, by scope.
-*/
-export function piecesPageSchemas() {
-  const pieces = pieceSchemas();
-  const page = <S extends ApiTokenScope>(scope: S) =>
-    z.strictObject({
-      data: z.array(pieces[scope]).max(PAGE_MAX),
-      // The following page's cursor; absent on the last page.
-      next: z.string().max(CURSOR_MAX).regex(BASE64URL).optional(),
-      scope: z.literal(scope),
-    });
-  return {
-    everything: page("everything"),
-    shared_and_public: page("shared_and_public"),
-  } satisfies Record<ApiTokenScope, z.ZodType>;
+ * `/v1/pieces`: a page of the closet, newest first, by scope, over
+ * `pieces`.
+ */
+export function piecesPageSchemas(pieces: PieceSchemas = pieceSchemas()) {
+  return pagesByScope(pieces, CURSOR_MAX);
 }
 
 /**
-`/v1/pieces/{pieceId}`: one piece, by scope.
+`/v1/pieces/{pieceId}`: one piece, by scope, over `pieces`.
 */
-export function onePieceSchemas() {
-  const pieces = pieceSchemas();
-  const one = <S extends ApiTokenScope>(scope: S) =>
-    z.strictObject({ data: pieces[scope], scope: z.literal(scope) });
+export function onePieceSchemas(pieces: PieceSchemas = pieceSchemas()) {
   return {
-    everything: one("everything"),
-    shared_and_public: one("shared_and_public"),
+    everything: z.strictObject({
+      data: pieces.everything,
+      scope: z.literal("everything"),
+    }),
+    shared_and_public: z.strictObject({
+      data: pieces.shared_and_public,
+      scope: z.literal("shared_and_public"),
+    }),
   } satisfies Record<ApiTokenScope, z.ZodType>;
 }

@@ -48,6 +48,28 @@ export function bandFloorC(feelsLikeC: number): number {
   return Math.floor(feelsLikeC / 5) * 5;
 }
 
+/**
+ * The temperature a chosen band is stored as: its middle. Stored with
+ * `source='manual'`, so it never reaches a consensus aggregate — it only
+ * dates the run into a band.
+ */
+export function bandMiddleC(floorC: number): number {
+  return floorC + BAND_HALF_WIDTH_C;
+}
+
+/**
+ * The band a stored middle came from — so a set run reads back as the
+ * range the runner picked, "41–50°", and never as the midpoint (round 26,
+ * item 2: *"Showing 45.5° would claim a precision nobody measured"*). Here
+ * beside `bandFloorC` since the read API names a set band too (design
+ * 346).
+ */
+export function bandFloorOf(storedC: number): number {
+  return storedC - BAND_HALF_WIDTH_C;
+}
+
+const BAND_HALF_WIDTH_C = 2.5;
+
 function cToF(c: number): number {
   return Math.round((c * 9) / 5 + 32);
 }

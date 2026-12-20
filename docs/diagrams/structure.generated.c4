@@ -238,7 +238,9 @@ model {
   cf.app.api -[imports]-> cf.app.feed.publicWeb
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
+  cf.app.api -[imports]-> cf.app.runs.garmin
   cf.app.api -[imports]-> cf.app.safety.rules
+  cf.app.api -[imports]-> cf.app.weather
   cf.app.auth -[imports]-> cf.app.account.access
   cf.app.auth -[imports]-> cf.app.account.terms
   cf.app.auth -[imports]-> cf.app.account.verification

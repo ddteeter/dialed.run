@@ -276,7 +276,10 @@ its `Cookie` header, the app's host goes to TanStack Start without its
 `Authorization` header, and any other host is a 421. So the session cookie is
 read on the app's host alone, and a read token (from design 346's PR 4) on the
 API's alone. On a local `http` origin the API is mounted under `/v1/` on the
-app's host instead, for dev and e2e.
+app's host instead, for dev and e2e. A read, from the token to the answer, is
+the [`readApiStory`](https://ddteeter.github.io/dialed.run/#/view/readApiStory/)
+view of the model in `docs/diagrams/`; its contract is `docs/contracts.md`
+§The read API, v1.
 
 Each row of the API's operation table names its method and its credential
 (design 370): none, a personal read token (`apiToken`), or a session

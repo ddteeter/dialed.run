@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
+import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
+import { Refused } from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import {
   NOT_FOUND,
@@ -11,7 +13,7 @@ import {
   tokenOperation,
 } from "../../src/modules/api/operations";
 
-import { ANY_BODY, UNREAD } from "./helpers";
+import { ANY_BODY, ANY_SCOPED, BARE, UNREAD } from "./helpers";
 
 /**
  * The operation table (design 346): each row's path, scheme and query,
@@ -32,9 +34,86 @@ describe("the operation table", () => {
       ["meta", "/v1/meta", "none"],
       ["pieces", "/v1/pieces", "apiToken"],
       ["piece", "/v1/pieces/:pieceId", "apiToken"],
+      ["pieceRuns", "/v1/pieces/:pieceId/runs", "apiToken"],
+      ["runs", "/v1/runs", "apiToken"],
+      ["bands", "/v1/bands", "apiToken"],
       ["sign-in", "/v1/auth/sign-in/email", "none"],
       ["sign-out", "/v1/auth/sign-out", "session"],
       ["session", "/v1/session", "session"],
+    ]);
+  });
+
+  it("names each row's own problems: not found where its path names a thing, upstream where it reads weather, sign-in's refusals", () => {
+    expect(
+      operationRows().map(({ id, problems }) => [id, problems]),
+    ).toStrictEqual([
+      ["meta", []],
+      ["pieces", []],
+      ["piece", ["NOT_FOUND"]],
+      ["pieceRuns", ["NOT_FOUND", "UPSTREAM_UNAVAILABLE"]],
+      ["runs", ["UPSTREAM_UNAVAILABLE"]],
+      ["bands", []],
+      [
+        "sign-in",
+        ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
+      ],
+      ["sign-out", []],
+      ["session", []],
+    ]);
+    for (const row of operationRows()) {
+      expect(row.problems.includes("NOT_FOUND"), row.id).toBe(
+        row.path.includes(":"),
+      );
+    }
+  });
+
+  it("names each scope's piece and run in the registry it is handed, one schema for every answer that holds it", () => {
+    const names = apiSchemaNames();
+    const answers = new Map(
+      operationRows(names).flatMap((row) =>
+        row.scheme === "apiToken"
+          ? [
+              [
+                row.id,
+                z.toJSONSchema(row.response.everything, { metadata: names }),
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+    expect(answers.get("pieces")?.properties?.data).toMatchObject({
+      items: { $ref: "#/$defs/PieceRecordEverything" },
+    });
+    expect(answers.get("piece")?.properties?.data).toStrictEqual({
+      $ref: "#/$defs/PieceRecordEverything",
+    });
+    for (const id of ["pieceRuns", "runs"]) {
+      expect(answers.get(id)?.properties?.data, id).toMatchObject({
+        items: { $ref: "#/$defs/RunRecordEverything" },
+      });
+    }
+    expect(answers.get("bands")?.$defs).toBeUndefined();
+    // One document over every answer: an id two schemas shared would be
+    // refused.
+    const rows = operationRows(names);
+    const every = z.toJSONSchema(
+      z.tuple([
+        z.strictObject({}),
+        ...rows.flatMap((row) =>
+          row.scheme === "apiToken"
+            ? [row.response.everything, row.response.shared_and_public]
+            : [],
+        ),
+      ]),
+      { metadata: names },
+    );
+    expect(
+      Object.keys(every.$defs ?? {}).toSorted((a, b) => a.localeCompare(b)),
+    ).toStrictEqual([
+      "PieceRecordEverything",
+      "PieceRecordSharedAndPublic",
+      "RunRecordEverything",
+      "RunRecordSharedAndPublic",
     ]);
   });
 
@@ -315,12 +394,14 @@ describe("a row's answer", () => {
       path: "/v1/row",
       params: z.strictObject({}),
       query: z.strictObject({}),
+      problems: ["NOT_FOUND"],
       response: {
         everything: z.strictObject({}),
         shared_and_public: z.strictObject({}),
       },
       run: () => NOT_FOUND,
     });
+    expect(row.problems).toStrictEqual(["NOT_FOUND"]);
     await expect(
       row.handle({
         readBody: UNREAD,
@@ -331,6 +412,68 @@ describe("a row's answer", () => {
         ...holder("everything"),
       }),
     ).resolves.toStrictEqual({ answer: "not-found" });
+  });
+
+  it("throws for a not-found its row does not name, whatever its scheme", async () => {
+    const spec = {
+      id: "quiet",
+      path: "/v1/quiet",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      run: () => NOT_FOUND,
+    };
+    const input = { ...BARE, params: {}, query: {} };
+    const open = openOperation({
+      ...spec,
+      method: "GET",
+      response: ANY_BODY,
+    });
+    expect(open.problems).toStrictEqual([]);
+    await expect(open.handle(input)).rejects.toThrow(
+      "quiet answered a NOT_FOUND it does not name",
+    );
+    const named = openOperation({
+      ...spec,
+      method: "GET",
+      problems: ["NOT_FOUND"],
+      response: ANY_BODY,
+    });
+    expect(named.problems).toStrictEqual(["NOT_FOUND"]);
+    await expect(named.handle(input)).resolves.toStrictEqual({
+      answer: "not-found",
+    });
+    const upstreamOnly = tokenOperation({
+      ...spec,
+      problems: ["UPSTREAM_UNAVAILABLE"],
+      response: ANY_SCOPED,
+    });
+    await expect(
+      upstreamOnly.handle({ ...input, ...holder("everything") }),
+    ).rejects.toThrow("quiet answered a NOT_FOUND it does not name");
+  });
+
+  it("throws for a refusal its row does not name, and answers one it does", async () => {
+    const spec = {
+      id: "door",
+      method: "POST",
+      path: "/v1/door",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => new Refused("RATE_LIMITED"),
+    } as const;
+    const input = { ...BARE, params: {}, query: {} };
+    await expect(openOperation(spec).handle(input)).rejects.toThrow(
+      "door answered a RATE_LIMITED it does not name",
+    );
+    await expect(
+      openOperation({ ...spec, problems: ["CREDENTIALS_REFUSED"] }).handle(
+        input,
+      ),
+    ).rejects.toThrow("door answered a RATE_LIMITED it does not name");
+    await expect(
+      openOperation({ ...spec, problems: ["RATE_LIMITED"] }).handle(input),
+    ).resolves.toStrictEqual({ answer: "refused", code: "RATE_LIMITED" });
   });
 });
 

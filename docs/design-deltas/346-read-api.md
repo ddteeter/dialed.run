@@ -102,3 +102,39 @@ text-cold-text`; Create's sheet bands it the same if the link runs out
 - **The emails:** "Your link to make a read token", with a "Make a read
   token" button; the made-token email's foot, for an account with no
   password, ends "Then sign out everywhere."
+
+## Built for the run endpoints (wave 31, design 346, PR 5)
+
+No screen changes. These are what the API answers that designs 130 and
+346 left open, as built:
+
+- **A "Shared and public only" token reads what another runner sees**
+  (owner, 2026-12-18; revises design 346's scope table, which held back
+  the title alone). Under `shared_and_public` a run has no `title`, no
+  `effort` and no `flag` on a kit's piece: on a shared kit the app shows
+  those to its own runner and no one else. An `everything` token reads
+  all three. A page that wants flags or effort uses an `everything`
+  token.
+- **The same token reads no moving time, no climb and no band the runner
+  set** (owner, 2026-12-19). Under `shared_and_public` a run's `movingS`
+  and `elevation` are always `null`, and its `band` is the weather's at
+  the run or `null`: the app shows another runner those two measures
+  only on the open web's kit page, and never a band a runner set. An
+  `everything` token reads all of them.
+- **The band list is wider than the Set conditions sheet's twelve**
+  (owner, 2026-12-15, on #438): `/v1/bands` lists every 5 °C band from
+  −60 °C to 60 °C, because an observed feels-like is not held to the
+  sheet's range. A band's id is its range in Celsius, `0-5c`,
+  `-20--15c`. A reading outside the list has no band.
+- **No band has a guide yet**, so every band answers `guidePublished:
+false` and `guideUrl: null` until the guides exist.
+- **A verdict's wire words** are design 130's: `way_cold`, `a_bit_cold`,
+  `dialed`, `a_bit_warm`, `way_warm`. They are the API's own, not the
+  stored tokens and not the screens' words.
+- **A distance is answered in both units, to two places**
+  (`{ mi: 6.21, km: 10 }`), and an elevation in whole metres and whole
+  feet. The API does not know the caller's units, so it answers both.
+- **`startedAt` carries the run's own offset** when its zone is known
+  (`2026-03-03T06:42:00-05:00`), and is UTC (`…Z`) when it is not.
+- **Placeholders:** none. The problem titles are Round 70's, built in
+  PR 2.

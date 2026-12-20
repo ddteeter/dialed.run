@@ -37,6 +37,12 @@ export const RUN_SECONDS_MAX = 31_622_400;
 export const RUN_METERS_MAX = 100_000_000;
 export const RUN_CLIMB_METERS_MAX = 1_000_000;
 
+/**
+ * A run's title at its longest: what the manual form takes, and so what
+ * the read API answers.
+ */
+export const RUN_TITLE_MAX = 120;
+
 export function runDraftSchema() {
   const durationAsk = "How many minutes did it take?";
   const distanceAsk = "How far did you go?";
@@ -68,7 +74,7 @@ export function runDraftSchema() {
     lng: longitudeSchema().optional(),
     indoor: z.boolean().default(false),
     effort: effortSchema.optional(),
-    title: z.string().min(1, "Give the run a name.").max(120),
+    title: z.string().min(1, "Give the run a name.").max(RUN_TITLE_MAX),
     // Read from an uploaded file only (D-111). `durationS` is elapsed time and
     // keeps running through a pause; `movingS` is the time spent moving. An
     // indoor run and a manual one carry neither, and a file that cannot say
