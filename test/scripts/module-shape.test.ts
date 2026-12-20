@@ -119,24 +119,34 @@ describe("measureShape: fan-out", () => {
   });
 });
 
-describe("measureShape: fan-out of the dispatch", () => {
-  it("is not measured: composing every module is its job (design 261 ruling 10)", () => {
+describe("measureShape: fan-out of the composers", () => {
+  it.each([
+    ["dispatch", "composing every module is its job (design 261 ruling 10)"],
+    ["api", "the app's API is glue over every module (D-252, design 374)"],
+  ])("is not measured for %s: %s", (composer) => {
     const base = facts([[`${M}/feed/redirect.ts`, `${M}/safety/index.ts`]]);
-    const withDispatch: ShapeFacts = {
+    const withComposer: ShapeFacts = {
       ...base,
-      paths: [...base.paths, `${M}/dispatch/index.ts`, `${M}/dispatch/run.ts`],
+      paths: [
+        ...base.paths,
+        `${M}/${composer}/index.ts`,
+        `${M}/${composer}/run.ts`,
+      ],
       imports: [
         ...base.imports,
-        { from: `${M}/dispatch/run.ts`, to: `${M}/feed/index.ts` },
-        { from: `${M}/dispatch/run.ts`, to: `${M}/ops/index.ts` },
+        { from: `${M}/${composer}/run.ts`, to: `${M}/feed/index.ts` },
+        { from: `${M}/${composer}/run.ts`, to: `${M}/ops/index.ts` },
       ],
-      doorNames: new Map([...base.doorNames, [`${M}/dispatch/index.ts`, []]]),
+      doorNames: new Map([
+        ...base.doorNames,
+        [`${M}/${composer}/index.ts`, []],
+      ]),
     };
 
-    const shape = measure(withDispatch);
+    const shape = measure(withComposer);
 
     expect(shape.fanOut).toStrictEqual({ feed: 1, ops: 0, safety: 0 });
-    expect(shape.files.dispatch).toBe(2);
+    expect(shape.files[composer]).toBe(2);
   });
 });
 
@@ -175,8 +185,7 @@ describe("measureShape: direction", () => {
 
     expect(measure(cycle).direction).toStrictEqual({ modules: 1 });
     expect(
-      measureShape(cycle, { composers: [], floor: ["feed/entries"] })
-        .direction,
+      measureShape(cycle, { composers: [], floor: ["feed/entries"] }).direction,
     ).toStrictEqual({ modules: 0 });
   });
 });

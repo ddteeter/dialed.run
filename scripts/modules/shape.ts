@@ -9,7 +9,9 @@
  *
  * - **fan-out**, of a module: the other modules its files import,
  *   sub-modules included. `dispatch` is not measured: composing every
- *   module is its job (design 261 ruling 10).
+ *   module is its job (design 261 ruling 10). Nor is `api`, for the same
+ *   reason: the app's API is a second glue layer over every service
+ *   module (D-252; owner, 2026-12-20, design 374).
  * - **door width**, of a door (a module's `index.ts`, a sub-module's, or a
  *   module's client-safe `client.ts`, design 255): the names it exports.
  * - **past the door**, of a module: the imports of its files from outside
@@ -75,7 +77,7 @@ type Numbers = Readonly<Record<string, number>>;
 /**
 Modules whose fan-out is not measured: they compose the others.
 */
-const OUTSIDE_FAN_OUT: ReadonlySet<string> = new Set(["dispatch"]);
+const OUTSIDE_FAN_OUT: ReadonlySet<string> = new Set(["api", "dispatch"]);
 
 /**
 The one unit the direction is about.
@@ -449,8 +451,7 @@ export function repinned(
   const next = pinsOf(shape, budgets);
   if (pins === undefined) return next;
   const ceiling = (kind: ShapeKind, unit: string): number =>
-    pins[kind][unit] ??
-    (ADDABLE.has(kind) ? Infinity : budgets[kind]);
+    pins[kind][unit] ?? (ADDABLE.has(kind) ? Infinity : budgets[kind]);
   const raised = shapeKinds.flatMap((kind) =>
     Object.entries(next[kind])
       .filter(([unit, value]) => value > ceiling(kind, unit))
