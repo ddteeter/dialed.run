@@ -84,7 +84,7 @@ model {
   extend cf.app.ops {
     deskRetry = inRequest 'Desk: Retry' {
       technology 'in the request: one attempt, the operator is waiting'
-      description 'Re-fetches a product the system gave up on'
+      description 'Puts what the system gave up on back to be tried again'
     }
   }
 
