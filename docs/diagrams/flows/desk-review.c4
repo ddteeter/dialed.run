@@ -52,11 +52,11 @@ views {
       '''
     }
     // source: src/modules/feed/functions.ts decideReviewAction, requireAdmin; src/modules/safety/inputs.ts reviewActionInput; src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (reasonless)
-    operator -> cf.app.feed.decideReview 'presses Approve, Remove or Quarantine, with the row as the page showed it' {
+    operator -> cf.app.feed.decideReview 'presses Approve, Remove or Remove as suspected CSAM, with the row as the page showed it' {
       notes '''
         **Guard: an operator\'s, held to the row as shown.** The decision is for an operator only. A row decided or re-opened since the page was read is not acted on.
 
-        A row for a missing file is offered one answer instead, Clear photo, held to the row as shown too. A garment\'s photo takes the same three answers; its Remove and Quarantine have their own writer.
+        A row for a missing file is offered one answer instead, Clear photo, held to the row as shown too. A garment\'s photo takes the same three answers; its two removals have their own writer.
       '''
       navigateTo deskReviewDecision
     }
@@ -84,20 +84,27 @@ views {
     opt 'Approve' {
       // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts resolveReview, openRow
       operator -> cf.app.feed.decideReview 'presses Approve'
-      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, decisionNotices, notHeldByRequest
+      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, publishedOnApprove, decisionNotices, authorKeptNotice, automaticSources, notHeldByRequest; src/modules/safety/notices/notices.ts reporterNotices, screeningNotice, SCREENING_NOTICES
       cf.app.feed.decideReview -> cf.coreDb 'settles the row approved, puts the photo back, and tells the reporters and the author, in one batch' {
         notes '''
           **Guard: held to the row as shown,** and to no report that hides at once filed after the page was read. Such an Approve settles nothing, and the reloaded page shows the report.
 
           A photo the screener answered for, or never will, is published. Any other goes back to pending, for the screener to see first. A photo a copyright takedown hid, or a removal request still holds, stays where it is.
 
-          The notices are rows in the app, one a reporter.
+          The notices are rows in the app. A reporter is told only of a report filed by the time the page was read. The author is told only when reports hid the photo, or an automatic check did and the photo is still held, and never while a removal request holds it: that request\'s own decision tells them.
         '''
       }
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
-      cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies it out within the hour, if its kit is PUBLIC' {
+      // source: src/modules/dispatch/scheduled.ts runScreeningRetry; src/modules/safety/screening/retry.ts retryPendingScreenings; src/modules/safety/screening/screening.ts pendingEntryPhotos (50, random order); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      cf.app.cronHourly15 -[recovery]-> cf.app.safety.screening 'screens a photo sent back to pending, at the next :15' {
         notes '''
-          **Timing boundary: up to an hour later.** An Approve makes no purge of its own, so the hourly sweep is the path that copies its photo out.
+          **Timing boundary: up to an hour later.** Nothing in the decision asks for the screening: the hourly retry reads up to 50 pending kit photos a firing, in random order, so a backlog can take more than one firing. A photo the screener passes is published.
+        '''
+        navigateTo screeningRecovery
+      }
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies; src/modules/ops/public-web/public-photos.ts publicPhotoStatus, worldVisibleEntry; src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies it out within the hour, once it is published and its kit is PUBLIC' {
+        notes '''
+          **Timing boundary: up to an hour later.** An Approve makes no purge of its own, so the hourly sweep is the path that copies its photo out. It runs after the screening retry in the same firing, so a photo screened there is copied that hour.
         '''
         navigateTo publicPhotosRecovery
       }
@@ -105,7 +112,7 @@ views {
     opt 'Remove' {
       // source: src/modules/feed/moderation/moderation.ts decideReview, wasTakenDown, takeDownOf; src/modules/safety/review/review.ts openSubject
       operator -> cf.app.feed.decideReview 'presses Remove, with a reason'
-      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf, keptAfterAll; src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/review/removed-fingerprints.ts keptFingerprints
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf, keptAfterAll, stillThere, answeredWithoutRecord, decideReview; src/modules/safety/review/review.ts decisionNotices;src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/review/removed-fingerprints.ts keptFingerprints
       cf.app.feed.decideReview -> cf.coreDb 'deletes the photo, settles the row, records the action, and tells the author and the reporters, in one batch' {
         notes '''
           **Guard: held to the row.** A statement in the batch fails it whole if the row was decided or re-opened since the page was read, so nothing is taken down.
@@ -113,13 +120,17 @@ views {
           The same batch owes the bytes\' delete and the author\'s email. An image removed as intimate keeps its fingerprint, so a copy uploaded later is held for a person.
 
           If a live copyright hold keeps the photo, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends. That is decided as the batch runs: a hold that opened since the read refuses the delete, and the take-down is planned again and kept.
+
+          A photo already gone when the decision reads it, or gone before its batch runs, is taken down by nothing: safety\'s own writer settles the row removed, tells nobody, and the decision answers resolved. A Quarantine of one is answered the same.
         '''
         navigateTo copyrightHoldStory
       }
-      // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos
+      // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos; src/modules/ops/daily/media-backup.ts backUpMedia, expireGone, GONE_PREFIX, GONE_RETENTION_S (30 days)
       cf.app.feed.decideReview -> cf.app.ops.outbox 'deletes the bytes and sends the email now: the fast path' {
         notes '''
           **Degrade, don\'t fail.** A failure is reported and the debt stays for the drains.
+
+          The daily photo backup still holds a copy. The next backup that finds the photo gone moves its copy under gone/, and deletes it 30 days later.
         '''
         navigateTo outboxRecovery
       }
@@ -131,43 +142,10 @@ views {
         navigateTo publicPhotosWithdraw
       }
     }
-    opt 'Quarantine' {
-      // source: src/modules/feed/moderation/moderation.ts takeDownOf, moderateContent
-      operator -> cf.app.feed.decideReview 'presses Quarantine'
-      // source: src/modules/feed/moderation/moderation.ts preservation, copyBytes; src/modules/feed/moderation/garment-moderation.ts preserveObject, bytesOf, copyVersion; src/modules/ops/daily/media-backup.ts backedUpCopyOf; src/lib/entry-photo-key.ts quarantineKeyFor
-      cf.app.feed.decideReview -> cf.mediaBucket 'copies the photo\'s bytes under the quarantine prefix, before anything is deleted' {
-        notes '''
-          **Not atomic with the batch.** R2 and D1 are two systems.
-
-          A photo the media bucket no longer has is copied from the photo backup\'s copy, under its key or under gone/, and the record says which.
-
-          **If it fails:** the decision errors and deletes nothing. Losing the evidence is the one outcome worse than a retry.
-        '''
-      }
-      // source: src/modules/feed/moderation/moderation.ts rowsOf, preservation, moderateContent; src/modules/safety/takedowns/quarantine.ts QUARANTINE_LOCK_DAYS
-      cf.app.feed.decideReview -> cf.coreDb 'deletes the photo as a Remove does, and writes the quarantine record, in one batch' {
-        notes '''
-          **Guard: held to the row,** as a Remove is.
-
-          Nobody is told: not the author, and not the reporters. The record keeps the rows as they stood and the copies\' keys, for a year.
-        '''
-        navigateTo deskReviewRecovery
-      }
-      // source: src/modules/feed/entries/retract.ts commit (settleOutbox), mediaDebts; src/modules/feed/moderation/moderation.ts purgeTakenDown
-      cf.app.feed.decideReview -> cf.app.ops.outbox 'deletes the original bytes now, and purges the kit\'s pages after the response' {
-        notes '''
-          **Degrade, don\'t fail.** The copies are under another prefix, so the delete leaves them.
-        '''
-        navigateTo outboxRecovery
-      }
-      // source: src/modules/feed/moderation/moderation.ts moderateContent, dropKeptFromBackup; src/modules/feed/moderation/garment-moderation.ts moderateGarmentPhoto, dropFromBackup; src/modules/ops/daily/media-backup.ts dropBackupCopies
-      cf.app.feed.decideReview -> cf.mediaBackupBucket 'deletes the photo backup\'s copies of what it took, under their keys and under gone/' {
-        notes '''
-          **Not atomic with the batch.** It runs once the record has landed, so a refused quarantine deletes nothing here.
-
-          **Degrade, don\'t fail.** A failure is reported, the quarantine stands, and the next daily backup deletes the copies.
-        '''
-        navigateTo deskReviewRecovery
+    opt 'Remove as suspected CSAM' {
+      // source: src/modules/feed/moderation/moderation.ts takeDownOf, moderateContent; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (Remove as suspected CSAM, onConfirm)
+      operator -> cf.app.feed.decideReview 'presses Remove as suspected CSAM: the photo is removed and its evidence kept' {
+        navigateTo deskReviewQuarantine
       }
     }
     opt 'Clear photo, on a missing file\'s row' {
@@ -191,6 +169,69 @@ views {
     }
   }
 
+  dynamic view deskReviewQuarantine {
+    title 'The Desk removes a photo as suspected CSAM and keeps the evidence'
+
+    // source: src/modules/feed/moderation/moderation.ts takeDownOf, moderateContent; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (Remove as suspected CSAM, onConfirm)
+    operator -> cf.app.feed.decideReview 'presses Remove as suspected CSAM, with a reason, and confirms when asked again'
+    // source: src/modules/feed/moderation/moderation.ts preservation, copyBytes; src/modules/feed/moderation/garment-moderation.ts preserveObject, bytesOf, copyVersion; src/modules/ops/daily/media-backup.ts backedUpCopyOf; src/lib/entry-photo-key.ts quarantineKeyFor
+    cf.app.feed.decideReview -> cf.mediaBucket 'copies the photo\'s bytes under the quarantine prefix, before anything is deleted' {
+      notes '''
+        **Not atomic with the batch.** R2 and D1 are two systems.
+
+        A photo the media bucket no longer has is copied from the photo backup\'s copy, under its key or under gone/, and the record says which.
+
+        **If it fails:** the decision errors and deletes nothing. Losing the evidence is the one outcome worse than a retry.
+      '''
+    }
+    // source: src/modules/feed/moderation/moderation.ts rowsOf, preservation, moderateContent, fingerprintWrites, noticesOf; src/modules/safety/takedowns/quarantine.ts quarantineInsert, QUARANTINE_RETENTION_SECONDS (a year), uploaderContextOf, SNAPSHOT_SESSIONS, recordNcmecReport; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf
+    cf.app.feed.decideReview -> cf.coreDb 'deletes the photo as a Remove does, and writes the quarantine record, in one batch' {
+      notes '''
+        **Guard: held to the row,** as a Remove is.
+
+        Nobody is told: not the author, and not the reporters. It deletes even a photo a copyright hold keeps, because its own copy is the evidence, and it keeps no fingerprint of the photo, whatever the reason.
+
+        The record keeps the rows as they stood, the copies\' keys, and the uploader\'s account and newest sessions, read before the batch and never a session\'s token. It is kept for a year, or a year after its report is recorded when that is later.
+      '''
+      navigateTo deskReviewRecovery
+    }
+    // source: src/modules/feed/entries/retract.ts commit (settleOutbox), mediaDebts; src/modules/feed/moderation/moderation.ts landTakeDown
+    cf.app.feed.decideReview -> cf.app.ops.outbox 'deletes the original bytes now: the fast path' {
+      notes '''
+        **Degrade, don\'t fail.** The copies are under another prefix, so the delete leaves them. A failure is reported and the debt stays for the drains.
+      '''
+      navigateTo outboxRecovery
+    }
+    // source: src/modules/feed/moderation/moderation.ts moderateContent, dropKeptFromBackup; src/modules/feed/moderation/garment-moderation.ts moderateGarmentPhoto, dropFromBackup; src/modules/ops/daily/media-backup.ts dropBackupCopies
+    cf.app.feed.decideReview -> cf.mediaBackupBucket 'deletes the photo backup\'s copies of what it took, under their keys and under gone/' {
+      notes '''
+        **Not atomic with the batch.** It runs once the record has landed, so a refused quarantine deletes nothing here.
+
+        **Degrade, don\'t fail.** A failure is reported, the quarantine stands, and the next daily backup deletes the copies.
+      '''
+      navigateTo deskReviewRecovery
+    }
+    // source: src/modules/feed/moderation/moderation.ts moderateContent, purgeTakenDown; src/modules/ops/public-web/edge-purge.ts purgePublicPages, purgeAndSync
+    cf.app.feed.decideReview -[async]-> cf.app.ops.publicWeb.purge 'purges the kit\'s pages and the photo\'s public copy, after the response' {
+      notes '''
+        **Timing boundary: the decision has answered.** The same purge and public-copy sync as a Remove\'s.
+      '''
+      navigateTo publicPhotosWithdraw
+    }
+    // source: src/modules/dispatch/scheduled.ts runDailyDigest, purgeExpiredQuarantine; src/modules/safety/takedowns/quarantine.ts purgeExpiredQuarantine, dueQuarantine, claimQuarantine, purgeClaimed, copiesNoRecordLists, QUARANTINE_PURGE_CAP (50), QUARANTINE_PURGE_LEASE_SECONDS (12 hours)
+    cf.app.cronDaily1200 -> cf.coreDb 'deletes the record once its year is up, then the copies no other record lists' {
+      notes '''
+        **Timing boundary: the daily firing.** Nobody is told; the uploader never was.
+
+        **Guard: claim, then work.** Each due record is claimed by moving its keep-until date 12 hours on, held to the date it was read at, and deleted only while it still holds that claim. A report recorded after the claim moves the date a year on, so the record and its copies stay.
+
+        **Bounded.** Up to 50 records a firing, oldest first. The rest wait for the next day.
+
+        **If it fails:** the record stays, is reported to Sentry, and is due again once its claim has passed. A copy left behind is no record\'s now, and the unlisted-copies sweep deletes it.
+      '''
+    }
+  }
+
   dynamic view deskReviewRecovery {
     title 'When a Desk decision on a photo does not land'
 
@@ -210,15 +251,23 @@ views {
           The failed batch takes back every write in it. The Desk reloads Review and decides on the row as it is now.
         '''
       }
-      // source: src/modules/feed/moderation/garment-moderation.ts passedOn, wasSettledByOwner
-      cf.app.feed.decideReview -[recovery]-> cf.coreDb 'for a quarantine the owner\'s delete beat, writes its record all the same' {
+      // source: src/modules/feed/moderation/garment-moderation.ts passedOn, wasSettledByOwner; src/modules/feed/moderation/moderation.ts landingOf, landTakeDown, moderateContent, purgeTakenDown, decideReview
+      cf.app.feed.decideReview -[recovery]-> cf.coreDb 'for a quarantine the owner\'s delete beat, writes its audit row and its record all the same' {
         notes '''
-          The copies were made before the batch, so the record that lists them is written, and nothing else in the database. The photo backup\'s copies are deleted after it, as for any quarantine.
+          The copies were made before the batch, so the record that lists them is written, with the action\'s audit row, and nothing else in the database. The photo backup\'s copies are deleted after it, and the kit\'s pages purged, as for any quarantine, and the decision answers resolved.
+        '''
+      }
+    }
+    opt 'the batch fails for any other reason' {
+      // source: src/modules/feed/moderation/moderation.ts landTakeDown, wasTakenDown; src/modules/feed/moderation/garment-moderation.ts passedOn, preserveObject; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision (onSettled)
+      operator -[recovery]-> cf.app.feed.decideReview 'presses again, on the row the failed decision left on the page' {
+        notes '''
+          The failed batch wrote nothing and the decision errors, so the row is still open, under the failure band with Try again. A quarantine pressed again copies to the same keys, and keeps a copy already there as it is.
         '''
       }
     }
     opt 'the fast path or the email fails' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox), drainOwedEmail
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, drainOwedEmail (drainOutbox)
       cf.app.cronDaily1200 -[recovery]-> cf.app.ops.outbox 'drains the owed photo deletes, and the hourly firings the email' {
         navigateTo outboxRecovery
       }
