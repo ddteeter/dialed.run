@@ -146,23 +146,33 @@ views {
       // source: src/modules/safety/screening/retry.ts retryPendingScreenings, screenOne, countedAs; src/modules/safety/screening/screening.ts screenPhoto, deferOnFailure
       cf.app.cronHourly15 -[recovery]-> cf.app.safety.screening 'screens each again, with the upload\'s guards' {
         notes '''
-          **Degrade, don\'t fail.** Each photo has its own catch: one whose read or verdict write fails is reported, counted as deferred and left `pending`, and the rest are still screened. The digest names the photos still pending, by id. A garment\'s verdict lands only while the garment holds the version screened, so one landing after its runner replaced the photo writes nothing.
+          **Degrade, don\'t fail.** Each photo has its own catch: one whose read or verdict write fails is reported, counted as deferred and left `pending`, and the rest are still screened. With the key set, the firing\'s report names the photos it read that are still pending, by id. A garment\'s verdict lands only while the garment holds the version screened, so one landing after its runner replaced the photo writes nothing.
         '''
       }
     }
     opt 'no key or thresholds are set' {
-      // source: src/modules/dispatch/scheduled.ts runScreeningRetry, runHourly; src/modules/safety/screening/thresholds.ts thresholdsAnomaly; src/modules/safety/screening/retry.ts retryPendingScreenings (OPENAI_API_KEY)
-      cf.app.cronHourly15 -> sentry 'says how many photos wait, and why, every hour' {
+      // source: src/modules/dispatch/scheduled.ts runScreeningRetry, runHourly; src/modules/safety/screening/thresholds.ts thresholdsAnomaly; src/modules/safety/screening/retry.ts retryPendingScreenings (OPENAI_API_KEY), namesOf; src/modules/safety/screening/screening.ts pendingEntryPhotos, pendingGarmentPhotos (limit = 50)
+      cf.app.cronHourly15 -> sentry 'says why, and how many of the photos it read still wait, every hour' {
         notes '''
-          Once, not once a photo. Nothing is screened by a guess in the meantime.
+          The count is of the photos this firing read, at most 100, not the whole backlog.
+
+          With no key, one line gives that count, and no photo is named. With the key set and no thresholds, a line says the thresholds are missing, every hour whether or not a photo waits, and the still-pending line names every photo the firing read, by id.
+
+          Nothing is screened by a guess in the meantime.
         '''
       }
     }
-    opt 'the classifier flags more than the hour\'s ceiling' {
-      // source: src/modules/safety/screening/screening.ts screenPhoto (held_back), isClassifierOver, ceilingReading; src/modules/safety/limits/breakers.ts classifierCeiling
+    opt 'the classifier\'s flags have reached the hour\'s ceiling' {
+      // source: src/modules/safety/screening/screening.ts screenPhoto (held_back), isClassifierOver, ceilingReading; src/modules/safety/limits/breakers.ts classifierCeiling, CLASSIFIER_FLAG_SHARE (0.15), CLASSIFIER_FEWEST_SCREENED (20)
       cf.app.safety.screening -> cf.coreDb 'writes only the screening, held back, and leaves the photo pending' {
         notes '''
-          **Bounded.** A flag hides a runner\'s photo, so it is the answer the breaker limits: a fault in the model cannot hide photos in bulk. The breaker resets as the hour drains, and the sweep screens the photo again.
+          **Bounded.** A flag hides a runner\'s photo, so it is the answer the breaker limits: a fault in the model cannot hide photos in bulk. The ceiling is 15% of the last hour\'s screenings, rounded up, and is read only once that hour has 20: in an hour with fewer, every flag hides. The breaker resets as the hour drains, and the sweep screens the photo again.
+        '''
+      }
+      // source: src/modules/dispatch/scheduled.ts reportBreakerTrips, breakerReport, utcDay; src/modules/safety/limits/breakers.ts tripsSince, TRIP_LOOKBACK_S (2 hours)
+      cf.app.cronHourly15 -> sentry 'reports the breaker that tripped' {
+        notes '''
+          Read over the last two hours, not on the hour, so a burst split across two firings is still seen. Each cause is its own Sentry issue a day, so a trip alerts even when the firing\'s own issue is already open.
         '''
       }
     }
@@ -181,10 +191,22 @@ views {
       cf.app.cronHourly15 -> sentry 'names the photos it sent to the Desk, by id'
     }
     opt 'a pass lands after the photo went to the Desk as stuck' {
-      // source: src/modules/safety/screening/screening.ts queueWritesFor, stuckSources
+      // source: src/modules/safety/screening/screening.ts queueWritesFor, stuckSources; src/modules/safety/review/review.ts stuckSources, enqueueForReview; src/modules/safety/screening/stuck.ts sourceOf
       cf.app.safety.screening -> cf.coreDb 'settles that Review row as approved' {
         notes '''
-          Only a row the sweep opened. One that reports opened is a person\'s question, and stays.
+          Only a row the sweep opened as a missing file or as unscreened. One it opened as the classifier\'s, when the breaker held the flag back, stays for a person, as does one that reports opened.
+
+          A review or a flag that lands instead re-points the row to the classifier and leaves it open.
+        '''
+      }
+    }
+    opt 'a week of screenings with no flag and no review' {
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, checkQuietScreener, checkBreakerHeadroom; src/modules/safety/limits/breakers.ts quietScreenerWeek, QUIET_FEWEST_SCREENED (50), dayHeadroom, HEADROOM_WARN_SHARE (0.5); src/modules/ops/desk/crons.ts cronRegistry (0 12 * * *)
+      cf.app.cronDaily1200 -> sentry 'says the classifier flagged and queued none of the week\'s screenings' {
+        notes '''
+          The daily digest, when the last week screened 50 photos or more and every one passed: a change of model in the direction the breaker cannot see.
+
+          The same digest has a line for each breaker whose busiest hour of the last day reached half its ceiling, so one is revisited before growth trips it.
         '''
       }
     }
