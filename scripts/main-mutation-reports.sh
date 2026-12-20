@@ -19,7 +19,18 @@
 #
 # Prints "<slug> <run>" for each report it copies. Exits 1 only when main's
 # runs cannot be listed; a report that is not found is simply not printed.
+#
+# DIGEST_FILE names the recorded digest to compare: stryker-deps.txt (the
+# default), or stryker-toolchain.txt, the test stack's alone, which a
+# Dependabot PR's shards match on (#1888, design 376).
 set -eu
+case ${DIGEST_FILE:=stryker-deps.txt} in
+  stryker-deps.txt | stryker-toolchain.txt) ;;
+  *)
+    echo "DIGEST_FILE must be stryker-deps.txt or stryker-toolchain.txt" >&2
+    exit 1
+    ;;
+esac
 digest=$1
 out=$2
 slug=${3:-}
@@ -40,7 +51,7 @@ for run in $runs; do
   for artifact in "$work/run"/stryker-incremental-*; do
     report="$artifact/stryker-incremental.json"
     name=${artifact##*/stryker-incremental-}
-    [ "$(cat "$artifact/stryker-deps.txt" 2>/dev/null)" = "$digest" ] || continue
+    [ "$(cat "$artifact/$DIGEST_FILE" 2>/dev/null)" = "$digest" ] || continue
     [ -f "$report" ] && [ ! -L "$report" ] || continue
     jq -e '.files | type == "object"' "$report" >/dev/null 2>&1 || continue
     mkdir -p "$out/$name"

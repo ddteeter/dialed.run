@@ -233,6 +233,83 @@ describe("a PR shard's seed in CI", () => {
 });
 
 /**
+Run `id`'s artifact as main records it since #1888: beside the whole digest,
+which a Dependabot bump has moved, the test stack's alone.
+*/
+function withTestStack(id: number, testStack: string) {
+  const { files } = download(id);
+  return {
+    files: {
+      ...files,
+      "stryker-deps.txt": "digest-0\n",
+      "stryker-toolchain.txt": `${testStack}\n`,
+    },
+  };
+}
+
+describe("a Dependabot PR shard's seed in CI (#1888)", () => {
+  const dependabot = { DIGEST_FILE: "stryker-toolchain.txt", DEPS: "stack-1" };
+
+  it("matches main's report on the test stack's digest alone, so a runtime bump keeps main's kills", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const run = seedStep(
+      {
+        ...routes(),
+        "run download 2": withTestStack(2, "stack-1"),
+        "run download 1": withTestStack(1, "stack-1"),
+      },
+      dependabot,
+    );
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("::notice::seeded from main's run 2");
+    expect(Object.keys((seeded() as { files: object }).files)).toStrictEqual([
+      "src/run-2.ts",
+    ]);
+  });
+
+  it("runs cold when the bump moved the stack that runs the tests", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const run = seedStep(
+      {
+        ...routes(),
+        "run download 2": withTestStack(2, "stack-0"),
+        "run download 1": withTestStack(1, "stack-0"),
+      },
+      dependabot,
+    );
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain(
+      "::notice::no main run with this dependency digest has a report for this shard; running cold",
+    );
+    expect(existsSync(path.join(checkout, "reports"))).toBe(false);
+  });
+
+  it("runs cold on a report main stored before it recorded the test stack's digest", () => {
+    rmSync(path.join(checkout, "reports"), { recursive: true, force: true });
+    const run = seedStep(routes(), dependabot);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("running cold");
+    expect(existsSync(path.join(checkout, "reports"))).toBe(false);
+  });
+
+  it("reads no other file as the digest, and says so", () => {
+    const run = runStep(
+      `sh scripts/main-mutation-reports.sh ${DEPS} ${path.join(root, "bad-file")}\n`,
+      {
+        cwd: checkout,
+        env: { DIGEST_FILE: "../stryker-deps.txt" },
+        routes: routes(),
+      },
+    );
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain(
+      "DIGEST_FILE must be stryker-deps.txt or stryker-toolchain.txt",
+    );
+    expect(run.calls).toStrictEqual([]);
+  });
+});
+
+/**
 Run `id`'s artifacts as a pattern download lays them out, one folder per
 shard: `lib-ts` measured under this digest, `ui-tsx` under another, and
 `ops-ts` with a report jq cannot read.
@@ -308,7 +385,14 @@ describe("every shard's report, for the shard selector", () => {
   });
 });
 
-function seedStep(stubRoutes: Record<string, unknown>) {
+const DEFAULT_EXPRESSIONS: Readonly<Record<string, string>> = {
+  DIGEST_FILE: "stryker-deps.txt",
+};
+
+function seedStep(
+  stubRoutes: Record<string, unknown>,
+  expressions: Readonly<Record<string, string>> = DEFAULT_EXPRESSIONS,
+) {
   return runStep(scriptOf(WORKFLOW, STEP), {
     cwd: checkout,
     env: {
@@ -318,6 +402,7 @@ function seedStep(stubRoutes: Record<string, unknown>) {
       SHARD,
       SLUG,
       DEPS,
+      ...expressions,
     },
     routes: stubRoutes,
   });
