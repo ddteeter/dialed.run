@@ -485,9 +485,7 @@ needs its own Strava app, not a second subscription.
   must never become one.
 - **`wrangler.jsonc` goes on the Protected paths list** (owner,
   2026-11-29; #1304). Every merge to main deploys, so an edit to its
-  bindings, routes, vars or crons is a production change. Until #1304
-  lands, a PR that edits only `wrangler.jsonc` passes `Protected paths`
-  without the label, as #1223 did.
+  bindings, routes, vars or crons is a production change.
 
 ## 8. After the first deploy
 
