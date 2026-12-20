@@ -29,14 +29,16 @@ views {
         **Guard: the revision A3 opened with.** The batch lands only while the entry is still at it, and moves it on, so a save from a page that is behind writes nothing and is refused: "This changed since the page loaded." A repeat of a save that landed writes nothing and is answered as saved.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/modules/feed/entries/photos.ts uploadPhoto (syncPublicPhotosLater); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
-    cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page from the edge, and asks for its photos' {
+    // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/lib/cache-tags.ts kitCacheTags, entryCacheTag, runnerCacheTag; src/modules/feed/entries/photos.ts uploadPhoto, syncPublicPhotosLater (entryIds, runnerIds); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
+    cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the pages of the kit and its runner from the edge, and asks for their photos' {
       notes '''
-        Only for a kit that is PUBLIC now or was before, and again on a repeat of a save that landed. A photo screened on upload to a PUBLIC kit asks for the same sync.
+        Only for a kit that is PUBLIC now or was before, and again on a repeat of a save that landed. It names two tags: the kit\'s, and its runner\'s, whose profile lists the kit.
+
+        A photo that passes screening on upload to a PUBLIC kit does not come this way. The upload asks for the sync itself, for that one kit, with no runner and no edge purge, so the kit\'s cached page shows the photo only when its 60 second lifetime ends.
 
         **Degrade, don\'t fail.** It runs after the batch and in the background, and it never fails the save.
 
-        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs. The count is a row in D1, written after the response; if it fails, the failure is reported and the purge goes ahead.
+        **Bounded.** Each runner gets 2 edge purges a minute. Past that, the page waits out its 60 second lifetime, which is the guarantee. The photo sync always runs. The count is a row in D1, written in the background; if it fails, the failure is reported and the purge goes ahead.
       '''
     }
     // source: src/modules/feed/entries/entries.ts submitVerdict
@@ -45,27 +47,31 @@ views {
         **Timing boundary: the request ends here.** The runner never waits for a photo copy.
       '''
     }
-    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin (sync); src/lib/cache-tags.ts kitCacheTags, scopeOfTags; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncReported, reachesOf
-    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the photos of the kit and of the runner\'s other kits, after the response' {
+    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin, purgeIfCounted (sync, keepAlive); src/lib/cache-tags.ts kitCacheTags, scopeOfTags; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncReported, syncPublicPhotos, reachesOf, reconcile, deleteStale, copyOwed
+    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the photos of the kit, then of every kit of the runner\'s, after the response' {
       notes '''
-        **Timing boundary: the save has answered.** The sync goes on under waitUntil.
+        **Timing boundary: the save has answered.** The sync goes on under waitUntil. The purge and the sync run side by side, and neither waits for the other, so a page drawn between them is cached without its new photos for its 60 seconds.
+
+        The kit and then the runner are each reconciled on their own: the stale copies are deleted, then the owed ones copied. So a save also copies what the runner\'s other PUBLIC kits are owed, and deletes their stale copies.
 
         **If it is lost:** the Worker can stop before it finishes. The hourly sweep finds the photos still owed.
       '''
       navigateTo publicPhotosRecovery
     }
-    // source: src/modules/ops/public-web/public-photos.ts copyOwed, notYetLanded, publishedAt, claim, COPIES_PER_PASS (50), publicPhotosOrigin; src/db/schema-core.ts publicPhotos, public_photos_photo; src/lib/public-photos.ts newPublicPhotoKey
-    cf.app.ops.publicWeb.sync -> cf.coreDb 'claims a random key for each screened photo on those kits with no landed copy yet' {
+    // source: src/modules/ops/public-web/public-photos.ts copyOwed, notYetLanded, publishedAt, copy, claim, onConflictDoUpdate, reachesOf, COPIES_PER_PASS (50), publicPhotosOrigin; src/db/schema-core.ts publicPhotos, public_photos_photo; src/lib/public-photos.ts newPublicPhotoKey
+    cf.app.ops.publicWeb.sync -> cf.coreDb 'claims a key for each screened photo on those kits with no landed copy; one already claimed keeps its key' {
       notes '''
-        **Guard: one row a photo**, by a unique index on the photo. A second pass gets the first pass\'s key back, and puts the same bytes under it.
+        **Guard: one row a photo**, by a unique index on the photo. A later pass reads the key already claimed, and claims nothing. Two passes racing to claim get one key back from the unique index, and put the same bytes under it.
 
-        **Bounded.** At most 50 copies a pass. Nothing is copied until the public photo origin is set; deleting goes on regardless.
+        **Bounded.** At most 50 copies for the kit, and another 50 for the runner\'s kits. Nothing is copied until the public photo origin is set; deleting goes on regardless.
       '''
     }
-    // source: src/modules/ops/public-web/public-photos.ts copy (media.get, photo object missing), settle
+    // source: src/modules/ops/public-web/public-photos.ts copy, settle, copyOwed, COPIES_PER_PASS (media.get, photo object missing, no order to the owed read)
     cf.app.ops.publicWeb.sync -> cf.mediaBucket 'reads the private photo' {
       notes '''
         **If it fails:** the failure is reported with the photo\'s id, and the pass goes on to the next photo. The hourly sweep tries it again.
+
+        Nothing gives up. A photo that keeps failing, its object gone, is tried and reported again on every pass that reaches it, and takes one of the 50 places each time. The owed photos are read in no set order.
       '''
     }
     // source: src/modules/ops/public-web/public-photos.ts copy (bucket.put); src/lib/public-photos.ts PUBLIC_PHOTO_CACHE_CONTROL (60 seconds)
