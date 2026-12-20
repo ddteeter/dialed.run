@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { verdictScale } from "../../src/lib/contracts";
+import {
+  RUN_CLIMB_METERS_MAX,
+  RUN_METERS_MAX,
+  RUN_SECONDS_MAX,
+  verdictScale,
+} from "../../src/lib/contracts";
 import { runSchemas, verdictWords } from "../../src/lib/contracts/api-v1/runs";
 import {
   runOf,
@@ -154,6 +159,27 @@ describe("a run, shaped", () => {
     expect(run.elevation).toStrictEqual({ m: 101, ft: 330 });
     const flat = runOf({ ...ROW, elevationGainM: 0 }, NOTHING, "everything");
     expect(flat.elevation).toStrictEqual({ m: 0, ft: 0 });
+  });
+
+  it("answers a run at every bound it could be written under", () => {
+    const run = runOf(
+      {
+        ...ROW,
+        durationS: RUN_SECONDS_MAX,
+        movingS: RUN_SECONDS_MAX,
+        distanceM: RUN_METERS_MAX,
+        elevationGainM: RUN_CLIMB_METERS_MAX,
+      },
+      NOTHING,
+      "everything",
+    );
+    expect(run).toMatchObject({
+      distance: { mi: 62_137.27, km: 100_000 },
+      durationS: 31_622_400,
+      movingS: 31_622_400,
+      elevation: { m: 1_000_000, ft: 3_280_840 },
+    });
+    expect(runSchemas().everything.parse(run)).toStrictEqual(run);
   });
 
   it.each(verdictScale.map(({ value }) => value))(

@@ -739,7 +739,10 @@ What the entry above leaves open, settled before the code.
 - **A run's instants and measures.** `startedAt` is written in
   `timeZone` with its offset (`2026-03-03T06:42:00-05:00`), or in UTC
   (`Z`) when `timeZone` is `null`. `distance` is `{ mi, km }` to two
-  places; `elevation` is `{ m, ft }` in whole units, or `null`;
+  places; `elevation` is `{ m, ft }` in whole units, or `null`. Each
+  measure's bound is the one a run is written under (`RUN_SECONDS_MAX`,
+  `RUN_METERS_MAX`, `RUN_CLIMB_METERS_MAX` in `lib/contracts/runs.ts`),
+  in the member's unit, so a run the app stored is one the API answers.
   `verdict` is design 130's wire word (`way_cold`, `a_bit_cold`,
   `dialed`, `a_bit_warm`, `way_warm`) or `null`, from a
   `Record<VerdictValue, …>`; `kit` is in the order the pieces were put

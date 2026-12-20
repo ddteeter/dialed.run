@@ -17,7 +17,16 @@
 import { z } from "zod";
 
 import { GARMENT_NAME_MAX } from "../garments";
-import { effortSchema, RUN_TITLE_MAX, runSources } from "../runs";
+import { gainNumber, metresPer } from "../measures";
+import type { DistanceUnit } from "../profile";
+import {
+  effortSchema,
+  RUN_CLIMB_METERS_MAX,
+  RUN_METERS_MAX,
+  RUN_SECONDS_MAX,
+  RUN_TITLE_MAX,
+  runSources,
+} from "../runs";
 import { itemFlagSchema, type VerdictValue } from "../verdicts";
 import { bandIdSchema } from "./bands";
 import {
@@ -35,11 +44,6 @@ import {
  * until it moves to `lib` (#2032).
  */
 export const KIT_MAX = 40;
-
-/**
-The longest a measure may be: far past any run, and finite.
-*/
-const MEASURE_MAX = 1_000_000_000;
 
 /**
 An IANA zone's name at its longest.
@@ -176,8 +180,30 @@ export function runsQueryShape() {
   };
 }
 
-function measure() {
-  return z.number().min(0).max(MEASURE_MAX);
+/**
+ * A run's measures, each held to what a run at its writers' bound
+ * (`../runs`) answers in the member's unit, so a run the app stored is
+ * one the API can answer. A distance's bound is the whole unit at or
+ * past its own, which the hundredth the API rounds to cannot pass; a
+ * climb's is the measures door's own rounding of the bound.
+ */
+function distanceIn(unit: DistanceUnit) {
+  return z
+    .number()
+    .min(0)
+    .max(Math.ceil(RUN_METERS_MAX / metresPer(unit)));
+}
+
+function seconds() {
+  return z.number().int().min(0).max(RUN_SECONDS_MAX);
+}
+
+function climbIn(unit: DistanceUnit) {
+  return z
+    .number()
+    .int()
+    .min(0)
+    .max(Number(gainNumber(RUN_CLIMB_METERS_MAX, unit).value));
 }
 
 /**
@@ -198,11 +224,11 @@ function runShape<Piece extends z.ZodType>(piece: Piece) {
     id: apiIdSchema(),
     startedAt: z.iso.datetime({ offset: true }).max(START_LENGTH),
     timeZone: z.string().max(ZONE_MAX).nullable(),
-    distance: z.strictObject({ mi: measure(), km: measure() }),
-    durationS: measure().int(),
-    movingS: measure().int().nullable(),
+    distance: z.strictObject({ mi: distanceIn("mi"), km: distanceIn("km") }),
+    durationS: seconds(),
+    movingS: seconds().nullable(),
     elevation: z
-      .strictObject({ m: measure().int(), ft: measure().int() })
+      .strictObject({ m: climbIn("km"), ft: climbIn("mi") })
       .nullable(),
     indoor: z.boolean(),
     band: z

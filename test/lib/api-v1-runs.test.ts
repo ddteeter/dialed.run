@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  RUN_CLIMB_METERS_MAX,
+  RUN_METERS_MAX,
+  RUN_SECONDS_MAX,
   RUN_TITLE_MAX,
   runDraftSchema,
   verdictScale,
@@ -164,18 +167,28 @@ describe("a run", () => {
     ["a start past its length", { startedAt: "2026-03-03T06:42:00.0-05:00" }],
     ["a zone past its length", { timeZone: "z".repeat(65) }],
     ["a distance below zero", { distance: { mi: -1, km: 0 } }],
-    ["a distance past its bound", { distance: { mi: 0, km: 1_000_000_001 } }],
+    ["kilometres past their bound", { distance: { mi: 0, km: 100_000.01 } }],
+    ["miles past their bound", { distance: { mi: 62_138.01, km: 0 } }],
     ["a distance with a third unit", { distance: { mi: 1, km: 1, m: 1 } }],
     ["a duration that is no whole second", { durationS: 1.5 }],
     ["a duration below zero", { durationS: -1 }],
-    ["a duration past its bound", { durationS: 1_000_000_001 }],
+    ["a duration past its bound", { durationS: 31_622_401 }],
     ["a moving time that is no whole second", { movingS: 1.5 }],
+    ["a moving time below zero", { movingS: -1 }],
+    ["a moving time past its bound", { movingS: 31_622_401 }],
     ["an elevation that is no whole unit", { elevation: { m: 1.5, ft: 5 } }],
     [
       "an elevation in feet that is no whole unit",
       { elevation: { m: 1, ft: 3.3 } },
     ],
     ["an elevation with a third unit", { elevation: { m: 1, ft: 3, yd: 1 } }],
+    ["an elevation below zero", { elevation: { m: -1, ft: 0 } }],
+    ["an elevation in feet below zero", { elevation: { m: 0, ft: -1 } }],
+    [
+      "metres of climb past their bound",
+      { elevation: { m: 1_000_001, ft: 0 } },
+    ],
+    ["feet of climb past their bound", { elevation: { m: 0, ft: 3_280_841 } }],
     ["a band with a temperature", { band: { ...RUN.band, tempC: 3 } }],
     ["a band from somewhere else", { band: { id: "0-5c", source: "guess" } }],
     ["a band that is none", { band: { id: "cold", source: "manual" } }],
@@ -220,10 +233,10 @@ describe("a run", () => {
         ...OWN,
         title: "t".repeat(RUN_TITLE_MAX),
         timeZone: "z".repeat(64),
-        distance: { mi: 1_000_000_000, km: 1_000_000_000 },
-        durationS: 1_000_000_000,
-        movingS: 1_000_000_000,
-        elevation: { m: 1_000_000_000, ft: 1_000_000_000 },
+        distance: { mi: 62_138, km: 100_000 },
+        durationS: 31_622_400,
+        movingS: 31_622_400,
+        elevation: { m: 1_000_000, ft: 3_280_840 },
         kit: Array.from({ length: KIT_MAX }, () => ({
           ...RUN.kit[0],
           name: "n".repeat(80),
@@ -232,6 +245,15 @@ describe("a run", () => {
         device: "d".repeat(80),
       }).success,
     ).toBe(true);
+  });
+
+  it("holds each measure to the bound a run is written under", () => {
+    // The limits above are these, in each member's unit.
+    expect([
+      RUN_SECONDS_MAX,
+      RUN_METERS_MAX,
+      RUN_CLIMB_METERS_MAX,
+    ]).toStrictEqual([31_622_400, 100_000_000, 1_000_000]);
   });
 
   it("holds a title and a kit to what the app holds them to", () => {
