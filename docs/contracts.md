@@ -885,7 +885,9 @@ show in a schema.
   or `private`. Only a `public` run carries `entryUrl`. Its `band` is an
   id from `/v1/bands` and where it came from (`observed` or `manual`);
   no temperature, wind or sky is answered. A reading outside the list has
-  no band. A `garmin` run is answered only to the account the Garmin
+  no band. Its `startedAt` is on the clock of `timeZone` with that
+  clock's offset, or in UTC when there is no zone or the offset then had
+  seconds. A `garmin` run is answered only to the account the Garmin
   import is for (D-149).
 - **Paging** is by cursor: `next` is the sort key of the following page's
   first row, absent on the last page. A cursor is opaque to a caller and

@@ -748,7 +748,9 @@ What the entry above leaves open, settled before the code.
   match is a 304 with the `ETag`, `private, no-store` and no body.
 - **A run's instants and measures.** `startedAt` is written in
   `timeZone` with its offset (`2026-03-03T06:42:00-05:00`), or in UTC
-  (`Z`) when `timeZone` is `null`. `distance` is `{ mi, km }` to two
+  (`Z`) when `timeZone` is `null`, or when that zone's offset then had
+  seconds (Monrovia's until 1972), which an offset cannot say.
+  `distance` is `{ mi, km }` to two
   places; `elevation` is `{ m, ft }` in whole units, or `null`. Each
   measure's bound is the one a run is written under (`RUN_SECONDS_MAX`,
   `RUN_METERS_MAX`, `RUN_CLIMB_METERS_MAX` in `lib/contracts/runs.ts`),

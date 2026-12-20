@@ -594,6 +594,21 @@ describe("a run's start", () => {
     expect(offsetOf(zoneName)).toBe(offset);
   });
 
+  it("is UTC for a clock whose offset has seconds, which no offset can say", () => {
+    // 1971-06-01T12:00:00Z: Monrovia's clock was 44 minutes 30 seconds
+    // behind UTC until 1972.
+    const then = 44_625_600;
+    const startedAt = apiStart(then, "Africa/Monrovia");
+    expect(startedAt).toBe("1971-06-01T12:00:00Z");
+    expect(
+      runSchemas().shared_and_public.parse({ ...RUN, startedAt }).startedAt,
+    ).toBe(startedAt);
+    // The same clock once it kept whole minutes.
+    expect(apiStart(START, "Africa/Monrovia")).toBe(
+      "2026-03-03T11:42:00+00:00",
+    );
+  });
+
   it("writes midnight as 00, and every part in two digits", () => {
     // 2026-01-05T05:06:07Z, midnight six past in New York.
     expect(apiStart(1_767_589_567, "America/New_York")).toBe(

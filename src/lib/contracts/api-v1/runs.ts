@@ -229,8 +229,9 @@ function pieceShape() {
 /**
  * A run's members under every scope (design 346 §Endpoints), its kit
  * made of `piece`. `startedAt` is written in `timeZone` with its offset,
- * or in UTC when there is none; `entryUrl` is present on a `public` run
- * alone. `shared_and_public` narrows three of them (`sharedShape`).
+ * or in UTC when there is none or that offset has seconds; `entryUrl` is
+ * present on a `public` run alone. `shared_and_public` narrows three of
+ * them (`sharedShape`).
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
   const { mi, km } = distanceUnitSchema.enum;
@@ -338,14 +339,18 @@ export function offsetOf(zoneName: string): string {
 /**
  * A run's start as the API writes it: on the clock of `timeZone`, with
  * that clock's offset (`2026-03-03T06:42:00-05:00`), or in UTC
- * (`2026-03-03T11:42:00Z`) for a run with no zone.
+ * (`2026-03-03T11:42:00Z`) for a run with no zone. A clock whose offset
+ * has seconds (Monrovia's until 1972, `-00:44:30`) is written in UTC
+ * too: an offset is hours and minutes, and rounding one would name
+ * another instant.
  */
 export function apiStart(
   seconds: number,
   timeZone: string | undefined,
 ): string {
   const at = new Date(seconds * 1000);
-  if (timeZone === undefined) return at.toISOString().replace(".000Z", "Z");
+  const utc = at.toISOString().replace(".000Z", "Z");
+  if (timeZone === undefined) return utc;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",
@@ -364,7 +369,8 @@ export function apiStart(
     String(named[type]);
   const date = `${part("year")}-${part("month")}-${part("day")}`;
   const time = `${part("hour")}:${part("minute")}:${part("second")}`;
-  return `${date}T${time}${offsetOf(part("timeZoneName"))}`;
+  const local = `${date}T${time}${offsetOf(part("timeZoneName"))}`;
+  return local.length === START_LENGTH ? local : utc;
 }
 
 /**
