@@ -8,7 +8,7 @@ import { closetNearby } from "../../src/modules/closet/nearby";
 import {
   getItemDetailWithPairs,
   listItems,
-} from "../../src/modules/closet/service";
+} from "../../src/modules/closet/ops";
 import {
   createOrGetBrand,
   createOrGetProduct,

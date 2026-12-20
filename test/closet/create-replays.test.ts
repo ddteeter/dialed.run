@@ -12,8 +12,8 @@ import {
   createItem,
   createItemWithProduct,
   deleteItem,
-  listItems,
 } from "../../src/modules/closet/service";
+import { listItems } from "../../src/modules/closet/ops";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { addAccount, keyRowsOf } from "../feed/helpers";

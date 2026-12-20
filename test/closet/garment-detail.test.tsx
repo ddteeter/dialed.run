@@ -12,10 +12,8 @@ import { wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
 import { GarmentDetail } from "../../src/modules/closet/components/GarmentDetail";
-import {
-  createItem,
-  getItemDetailWithPairs,
-} from "../../src/modules/closet/service";
+import { createItem } from "../../src/modules/closet/service";
+import { getItemDetailWithPairs } from "../../src/modules/closet/ops";
 import { keepAsPicked } from "../photo-steps";
 
 /**

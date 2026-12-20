@@ -82,7 +82,6 @@ import { ownedBy } from "../../lib/sql/owned";
 import { withdrawnGarmentUnderReview } from "../safety/review";
 import { isDeniedLink } from "../safety/rules";
 import { garmentPhotoForgotten } from "../safety/screening";
-import { shouldIncludeByTempFilter } from "./filters";
 import { linkDetailOf, type LinkDetail } from "./garment-link";
 import { DENIED_LINK } from "./link-copy";
 import { nowSeconds } from "../../lib/now";
@@ -1002,23 +1001,6 @@ export function closetRows(
   );
 }
 
-export async function listItems(
-  db: Db,
-  userId: string,
-  filters: ClosetFilters = {},
-): Promise<ClosetListing> {
-  const rows = await closetRows(db, userId, filters);
-  const all = await viewsOf(db, userId, rows);
-  const views = all.filter(
-    (view) =>
-      shouldIncludeByConditionFilters(view.effective, filters) &&
-      shouldIncludeByPerformanceFilter(view, filters) &&
-      shouldIncludeByTempFilter(view.tempRange, filters),
-  );
-
-  return { items: views, totalCount: rows.length };
-}
-
 /**
  * A piece's own page. No `reading`: [READING] is the closet tile's (390.2).
  */
@@ -1103,35 +1085,6 @@ One "pairs with" chip, named: the other piece, and the dialed runs shared.
 export interface PairedItem {
   item: WardrobeItemRow;
   count: number;
-}
-
-/**
- * Garment detail in full: the detail, and its pairs with their names.
- *
- * Here rather than in `getItemFn`, because matching the named rows back to
- * the counts is a decision — the order is the count's, not the query's —
- * and `functions.ts` is where no test can reach one (R-41). A pair whose
- * row is gone (another runner's, or deleted) simply drops out.
- */
-export async function getItemDetailWithPairs(
-  db: Db,
-  userId: string,
-  itemId: string,
-): Promise<ItemDetail & { pairedItems: PairedItem[] }> {
-  const detail = await getItemDetail(db, userId, itemId);
-  // in-list-bounded -- at most PAIRS_WITH_LIMIT pairs, which topPairs cuts the list to
-  const pairs = detail.performance?.pairsWith ?? [];
-  const rows = await getItemsByIds(
-    db,
-    userId,
-    pairs.map((pair) => pair.itemId),
-  );
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const pairedItems = pairs.flatMap((pair) => {
-    const item = byId.get(pair.itemId);
-    return item === undefined ? [] : { item, count: pair.count };
-  });
-  return { ...detail, pairedItems };
 }
 
 /**

@@ -33,7 +33,6 @@ import { photoSizes } from "../../src/lib/garment-photo-key";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import {
-  getItemPhotoObject,
   isHeldPhotosRefusal,
   isPhotoSize,
   PhotoValidationError,
@@ -44,6 +43,7 @@ import {
   uploadPhotoFromForm,
   validatePhoto,
 } from "../../src/modules/closet/photos";
+import { getItemPhotoObject } from "../../src/modules/closet/ops";
 import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";

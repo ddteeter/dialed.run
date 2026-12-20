@@ -50,11 +50,8 @@ import { GarmentConfirm, type ConfirmKind } from "./GarmentConfirm";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
 import type { LinkOutcome } from "../garment-link";
-import type {
-  EffectiveAttributes,
-  WardrobeItemRow,
-  getItemDetailWithPairs,
-} from "../service";
+import type { getItemDetailWithPairs } from "../ops/reads";
+import type { EffectiveAttributes, WardrobeItemRow } from "../service";
 
 type Detail = Awaited<ReturnType<typeof getItemDetailWithPairs>>;
 

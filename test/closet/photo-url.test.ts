@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { photoUrlFor, storedPhotoOf } from "../../src/modules/closet/photo-url";
+import {
+  photoUrlFor,
+  photoVersion,
+  storedPhotoOf,
+} from "../../src/modules/closet/photo-url";
 import { wardrobeItem } from "../modules/closet-fixtures";
 
 describe("photoUrlFor", () => {
@@ -58,5 +62,12 @@ describe("storedPhotoOf (#1407)", () => {
 
   it("is nothing for a piece with no photo", () => {
     expect(storedPhotoOf(wardrobeItem())).toBeUndefined();
+  });
+});
+
+describe("photoVersion (design 374)", () => {
+  it("is the stored key's last segment, which every photo address carries", () => {
+    expect(photoVersion("items/01USER/01ITEM/01V2")).toBe("01V2");
+    expect(photoVersion("01V3")).toBe("01V3");
   });
 });

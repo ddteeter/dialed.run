@@ -197,7 +197,7 @@
       "count": 1
     },
     {
-      "key": "src/modules/closet/photos.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
+      "key": "src/modules/closet/ops/photo.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
       "reason": "Equivalent mutant: R2 treats `etagDoesNotMatch: undefined` as no condition at all, so both arms of the conditional-request branch answer the same for a caller that sent no usable If-None-Match. The branch is there to say so out loud.",
       "count": 1
     },

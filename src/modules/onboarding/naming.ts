@@ -1,7 +1,8 @@
 import type { drizzle } from "drizzle-orm/d1";
 
 import { garmentCategoryLabels } from "../../lib/contracts";
-import { isTapListPlaceholder, listItems } from "../closet";
+import { isTapListPlaceholder } from "../closet";
+import { listItems } from "../closet/ops";
 import type { ClosetItemView, WardrobeItemRow } from "../closet";
 import { productsForBrand, searchBrands } from "../products";
 import type { ShownName } from "../../lib/contracts";

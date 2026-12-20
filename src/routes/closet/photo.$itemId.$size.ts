@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { coreDb } from "../../env";
 import { sessionFromRequest } from "../../modules/auth";
-import { NotFoundError, getItemPhotoObject } from "../../modules/closet";
+import { NotFoundError } from "../../modules/closet";
+import { getItemPhotoObject } from "../../modules/closet/ops";
 
 /**
  * Owner-scoped cached photo GET (packet §5 + design doc open question #3:
