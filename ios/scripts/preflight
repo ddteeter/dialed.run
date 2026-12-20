@@ -1,9 +1,12 @@
 #!/bin/sh
 # shellcheck source-path=SCRIPTDIR
 # Checks that Xcode, the iOS simulator runtime and every pinned tool report
-# the versions ios/toolchain.env pins (design 375, REPO-03). One line per
-# failure, each with its fix, then a RESULT line. Exit 0 when all match,
-# 3 (an environment failure) otherwise. It changes nothing on the machine.
+# the versions ios/toolchain.env pins (design 375, REPO-03), then the loop's
+# prerequisites (TEST-01): the lane's simulator is a destination at the
+# pinned runtime, and no entitlements file the generated project names is
+# empty. One line per failure, each with its fix, then a RESULT line. Exit
+# 0 when all hold, 3 (an environment failure) otherwise. It changes nothing
+# on the machine; it regenerates the gitignored Dialed.xcodeproj.
 set -u
 # shellcheck source=lib/toolchain.sh
 . "$(dirname -- "$0")/lib/toolchain.sh"
@@ -55,6 +58,52 @@ check_tool() {
   esac
 }
 
+# A warning, not a failure: every script sets DEVELOPER_DIR itself, so only
+# a bare xcodebuild typed in a terminal would pick the wrong toolchain.
+# xcode-select -p reports DEVELOPER_DIR when it is set, so it is cleared for
+# the one call that reads the machine's own selection.
+warn_command_line_tools() {
+  case "$(env -u DEVELOPER_DIR xcode-select -p 2>/dev/null)" in
+  */CommandLineTools)
+    echo "WARN this Mac's selected developer directory is the Command Line Tools; the scripts in ios/scripts set DEVELOPER_DIR, so run Xcode commands through them"
+    ;;
+  esac
+}
+
+# The lane's simulator, from lane.env (REPO-05), must be a destination at
+# the pinned runtime. simctl's runtime build numbers are not compared: they
+# can name a build other than the one that works.
+check_destination() {
+  lane_env="$IOS_DIR/.derived/lane.env"
+  if [ ! -f "$lane_env" ]; then
+    echo "NOTE destination: no ios/.derived/lane.env yet, so no lane simulator to check"
+    return 0
+  fi
+  SIM_UDID=$(sed -n 's/^SIM_UDID=//p' "$lane_env" | tr -d '"')
+  if [ -z "$SIM_UDID" ]; then
+    fail "destination: $lane_env sets no SIM_UDID; fix: run ios/scripts/lane-up"
+    return 0
+  fi
+  if ! xcodebuild -showdestinations -project "$IOS_DIR/Dialed.xcodeproj" -scheme Dialed 2>/dev/null |
+    grep -F "id:$SIM_UDID," | grep -qF "OS:$IOS_RUNTIME,"; then
+    fail "destination: simulator $SIM_UDID is not a destination at iOS $IOS_RUNTIME; fix: run ios/scripts/lane-down, then lane-up"
+  fi
+}
+
+# XcodeGen writes each entitlements file from project.yml's properties; an
+# empty one means the app silently lost every capability.
+check_entitlements() {
+  project="$IOS_DIR/Dialed.xcodeproj/project.pbxproj"
+  sed -n 's/.*CODE_SIGN_ENTITLEMENTS = "*\([^";]*\)"*;.*/\1/p' "$project" | sort -u |
+    while read -r file; do
+      keys=$(plutil -convert json -o - -- "$IOS_DIR/$file" 2>/dev/null | jq 'length')
+      if [ "${keys:-0}" -eq 0 ]; then
+        echo "FAIL entitlements: $file has no keys; fix: give its entitlements: block in ios/project.yml a properties: map"
+      fi
+    done
+}
+
+warn_command_line_tools
 if check_xcode; then
   check_runtime
 fi
@@ -64,6 +113,25 @@ check_tool periphery "$PERIPHERY_VERSION" "$(first_line periphery version)"
 check_tool xcbeautify "$XCBEAUTIFY_VERSION" "$(first_line xcbeautify --version)"
 check_tool xcodegen "$XCODEGEN_VERSION" "$(first_line xcodegen --version)"
 check_tool ast-grep "$AST_GREP_VERSION" "$(first_line ast-grep --version)"
+
+if [ "$failures" -eq 0 ]; then
+  # An xcodegen that cannot find its share/ presets (one run through a
+  # symlink, say) still generates, and says so only in these lines; the
+  # project it writes lacks every test target's defaults.
+  if generated=$(xcodegen generate --spec "$IOS_DIR/project.yml" --project "$IOS_DIR" 2>&1); then
+    if echo "$generated" | grep -q 'settings found'; then
+      fail "project: xcodegen found none of its setting presets; fix: run the xcodegen binary from its own install, not a link to it"
+    fi
+    check_destination
+    empty=$(check_entitlements)
+    if [ -n "$empty" ]; then
+      echo "$empty"
+      failures=$((failures + $(echo "$empty" | wc -l)))
+    fi
+  else
+    fail "project: xcodegen generate failed; fix: run it in ios/ and read its error"
+  fi
+fi
 
 if [ "$failures" -gt 0 ]; then
   echo "RESULT preflight failed failures=$failures"

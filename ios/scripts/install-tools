@@ -1,0 +1,52 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Installs the pinned Swift tools into <dir>/bin from their macOS arm64
+# release assets, each checked against its SHA-256 in toolchain.env, never
+# an unpinned brew install (design 375, REPO-08). CI runs it; a Mac with
+# the tools from elsewhere does not need it, as preflight checks versions.
+#   install-tools <dir>    then put <dir>/bin first on PATH
+# Exit 0 when every tool is installed, 3 otherwise.
+set -eu
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+[ "$#" -eq 1 ] || {
+  echo "usage: install-tools <dir>"
+  exit 3
+}
+dest=$1
+mkdir -p "$dest/bin" "$dest/download"
+
+# fetch <name> <url> <sha256>: download, check, unzip into download/<name>.
+fetch() {
+  zip="$dest/download/$1.zip"
+  curl -fsSL --retry 3 -o "$zip" "$2" || {
+    echo "FAIL $1: could not download $2"
+    exit 3
+  }
+  echo "$3  $zip" | shasum -a 256 -c - >/dev/null || {
+    echo "FAIL $1: $2 does not match its SHA-256 in toolchain.env"
+    exit 3
+  }
+  rm -rf "$dest/download/$1"
+  unzip -q -o "$zip" -d "$dest/download/$1"
+}
+
+gh=https://github.com
+fetch swiftlint "$gh/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip" "$SWIFTLINT_SHA256"
+fetch swiftformat "$gh/nicklockwood/SwiftFormat/releases/download/$SWIFTFORMAT_VERSION/swiftformat.zip" "$SWIFTFORMAT_SHA256"
+fetch periphery "$gh/peripheryapp/periphery/releases/download/$PERIPHERY_VERSION/periphery-$PERIPHERY_VERSION.zip" "$PERIPHERY_SHA256"
+fetch xcbeautify "$gh/cpisciotta/xcbeautify/releases/download/$XCBEAUTIFY_VERSION/xcbeautify-$XCBEAUTIFY_VERSION-arm64-apple-macosx.zip" "$XCBEAUTIFY_SHA256"
+fetch xcodegen "$gh/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" "$XCODEGEN_SHA256"
+fetch ast-grep "$gh/ast-grep/ast-grep/releases/download/$AST_GREP_VERSION/app-aarch64-apple-darwin.zip" "$AST_GREP_SHA256"
+# Wrappers that exec the real binary, not links: xcodegen finds its share/
+# presets, and periphery the libIndexStore.dylib beside it, only from the
+# path it was started by, and through a link it finds neither.
+d="$dest/download"
+for tool in swiftlint/swiftlint swiftformat/swiftformat periphery/periphery \
+  xcbeautify/xcbeautify xcodegen/xcodegen/bin/xcodegen ast-grep/ast-grep; do
+  chmod +x "$d/$tool"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$d/$tool" >"$dest/bin/$(basename "$tool")"
+  chmod +x "$dest/bin/$(basename "$tool")"
+done
+echo "RESULT install-tools passed dir=$dest/bin"
