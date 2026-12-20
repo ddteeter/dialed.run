@@ -1,0 +1,72 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Checks that Xcode, the iOS simulator runtime and every pinned tool report
+# the versions ios/toolchain.env pins (design 375, REPO-03). One line per
+# failure, each with its fix, then a RESULT line. Exit 0 when all match,
+# 3 (an environment failure) otherwise. It changes nothing on the machine.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+failures=0
+fail() {
+  echo "FAIL $1"
+  failures=$((failures + 1))
+}
+
+# The first line of a command's output, or nothing when it cannot run.
+first_line() {
+  "$@" 2>/dev/null | head -n 1
+}
+
+check_xcode() {
+  if [ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]; then
+    fail "xcode: no xcodebuild under $DEVELOPER_DIR; fix: install Xcode $XCODE_VERSION ($XCODE_BUILD) at $XCODE_APP, or set DEVELOPER_DIR to its Contents/Developer"
+    return 1
+  fi
+  found=$(xcodebuild -version 2>/dev/null | tr '\n' ' ')
+  want="Xcode $XCODE_VERSION Build version $XCODE_BUILD "
+  if [ "$found" != "$want" ]; then
+    fail "xcode: found '$found', pinned '$want'; fix: install Xcode $XCODE_VERSION ($XCODE_BUILD) and point DEVELOPER_DIR at it"
+    return 1
+  fi
+}
+
+check_runtime() {
+  sdk=$(xcodebuild -showsdks -json 2>/dev/null |
+    jq -r '[.[] | select(.platform == "iphonesimulator") | .sdkVersion] | first // empty')
+  if [ "$sdk" != "$IOS_RUNTIME" ]; then
+    fail "runtime: Xcode $XCODE_VERSION's simulator SDK is '$sdk', pinned runtime is $IOS_RUNTIME; fix: move IOS_RUNTIME and the Xcode pin together"
+  fi
+  match=$(xcrun simctl list runtimes -j 2>/dev/null |
+    jq -r --arg v "$IOS_RUNTIME" --arg b "$IOS_RUNTIME_BUILD" \
+      '[.runtimes[] | select(.platform == "iOS" and .version == $v and .buildversion == $b and .isAvailable)] | length')
+  if [ "$match" != "1" ]; then
+    fail "runtime: no available iOS $IOS_RUNTIME ($IOS_RUNTIME_BUILD) simulator runtime; fix: in Xcode $XCODE_VERSION, Settings > Components, install iOS $IOS_RUNTIME"
+  fi
+}
+
+# check_tool <name> <pinned version> <the command's first line, as printed>
+check_tool() {
+  case "$3" in
+  *"$2") ;;
+  "") fail "$1: not found on PATH; fix: install $1 $2" ;;
+  *) fail "$1: found '$3', pinned $2; fix: install $1 $2" ;;
+  esac
+}
+
+if check_xcode; then
+  check_runtime
+fi
+check_tool swiftlint "$SWIFTLINT_VERSION" "$(first_line swiftlint version)"
+check_tool swiftformat "$SWIFTFORMAT_VERSION" "$(first_line swiftformat --version)"
+check_tool periphery "$PERIPHERY_VERSION" "$(first_line periphery version)"
+check_tool xcbeautify "$XCBEAUTIFY_VERSION" "$(first_line xcbeautify --version)"
+check_tool xcodegen "$XCODEGEN_VERSION" "$(first_line xcodegen --version)"
+check_tool ast-grep "$AST_GREP_VERSION" "$(first_line ast-grep --version)"
+
+if [ "$failures" -gt 0 ]; then
+  echo "RESULT preflight failed failures=$failures"
+  exit 3
+fi
+echo "RESULT preflight passed xcode=$XCODE_VERSION runtime=$IOS_RUNTIME"
