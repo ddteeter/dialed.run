@@ -19,8 +19,13 @@
  * - A row's answer is a component named for the row. A token's row
  *   answers one schema per scope, each a component, told apart by the
  *   `scope` member each must carry.
- * - A row documents the problems its scheme's frame can answer, by
- *   status, each a `Problem`.
+ * - A schema the table names (`apiSchemaNames()`, design 346) is a
+ *   component of that name, written once and referenced wherever an
+ *   answer holds it.
+ * - A row documents the problems its scheme's frame can answer and those
+ *   it names as its own (its `problems`), by status, each a `Problem`.
+ * - A token's row answers its 200 with an `ETag`, and a 304 with none of
+ *   its body to a request whose `If-None-Match` names it (`./etag`).
  * - What the API answers is written open, for a client built today to
  *   read an answer a later deploy extends: an object takes members it
  *   does not name, an enum any value of its type, a `oneOf` anything
@@ -44,6 +49,10 @@ import {
   apiProblemSchema,
   type ApiProblemCode,
 } from "../../lib/contracts/api-v1/problems";
+import {
+  apiSchemaNames,
+  type ApiSchemaNames,
+} from "../../lib/contracts/api-v1/reads";
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
 
@@ -60,6 +69,7 @@ interface Documented {
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
+  readonly problems: readonly ApiProblemCode[];
 }
 
 /**
@@ -85,12 +95,40 @@ Names a component and answers the reference to it.
 */
 type Define = (name: string, schema: JsonSchema) => Reference;
 
+/**
+ * Where an answer's schemas go: `define` names a component, and `answer`
+ * writes a zod schema with what the table names already made components.
+ */
+interface Into {
+  readonly define: Define;
+  readonly answer: (schema: z.ZodType) => JsonSchema;
+}
+
 interface Parameter {
   readonly name: string;
-  readonly in: "path" | "query";
+  readonly in: "path" | "query" | "header";
   readonly required: boolean;
   readonly schema: unknown;
 }
+
+/**
+ * What a token's row answers a caller that keeps its last answer: the
+ * tag a 200 carries, the header that sends it back, and the 304 that
+ * answers it when the answer is the same.
+ */
+const ETAG_HEADERS = {
+  ETag: {
+    description: "The answer's tag, to send back in If-None-Match.",
+    schema: { type: "string" },
+  },
+};
+
+const IF_NONE_MATCH: Parameter = {
+  name: "If-None-Match",
+  in: "header",
+  required: false,
+  schema: { type: "string" },
+};
 
 /**
 `shared_and_public` → `SharedAndPublic`; `pieceRuns` → `PieceRuns`.
@@ -131,7 +169,7 @@ function membersOf(
  */
 function parametersOf(
   row: Documented,
-  place: Parameter["in"],
+  place: "path" | "query",
 ): readonly Parameter[] {
   const schema = place === "path" ? row.params : row.query;
   const what = `${row.id}: its ${place} schema`;
@@ -158,8 +196,7 @@ function parametersOf(
 /**
  * The problems a scheme's frame can answer for any of its rows: an
  * exhaustive switch with no default, so a new scheme does not compile
- * until it says. `NOT_FOUND` is a row's own, added for a path that names
- * a thing.
+ * until it says. A row's own are its `problems`.
  */
 function frameProblems(
   scheme: DocumentedRow["scheme"],
@@ -199,13 +236,62 @@ function securityOf(
 }
 
 /**
+ * What a row's scheme adds for a caller that keeps an answer: for a
+ * token's row, the header that sends its tag back, the tag on its 200,
+ * and the 304. A row with no token has none.
+ */
+function conditionalOf(scheme: DocumentedRow["scheme"]): {
+  readonly parameters: readonly Parameter[];
+  readonly tagged: Readonly<Record<string, unknown>>;
+  readonly notModified: Readonly<Record<string, unknown>>;
+} {
+  switch (scheme) {
+    case "none": {
+      return { parameters: [], tagged: {}, notModified: {} };
+    }
+    case "apiToken": {
+      return {
+        parameters: [IF_NONE_MATCH],
+        tagged: { headers: ETAG_HEADERS },
+        notModified: {
+          "304": {
+            description: "Not Modified: If-None-Match names this answer",
+            headers: ETAG_HEADERS,
+          },
+        },
+      };
+    }
+  }
+}
+
+/**
+ * What zod reads of a schema as it writes it: the words its own registry
+ * holds (`.describe()`, `.meta()`), and the name the table gave it, which
+ * zod writes as a `$ref` to the schema under `$defs`. Handed the table's
+ * names alone, zod would drop the words.
+ */
+class WordsAndNames extends z.core.$ZodRegistry<z.core.GlobalMeta> {
+  readonly #names: ApiSchemaNames;
+
+  constructor(names: ApiSchemaNames) {
+    super();
+    this.#names = names;
+  }
+
+  override get(schema: z.core.$ZodType) {
+    return { ...z.globalRegistry.get(schema), ...this.#names.get(schema) };
+  }
+}
+
+/**
  * An answer's schema as zod writes it, and what zod knows that JSON
  * Schema has no word for: the member a discriminated union's options are
  * told apart by, said the OpenAPI way.
  */
-function answerSchema(schema: z.ZodType): JsonSchema {
+function answerSchema(schema: z.ZodType, metadata: WordsAndNames): JsonSchema {
   return bare(
     z.toJSONSchema(schema, {
+      metadata,
       override: ({ zodSchema, jsonSchema }) => {
         if (zodSchema instanceof z.core.$ZodDiscriminatedUnion) {
           jsonSchema.discriminator = {
@@ -347,6 +433,9 @@ function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
   if (inner.additionalProperties === false) {
     delete inner.additionalProperties;
   }
+  if (inner.$ref !== undefined) {
+    inner.$ref = inner.$ref.replace("#/$defs/", "#/components/schemas/");
+  }
   if (inner.enum !== undefined) {
     const { type } = inner;
     return { anyOf: [inner, type === undefined ? {} : { type }] };
@@ -364,8 +453,8 @@ function opened(schema: JsonSchema, place: string, define: Define): JsonSchema {
  * `schema` as the component `name`, opened, and the components its own
  * unions name from it.
  */
-function component(name: string, schema: z.ZodType, define: Define): Reference {
-  return define(name, opened(answerSchema(schema), name, define));
+function component(name: string, schema: z.ZodType, into: Into): Reference {
+  return into.define(name, opened(into.answer(schema), name, into.define));
 }
 
 /**
@@ -374,15 +463,15 @@ function component(name: string, schema: z.ZodType, define: Define): Reference {
  * names. A scope's schema that does not say that scope is refused: the
  * document would tell two answers apart by a member one of them lacks.
  */
-function answerOf(row: DocumentedRow, define: Define): unknown {
+function answerOf(row: DocumentedRow, into: Into): unknown {
   const name = pascal(row.id);
   switch (row.scheme) {
     case "none": {
-      return component(name, row.response, define);
+      return component(name, row.response, into);
     }
     case "apiToken": {
       const members = apiTokenScopes.map((scope) => {
-        const schema = answerSchema(row.response[scope]);
+        const schema = into.answer(row.response[scope]);
         const said = schema.properties?.scope;
         if (typeof said !== "object" || said.const !== scope) {
           throw new TypeError(
@@ -394,31 +483,31 @@ function answerOf(row: DocumentedRow, define: Define): unknown {
       return opened(
         { oneOf: members, discriminator: { propertyName: "scope" } },
         name,
-        define,
+        into.define,
       );
     }
   }
 }
 
 /**
- * A row's responses: its 200, and one problem response per status its
- * frame can answer, described by that status's codes.
+ * A row's responses: its 200, its 304 if its scheme answers one, and
+ * one problem response per status its frame or the row itself can
+ * answer, described by that status's codes, each once.
  */
 function responsesOf(
   row: DocumentedRow,
-  hasPathParameters: boolean,
-  define: Define,
+  into: Into,
 ): Readonly<Record<string, unknown>> {
-  const codes: readonly ApiProblemCode[] = [
-    ...frameProblems(row.scheme),
-    ...(hasPathParameters ? (["NOT_FOUND"] as const) : []),
-  ];
+  const codes = new Set([...frameProblems(row.scheme), ...row.problems]);
   const byStatus = Map.groupBy(codes, (code) => API_PROBLEMS[code].status);
+  const { tagged, notModified } = conditionalOf(row.scheme);
   return {
     "200": {
       description: "OK",
-      content: { "application/json": { schema: answerOf(row, define) } },
+      ...tagged,
+      content: { "application/json": { schema: answerOf(row, into) } },
     },
+    ...notModified,
     ...Object.fromEntries(
       [...byStatus].map(([status, ofStatus]) => [
         status,
@@ -435,21 +524,29 @@ function responsesOf(
   };
 }
 
-function operationOf(row: DocumentedRow, define: Define): unknown {
-  const named = parametersOf(row, "path");
+function operationOf(row: DocumentedRow, into: Into): unknown {
   return {
     operationId: row.id,
-    parameters: [...named, ...parametersOf(row, "query")],
+    parameters: [
+      ...parametersOf(row, "path"),
+      ...parametersOf(row, "query"),
+      ...conditionalOf(row.scheme).parameters,
+    ],
     security: securityOf(row.scheme),
-    responses: responsesOf(row, named.length > 0, define),
+    responses: responsesOf(row, into),
   };
 }
 
 /**
- * The document for `rows`, in their order. Two components with one name
- * are refused, never the second written over the first.
+ * The document for `rows`, in their order, over the schema names the
+ * table's rows were built with. Two components with one name are
+ * refused, never the second written over the first; a named schema
+ * that two answers hold is one component.
  */
-export function openApiDocument(rows: readonly DocumentedRow[]): unknown {
+export function openApiDocument(
+  rows: readonly DocumentedRow[],
+  names: ApiSchemaNames = apiSchemaNames(),
+): unknown {
   const schemas = new Map<string, JsonSchema>();
   const define: Define = (name, schema) => {
     if (schemas.has(name)) {
@@ -458,11 +555,27 @@ export function openApiDocument(rows: readonly DocumentedRow[]): unknown {
     schemas.set(name, schema);
     return { $ref: `#/components/schemas/${name}` };
   };
-  component("Problem", apiProblemSchema, define);
+  // The names already written: a registry holds one schema per name, so
+  // a second answer that holds one holds the same.
+  const written = new Set<string>();
+  const metadata = new WordsAndNames(names);
+  const answer = (schema: z.ZodType): JsonSchema => {
+    const { $defs = {}, ...rest } = answerSchema(schema, metadata);
+    for (const [id, named] of Object.entries($defs)) {
+      if (written.has(id)) {
+        continue;
+      }
+      written.add(id);
+      define(id, opened(named, id, define));
+    }
+    return rest;
+  };
+  const into: Into = { define, answer };
+  component("Problem", apiProblemSchema, into);
   const paths = Object.fromEntries(
     rows.map((row) => [
       row.path.replaceAll(/:(\w+)/gu, "{$1}"),
-      { get: operationOf(row, define) },
+      { get: operationOf(row, into) },
     ]),
   );
   return {

@@ -321,6 +321,7 @@ describe("a discriminated union the API answers", () => {
         id: "thing",
         path: "/v1/thing",
         scheme: "apiToken",
+        problems: [],
         params: z.strictObject({}),
         query: z.strictObject({}),
         response: {

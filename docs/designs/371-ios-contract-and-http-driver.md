@@ -27,9 +27,20 @@ OpenAPI 3.1 document, every schema from `z.toJSONSchema` (draft 2020-12).
   200 is their `oneOf`, told apart by `scope`. A scope's schema that does
   not say its own scope is refused.
 - `Problem` is `apiProblemSchema`. A row documents the statuses its
-  scheme's frame can answer, from one table by scheme, pinned against
-  `API_PROBLEMS` so a new code must be placed. A code only one row answers
-  (`UPSTREAM_UNAVAILABLE`) waits for the row to name it.
+  scheme's frame can answer, from one table by scheme, and the codes it
+  names as its own (design 346 PR 5's `problems`: `NOT_FOUND` where it
+  names a thing, `UPSTREAM_UNAVAILABLE` where it reads weather), each
+  once. The drift test pins the table's document against `API_PROBLEMS`,
+  so a new code must be answered by a row or listed as no row's.
+- A token row's 200 carries an `ETag`, and a request whose
+  `If-None-Match` names it is a 304 with no body (design 346 PR 5): the
+  header parameter, the 200's header and the 304 are on every token row.
+  A 304 is no refusal, so it is not a `Problem`.
+- A schema the table names (`apiSchemaNames()`, design 346 PR 5: the
+  piece and the run, in each scope) is one component of that name,
+  referenced wherever an answer holds it: zod writes it under `$defs`,
+  read through a registry that keeps zod's own words beside the names,
+  and the assembler lifts it into the components once.
 - `apiToken` is an HTTP bearer scheme; the server is `API_ORIGIN`.
 
 **The committed file.** `openapi/v1.json` is the table's document. The
@@ -49,8 +60,8 @@ drift test lists them by id with why, documents every other row, and
 refuses a row it cannot write that the list does not name, rather than
 writing it as a `GET`. The codes only they answer are listed beside
 `METHOD_NOT_ALLOWED` in the codes test. Both lists only shrink. The
-slice that writes them comes after design 346's PR 5, whose rows name
-their own problem codes.
+slice that writes them reads sign-in's `problems` as the token rows'
+are read.
 
 **B2. What the API answers is written open, for a generated client.**
 A pass over each answer's schema (a row's 200 and `Problem`), after zod
@@ -96,7 +107,7 @@ rules, over the committed file and over a document assembled from rows
 the test makes. Rules that ask for words the table does
 not hold (descriptions, tags, a contact) are off, each with that reason.
 The API's own checks run beside it as functions in the test: every path
-is under `/v1/`, and every answer but a 2xx is a `Problem`. They are not
+is under `/v1/`, and every refusal (a 4xx or a 5xx) is a `Problem`. They are not
 Spectral rules, because a rule is an object with a `then` member, which
 the repo's lint refuses (`unicorn/no-thenable`). Every finding fails the
 test, whatever its severity. Both packages depend on `@scarf/scarf`,
@@ -151,9 +162,11 @@ All vitest. No Playwright spec: the Worker's host switch is already
 crossed by design 346's journey step, and B3 adds one step there.
 
 - `test/api/openapi.test.ts` (worker): paths, parameters by side, scoped
-  answers, problem statuses by scheme, the security scheme, the scheme
-  table against `API_PROBLEMS`, two assemblies equal byte for byte.
-- `test/api/openapi-drift.test.ts` (worker): the committed file.
+  answers, problem statuses by scheme and by a row's own codes, the
+  `ETag` and the 304, a named schema as one component, the security
+  scheme, two assemblies equal byte for byte.
+- `test/api/openapi-drift.test.ts` (worker): the committed file, and
+  every code in `API_PROBLEMS` answered by its rows or listed.
 - `test/api/openapi-shape.test.ts`, `test/api/open-enums.test.ts`
   (worker): B2's shapes; a scan (`test/api/openapi-document.ts`) that
   finds nothing closed in what the document answers, and finds a
@@ -179,11 +192,9 @@ crossed by design 346's journey step, and B3 adds one step there.
   and would not for a transform that changes what a caller may send.
 - Guess: a component with no name of its own is named for its operation
   and place (`PiecesEverything`).
-- An object two answers hold (a piece, in the list and alone, in each
-  scope) is written whole in each, so a generated client would have one
-  type per place. Writing it once needs a name on the row's schema
-  (zod's `.meta({ id })`) and the assembler to lift `$defs` into
-  components. Not built: the rows' schemas are design 346's.
+- Answered by design 346 PR 5: an object two answers hold (a piece, a
+  run) is named in the table's registry and written once. A schema the
+  table does not name is still written whole where it stands.
 - The document's title is `dialed.run API`, and operations carry no
   description: a row holds no words. Wording is the owner's when rows
   gain some.

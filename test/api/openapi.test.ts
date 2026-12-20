@@ -7,6 +7,10 @@ import {
   apiProblemSchema,
 } from "../../src/lib/contracts/api-v1/problems";
 import {
+  apiSchemaNames,
+  type ApiSchemaNames,
+} from "../../src/lib/contracts/api-v1/reads";
+import {
   openApiDocument,
   type DocumentedRow,
 } from "../../src/modules/api/openapi";
@@ -29,6 +33,7 @@ const meta: DocumentedRow = {
   id: "meta",
   path: "/v1/meta",
   scheme: "none",
+  problems: [],
   params: z.strictObject({}),
   query: z.strictObject({}),
   response: apiMetaSchema,
@@ -59,6 +64,7 @@ const pieces: DocumentedRow = {
   id: "pieces",
   path: "/v1/pieces",
   scheme: "apiToken",
+  problems: [],
   params: z.strictObject({}),
   query: z.strictObject({
     cursor: z
@@ -85,6 +91,7 @@ const pieceRuns: DocumentedRow = {
   id: "pieceRuns",
   path: "/v1/pieces/:pieceId/runs/:runId",
   scheme: "apiToken",
+  problems: ["NOT_FOUND"],
   params: z.strictObject({
     pieceId: z.string().min(26).max(26),
     // A path's parameter is there whenever the path matched, whatever
@@ -131,11 +138,16 @@ describe("the document's frame", () => {
           },
           issues: {
             type: "array",
+            maxItems: 100,
             items: {
               type: "object",
               properties: {
-                path: { type: "array", items: { type: "string" } },
-                code: { type: "string" },
+                path: {
+                  type: "array",
+                  maxItems: 32,
+                  items: { type: "string", maxLength: 200 },
+                },
+                code: { type: "string", maxLength: 200 },
               },
               required: ["path", "code"],
             },
@@ -217,6 +229,12 @@ describe("a row's parameters", () => {
         required: true,
         schema: { type: "string", maxLength: 26 },
       },
+      {
+        name: "If-None-Match",
+        in: "header",
+        required: false,
+        schema: { type: "string" },
+      },
     ]);
   });
 
@@ -244,6 +262,13 @@ describe("a row's parameters", () => {
         required: true,
         schema: { type: "string", enum: ["newest", "oldest"] },
       },
+      // A token's answer is tagged: the tag a caller kept, sent back.
+      {
+        name: "If-None-Match",
+        in: "header",
+        required: false,
+        schema: { type: "string" },
+      },
     ]);
   });
 
@@ -270,6 +295,7 @@ describe("a token's row", () => {
       ]),
     ).toStrictEqual([
       ["200", "OK"],
+      ["304", "Not Modified: If-None-Match names this answer"],
       ["400", "INVALID_REQUEST"],
       ["401", "INVALID_TOKEN, TOKEN_REVOKED, TOKEN_EXPIRED"],
       ["403", "ACCOUNT_UNAVAILABLE"],
@@ -279,15 +305,44 @@ describe("a token's row", () => {
     expect(responses?.["401"]?.content).toStrictEqual(PROBLEM);
   });
 
-  it("answers not found only where its path names a thing", () => {
-    const document = documentOf([pieces, pieceRuns]);
+  it("tags its 200, and answers a 304 with the tag and no body", () => {
+    const { responses } = documentOf([pieces]).paths["/v1/pieces"]?.get ?? {};
+    const etag = {
+      ETag: {
+        description: "The answer's tag, to send back in If-None-Match.",
+        schema: { type: "string" },
+      },
+    };
+
+    expect(responses?.["200"]?.headers).toStrictEqual(etag);
+    expect(responses?.["304"]).toStrictEqual({
+      description: "Not Modified: If-None-Match names this answer",
+      headers: etag,
+    });
+  });
+
+  it("answers the codes it names as its own, beside its frame's, each once", () => {
+    const named: DocumentedRow = {
+      ...pieces,
+      id: "named",
+      path: "/v1/named",
+      problems: ["NOT_FOUND", "UPSTREAM_UNAVAILABLE", "RATE_LIMITED"],
+    };
+    const document = documentOf([pieces, named]);
+    const { responses } = document.paths["/v1/named"]?.get ?? {};
 
     expect(document.paths["/v1/pieces"]?.get.responses).not.toHaveProperty(
       "404",
     );
-    expect(
-      document.paths["/v1/pieces/{pieceId}/runs/{runId}"]?.get.responses["404"],
-    ).toStrictEqual({ description: "NOT_FOUND", content: PROBLEM });
+    expect(responses?.["404"]).toStrictEqual({
+      description: "NOT_FOUND",
+      content: PROBLEM,
+    });
+    expect(responses?.["429"]?.description).toBe("RATE_LIMITED");
+    expect(responses?.["503"]).toStrictEqual({
+      description: "UPSTREAM_UNAVAILABLE",
+      content: PROBLEM,
+    });
   });
 
   it("answers one component per scope, told apart by the scope each says, or a later scope's", () => {
@@ -360,6 +415,65 @@ describe("a token's row", () => {
   });
 });
 
+/**
+A record two rows' answers hold, named in `names`.
+*/
+function holdingOne(names: ApiSchemaNames) {
+  const record = z.strictObject({ id: z.string().max(26) });
+  names.add(record, { id: "Record" });
+  const answer = z.strictObject({ data: z.array(record), one: record });
+  return ["first", "second"].map((id): DocumentedRow => ({
+    id,
+    path: `/v1/${id}`,
+    scheme: "none",
+    problems: [],
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    response: answer,
+  }));
+}
+
+describe("a schema the table names", () => {
+  it("is one component, opened, that each answer holding it references", () => {
+    const names = apiSchemaNames();
+    const { schemas } = documentOf(holdingOne(names), names).components;
+    const reference = { $ref: "#/components/schemas/Record" };
+
+    expect(Object.keys(schemas)).toStrictEqual([
+      "Problem",
+      "Record",
+      "First",
+      "Second",
+    ]);
+    expect(schemas.Record).toStrictEqual({
+      type: "object",
+      properties: { id: { type: "string", maxLength: 26 } },
+      required: ["id"],
+    });
+    expect(schemas.First).toStrictEqual(schemas.Second);
+    expect(schemas.First).toStrictEqual({
+      type: "object",
+      properties: { data: { type: "array", items: reference }, one: reference },
+      required: ["data", "one"],
+    });
+  });
+
+  it("is written whole where the document is given no names", () => {
+    const { schemas } = documentOf(holdingOne(apiSchemaNames())).components;
+
+    expect(Object.keys(schemas)).toStrictEqual(["Problem", "First", "Second"]);
+  });
+
+  it("refuses a name a row's answer is already given", () => {
+    const names = apiSchemaNames();
+    names.add(apiMetaSchema, { id: "Meta" });
+
+    expect(() =>
+      openApiDocument([{ ...meta, id: "info" }, meta], names),
+    ).toThrow(new Error("two components are named Meta"));
+  });
+});
+
 describe("the components", () => {
   it("refuses two with one name", () => {
     expect(() => openApiDocument([{ ...meta, id: "problem" }])).toThrow(
@@ -368,48 +482,5 @@ describe("the components", () => {
     expect(() =>
       openApiDocument([meta, { ...meta, path: "/v1/meta-again" }]),
     ).toThrow(new Error("two components are named Meta"));
-  });
-});
-
-/**
- * The codes no operation documents, each with why. A code added to the
- * contract fails the test below until it is placed: under a scheme in
- * `openapi.ts`, or here.
- */
-const NOT_AN_OPERATIONS_ANSWER = {
-  METHOD_NOT_ALLOWED: "asked before any row is matched, so no row answers it",
-  UPSTREAM_UNAVAILABLE:
-    "one row's own, which waits for a row that names it (design 371)",
-  // The app's session rows (design 370) are not documented yet: each
-  // leaves this list when the assembler writes the rows that answer it.
-  AUTH_REQUIRED: "a session gate's refusal; no session row is documented",
-  TERMS_NOT_ACCEPTED: "a session gate's refusal; no session row is documented",
-  EMAIL_UNCONFIRMED: "a session gate's refusal; no session row is documented",
-  ACCOUNT_LEAVING: "a session gate's refusal; no session row is documented",
-  FORBIDDEN: "a session gate's refusal; no session row is documented",
-  CREDENTIALS_REFUSED: "sign-in's own, and sign-in is not documented",
-  PAYLOAD_TOO_LARGE: "a body's, and no row with a body is documented",
-};
-
-describe("the problem codes", () => {
-  it("are each documented by a scheme's rows, or listed as no operation's", () => {
-    const document = documentOf([
-      meta,
-      { ...pieceRuns, path: "/v1/things/:pieceId/:runId" },
-    ]);
-    const documented = Object.values(document.paths).flatMap(({ get }) =>
-      Object.entries(get.responses)
-        .filter(([status]) => status !== "200")
-        .flatMap(([, { description }]) => description.split(", ")),
-    );
-
-    const unanswered = Object.keys(NOT_AN_OPERATIONS_ANSWER);
-
-    expect(
-      documented.filter((code) => unanswered.includes(code)),
-    ).toStrictEqual([]);
-    expect(new Set([...documented, ...unanswered])).toStrictEqual(
-      new Set(apiProblemCodes),
-    );
   });
 });

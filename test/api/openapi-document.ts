@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { ApiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
 import {
   openApiDocument,
   type DocumentedRow,
@@ -13,7 +14,8 @@ import {
 
 const responseSchema = z.strictObject({
   description: z.string(),
-  content: z.unknown(),
+  headers: z.unknown().optional(),
+  content: z.unknown().optional(),
 });
 const operationSchema = z.strictObject({
   operationId: z.string(),
@@ -39,8 +41,11 @@ const documentSchema = z.object({
   components: componentsSchema,
 });
 
-export function documentOf(rows: readonly DocumentedRow[]) {
-  return documentSchema.parse(openApiDocument(rows));
+export function documentOf(
+  rows: readonly DocumentedRow[],
+  names?: ApiSchemaNames,
+) {
+  return documentSchema.parse(openApiDocument(rows, names));
 }
 
 /**
@@ -51,6 +56,7 @@ export function answering(response: z.ZodType): DocumentedRow {
     id: "thing",
     path: "/v1/thing",
     scheme: "none",
+    problems: [],
     params: z.strictObject({}),
     query: z.strictObject({}),
     response,

@@ -51,15 +51,16 @@ function outsideVersion({ paths }: Answered): readonly string[] {
 }
 
 /**
-Every answer but a 2xx is a `Problem`, as `application/problem+json`.
-*/
+ * Every refusal (a 4xx or a 5xx) is a `Problem`, as
+ * `application/problem+json`. A 304 has no body to be one.
+ */
 function refusalsNotProblems({ paths }: Answered): readonly string[] {
   return Object.entries(paths).flatMap(([path, item]) =>
     Object.entries(item).flatMap(([method, { responses }]) =>
       Object.entries(responses)
         .filter(
           ([status, { content }]) =>
-            !status.startsWith("2") &&
+            Number(status) >= 400 &&
             JSON.stringify(content) !== JSON.stringify(PROBLEM),
         )
         .map(
@@ -142,6 +143,7 @@ const rows: readonly DocumentedRow[] = [
     id: "status",
     path: "/v1/status",
     scheme: "none",
+    problems: [],
     params: z.strictObject({}),
     query: z.strictObject({}),
     response: z.strictObject({
@@ -153,6 +155,7 @@ const rows: readonly DocumentedRow[] = [
     id: "things",
     path: "/v1/things",
     scheme: "apiToken",
+    problems: [],
     params: z.strictObject({}),
     query: z.strictObject({
       kind: z.enum(["top", "hat"]).optional(),
@@ -173,6 +176,7 @@ const rows: readonly DocumentedRow[] = [
     id: "thing",
     path: "/v1/things/:thingId",
     scheme: "apiToken",
+    problems: ["NOT_FOUND", "UPSTREAM_UNAVAILABLE"],
     params: z.strictObject({ thingId: z.string().min(26).max(26) }),
     query: z.strictObject({}),
     response: {

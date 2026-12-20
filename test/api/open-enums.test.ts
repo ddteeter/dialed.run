@@ -112,6 +112,7 @@ function listing(): DocumentedRow {
     id: "things",
     path: "/v1/things",
     scheme: "apiToken",
+    problems: [],
     params: z.strictObject({}),
     query: z.strictObject({ kind: kind.optional() }),
     response: {
@@ -146,6 +147,12 @@ describe("the document", () => {
         in: "query",
         required: false,
         schema: { type: "string", enum: ["a", "b"] },
+      },
+      {
+        name: "If-None-Match",
+        in: "header",
+        required: false,
+        schema: { type: "string" },
       },
     ]);
     expect(closedPlaces(parameters)).toStrictEqual(["#/0/schema"]);

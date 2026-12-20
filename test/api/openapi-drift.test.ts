@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { apiProblemCodes } from "../../src/lib/contracts/api-v1/problems";
+import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
 import {
   type Operation,
   operationRows,
@@ -53,16 +55,45 @@ function documentedRows(rows: readonly Operation[]): readonly DocumentedRow[] {
   });
 }
 
+/**
+ * The codes the document answers on no row, each with why. A code added
+ * to the contract fails the test below until a documented row answers it
+ * (its frame's or its own `problems`) or it is listed here. The session
+ * rows' codes leave this list with those rows.
+ */
+const answeredOnNoRow = {
+  METHOD_NOT_ALLOWED: "asked before any row is matched, so no row answers it",
+  AUTH_REQUIRED: "a session gate's refusal; no session row is documented",
+  TERMS_NOT_ACCEPTED: "a session gate's refusal; no session row is documented",
+  EMAIL_UNCONFIRMED: "a session gate's refusal; no session row is documented",
+  ACCOUNT_LEAVING: "a session gate's refusal; no session row is documented",
+  FORBIDDEN: "a session gate's refusal; no session row is documented",
+  CREDENTIALS_REFUSED: "sign-in's own, and sign-in is not documented",
+  PAYLOAD_TOO_LARGE: "a body's, and no row with a body is documented",
+} as const satisfies Readonly<Record<string, string>>;
+
+/**
+The table's document, over the names its rows were built with.
+*/
+function tableDocument() {
+  const names = apiSchemaNames();
+  return documentOf(documentedRows(operationRows(names)), names);
+}
+
 describe("the committed /v1 contract", () => {
   it("is the operation table's document", async () => {
-    const document = openApiDocument(documentedRows(operationRows()));
+    const names = apiSchemaNames();
+    const document = openApiDocument(
+      documentedRows(operationRows(names)),
+      names,
+    );
     const written = `${JSON.stringify(document, undefined, 2)}\n`;
 
     await expect(written).toMatchFileSnapshot("../../openapi/v1.json");
   });
 
   it("answers nothing a later deploy's answer would be refused at", () => {
-    const { components } = documentOf(documentedRows(operationRows()));
+    const { components } = tableDocument();
 
     expect(closedPlaces(components.schemas)).toStrictEqual([]);
   });
@@ -89,4 +120,21 @@ describe("the committed /v1 contract", () => {
       );
     },
   );
+
+  it("answers every problem code on some row, or lists it as no row's", () => {
+    const { paths } = tableDocument();
+    const answered = Object.values(paths).flatMap(({ get }) =>
+      Object.entries(get.responses)
+        .filter(([status]) => Number(status) >= 400)
+        .flatMap(([, { description }]) => description.split(", ")),
+    );
+    const unanswered = Object.keys(answeredOnNoRow);
+
+    expect(answered.filter((code) => unanswered.includes(code))).toStrictEqual(
+      [],
+    );
+    expect(new Set([...answered, ...unanswered])).toStrictEqual(
+      new Set(apiProblemCodes),
+    );
+  });
 });
