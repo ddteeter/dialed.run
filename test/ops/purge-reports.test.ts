@@ -5,7 +5,10 @@ import { primaryCoreDb } from "../../src/env";
 import type { PurgeTags } from "../../src/lib/cache-tags";
 import { newUlid } from "../../src/lib/ids";
 import { forceRename } from "../../src/modules/account/handles";
-import { claimUsername } from "../../src/modules/account/handles/username";
+import {
+  claimUsername,
+  isReservedHandle,
+} from "../../src/modules/account/handles/username";
 import { retractEntry } from "../../src/modules/feed/entries/retract";
 import { setPublicProfile } from "../../src/modules/onboarding/public-profile";
 import { banUser } from "../../src/modules/safety/runners/bans";
@@ -31,10 +34,15 @@ const quiet = vi.fn();
 const CLEAR = () => Promise.resolve("clear" as const);
 
 /**
-A handle no other text in a report could contain by chance.
-*/
+ * A handle no other text in a report could contain by chance, and one a
+ * runner may take: about one random draw in 500 reads back as a reserved
+ * or listed word (`sm` between two digits), which the claim and the
+ * rename refuse before they purge (#2044), so a refused draw is drawn
+ * again.
+ */
 function markerHandle(): string {
-  return `mk_${newUlid().slice(-12).toLowerCase()}`;
+  const handle = `mk_${newUlid().slice(-12).toLowerCase()}`;
+  return isReservedHandle(handle) ? markerHandle() : handle;
 }
 
 /**
@@ -53,14 +61,16 @@ const STEPS: Readonly<Record<string, Step>> = {
     const held = markerHandle();
     const typed = markerHandle();
     const userId = await makeUser({ username: held });
-    await claimUsername(core(), userId, typed, CLEAR, purge);
+    expect(
+      await claimUsername(core(), userId, typed, CLEAR, purge),
+    ).toStrictEqual({ kind: "claimed", username: typed });
     return { handles: [held, typed], purged: [typed] };
   },
   "a moderator's rename": async (purge) => {
     const held = markerHandle();
     const typed = markerHandle();
     const userId = await makeUser({ username: held });
-    await forceRename(
+    const renamed = await forceRename(
       core(),
       {
         userId,
@@ -71,6 +81,8 @@ const STEPS: Readonly<Record<string, Step>> = {
       },
       purge,
     );
+    // Any other answer returned before the purge: say which.
+    expect(renamed).toStrictEqual({ kind: "renamed", username: typed });
     return { handles: [held, typed], purged: [typed] };
   },
   "the public profile switched off": async (purge) => {
