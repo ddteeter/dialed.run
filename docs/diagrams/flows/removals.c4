@@ -41,14 +41,14 @@ views {
         **Not atomic with the batch.** The count is a write of its own, so a count whose batch then fails has spent one receipt.
       '''
     }
-    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (db.batch), decisionWrites, holdWrites, holdNotice, operatorAlerts, valveAlerts, receipts; src/modules/safety/takedowns/takedown-limits.ts holdStateSql, valveShutSql, alertRoomSql, TAKEDOWN_CAP (2), TAKEDOWN_VALVE_PER_HOUR (10), TAKEDOWN_ALERTS_PER_HOUR (10); src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS; src/modules/feed/entries/retract.ts withdrawnUnderReview; src/modules/safety/review/withdrawn.ts withdrawnUnderReview
+    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (db.batch), decisionWrites, holdWrites, holdNotice, operatorAlerts, valveAlerts, receipts; src/modules/safety/takedowns/takedown-limits.ts holdStateSql, valveShutSql, alertRoomSql, TAKEDOWN_CAP (2), TAKEDOWN_VALVE_PER_HOUR (10), TAKEDOWN_ALERTS_PER_HOUR (10); src/modules/ops/limits/rate-limit.ts TAKEDOWN_VALVE_ALERTS_PER_HOUR (1); src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS; src/modules/feed/entries/retract.ts withdrawnUnderReview; src/modules/safety/review/withdrawn.ts withdrawnUnderReview
     cf.app.safety.takedownRequest -> cf.coreDb 'files the request, hides its subject, and owes the alerts and the receipt, in one batch' {
       notes '''
         **Guard: the request\'s own row decides.** Every other write in the batch is conditioned on what the row says, so a hide, an alert and a receipt land exactly as it records.
 
         **This row is the recovery marker.** The subject is hidden pending review and its author is told in the app. The Desk has 48 hours. The author may still delete a held kit or photo: the delete keeps each photo\'s fingerprint and a withdrawn record in the author\'s name, the request still waits for the Desk, and a later Take it down finds the subject gone and settles the request.
 
-        **Bounded.** A requester with 2 requests already open (`TAKEDOWN_CAP`) confirms by email first. Past 10 kits newly hidden in the hour, site-wide (`TAKEDOWN_VALVE_PER_HOUR`), the valve shuts, and a request hides nothing unless its subject is on a kit already counted. A request that hid nothing alerts the Desk one by one only while fewer than 10 such alerts went out in the hour (`TAKEDOWN_ALERTS_PER_HOUR`), and past that is owed in the valve\'s hourly alert instead; a request that holds its subject still holds it. A blocked requester\'s request is recorded as declined.
+        **Bounded.** A requester with 2 requests already open (`TAKEDOWN_CAP`) confirms by email first. Past 10 kits newly hidden in the hour, site-wide (`TAKEDOWN_VALVE_PER_HOUR`), the valve shuts, and a request hides nothing unless its subject is on a kit already counted. A request that hid nothing alerts the Desk one by one only while fewer than 10 such alerts went out in the hour (`TAKEDOWN_ALERTS_PER_HOUR`), and past that is owed in the valve\'s alert instead. Each operator\'s valve alert is counted (`takedown-valve`), one in an hour from the first (`TAKEDOWN_VALVE_ALERTS_PER_HOUR`), and only where the request was quieted, so the first request the valve quiets alerts and the rest in that hour wait for the Desk. A request that holds its subject still holds it. A blocked requester\'s request is recorded as declined.
       '''
     }
     // source: src/modules/safety/takedowns/takedown-requests.ts purgeIfHeld, subjectCacheTagsOf, fileTakedownRequest; src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/safety/functions.ts REMOVAL_REQUESTS_PURGE_KEY
@@ -56,7 +56,7 @@ views {
       notes '''
         **Timing boundary: the request has answered.** Only when this request is the one that hid the subject, which the request\'s row says once it is read back. Its public photos follow the withdraw path.
 
-        **Bounded.** Every removal request\'s purge counts under one site-wide key, 2 a minute. Past it nothing is purged and nothing is reported: the page waits out its 60 seconds, and the photo sync runs either way.
+        **Bounded.** Every removal request\'s purge counts under one site-wide key, 2 a minute. Past it nothing is purged and nothing is reported: the page waits out its 60 seconds, and the photo sync runs either way. A count that fails to answer is reported, and the purge goes ahead uncounted.
 
         **If it fails:** a read-back that throws fails a call whose request was filed and hid its subject. The retry answers "received" at the repeat check and purges nothing, so the page waits out its 60 seconds.
       '''
