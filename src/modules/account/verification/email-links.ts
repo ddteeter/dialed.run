@@ -25,6 +25,7 @@ import { TOKEN_LINK_TTL_S } from "../../../lib/contracts/api-tokens";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import { nowSeconds } from "../../../lib/now";
+import { textUpTo } from "../../../lib/sized";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -61,13 +62,24 @@ const LINK_TTL_S: Readonly<Record<LinkPurpose, number>> = {
 };
 
 /**
+ * The longest a token is read. One of ours is a purpose, a row's id and
+ * 43 characters of secret, 115 at most; a longer one matches no link.
+ */
+const LINK_TOKEN_MAX = 128;
+
+/**
  * A token as it arrives in a link's search: untrusted, so parsed. Exactly
  * three dot-separated parts — see `issueEmailLink`.
  */
-const linkTokenSchema = z
-  .string()
+const linkTokenSchema = textUpTo(LINK_TOKEN_MAX)
   .transform((token) => token.split("."))
-  .pipe(z.tuple([linkPurposeSchema, z.string(), z.string()]));
+  .pipe(
+    z.tuple([
+      linkPurposeSchema,
+      textUpTo(LINK_TOKEN_MAX),
+      textUpTo(LINK_TOKEN_MAX),
+    ]),
+  );
 
 function toBase64Url(bytes: Uint8Array): string {
   return btoa(String.fromCodePoint(...bytes))

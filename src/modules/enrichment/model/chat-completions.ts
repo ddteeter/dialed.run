@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { UpstreamError } from "../../../lib/errors";
 import { readCappedText } from "../../../lib/read-capped";
+import { listUpTo, textUpTo } from "../../../lib/sized";
 import {
   extractedProductSchema,
   garmentCategories,
@@ -73,27 +74,15 @@ export function promptAddress(url: string): string {
 }
 
 /**
- * What the model is asked for: the contract **minus `extras`** and the
- * page's declared codes and stock, derived
- * from it rather than restated.
- *
- * Two reasons, and the first is a hard one. `extras` is
- * `z.record(z.string(), z.unknown())`, which converts to a JSON Schema with
- * `propertyNames` — and OpenAI's strict mode refuses that outright
- * (measured: `400 invalid_json_schema`, "'propertyNames' is not
- * permitted"). The second is why that is no loss: `extras` is where the
- * deterministic rungs keep the raw payload they could not type (D-31). It
- * is a record of what a *page* published, so a model inventing entries for
- * it would be writing fiction into the one field kept for evidence.
- *
- * **Nor `codes` or `availability`** (design 364 §4), for the second reason:
- * a GTIN or a stock word is something a page declares or does not, and a
+ * What the model is asked for: the contract **minus the page's declared
+ * codes and stock** (design 364 §4), derived from it rather than restated.
+ * A GTIN or a stock word is something a page declares or does not, and a
  * code a model made up would settle a match it had no business settling.
  * **Nor `gender`** (design 369 §2), for the same one: a read's gender is
  * the page's data, its name and its address, never a model's guess.
  */
 const askedSchema = extractedProductSchema
-  .omit({ extras: true, codes: true, availability: true, gender: true })
+  .omit({ codes: true, availability: true, gender: true })
   .extend({ categoryHint: z.enum(garmentCategories).optional() });
 
 /**
@@ -164,13 +153,21 @@ async function bodyOf(response: Response): Promise<string> {
 }
 
 /**
+ * The most choices a completion is read with: one is asked for, and only
+ * the first is read.
+ */
+const CHOICES_MAX = 16;
+
+/**
  * Only what we read. The envelope carries usage, ids and provider metadata
  * we do not act on, and parsing what we do not use is how a schema starts
  * failing on a field's harmless change.
  */
-const messageSchema = z.object({ content: z.string().nullish() });
+const messageSchema = z.object({ content: textUpTo(MAX_BYTES).nullish() });
 const choiceSchema = z.object({ message: messageSchema.optional() });
-const completionSchema = z.object({ choices: z.array(choiceSchema) });
+const completionSchema = z.object({
+  choices: listUpTo(choiceSchema, CHOICES_MAX),
+});
 
 /**
  * Every sentence here was chosen against observed behaviour, not written
@@ -381,7 +378,7 @@ function answerOf(body: string): ExtractedProduct {
   if (!isRecord(answer)) {
     throw new UnreadableAnswerError("Model output did not match the contract");
   }
-  return withoutSaidNull(validExtracted({ ...answer, extras: undefined }));
+  return withoutSaidNull(validExtracted(answer));
 }
 
 /**

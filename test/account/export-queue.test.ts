@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ROW_ID_MAX } from "../../src/lib/ids";
 import {
   exportConsumers,
   exportsQueueMessageSchema,
@@ -61,6 +62,22 @@ describe("the account_export job", () => {
       exportsQueueMessageSchema.safeParse({
         type: "account_export",
         exportId: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes an id as long as a row's, and none longer (law 9)", () => {
+    const longest = "e".repeat(ROW_ID_MAX);
+    expect(
+      exportsQueueMessageSchema.parse({
+        type: "account_export",
+        exportId: longest,
+      }),
+    ).toStrictEqual({ type: "account_export", exportId: longest });
+    expect(
+      exportsQueueMessageSchema.safeParse({
+        type: "account_export",
+        exportId: `${longest}e`,
       }).success,
     ).toBe(false);
   });

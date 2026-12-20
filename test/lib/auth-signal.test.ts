@@ -10,6 +10,7 @@ import {
   signalAdapter,
   TERMS_NOT_ACCEPTED_CODE,
 } from "../../src/lib/auth-signal";
+import { WIRE_MESSAGE_MAX } from "../../src/lib/wire-error";
 
 /**
  * The auth signals' trip across a server function's response (design
@@ -126,5 +127,17 @@ describe("signalAdapter on the way in", () => {
     expect(() => signalAdapter.fromSerializable(arriving(value))).toThrow(
       z.ZodError,
     );
+  });
+});
+
+describe("a signal's size", () => {
+  it("crosses with a sentence as long as the wire carries, and a longer one is left to the framework", () => {
+    const longest = "a".repeat(WIRE_MESSAGE_MAX);
+    expect(signalAdapter.test(signal(EMAIL_UNCONFIRMED_CODE, longest))).toBe(
+      true,
+    );
+    expect(
+      signalAdapter.test(signal(EMAIL_UNCONFIRMED_CODE, `${longest}a`)),
+    ).toBe(false);
   });
 });

@@ -235,10 +235,10 @@ water_resistant    int           -- NULLABLE 0/1
 extracted          text          -- NULLABLE JSON, written only by 107's
                                  -- applyExtraction: { rung, found, written }.
                                  -- `found` is everything the ladder found
-                                 -- (D-31 "raw extras"); `written` is what it
-                                 -- last put in each typed column, which is
-                                 -- how "never overwrite a human edit" is
-                                 -- decided without a per-column flag
+                                 -- (D-31's raw `extracted` JSON); `written`
+                                 -- is what it last put in each typed column,
+                                 -- which is how "never overwrite a human
+                                 -- edit" is decided without a per-column flag
 extraction_status  text          -- enum: none | pending | done | failed
 name_corrected_at  int           -- NULLABLE; when the Desk applied a name
                                  -- correction: a brand's page no longer
@@ -747,7 +747,9 @@ export const productDraftSchema = z.object({
 
 /** Fabric composition: multi-part by design (D-34) — two-layer shorts,
  *  lined tights, insulated jackets carry per-part compositions. `verbatim`
- *  is always kept exactly as published; `parts` is best-effort parse. */
+ *  is always kept exactly as published; `parts` is best-effort parse.
+ *  Every string and list here states its size in the source
+ *  (src/lib/contracts/products.ts); read the numbers there. */
 export const fabricPartSchema = z.object({
   part: z.string().optional(), // "body" | "liner" | "shell" | "panels" ... ; absent when unlabeled
   materials: z
@@ -779,7 +781,6 @@ export const extractedProductSchema = z.object({
   codes: z.array(productCodeSchema).max(MAX_PRODUCT_CODES).optional(),
   // what the page's offers said at this read (linkRoles' "in stock")
   availability: z.enum(LINK_AVAILABILITIES).optional(),
-  extras: z.record(z.string(), z.unknown()).optional(), // preserved verbatim in products.extracted
 });
 export type ExtractedProduct = z.infer<typeof extractedProductSchema>;
 
@@ -826,17 +827,9 @@ export const entryTagSchema = z.enum(entryTags);
 
 // ---- Runs -----------------------------------------------------------------
 export const effortSchema = z.enum(["easy", "steady", "workout", "race"]);
-export const runDraftSchema = z.object({
-  startedAt: z.number().int().positive(),
-  durationS: z.number().int().positive(),
-  distanceM: z.number().positive(),
-  lat: z.number().min(-90).max(90).optional(),
-  lng: z.number().min(-180).max(180).optional(),
-  indoor: z.boolean().default(false),
-  effort: effortSchema.optional(),
-  title: z.string().min(1).max(120),
-});
-export type RunDraft = z.infer<typeof runDraftSchema>;
+// A run before it is saved: `runDraftSchema()` in
+// `src/lib/contracts/runs.ts`, with each field's limits and sentences.
+export type RunDraft = z.infer<ReturnType<typeof runDraftSchema>>;
 
 /** Every import path (file parser now; Polar/Fitbit later) produces this. */
 export interface RunSource {
@@ -845,19 +838,9 @@ export interface RunSource {
 }
 
 // ---- Weather --------------------------------------------------------------
-export const weatherObservationSchema = z.object({
-  tempC: z.number(),
-  feelsLikeC: z.number(),
-  humidity: z.number().min(0).max(100),
-  windKph: z.number().min(0),
-  precipMm: z.number().min(0),
-  condition: z.string(),
-  // R-96: the IANA zone of the place observed. Optional and additive —
-  // manual observations and rows cached before the column have none.
-  // Refined by `isTimeZone`, because an invalid zone throws inside `Intl`
-  // at render time rather than failing here.
-  timeZone: z.string().refine(isTimeZone).optional(),
-});
+// An hour's weather: `weatherObservationSchema` in
+// `src/lib/contracts/weather.ts`, with each reading's limits. Its optional
+// `timeZone` is the IANA zone of the place observed (R-96).
 export type WeatherObservation = z.infer<typeof weatherObservationSchema>;
 
 export interface WeatherProvider {

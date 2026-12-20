@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { entryTagSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { allowedPhotoTypes } from "../../src/lib/photo-constraints";
+import { LAST_SECOND } from "../../src/lib/sized";
+import { bandRunsInput } from "../../src/modules/feed/entries/band-runs";
 import {
   attachKitInput,
   saveBacklogRowInput,
@@ -301,6 +303,34 @@ describe("the band inputs", () => {
     ).toBe(false);
   });
 
+  it.each([
+    [
+      "the counts",
+      (bandFloorC: number) => bandCountsInput.safeParse({ bandFloorC }).success,
+    ],
+    [
+      "the chips",
+      (bandFloorC: number) =>
+        bandSignalsInput.safeParse({ bandFloorC, entryId: newUlid() }).success,
+    ],
+    [
+      "an item's stat",
+      (bandFloorC: number) =>
+        itemBandStatInput.safeParse({ bandFloorC, itemId: newUlid() }).success,
+    ],
+    [
+      "the runs in a band",
+      (bandFloorC: number) => bandRunsInput.safeParse({ bandFloorC }).success,
+    ],
+  ])("%s take a floor from -150 to 150, and none past either", (_of, takes) => {
+    expect([-150, 150].map((floor) => takes(floor))).toEqual([true, true]);
+    expect([-150.5, 150.5, Infinity].map((floor) => takes(floor))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it("need the item the stat is about", () => {
     expect(
       itemBandStatInput.safeParse({ itemId: newUlid(), bandFloorC: 0 }).success,
@@ -326,6 +356,17 @@ describe("feedInput", () => {
     expect(feedInput.safeParse({ cursor: { createdAt: 1 } }).success).toBe(
       false,
     );
+  });
+
+  it("takes a cursor up to the last second a date holds, and none after", () => {
+    expect(
+      feedInput.safeParse({ cursor: { createdAt: LAST_SECOND, id: "abc" } })
+        .success,
+    ).toBe(true);
+    expect(
+      feedInput.safeParse({ cursor: { createdAt: LAST_SECOND + 1, id: "abc" } })
+        .success,
+    ).toBe(false);
   });
 });
 

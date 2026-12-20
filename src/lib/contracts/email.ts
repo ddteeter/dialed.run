@@ -16,6 +16,8 @@
  */
 import { z } from "zod";
 
+import { textUpTo } from "../sized";
+
 import {
   accessConfirm,
   accountClosed,
@@ -119,13 +121,22 @@ export type StillWorkingToken = NonNullable<
 >[number];
 
 /**
+ * The longest id a recipient is named by. A runner's is a row's id; an
+ * operator's is what the deploy's configuration names, and the platform
+ * holds one variable to 5 KB. So mail owed to any id a deploy could have
+ * named still reads (law 9), and the send, which finds no account for
+ * one that is not an id, settles it.
+ */
+export const RECIPIENT_ID_MAX = 5120;
+
+/**
  * A runner, looked up at send time, or an address as typed — for mail to
  * someone with no account (an invite) or to an address that is not the
  * account's yet (an email change).
  */
 export function emailRecipientSchema() {
   return z.union([
-    z.strictObject({ userId: z.string().min(1) }),
+    z.strictObject({ userId: textUpTo(RECIPIENT_ID_MAX).min(1) }),
     z.strictObject({ address: address() }),
   ]);
 }

@@ -13,16 +13,19 @@
  */
 import { z } from "zod";
 
+import { rowIdSchema } from "../../lib/ids";
+import { LAST_MILLISECOND } from "../../lib/sized";
+
 export const enrichJobSchema = z.object({
   type: z.literal("enrich"),
-  productId: z.string().min(1),
+  productId: rowIdSchema,
   /**
    * When a person asked (epoch ms): a paste or the Desk's Retry. The job
    * reads only a page stored since, and otherwise fetches a fresh one. The
    * sweep's re-sends carry none. Optional, so a message sent before it
    * existed still parses (law 9).
    */
-  askedAt: z.number().int().nonnegative().optional(),
+  askedAt: z.number().int().nonnegative().lte(LAST_MILLISECOND).optional(),
 });
 export type EnrichJob = z.infer<typeof enrichJobSchema>;
 
@@ -33,7 +36,7 @@ export type EnrichJob = z.infer<typeof enrichJobSchema>;
  */
 export const readLinkJobSchema = z.object({
   type: z.literal("read-link"),
-  readId: z.string().min(1),
+  readId: rowIdSchema,
 });
 export type ReadLinkJob = z.infer<typeof readLinkJobSchema>;
 

@@ -13,6 +13,8 @@
 import { z } from "zod";
 
 import { hmacKey } from "../../lib/hmac-key";
+import { rowIdSchema } from "../../lib/ids";
+import { textUpTo } from "../../lib/sized";
 import {
   emailPreferenceKindSchema,
   type EmailPreferenceKind,
@@ -74,14 +76,20 @@ export async function unsubscribeSignature(
 }
 
 /**
+ * The longest a link's signature is read: an HMAC-SHA-256 is 43
+ * characters of base64url, and nothing past this is one.
+ */
+const SIGNATURE_MAX = 128;
+
+/**
  * The link's search params — `u`, `k`, `s` — as the landing route and the
  * one-click POST both read them. Short names, because the link is read in
  * an email client's status bar, not by a person.
  */
 export const unsubscribeSearchSchema = z.object({
-  u: z.string().min(1),
+  u: rowIdSchema,
   k: emailPreferenceKindSchema,
-  s: z.string().min(1),
+  s: textUpTo(SIGNATURE_MAX).min(1),
 });
 
 export type UnsubscribeSearch = z.infer<typeof unsubscribeSearchSchema>;

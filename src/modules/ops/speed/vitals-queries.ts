@@ -11,7 +11,11 @@
 import { z } from "zod";
 
 import { SERVER_FN_ROUTE } from "../../../lib/query-report";
-import { analyticsNumber, dayWindow } from "../../../lib/sql/analytics-days";
+import {
+  analyticsNumber,
+  dayWindow,
+  FIGURE_MAX,
+} from "../../../lib/sql/analytics-days";
 
 /**
  * The dataset's name in `wrangler.jsonc`, which is the table's name in
@@ -96,7 +100,7 @@ export const measuredRowSchema = z.object({
   device: z.string().min(1).max(32),
   p75: analyticsNumber,
   p95: analyticsNumber,
-  n: analyticsNumber.pipe(z.number().int().nonnegative()),
+  n: analyticsNumber.pipe(z.number().int().nonnegative().lte(FIGURE_MAX)),
 });
 
 /**

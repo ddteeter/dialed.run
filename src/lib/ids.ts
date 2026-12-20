@@ -1,9 +1,14 @@
 import { decodeTime, ulid } from "ulidx";
 import { z } from "zod";
 
-export const ulidSchema = z
-  .string()
-  .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, "not a ULID")
+import { textUpTo } from "./sized";
+
+const NOT_A_ULID = "not a ULID";
+
+// No anchors: the text is at most 26 characters, so 26 of them is all of
+// it, and an anchor would change nothing.
+export const ulidSchema = textUpTo(26, NOT_A_ULID)
+  .regex(/[0-9A-HJKMNP-TV-Z]{26}/, NOT_A_ULID)
   .brand<"Ulid">();
 
 /**
@@ -33,4 +38,5 @@ export function ulidSeconds(id: string): number | undefined {
  * rows named by one — a report's subject, a Desk row. Bounded instead,
  * since all downstream does with it is match a row.
  */
-export const rowIdSchema = z.string().min(1).max(64);
+export const ROW_ID_MAX = 64;
+export const rowIdSchema = z.string().min(1).max(ROW_ID_MAX);

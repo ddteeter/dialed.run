@@ -25,6 +25,7 @@ import {
   analyticsNumber,
   answerSchema,
   dayWindow,
+  FIGURE_MAX,
   rollupDays,
   type AnalyticsQuery,
 } from "../../../lib/sql/analytics-days";
@@ -76,7 +77,7 @@ export function dayOpensQuery(day: string): string {
 const dayRowSchema = z.object({
   garmentId: ulidSchema,
   productId: z.string().min(1).max(96),
-  opens: analyticsNumber.pipe(z.number().int().positive()),
+  opens: analyticsNumber.pipe(z.number().int().positive().lte(FIGURE_MAX)),
 });
 
 type DayRow = z.infer<typeof dayRowSchema>;
@@ -131,7 +132,7 @@ export async function rollupLinkOpens(
       days: OPENS_ROLLUP_DAYS,
       query: deps.query,
       rollDay: async (day, query) => {
-        const rows = answerSchema(dayRowSchema).parse(
+        const rows = answerSchema(dayRowSchema, MAX_OPENS_ROWS).parse(
           await query(dayOpensQuery(day)),
         ).data;
         await db.batch([

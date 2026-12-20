@@ -15,6 +15,7 @@
 import { z } from "zod";
 
 import { isOpenWebPath } from "./open-web";
+import { textUpTo } from "./sized";
 
 /**
  * 128 bits, the floor CSP3 recommends for a nonce, from the platform's
@@ -64,11 +65,17 @@ export function requestContext(pathname: string): RequestContext {
 }
 
 /**
- * A context `requestContext` made: a nonce, or none on purpose.
+ * A context `requestContext` made: a nonce, or none on purpose. A nonce
+ * is 24 characters as `mintNonce` writes it; nothing longer than
+ * `NONCE_MAX` is one.
  */
+const NONCE_MAX = 64;
 const nonceContext = z.union([
-  z.object({ nonce: z.string().min(1) }),
-  z.object({ hashedScripts: z.literal(true), marker: z.string().min(1) }),
+  z.object({ nonce: textUpTo(NONCE_MAX).min(1) }),
+  z.object({
+    hashedScripts: z.literal(true),
+    marker: textUpTo(NONCE_MAX).min(1),
+  }),
 ]);
 
 /**
@@ -121,7 +128,9 @@ export function routerSsr(
   const parsed = nonceContext.safeParse(context);
   if (parsed.success) {
     // An open-web page's marker goes where a nonce would (SA-L08).
-    return ({ nonce: "nonce" in parsed.data ? parsed.data.nonce : parsed.data.marker });
+    return {
+      nonce: "nonce" in parsed.data ? parsed.data.nonce : parsed.data.marker,
+    };
   }
   if (side.DEV && side.SSR) {
     throw new Error(

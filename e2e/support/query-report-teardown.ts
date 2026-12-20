@@ -9,7 +9,7 @@ import type { QueryBaseline } from "../../src/lib/query-report";
 import {
   compareWithBaseline,
   parseQueryLines,
-  queryBaselineSchema,
+  parseQueryBaseline,
   queryGateProblems,
   renderQueryReport,
   summarize,
@@ -51,10 +51,7 @@ function isGated(): boolean {
 }
 
 function loadBaseline(): QueryBaseline | undefined {
-  const parsed = queryBaselineSchema.safeParse(
-    JSON.parse(readFileSync(BASELINE_PATH, "utf8")),
-  );
-  return parsed.success ? parsed.data : undefined;
+  return parseQueryBaseline(JSON.parse(readFileSync(BASELINE_PATH, "utf8")));
 }
 
 /**

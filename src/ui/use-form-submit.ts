@@ -11,6 +11,13 @@ import type { ConfirmTrigger } from "../lib/auth-signal";
 import type { CarriedForm } from "../lib/carried-form";
 import { controlRefusalMessage } from "../lib/control-refusal";
 import { isModuleLoadFailure } from "../lib/import-failure";
+import { COUNT_MAX, listUpTo, textUpTo } from "../lib/sized";
+import {
+  WIRE_ISSUES_MAX,
+  WIRE_MESSAGE_MAX,
+  WIRE_PATH_DEPTH_MAX,
+  WIRE_PATH_KEY_MAX,
+} from "../lib/wire-error";
 import { DURATION } from "./motion";
 import { useSessionLapse } from "./session-lapse";
 import type { AnswerSessionLapse } from "./session-lapse";
@@ -215,13 +222,17 @@ function drawnFieldErrors(
  * auditor exists to reject, and it would be wrong here anyway: nothing
  * guarantees the far side sent issues in that shape.
  */
-const pathSegmentSchema = z.union([z.string(), z.number(), z.symbol()]);
+const pathSegmentSchema = z.union([
+  textUpTo(WIRE_PATH_KEY_MAX),
+  z.number().lte(COUNT_MAX),
+  z.symbol(),
+]);
 const fieldIssueSchema = z.object({
-  path: z.array(pathSegmentSchema),
-  message: z.string(),
+  path: listUpTo(pathSegmentSchema, WIRE_PATH_DEPTH_MAX),
+  message: textUpTo(WIRE_MESSAGE_MAX),
 });
 type FieldIssue = z.infer<typeof fieldIssueSchema>;
-const issueListSchema = z.array(fieldIssueSchema);
+const issueListSchema = listUpTo(fieldIssueSchema, WIRE_ISSUES_MAX);
 const errorWithIssuesSchema = z.object({ issues: issueListSchema });
 
 function zodIssuesOf(error: unknown): readonly FieldIssue[] | undefined {

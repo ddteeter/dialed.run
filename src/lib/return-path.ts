@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 
+import { textUpTo } from "./sized";
+
 /**
  * **Same-origin by resolution, not by spelling**, because an open redirect
  * on a log-in page is the textbook phishing aid. A pattern over the raw
@@ -87,6 +89,14 @@ function resolveOnSite(path: string): string | undefined {
  */
 export const MAX_RETURN_PATH = 2048;
 
+/**
+ * The longest a resolved path can be: nine characters for each one
+ * typed, which is what a character outside ASCII becomes once the
+ * parser has escaped it. So no path the first bound takes is refused by
+ * this one.
+ */
+const RESOLVED_PATH_MAX = 18_432;
+
 export const returnPathSchema = z
   .string()
   .max(MAX_RETURN_PATH)
@@ -94,7 +104,7 @@ export const returnPathSchema = z
   .refine((path) => !CONTROL.test(path) && !ENCODED_SEPARATOR.test(path))
   // A refused path resolves to `undefined`, which the pipe turns away.
   .transform(resolveOnSite)
-  .pipe(z.string());
+  .pipe(textUpTo(RESOLVED_PATH_MAX));
 
 /**
  * Where a sign-in lands when no way back was carried, or the one carried

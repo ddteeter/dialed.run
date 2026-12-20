@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ClimatePlace } from "../../src/lib/contracts";
+import { LAST_SECOND } from "../../src/lib/sized";
 import {
+  ANSWER_MAX_BYTES,
+  CONDITIONS_MAX,
+  READING_MAX,
   WeatherUnavailableError,
   createVisualCrossingProvider,
 } from "../../src/modules/weather/provider/visual-crossing";
@@ -284,10 +288,132 @@ describe("the adapter says why it is unavailable", () => {
 });
 
 /**
+An hour with one of its fields replaced.
+*/
+function hourWith(overrides: Record<string, unknown>) {
+  return visualCrossingCurrentBody({ ...visualCrossingHours[1], ...overrides });
+}
+
+/**
+A body padded with spaces, which JSON allows, to exactly `bytes`.
+*/
+function paddedFetch(body: unknown, bytes: number): typeof fetch {
+  const text = JSON.stringify(body);
+  return vi.fn(() => Promise.resolve(new Response(text.padEnd(bytes, " "))));
+}
+
+describe("what an hour in the answer may hold", () => {
+  it.each([["temp"], ["feelslike"], ["humidity"], ["windspeed"], ["precip"]])(
+    "reads a %s up to the largest reading, for the observation to judge",
+    async (field) => {
+      // Past the hour's own limit the answer is refused; at it, the
+      // observation's limits are the gate, as for any reading.
+      const atLimit = await failureFrom(hourWith({ [field]: READING_MAX }));
+      expect(atLimit.message).toMatch(/invalid observation/);
+      const over = await failureFrom(hourWith({ [field]: READING_MAX + 1 }));
+      expect(over.message).toMatch(/failed validation/);
+    },
+  );
+
+  it("reads the sky's words up to their limit, for the observation to judge", async () => {
+    const atLimit = await failureFrom(
+      hourWith({ conditions: "c".repeat(CONDITIONS_MAX) }),
+    );
+    expect(atLimit.message).toMatch(/invalid observation/);
+    const over = await failureFrom(
+      hourWith({ conditions: "c".repeat(CONDITIONS_MAX + 1) }),
+    );
+    expect(over.message).toMatch(/failed validation/);
+  });
+
+  it("takes an hour at the last second a date holds, and none past it", async () => {
+    const provider = createVisualCrossingProvider(
+      "test-key",
+      jsonFetch(hourWith({ datetimeEpoch: LAST_SECOND })),
+    );
+    const observation = await provider.observation(44.98, -93.27, new Date());
+    expect(observation.condition).toBe("Overcast");
+
+    const over = await failureFrom(
+      hourWith({ datetimeEpoch: LAST_SECOND + 1 }),
+    );
+    expect(over.message).toMatch(/failed validation/);
+  });
+
+  it.each([
+    ["longer than any zone's name", "Z".repeat(65)],
+    ["not text", 7],
+  ])("drops a zone that is %s, and keeps the weather", async (_, timezone) => {
+    const provider = createVisualCrossingProvider(
+      "test-key",
+      jsonFetch({ ...visualCrossingObservationFixture, timezone }),
+    );
+    const observation = await provider.observation(44.98, -93.27, new Date());
+    expect(observation).not.toHaveProperty("timeZone");
+    expect(observation.condition).toBe("Overcast");
+  });
+});
+
+describe("how much of the answer is read", () => {
+  it("reads an answer as long as its limit, and no further", async () => {
+    const provider = createVisualCrossingProvider(
+      "test-key",
+      paddedFetch(visualCrossingObservationFixture, ANSWER_MAX_BYTES),
+    );
+    const observation = await provider.observation(44.98, -93.27, new Date());
+    expect(observation.condition).toBe("Overcast");
+
+    const over = createVisualCrossingProvider(
+      "test-key",
+      paddedFetch(visualCrossingObservationFixture, ANSWER_MAX_BYTES + 1),
+    );
+    const error = await rejectionFrom(
+      over.observation(44.98, -93.27, new Date()),
+    );
+    expect(error.message).toBe(
+      `Visual Crossing observation response exceeded ${String(ANSWER_MAX_BYTES)} bytes`,
+    );
+  });
+
+  it("stops reading an answer that never ends", async () => {
+    const kilobyte = new Uint8Array(1024).fill(32);
+    const pulls = { count: 0 };
+    const endless: typeof fetch = () =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull: (controller) => {
+              pulls.count += 1;
+              controller.enqueue(kilobyte);
+            },
+          }),
+        ),
+      );
+    const provider = createVisualCrossingProvider("test-key", endless);
+
+    const error = await rejectionFrom(
+      provider.climateNormals({ kind: "label", label: "Omaha" }),
+    );
+
+    expect(error.message).toBe(
+      `Visual Crossing stats response exceeded ${String(ANSWER_MAX_BYTES)} bytes`,
+    );
+    const over = ANSWER_MAX_BYTES / kilobyte.byteLength + 1;
+    expect(pulls.count).toBeGreaterThanOrEqual(over);
+    expect(pulls.count).toBeLessThanOrEqual(over + 2);
+  });
+});
+
+/**
  * The adapter always passes a `URL`, so narrow to it rather than
  * stringifying a `RequestInfo` union — which is what
  * `no-base-to-string` is warning about.
  */
+const normals = (mean: number) =>
+  jsonFetch({
+    days: [{ normal: { tempmin: [mean, mean, mean], tempmax: [0, 0, 0] } }],
+  });
+
 function requestedUrls(fetchImpl: typeof fetch): URL[] {
   return vi.mocked(fetchImpl).mock.calls.map(([input]) => {
     if (!(input instanceof URL)) throw new TypeError("expected a URL");
@@ -480,6 +606,32 @@ describe("visual crossing climate normals (105)", () => {
       "VISUAL_CROSSING_API_KEY is not configured",
     );
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("refuses more days than the one it asked for", async () => {
+    const [day] = visualCrossingWinterStatsFixture.days;
+    const provider = createVisualCrossingProvider(
+      "test-key",
+      jsonFetch({ days: [day, day] }),
+    );
+
+    await expect(provider.climateNormals(MINNEAPOLIS)).rejects.toThrow(
+      "Visual Crossing stats response failed validation",
+    );
+  });
+
+  it("reads a normal as a temperature, and nothing past one", async () => {
+    for (const mean of [150, -150]) {
+      const provider = createVisualCrossingProvider("test-key", normals(mean));
+      const read = await provider.climateNormals(MINNEAPOLIS);
+      expect(Math.abs(read.winterLowC)).toBe(150);
+    }
+    for (const mean of [150.5, -150.5]) {
+      const provider = createVisualCrossingProvider("test-key", normals(mean));
+      await expect(provider.climateNormals(MINNEAPOLIS)).rejects.toThrow(
+        "Visual Crossing stats response failed validation",
+      );
+    }
   });
 
   it("refuses a response whose days list is empty", async () => {

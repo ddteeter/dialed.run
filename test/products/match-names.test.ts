@@ -97,4 +97,11 @@ describe("cleanName (design 364 §6)", () => {
   it("keeps a lone separator's name when the brand is all that is left", () => {
     expect(cleanName("Janji | Shop", "Janji")).toBe("Janji");
   });
+
+  it("reads a long name with no separator once, not again from each character", () => {
+    const name = "a".repeat(100_000);
+    const started = performance.now();
+    expect(cleanName(name, undefined)).toBe(name);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });

@@ -60,7 +60,7 @@ describe("conditionsPickSchema: R2b's two required picks", () => {
   });
 
   it("refuses a missing band with the board's sentence", () => {
-    for (const bandFloorC of ["", "12", "40"]) {
+    for (const bandFloorC of ["", "12", "40", "-200", "9".repeat(500)]) {
       const result = conditionsPickSchema.safeParse({ bandFloorC, sky: "dry" });
       expect(result.error?.issues[0]?.message, bandFloorC).toBe(
         "Pick how warm it was.",
@@ -78,6 +78,14 @@ describe("conditionsPickSchema: R2b's two required picks", () => {
 
   it("offers every band as a radio value, coldest first", () => {
     expect(BAND_OPTIONS).toStrictEqual(SET_CONDITION_BANDS.map(String));
+  });
+
+  it("takes every radio value it offers", () => {
+    for (const bandFloorC of BAND_OPTIONS) {
+      expect(
+        conditionsPickSchema.parse({ bandFloorC, sky: "dry" }).bandFloorC,
+      ).toBe(Number(bandFloorC));
+    }
   });
 });
 

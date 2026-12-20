@@ -19,6 +19,9 @@
  */
 import { z } from "zod";
 
+import { rowIdSchema } from "../ids";
+import { COUNT_MAX, LAST_SECOND, textUpTo } from "../sized";
+
 import {
   API_TOKEN_NAME_MAX,
   API_TOKENS_HELD_MAX,
@@ -35,8 +38,47 @@ export function address() {
   return z.email().max(EMAIL_MAX_LENGTH);
 }
 
+/**
+ * The most each kind of field holds, every one past what a writer makes:
+ * a link, the words written out for a reader (a day, a time, a handle, a
+ * code), a reason an operator typed with the notice it answers, and a
+ * token.
+ */
+const LINK_MAX = 4096;
+const WRITTEN_MAX = 64;
+const REASON_MAX = 2000;
+const TOKEN_MAX = 128;
+
 function link() {
-  return z.url({ protocol: /^https?$/u });
+  return textUpTo(LINK_MAX).check(z.url({ protocol: /^https?$/u }));
+}
+
+/**
+Words written out for the reader: a day, a time, a handle, a code.
+*/
+function written() {
+  return textUpTo(WRITTEN_MAX).min(1);
+}
+
+/**
+The reason a notice quotes, as an operator gave it.
+*/
+function reason() {
+  return textUpTo(REASON_MAX).min(1);
+}
+
+/**
+A count of at least `least`.
+*/
+function count(least: number) {
+  return z.int().min(least).lte(COUNT_MAX);
+}
+
+/**
+An instant in epoch seconds, no later than a `Date` holds.
+*/
+function instant() {
+  return z.int().min(0).lte(LAST_SECOND);
 }
 
 /**
@@ -136,8 +178,8 @@ export function emailChanged() {
  */
 export function runReminder() {
   return emailKind("run_reminder", {
-    landedAt: z.string().min(1),
-    runs: z.int().min(1),
+    landedAt: written(),
+    runs: count(1),
   });
 }
 
@@ -174,7 +216,7 @@ export function contentRemoved() {
      * Widened, never narrowed (law 9).
      */
     subject: z.enum(["entry", "photo", "garment"]),
-    reason: z.string().min(1),
+    reason: reason(),
     cause: z.literal("copyright_notice").optional(),
     /**
      * The rule it broke, from the terms (C8, D-145): absent for a copyright
@@ -192,7 +234,7 @@ export function contentRemoved() {
      * run's own zone, formatted when the debt is owed. Optional, and it must
      * stay so (law 9): a row owed before it existed says "one of your runs".
      */
-    runDay: z.string().min(1).optional(),
+    runDay: written().optional(),
   });
 }
 
@@ -203,7 +245,7 @@ export function contentRemoved() {
  */
 export function accountClosed() {
   return emailKind("account_closed", {
-    reason: z.string().min(1),
+    reason: reason(),
     /**
      * The rule it broke (C8, D-145). Absent for a closure over suspected
      * CSAM, which names none, and on a row owed before it existed (law 9).
@@ -232,7 +274,7 @@ export function accountClosed() {
  */
 export function accountReopened() {
   return emailKind("account_reopened", {
-    handle: z.string().min(1).optional(),
+    handle: written().optional(),
   });
 }
 
@@ -241,7 +283,7 @@ export function accountReopened() {
  * minted for an access request, and the way in with it filled.
  */
 export function invite() {
-  return emailKind("invite", { code: z.string().min(1) });
+  return emailKind("invite", { code: written() });
 }
 
 /**
@@ -270,11 +312,11 @@ export function stravaDisconnected() {
  */
 export function apiTokenCreated() {
   return emailKind("api_token_created", {
-    tokenId: z.string().min(1),
+    tokenId: rowIdSchema,
     name: z.string().min(1).max(API_TOKEN_NAME_MAX),
     scope: z.enum(apiTokenScopes),
-    createdAt: z.string().min(1),
-    expiresOn: z.string().min(1).optional(),
+    createdAt: written(),
+    expiresOn: written().optional(),
     /**
      * False for an account with no password, whose foot says to sign out
      * everywhere instead of changing it. Optional (law 9): an email owed
@@ -299,7 +341,7 @@ export function apiTokenLink() {
  */
 export function deletionScheduled() {
   return emailKind("deletion_scheduled", {
-    day: z.string().min(1),
+    day: written(),
     /**
      * A closed account's, through the Desk's deletion link (round 64
      * #374.4): no way to keep it, since it can't log in, and a reply
@@ -318,8 +360,8 @@ export function deletionScheduled() {
 export function deletionLink() {
   return emailKind("deletion_link", {
     url: link(),
-    until: z.string().min(1),
-    handle: z.string().min(1).optional(),
+    until: written(),
+    handle: written().optional(),
   });
 }
 
@@ -330,8 +372,8 @@ export function deletionLink() {
  */
 export function accountClosedAge() {
   return emailKind("account_closed_age", {
-    day: z.string().min(1),
-    handle: z.string().min(1).optional(),
+    day: written(),
+    handle: written().optional(),
   });
 }
 
@@ -357,7 +399,7 @@ export function exportReady() {
 export function removalDue() {
   return emailKind("removal_due", {
     subject: z.enum(["entry", "photo"]),
-    dueAt: z.int().min(0),
+    dueAt: instant(),
   });
 }
 
@@ -369,7 +411,7 @@ export function removalDue() {
  */
 export function removalRequested() {
   return emailKind("removal_requested", {
-    dueAt: z.int().min(0),
+    dueAt: instant(),
     isOurs: z.boolean(),
   });
 }
@@ -382,7 +424,7 @@ export function removalRequested() {
  */
 export function removalReminder() {
   return emailKind("removal_reminder", {
-    dueAt: z.int().min(0),
+    dueAt: instant(),
   });
 }
 
@@ -396,7 +438,7 @@ export function removalReminder() {
  */
 export function removalReminderSummary() {
   return emailKind("removal_reminder_summary", {
-    count: z.int().min(1),
+    count: count(1),
   });
 }
 
@@ -408,8 +450,9 @@ function receiptAboutSchema() {
   return z.discriminatedUnion("kind", [
     z.object({
       kind: z.enum(["kit", "photo"]),
-      // Built into the receipt's link, so a kit id and nothing around it.
-      entryId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u),
+      // Built into the receipt's link, so a kit id and nothing around it:
+      // 26 of a ULID's characters in a text of at most 26 needs no anchor.
+      entryId: textUpTo(26).regex(/[0-9A-HJKMNP-TV-Z]{26}/u),
     }),
     z.object({ kind: z.literal("elsewhere") }),
   ]);
@@ -425,20 +468,20 @@ function receiptAboutSchema() {
  */
 export function removalRequestReceived() {
   return emailKind("removal_request_received", {
-    dueAt: z.int().min(0),
+    dueAt: instant(),
     isHidden: z.boolean(),
     /**
      * SA-L18: the request the confirm is about. What is owed carries this,
      * never a token: the email handler mints the token when it sends
      * (`mintReceiptConfirmToken`), so no live token rests in the outbox.
      */
-    confirmRequestId: z.string().min(1).optional(),
+    confirmRequestId: rowIdSchema.optional(),
     /**
      * What the email renders the link from. Filled in at send time; a row
      * owed before SA-L18 still carries one, and is read until those drain
      * (law 9).
      */
-    confirmToken: z.string().min(1).optional(),
+    confirmToken: textUpTo(TOKEN_MAX).min(1).optional(),
     /**
      * Whether the request waits on the confirm before it hides anything.
      * Absent on a row owed before it was written, where a link meant it
@@ -467,10 +510,10 @@ export function removalRequestReceived() {
  */
 export function takedownValve() {
   return emailKind("takedown_valve", {
-    perHour: z.int().min(1),
-    count: z.int().min(1).optional(),
-    hideLimit: z.int().min(1).optional(),
-    emailLimit: z.int().min(1).optional(),
+    perHour: count(1),
+    count: count(1).optional(),
+    hideLimit: count(1).optional(),
+    emailLimit: count(1).optional(),
   });
 }
 
@@ -481,7 +524,7 @@ export function takedownValve() {
 export function removalRequestDecided() {
   return emailKind("removal_request_decided", {
     outcome: z.enum(["removed", "declined"]),
-    reason: z.string().min(1).optional(),
+    reason: reason().optional(),
   });
 }
 
@@ -493,16 +536,16 @@ export function removalRequestDecided() {
  */
 export function digest() {
   return emailKind("digest", {
-    day: z.string().min(1),
-    waiting: z.int().min(0),
-    oldestHours: z.int().min(0).optional(),
-    screenerUnfinished: z.int().min(0),
-    bansThisWeek: z.int().min(0),
+    day: written(),
+    waiting: count(0),
+    oldestHours: count(0).optional(),
+    screenerUnfinished: count(0),
+    bansThisWeek: count(0),
     // Jobs the system gave up on (R-119): optional, because a digest owed by
     // the deploy before this one sits in the outbox without it (law 9).
-    gaveUp: z.int().min(0).optional(),
+    gaveUp: count(0).optional(),
     // Queued jobs the morning's drain could not reach (design 168): optional
     // for the same reason.
-    outboxBehind: z.int().min(0).optional(),
+    outboxBehind: count(0).optional(),
   });
 }

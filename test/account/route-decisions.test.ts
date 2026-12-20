@@ -811,3 +811,25 @@ describe("takenMessage", () => {
     );
   });
 });
+
+describe("a link's parameter", () => {
+  it("is kept up to 256 characters, and a longer one is dropped", () => {
+    const longest = "t".repeat(256);
+    const longer = `${longest}t`;
+    expect(tokenSearch.parse({ token: longest }).token).toBe(longest);
+    expect(tokenSearch.parse({ token: longer }).token).toBeUndefined();
+    expect(
+      unsubscribeSearch.parse({ u: longest, k: longest, s: longest }),
+    ).toStrictEqual({ u: longest, k: longest, s: longest });
+    const dropped = unsubscribeSearch.parse({
+      u: longer,
+      k: longer,
+      s: longer,
+    });
+    expect([dropped.u, dropped.k, dropped.s]).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});

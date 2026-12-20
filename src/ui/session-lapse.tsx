@@ -6,6 +6,7 @@ import { z } from "zod";
 import { writeCarriedEmail } from "../lib/browser/carried-email";
 import type { CarriedForm } from "../lib/carried-form";
 import { returnPathOf } from "../lib/return-path";
+import { EMAIL_MAX_LENGTH, textUpTo } from "../lib/sized";
 
 /**
  * A save refused because the session lapsed, answered (Au7; the Form
@@ -33,8 +34,9 @@ const SessionLapse = createContext<AnswerSessionLapse | undefined>(undefined);
  * rather than read: a match's loader data is `unknown` at this distance,
  * and one that never loaded, or holds no address, carries none.
  */
+const addressSchema = textUpTo(EMAIL_MAX_LENGTH).check(z.email());
 const rootEmailSchema = z.object({
-  loaderData: z.object({ email: z.email() }),
+  loaderData: z.object({ email: addressSchema }),
 });
 
 function rootEmail(matches: readonly unknown[]): string | undefined {

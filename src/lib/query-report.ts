@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { counted } from "./counted";
+import { COUNT_MAX, textUpTo } from "./sized";
 
 /**
  * D1 queries per request, from the e2e run (design 182, part 2).
@@ -25,13 +26,19 @@ export const QUERY_HEADER = "x-d1-queries";
 export const SERVER_FN_ROUTE = "serverFn:";
 
 /**
+ * The longest a request's name is read: the header that carries one is
+ * held to this many characters whole.
+ */
+const ROUTE_MAX = 1024;
+
+/**
  * A dev server's server function id: base64url of the function's file and
  * export. (A production build hashes them instead, and nothing there is
  * tallied.)
  */
 const devServerFnIdSchema = z.object({
-  file: z.string(),
-  export: z.string(),
+  file: textUpTo(ROUTE_MAX),
+  export: textUpTo(ROUTE_MAX),
 });
 
 /**
@@ -77,10 +84,10 @@ export function readableRoute(route: string): string {
  * rows read.
  */
 const queryLineSchema = z.strictObject({
-  route: z.string().min(1),
-  statements: z.number().int().nonnegative(),
-  roundTrips: z.number().int().nonnegative(),
-  rowsRead: z.number().int().nonnegative(),
+  route: textUpTo(ROUTE_MAX).min(1),
+  statements: z.number().int().nonnegative().lte(COUNT_MAX),
+  roundTrips: z.number().int().nonnegative().lte(COUNT_MAX),
+  rowsRead: z.number().int().nonnegative().lte(COUNT_MAX),
 });
 
 export type QueryLine = z.infer<typeof queryLineSchema>;
@@ -99,7 +106,7 @@ export function formatQueryHeader(line: QueryLine): string {
  */
 const headerSchema = z
   .string()
-  .max(1024)
+  .max(ROUTE_MAX)
   .regex(/^.+;\d+;\d+;\d+$/u)
   .transform((value) => {
     const fields = value.split(";");
@@ -135,15 +142,15 @@ export function parseQueryLines(text: string): QueryLine[] {
 }
 
 const spreadSchema = z.strictObject({
-  p50: z.number().nonnegative(),
-  max: z.number().nonnegative(),
+  p50: z.number().nonnegative().lte(COUNT_MAX),
+  max: z.number().nonnegative().lte(COUNT_MAX),
 });
 
 /**
 A route's requests: how many, and statements, round trips and rows read, p50 and max.
 */
 const routeSummarySchema = z.strictObject({
-  count: z.number().int().positive(),
+  count: z.number().int().positive().lte(COUNT_MAX),
   statements: spreadSchema,
   roundTrips: spreadSchema,
   rowsRead: spreadSchema,
@@ -153,13 +160,21 @@ type Spread = z.infer<typeof spreadSchema>;
 
 /**
  * `e2e/query-baseline.json`: each route's summary from a recorded run
- * (`QUERY_RECORD=1`).
+ * (`QUERY_RECORD=1`). Read only through `parseQueryBaseline`, so the one
+ * thing it parses is the file the repo holds.
  */
-export const queryBaselineSchema = z.strictObject({
+const queryBaselineSchema = z.strictObject({
   routes: z.record(z.string(), routeSummarySchema),
 });
 
 export type QueryBaseline = z.infer<typeof queryBaselineSchema>;
+
+/**
+The baseline as the e2e teardown reads it from its file, or none for one no run could have written.
+*/
+export function parseQueryBaseline(value: unknown): QueryBaseline | undefined {
+  return queryBaselineSchema.safeParse(value).data;
+}
 
 /**
  * The nearest-rank p50 and the max of a non-empty list: the p50 is a value

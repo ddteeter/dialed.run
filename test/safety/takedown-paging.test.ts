@@ -181,6 +181,11 @@ describe("the page's search", () => {
   it("keeps a cursor of the page's own shape", () => {
     const after = `1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0`;
     expect(removalRequestsSearch().parse({ after })).toStrictEqual({ after });
+    // The longest one: sixteen digits of time.
+    const longest = `0.${"9".repeat(16)}.01JABCDEFGHJKMNPQRSTVWXYZ0`;
+    expect(removalRequestsSearch().parse({ after: longest })).toStrictEqual({
+      after: longest,
+    });
   });
 
   it("drops anything else, so the list starts from the top", () => {
@@ -190,6 +195,8 @@ describe("the page's search", () => {
       `1..01JABCDEFGHJKMNPQRSTVWXYZ0`,
       `1.${String(NOW)}.01jabcdefghjkmnpqrstvwxyz0`,
       `1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0 or 1=1`,
+      // Trailing text short enough to fit AFTER_MAX: only the anchor drops it.
+      `0.1.01JABCDEFGHJKMNPQRSTVWXYZ0x`,
       `x1.${String(NOW)}.01JABCDEFGHJKMNPQRSTVWXYZ0`,
       `1.${"9".repeat(17)}.01JABCDEFGHJKMNPQRSTVWXYZ0`,
       7,

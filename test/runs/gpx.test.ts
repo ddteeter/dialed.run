@@ -425,6 +425,16 @@ describe("gpx: the climb (D-111)", () => {
     expect(one.elevationGainM).toBeUndefined();
     expect(none.elevationGainM).toBeUndefined();
   });
+
+  it("keeps a run whose altitudes say more climb than any run has, without the climb", async () => {
+    // Altitudes a broken sensor wrote: the track and its time still stand.
+    const broken = [100, 100, 100, 2_000_100, 2_000_100, 2_000_100];
+    const draft = await parseAltitudes(broken);
+
+    expect(draft.elevationGainM).toBeUndefined();
+    expect(draft.durationS).toBe(25);
+    expect(draft.distanceM).toBeGreaterThan(0);
+  });
 });
 
 const EMPTY_TRACK = gpxWith("<trkseg></trkseg>");

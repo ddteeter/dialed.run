@@ -23,6 +23,8 @@ import { z } from "zod";
 
 import type { apiSignedInSchema } from "../../lib/contracts/api-v1/auth";
 import { ACCOUNT_CLOSED_CODE } from "../../lib/contracts/access";
+import { ROW_ID_MAX } from "../../lib/ids";
+import { EMAIL_MAX_LENGTH, textUpTo } from "../../lib/sized";
 import { Refused, WithBearer, type ForwardRefusal } from "./answers";
 
 /**
@@ -61,20 +63,25 @@ interface Credentials {
 
 /**
  * What the forwarder reads of a sign-in's answer: the user, and only the
- * members the contract carries on.
+ * members the contract carries on, each no longer than the contract takes.
  */
 const upstreamSignedIn = z.object({
   user: z.object({
-    id: z.string(),
-    email: z.string(),
+    id: textUpTo(ROW_ID_MAX),
+    email: textUpTo(EMAIL_MAX_LENGTH),
     emailVerified: z.boolean(),
   }),
 });
 
 /**
-What it reads of a refusal: Better Auth's code, when it sent one.
-*/
-const upstreamRefusal = z.object({ code: z.string().optional() });
+ * What it reads of a refusal: Better Auth's code, when it sent one. A code
+ * longer than `REFUSAL_CODE_MAX` is none the table below names, so it is
+ * read as no code at all.
+ */
+const REFUSAL_CODE_MAX = 64;
+const upstreamRefusal = z.object({
+  code: textUpTo(REFUSAL_CODE_MAX).optional(),
+});
 
 /**
  * A refusal's code by Better Auth's status and code. An unknown address,

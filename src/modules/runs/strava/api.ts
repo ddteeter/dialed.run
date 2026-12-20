@@ -13,6 +13,9 @@
  */
 import { z } from "zod";
 
+import { readCappedText } from "../../../lib/read-capped";
+import { PROVIDER_ID_MAX, textUpTo } from "../../../lib/sized";
+
 export interface StravaConfig {
   clientId: string;
   clientSecret: string;
@@ -48,16 +51,31 @@ const TOKEN_URL = "https://www.strava.com/oauth/token";
 const REVOKE_URL = "https://www.strava.com/oauth/revoke";
 const FETCH_TIMEOUT_MS = 10_000;
 
+/**
+ * The most of an answer that is read: sixty-four kilobytes, many times an
+ * exchange's tokens and athlete, or a refusal's message and errors.
+ */
+export const ANSWER_MAX_BYTES = 65_536;
+
+/**
+ * The longest refresh token kept, a hundred times Strava's forty
+ * characters, and the longest message read from a refusal.
+ */
+export const REFRESH_TOKEN_MAX = 4096;
+export const REFUSAL_MAX = 2000;
+
 const exchangeResponseSchema = z.object({
-  refresh_token: z.string().min(1),
-  athlete: z.object({ id: z.number().int() }),
+  refresh_token: textUpTo(REFRESH_TOKEN_MAX).min(1),
+  // Positive, as a webhook's ids are: an id no event can name would be a
+  // connection nobody could revoke from Strava's side.
+  athlete: z.object({ id: z.number().int().positive().lte(PROVIDER_ID_MAX) }),
 });
 
 /**
  * A refusal body, as far as we read one: Strava's errors carry a
  * `message`, and nothing else in them is needed.
  */
-const refusalSchema = z.object({ message: z.string() });
+const refusalSchema = z.object({ message: textUpTo(REFUSAL_MAX) });
 
 export class StravaApiError extends Error {
   /**
@@ -80,14 +98,30 @@ export class StravaApiError extends Error {
 }
 
 /**
+A refusal with Strava's status, and its own `message` when one was read.
+*/
+function refusalOf(response: Response, message?: string): StravaApiError {
+  return new StravaApiError(
+    `Strava responded ${String(response.status)}`,
+    response.status,
+    message,
+  );
+}
+
+/**
  * A refusal's body, read as JSON only when it says it is JSON. A refusal is
  * not promised to be JSON — a proxy's 502 is HTML — and one that is not is
- * still a refusal, with no message of its own.
+ * still a refusal, with no message of its own. So is one longer than
+ * `ANSWER_MAX_BYTES`, which is read no further.
  */
 async function refusalBody(response: Response): Promise<unknown> {
   const isJson =
     response.headers.get("content-type")?.includes("json") === true;
-  return isJson ? response.json() : undefined;
+  if (!isJson) return undefined;
+  const body = await readCappedText(response, ANSWER_MAX_BYTES, () =>
+    refusalOf(response),
+  );
+  return JSON.parse(body);
 }
 
 /**
@@ -96,11 +130,7 @@ async function refusalBody(response: Response): Promise<unknown> {
  */
 async function refusedBy(response: Response): Promise<StravaApiError> {
   const parsed = refusalSchema.safeParse(await refusalBody(response));
-  return new StravaApiError(
-    `Strava responded ${String(response.status)}`,
-    response.status,
-    parsed.success ? parsed.data.message : undefined,
-  );
+  return refusalOf(response, parsed.success ? parsed.data.message : undefined);
 }
 
 async function post(
@@ -162,7 +192,12 @@ export function createStravaApi(config: StravaConfig): StravaApi {
         },
         {},
       );
-      const parsed = exchangeResponseSchema.safeParse(await response.json());
+      const answer = await readCappedText(
+        response,
+        ANSWER_MAX_BYTES,
+        (detail) => new StravaApiError(`Token-exchange response ${detail}.`),
+      );
+      const parsed = exchangeResponseSchema.safeParse(JSON.parse(answer));
       if (!parsed.success) {
         throw new StravaApiError("Malformed token-exchange response.");
       }

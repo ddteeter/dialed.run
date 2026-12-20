@@ -868,6 +868,17 @@ describe("what counts as field errors coming back from a server function", () =>
     );
   });
 
+  it("marks the field with a sentence as long as the wire carries", async () => {
+    const longest = "m".repeat(2000);
+    await submitAndReject({ issues: [{ path: ["brand"], message: longest }] });
+
+    expect(await screen.findByText(longest)).toBeVisible();
+    expect(screen.getByLabelText("Brand")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
   // A nested path's key (`items.0.flag`) is pinned with the fields it
   // names drawn, in `undrawn-field.dom.test.tsx`: a key with no control on
   // screen is the band's since #1463.
@@ -912,6 +923,34 @@ describe("what counts as field errors coming back from a server function", () =>
     ["an object with no issues at all", { message: "500" }],
     ["issues that are not issues", { issues: [{ nope: true }] }],
     ["issues that are not even a list", { issues: "lots" }],
+    [
+      "an issue whose sentence is longer than the wire carries",
+      { issues: [{ path: ["brand"], message: "m".repeat(2001) }] },
+    ],
+    [
+      "an issue whose key is longer than the wire carries",
+      { issues: [{ path: ["k".repeat(201)], message: "Not that." }] },
+    ],
+    [
+      "an issue whose path is deeper than the wire carries",
+      {
+        issues: [
+          {
+            path: Array.from({ length: 33 }, () => "brand"),
+            message: "Not that.",
+          },
+        ],
+      },
+    ],
+    [
+      "more issues than the wire carries",
+      {
+        issues: Array.from({ length: 1001 }, () => ({
+          path: ["brand"],
+          message: "Not that.",
+        })),
+      },
+    ],
   ])(
     "treats %s as a form failure, not as field errors",
     async (_label, reason) => {

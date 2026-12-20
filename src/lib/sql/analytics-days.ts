@@ -12,12 +12,17 @@
  */
 import { z } from "zod";
 
+import { listUpTo, textUpTo } from "../sized";
+
 /**
- * A UTC day, `YYYY-MM-DD`. The only thing ever put into the SQL text, so
- * it is checked before it is: a query is a string, not a prepared
- * statement.
+ * Whether `day` is a UTC day, `YYYY-MM-DD`. The only thing ever put into
+ * the SQL text, so it is checked before it is: a query is a string, not a
+ * prepared statement. The pattern is built on call, not at module scope,
+ * so its mutants are not static ones (design 363).
  */
-const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+function isDay(day: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/u.test(day);
+}
 
 export class BadDayError extends Error {
   constructor(day: string) {
@@ -30,7 +35,7 @@ export class BadDayError extends Error {
  * The day after `day`, `YYYY-MM-DD`.
  */
 export function nextDay(day: string): string {
-  if (!DAY.test(day)) throw new BadDayError(day);
+  if (!isDay(day)) throw new BadDayError(day);
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
@@ -66,25 +71,42 @@ export function dayWindow(day: string): readonly [string, string] {
 }
 
 /**
+ * The most a figure is read as: past any time in milliseconds, any count
+ * and any unix second a rollup's query returns, and a whole number
+ * JavaScript still holds exactly.
+ */
+export const FIGURE_MAX = 1_000_000_000_000_000;
+
+/**
+The longest a number is read as text: every digit a double prints, twice over.
+*/
+export const FIGURE_TEXT_MAX = 64;
+
+/**
  * A number as the SQL API may send it. Its docs show values as strings
  * and do not say which types come back as numbers, so both are taken; a
- * string that is not a plain decimal is refused.
+ * string that is not a plain decimal is refused, and so is a figure past
+ * `FIGURE_MAX`.
  */
 export const analyticsNumber = z
   .union([
-    z.number(),
-    z
-      .string()
+    z.number().lte(FIGURE_MAX),
+    textUpTo(FIGURE_TEXT_MAX)
       .regex(/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/iu)
       .transform(Number),
   ])
-  .pipe(z.number());
+  .pipe(z.number().lte(FIGURE_MAX));
 
 /**
  * The SQL API's JSON answer, as far as the rows: `{ meta, data, rows }`.
+ * Every query ends in a `LIMIT`, and `maxRows` is that limit, so an answer
+ * with more rows is not one of its own.
  */
-export function answerSchema<TRow extends z.ZodType>(row: TRow) {
-  return z.object({ data: z.array(row) });
+export function answerSchema<TRow extends z.ZodType>(
+  row: TRow,
+  maxRows: number,
+) {
+  return z.object({ data: listUpTo(row, maxRows) });
 }
 
 /**

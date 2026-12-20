@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { RUN_METERS_MAX, RUN_SECONDS_MAX } from "../../src/lib/contracts";
+import { PROVIDER_ID_MAX } from "../../src/lib/sized";
 import { MAX_IMPORT_BYTES } from "../../src/modules/runs/upload-limits";
 import {
+  ACTIVITIES_MAX,
   GARMIN_PERSONAL_ORIGIN,
   GarminUnavailable,
+  LIST_MAX_BYTES,
   MAX_DOWNLOAD_BYTES,
+  TOKEN_MAX_BYTES,
   createGarminApi,
 } from "../../src/modules/runs/garmin/api";
 import { urlOf } from "./request-url";
@@ -81,14 +86,17 @@ describe("recentRuns", () => {
     });
     const api = createGarminApi("the-key", ORIGIN, fetchImpl);
 
-    expect(await api.recentRuns(10)).toEqual([
-      {
-        activityId: "20123456789",
-        startedAt: Date.UTC(2026, 9, 23, 12, 34, 56) / 1000,
-        distanceM: 7012.5,
-        durationS: 2400,
-      },
-    ]);
+    expect(await api.recentRuns(10)).toEqual({
+      runs: [
+        {
+          activityId: "20123456789",
+          startedAt: Date.UTC(2026, 9, 23, 12, 34, 56) / 1000,
+          distanceM: 7012.5,
+          durationS: 2400,
+        },
+      ],
+      dropped: 0,
+    });
 
     expect(calls[0]).toMatchObject({
       url: `${ORIGIN}/personalapitoken-service/personal-api/personal-api-key/token`,
@@ -174,6 +182,24 @@ describe("recentRuns", () => {
       "list: unexpected shape",
     ],
     [
+      "a start time's year is short",
+      {
+        "/personalapitoken-service": tokenAnswer,
+        "/activitylist-service": () =>
+          Response.json([summary({ startTimeGMT: "26-10-23 12:34:56" })]),
+      },
+      "list: unexpected shape",
+    ],
+    [
+      "a start time's seconds are short",
+      {
+        "/personalapitoken-service": tokenAnswer,
+        "/activitylist-service": () =>
+          Response.json([summary({ startTimeGMT: "2026-10-23 12:34:5" })]),
+      },
+      "list: unexpected shape",
+    ],
+    [
       "the list fails",
       {
         "/personalapitoken-service": tokenAnswer,
@@ -225,6 +251,172 @@ describe("recentRuns", () => {
     expect(failure.reason).toBe("token: unreachable");
     expect(failure.cause).toBeInstanceOf(TypeError);
     expect(failure.reason).not.toContain("secret-key");
+  });
+});
+
+/**
+A body that never ends, and how many chunks of it were asked for.
+*/
+function endless(chunk: Uint8Array): {
+  answer: () => Response;
+  pulls: { count: number };
+} {
+  const pulls = { count: 0 };
+  const answer = () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          pulls.count += 1;
+          controller.enqueue(chunk);
+        },
+      }),
+    );
+  return { answer, pulls };
+}
+
+const listOf = (answer: () => Response) => ({
+  "/personalapitoken-service": tokenAnswer,
+  "/activitylist-service": answer,
+});
+
+const padded = (bytes: number) => () =>
+  new Response(`[]${" ".repeat(bytes - 2)}`);
+
+const read = async (summaries: readonly unknown[]) => {
+  const { fetchImpl } = stubFetch(listOf(() => Response.json(summaries)));
+  return createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10);
+};
+
+const runs = (count: number) => Array.from({ length: count }, () => summary());
+
+describe("how much of an answer is read", () => {
+  it("takes a token as long as its limit, and reads no further", async () => {
+    const longest = "a".repeat(TOKEN_MAX_BYTES);
+    const { fetchImpl, calls } = stubFetch({
+      "/personalapitoken-service": () => new Response(longest),
+      "/activitylist-service": () => Response.json([]),
+    });
+    await createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10);
+    expect(calls[1]?.authorization).toBe(`Bearer ${longest}`);
+
+    const over = stubFetch({
+      "/personalapitoken-service": () => new Response(`${longest}a`),
+    });
+    const failure = await unavailable(
+      createGarminApi("key", ORIGIN, over.fetchImpl).recentRuns(10),
+    );
+    expect(failure.reason).toBe(
+      `token: exceeded ${String(TOKEN_MAX_BYTES)} bytes`,
+    );
+  });
+
+  it("stops reading a token that never ends", async () => {
+    const kilobyte = new TextEncoder().encode("a".repeat(1024));
+    const { answer, pulls } = endless(kilobyte);
+    const { fetchImpl } = stubFetch({ "/personalapitoken-service": answer });
+
+    const failure = await unavailable(
+      createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10),
+    );
+
+    expect(failure.reason).toBe(
+      `token: exceeded ${String(TOKEN_MAX_BYTES)} bytes`,
+    );
+    const over = TOKEN_MAX_BYTES / kilobyte.byteLength + 1;
+    expect(pulls.count).toBeGreaterThanOrEqual(over);
+    expect(pulls.count).toBeLessThanOrEqual(over + 2);
+  });
+
+  it("takes a list as long as its limit, and reads no further", async () => {
+    const { fetchImpl } = stubFetch(listOf(padded(LIST_MAX_BYTES)));
+    expect(
+      await createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10),
+    ).toStrictEqual({ runs: [], dropped: 0 });
+
+    const over = stubFetch(listOf(padded(LIST_MAX_BYTES + 1)));
+    const failure = await unavailable(
+      createGarminApi("key", ORIGIN, over.fetchImpl).recentRuns(10),
+    );
+    expect(failure.reason).toBe(
+      `list: exceeded ${String(LIST_MAX_BYTES)} bytes`,
+    );
+  });
+
+  it("stops reading a list that never ends", async () => {
+    const megabyte = new Uint8Array(1024 * 1024).fill(32);
+    const { answer, pulls } = endless(megabyte);
+    const { fetchImpl } = stubFetch(listOf(answer));
+
+    const failure = await unavailable(
+      createGarminApi("key", ORIGIN, fetchImpl).recentRuns(10),
+    );
+
+    expect(failure.reason).toBe(
+      `list: exceeded ${String(LIST_MAX_BYTES)} bytes`,
+    );
+    const over = LIST_MAX_BYTES / megabyte.byteLength + 1;
+    expect(pulls.count).toBeGreaterThanOrEqual(over);
+    expect(pulls.count).toBeLessThanOrEqual(over + 2);
+  });
+});
+
+describe("what a run in the list may be", () => {
+  it("takes the largest id, the longest and the farthest run", async () => {
+    expect(
+      await read([
+        summary({
+          activityId: PROVIDER_ID_MAX,
+          distance: RUN_METERS_MAX,
+          duration: RUN_SECONDS_MAX,
+        }),
+      ]),
+    ).toMatchObject({
+      runs: [
+        {
+          activityId: String(PROVIDER_ID_MAX),
+          distanceM: RUN_METERS_MAX,
+          durationS: RUN_SECONDS_MAX,
+        },
+      ],
+      dropped: 0,
+    });
+  });
+
+  it.each([
+    ["an id", { activityId: PROVIDER_ID_MAX + 1 }],
+    ["a distance", { distance: RUN_METERS_MAX + 0.5 }],
+    ["a duration", { duration: RUN_SECONDS_MAX + 0.5 }],
+  ])("is unavailable when %s is past its limit", async (_, overrides) => {
+    const failure = await unavailable(read([summary(overrides)]));
+    expect(failure.reason).toBe("list: unexpected shape");
+  });
+
+  it.each([
+    ["an id", { activityId: PROVIDER_ID_MAX + 1 }],
+    ["a distance", { distance: RUN_METERS_MAX + 0.5 }],
+    ["a duration", { duration: RUN_SECONDS_MAX + 0.5 }],
+    ["a start time", { startTimeGMT: "2026-10-23T12:34:56Z" }],
+  ])(
+    "leaves out a run whose %s is not one of ours, lists the rest and counts it",
+    async (_, overrides) => {
+      const listed = await read([
+        summary({ activityId: 1 }),
+        summary(overrides),
+        summary({ activityId: 2 }),
+      ]);
+      expect(listed.runs.map((run) => run.activityId)).toStrictEqual([
+        "1",
+        "2",
+      ]);
+      expect(listed.dropped).toBe(1);
+    },
+  );
+
+  it("takes as many runs as its limit, and no more", async () => {
+    const longest = await read(runs(ACTIVITIES_MAX));
+    expect(longest.runs).toHaveLength(ACTIVITIES_MAX);
+    const failure = await unavailable(read(runs(ACTIVITIES_MAX + 1)));
+    expect(failure.reason).toBe("list: unexpected shape");
   });
 });
 

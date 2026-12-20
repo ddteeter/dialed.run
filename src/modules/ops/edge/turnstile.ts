@@ -16,6 +16,8 @@ import type { TurnstileAction } from "../../../lib/turnstile-actions";
 import { z } from "zod";
 
 import { env } from "../../../env";
+import { readCappedText } from "../../../lib/read-capped";
+import { listUpTo, textUpTo } from "../../../lib/sized";
 import { siteverifyUrl } from "./siteverify";
 import { captureException } from "../sentry";
 
@@ -31,18 +33,41 @@ const TIMEOUT_MS = 10_000;
 const MAX_TOKEN_LENGTH = 2048;
 
 /**
+ * The most the answer may weigh. Cloudflare's is a few hundred bytes;
+ * past this it is not one, and is read no further.
+ */
+export const ANSWER_MAX_BYTES = 16_384;
+
+/**
+ * The most codes read, and the longest: Cloudflare names a handful, each
+ * a few words joined by dashes.
+ */
+export const CODES_MAX = 32;
+export const CODE_MAX = 128;
+
+/**
+The longest name a host has.
+*/
+export const HOSTNAME_MAX = 253;
+
+/**
+The longest action read: twice the longest a widget of ours is given.
+*/
+export const ACTION_MAX = 64;
+
+/**
  * The part of the answer the decision reads. `success` is the verdict;
  * `error-codes` says why not (`timeout-or-duplicate` is an expired or
  * already-spent token, `invalid-input-response` a forged one).
  */
 const siteverifySchema = z.object({
   success: z.boolean(),
-  "error-codes": z.array(z.string()).default([]),
+  "error-codes": listUpTo(textUpTo(CODE_MAX), CODES_MAX).default([]),
   /**
    * The site the challenge was solved on. A token is proof for one site,
    * and a valid token solved somewhere else is not proof for this one.
    */
-  hostname: z.string().optional(),
+  hostname: textUpTo(HOSTNAME_MAX).optional(),
   /**
    * Set by Cloudflare when the secret is its always-pass test key, whose
    * answers always name `example.com`. Local dev and CI run on those keys.
@@ -54,7 +79,7 @@ const siteverifySchema = z.object({
    * The action the widget was rendered with (SA-L07): a token is proof
    * for one form, and a token solved on another is not proof for this one.
    */
-  action: z.string().optional(),
+  action: textUpTo(ACTION_MAX).optional(),
 });
 
 /**
@@ -145,9 +170,12 @@ export async function verifyTurnstile(
       body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    // Read inside the same `try`: a body that is not JSON at all is as
-    // much "no answer" as a timeout. An error status is read by nobody.
-    payload = response.ok ? await response.json() : undefined;
+    // Read inside the same `try`: a body that is not JSON at all, or one
+    // past its limit, is as much "no answer" as a timeout. An error
+    // status is read by nobody.
+    payload = response.ok
+      ? JSON.parse(await readCappedText(response, ANSWER_MAX_BYTES, Error))
+      : undefined;
   } catch {
     return refuse("unreachable");
   }

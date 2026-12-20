@@ -32,6 +32,12 @@ import {
   weightSchema,
   colorNameSchema,
   garmentVisibilitySchema,
+  GARMENT_BRAND_TOO_LONG,
+  GARMENT_COLOR_TOO_LONG,
+  GARMENT_NAME_TOO_LONG,
+  GARMENT_SIZE_TOO_LONG,
+  HEX_ASK,
+  PRODUCT_LINK_TOO_LONG,
 } from "../../lib/contracts";
 import { hasGarmentAttribute } from "../../lib/contracts/garment-fields";
 import {
@@ -39,6 +45,14 @@ import {
   PRODUCT_GENDERS,
   type ProductGender,
 } from "../../lib/contracts/product-genders";
+import { textUpTo } from "../../lib/sized";
+
+/**
+ * More than any field takes as it is typed, with the spaces around it:
+ * twice the longest, a link. Text past it is answered in the field's own
+ * words for text that is too long, and nothing else is asked of it.
+ */
+export const TYPED_MAX = 4096;
 
 /**
 An unanswered `<select>` is `""`, which is not absence to the DOM.
@@ -46,18 +60,18 @@ An unanswered `<select>` is `""`, which is not absence to the DOM.
 const unanswered = z.literal("");
 
 const formValues = z.object({
-  brand: z.string(),
-  name: z.string(),
+  brand: textUpTo(TYPED_MAX, GARMENT_BRAND_TOO_LONG),
+  name: textUpTo(TYPED_MAX, GARMENT_NAME_TOO_LONG),
   category: z.enum(garmentCategories),
   // Any string here, `""` unanswered: whether it is a type of *this*
   // category is `garmentSchema`'s question, asked through the pipe.
-  type: z.string(),
-  size: z.string(),
-  color: z.string(),
+  type: textUpTo(TYPED_MAX),
+  size: textUpTo(TYPED_MAX, GARMENT_SIZE_TOO_LONG),
+  color: textUpTo(TYPED_MAX, GARMENT_COLOR_TOO_LONG),
   colorName: z.union([colorNameSchema, unanswered]),
-  colorHex: z.string(),
+  colorHex: textUpTo(TYPED_MAX, HEX_ASK),
   visibilityLevel: z.union([garmentVisibilitySchema, unanswered]),
-  productUrl: z.string(),
+  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG),
   // The product's cut (design 369 §4): `""` is none.
   gender: z.union([z.enum(PRODUCT_GENDERS), unanswered]),
   layer: z.union([layerSchema, unanswered]),
@@ -186,8 +200,7 @@ export type GarmentFormValues = z.input<typeof garmentFormSchema>;
  * asks for a link; "Add by hand" is the way on without one.
  */
 export const pasteLinkSchema = z.object({
-  productUrl: z
-    .string()
+  productUrl: textUpTo(TYPED_MAX, PRODUCT_LINK_TOO_LONG)
     .transform((value) => withScheme(value) ?? value)
     .pipe(productLinkSchema),
 });

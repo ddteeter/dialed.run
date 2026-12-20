@@ -104,6 +104,13 @@ describe("the export's link and key", () => {
     expect(exportTokenSchema.safeParse("G".repeat(32)).success).toBe(false);
   });
 
+  it("refuses a token with anything before or after it", () => {
+    const token = "0".repeat(32);
+    expect(exportTokenSchema.safeParse(token).success).toBe(true);
+    expect(exportTokenSchema.safeParse(`x${token}`).success).toBe(false);
+    expect(exportTokenSchema.safeParse(`${token}x`).success).toBe(false);
+  });
+
   it("stages a runner's ZIPs beside their uploads, never inside them", () => {
     expect(exportPrefixFor("u1")).toBe("exports/u1/");
   });

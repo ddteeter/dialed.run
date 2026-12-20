@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { GLOBAL_SUBJECT } from "../../lib/contracts/rate-limits";
 import { MAX_RETURN_PATH } from "../../lib/return-path";
+import { textUpTo } from "../../lib/sized";
 import { claimLimit } from "../ops/limits";
 import { GOOGLE_BUSY } from "./auth-copy";
 
@@ -28,8 +29,13 @@ const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
  */
 const returnPath = z.string().max(MAX_RETURN_PATH).optional();
 
+/**
+The longest a provider's name is read: several times any Better Auth has.
+*/
+const PROVIDER_MAX = 64;
+
 const socialBody = z.strictObject({
-  provider: z.string(),
+  provider: textUpTo(PROVIDER_MAX),
   callbackURL: returnPath,
   errorCallbackURL: returnPath,
   disableRedirect: z.boolean().optional(),

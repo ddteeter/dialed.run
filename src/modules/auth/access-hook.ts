@@ -42,6 +42,7 @@ import {
   ADDRESS_CLOSED_CODE,
   addressClosedCopy,
   INVITE_COPY,
+  INVITE_TYPED_MAX,
   REGION_BLOCKED_CODE,
   regionBlockedCopy,
   TURNSTILE_REFUSED,
@@ -59,6 +60,7 @@ import {
   isoDayOf,
 } from "../../lib/contracts/age";
 import { EMAIL_MAX_LENGTH } from "../../lib/contracts/garments";
+import { textUpTo } from "../../lib/sized";
 import { newUlid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { requestPlacement, type SignUpPlacement } from "./placement";
@@ -139,11 +141,21 @@ function refuseLongAddress(): never {
 }
 
 /**
-An email sign-up's body whose address is longer than `EMAIL_MAX_LENGTH`.
+An email sign-up's body, with an address of at most `EMAIL_MAX_LENGTH`.
 */
-const longAddressBodySchema = z.object({
-  email: z.string().min(EMAIL_MAX_LENGTH + 1),
-});
+const addressBodySchema = z.object({ email: textUpTo(EMAIL_MAX_LENGTH) });
+
+/**
+ * Whether a body's address is longer than `EMAIL_MAX_LENGTH`. A body with
+ * no address, or one that is not text, is Better Auth's to refuse.
+ */
+function hasLongAddress(body: unknown): boolean {
+  const parsed = addressBodySchema.safeParse(body);
+  return (
+    !parsed.success &&
+    parsed.error.issues.map((issue) => issue.code).includes("too_big")
+  );
+}
 
 /**
  * Which kind of account-making request this is, if either: an email
@@ -311,7 +323,7 @@ export async function admitSignUp(
   if (kind === undefined) return;
   const region = blockedRegionFor(gate);
   if (kind === "email") refuseBlockedRegion(region);
-  if (longAddressBodySchema.safeParse(ctx.body).success) refuseLongAddress();
+  if (hasLongAddress(ctx.body)) refuseLongAddress();
   const token = ctx.headers?.get(ACCESS_HEADERS.turnstileToken) ?? undefined;
   if (!(await gate.passesTurnstile(token, ctx.request))) refuse("turnstile");
   if (gate.checksAge) await admitAge(kind, ctx.headers);
@@ -336,7 +348,7 @@ What the create hook reads back out of Google's state. Built on each read
 async function serverContext() {
   const oauthState = z.object({
     serverContext: z.object({
-      inviteCode: z.string().optional(),
+      inviteCode: textUpTo(INVITE_TYPED_MAX).optional(),
       ageChecked: z.literal(true).optional(),
     }),
   });

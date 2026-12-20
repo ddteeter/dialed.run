@@ -4,8 +4,10 @@ import { controlRefusalMessage } from "../../src/lib/control-refusal";
 import {
   changedSinceLoaded,
   seenRevisionSchema,
+  seenTimeSchema,
   whileFresh,
 } from "../../src/lib/seen-revision";
+import { COUNT_MAX, LAST_SECOND } from "../../src/lib/sized";
 
 /**
  * The state a screen saw, sent back with a press (design 321, #1403,
@@ -18,6 +20,21 @@ describe("seenRevisionSchema", () => {
     expect(seenRevisionSchema.parse(12)).toBe(12);
     for (const refused of [-1, 1.5, "3", undefined]) {
       expect(seenRevisionSchema.safeParse(refused).success).toBe(false);
+    }
+  });
+
+  it("takes a revision up to a billion, and none past it", () => {
+    expect(seenRevisionSchema.parse(COUNT_MAX)).toBe(COUNT_MAX);
+    expect(seenRevisionSchema.safeParse(COUNT_MAX + 1).success).toBe(false);
+  });
+});
+
+describe("seenTimeSchema", () => {
+  it("takes a whole second from 0 to the last a Date holds, and nothing else", () => {
+    expect(seenTimeSchema.parse(0)).toBe(0);
+    expect(seenTimeSchema.parse(LAST_SECOND)).toBe(LAST_SECOND);
+    for (const refused of [-1, 1.5, "3", LAST_SECOND + 1]) {
+      expect(seenTimeSchema.safeParse(refused).success).toBe(false);
     }
   });
 });

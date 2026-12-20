@@ -6,6 +6,7 @@ import {
   MODEL_PATH,
   regionsFromDetections,
   WASM_PATH,
+  PIXELS_MAX,
 } from "../../src/modules/safety/blur/detect";
 import type { Detector } from "../../src/modules/safety/blur/detect";
 
@@ -228,6 +229,26 @@ describe("reading boxes out of a browser API we do not control", () => {
     nativeReturning([{ boundingBox: box }]);
     expect(await detectFaces(SOURCE)).toEqual({ status: "ran", faces: [] });
   });
+
+  it("keeps a box as far out and as large as any is read", async () => {
+    const box = {
+      x: PIXELS_MAX,
+      y: PIXELS_MAX,
+      width: PIXELS_MAX,
+      height: PIXELS_MAX,
+    };
+    nativeReturning([{ boundingBox: box }]);
+    expect(await detectFaces(SOURCE)).toEqual({ status: "ran", faces: [box] });
+  });
+
+  it.each(["x", "y", "width", "height"])(
+    "drops a box whose %s is past that, which is on no photo",
+    async (field) => {
+      const box = { x: 1, y: 1, width: 2, height: 2, [field]: PIXELS_MAX + 1 };
+      nativeReturning([{ boundingBox: box }]);
+      expect(await detectFaces(SOURCE)).toEqual({ status: "ran", faces: [] });
+    },
+  );
 
   it.each([
     ["a null boundingBox", { boundingBox: NOTHING }],

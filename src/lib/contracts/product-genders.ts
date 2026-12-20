@@ -69,7 +69,12 @@ export function genderOfName(
   const trimmed = name.trim();
   const words = wordPattern();
   const lead = new RegExp(String.raw`^(${words})\s+(?:${SEPARATOR}\s+)?`, "iu");
-  const trail = new RegExp(String.raw`\s+${SEPARATOR}\s+(${words})$`, "iu");
+  // The spaces before the separator are taken from the first of them
+  // only, so a long run of spaces is read once, not again from each.
+  const trail = new RegExp(
+    String.raw`(?<!\s)\s+${SEPARATOR}\s+(${words})$`,
+    "iu",
+  );
   const cut = lead.exec(trimmed) ?? trail.exec(trimmed);
   if (cut === null) return { name: trimmed, gender: undefined };
   // The pattern took the spaces beside the word, so the rest is trimmed.

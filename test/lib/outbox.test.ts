@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { RECIPIENT_ID_MAX } from "../../src/lib/contracts/email";
+import { ROW_ID_MAX } from "../../src/lib/ids";
+import { LAST_SECOND } from "../../src/lib/sized";
 import {
+  DEDUPE_KEY_MAX,
   dedupeKeyFor,
   operatorEmailMessage,
   outboxKinds,
   readOutboxRow,
   scheduledOutboxKinds,
+  SUMMARY_NAMES_AT_MOST,
 } from "../../src/lib/sql/outbox";
 
 describe("outboxKinds", () => {
@@ -406,5 +411,114 @@ describe("readOutboxRow", () => {
         JSON.stringify({ userId: "u1", itemId: "" }),
       ),
     ).toStrictEqual(UNKNOWN);
+  });
+});
+
+/**
+ * Every field's size (law 9): a row owed by an earlier deploy still
+ * reads, so each bound is at or past the most a writer has made.
+ */
+describe("a row's sizes", () => {
+  const id = "u".repeat(ROW_ID_MAX);
+  const longId = `${id}u`;
+  const key = `imports/${id}/`.padEnd(1024, "a");
+  const dedupeKey = "k".repeat(DEDUPE_KEY_MAX);
+  const email = {
+    to: { userId: id },
+    template: {
+      kind: "removal_reminder_summary",
+      count: SUMMARY_NAMES_AT_MOST,
+    },
+  };
+  const removal = { kind: "request", id, approvedAt: LAST_SECOND };
+  const reminder = { userId: id, landedAt: LAST_SECOND, day: "d".repeat(32) };
+  const requests = Array.from({ length: SUMMARY_NAMES_AT_MOST }, () => id);
+
+  it.each([
+    ["photo_delete", { userId: id, itemId: id }],
+    ["entry_media_delete", { userId: id, entryId: id }],
+    ["import_file_delete", { userId: id, key }],
+    ["import_file_expire", { userId: id, key }],
+    ["operator_email", { dedupeKey, removal, requests, email }],
+    ["email", { dedupeKey, email, reminder, generation: LAST_SECOND }],
+    ["product_link", { userId: id }],
+    ["manual_conditions_delete", { userId: id, runId: id }],
+  ])(
+    "reads the largest %s a writer could have owed, whole",
+    (kind, payload) => {
+      expect(readOutboxRow(kind, JSON.stringify(payload))).toStrictEqual({
+        ok: true,
+        message: { kind, payload },
+      });
+    },
+  );
+
+  it("reads an operator's mail owed to the longest id a deploy could have named", () => {
+    const userId = "o".repeat(RECIPIENT_ID_MAX);
+    const payload = {
+      // As a removal's alert names it: the request, then the operator.
+      dedupeKey: `removal_requested:${"r".repeat(26)}:${userId}`,
+      email: { ...email, to: { userId } },
+    };
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(payload)),
+    ).toStrictEqual({ ok: true, message: { kind: "operator_email", payload } });
+  });
+
+  it.each([
+    ["a runner's id", "photo_delete", { userId: longId }],
+    ["a garment's id", "photo_delete", { userId: id, itemId: longId }],
+    ["an entry's id", "entry_media_delete", { userId: id, entryId: longId }],
+    ["an object's key", "import_file_delete", { userId: id, key: `${key}a` }],
+    ["an object's key", "import_file_expire", { userId: id, key: `${key}a` }],
+    ["its name", "email", { dedupeKey: `${dedupeKey}k`, email }],
+    [
+      "its requests",
+      "email",
+      { dedupeKey, email, requests: [...requests, id] },
+    ],
+    ["a request's id", "email", { dedupeKey, email, requests: [longId] }],
+    [
+      "a removal's id",
+      "operator_email",
+      { dedupeKey, email, removal: { ...removal, id: longId } },
+    ],
+    [
+      "a removal's opening",
+      "operator_email",
+      {
+        dedupeKey,
+        email,
+        removal: { ...removal, approvedAt: LAST_SECOND + 1 },
+      },
+    ],
+    [
+      "a reminder's runner",
+      "email",
+      { dedupeKey, email, reminder: { ...reminder, userId: longId } },
+    ],
+    [
+      "a reminder's landing",
+      "email",
+      {
+        dedupeKey,
+        email,
+        reminder: { ...reminder, landedAt: LAST_SECOND + 1 },
+      },
+    ],
+    [
+      "a reminder's day",
+      "email",
+      { dedupeKey, email, reminder: { ...reminder, day: "d".repeat(33) } },
+    ],
+    [
+      "its generation",
+      "email",
+      { dedupeKey, email, generation: LAST_SECOND + 1 },
+    ],
+    ["a runner's id", "product_link", { userId: longId }],
+    ["a run's id", "manual_conditions_delete", { userId: id, runId: longId }],
+  ])("refuses %s one past its size, on a %s", (_what, kind, payload) => {
+    expect(readOutboxRow(kind, JSON.stringify(payload)).ok).toBe(false);
   });
 });

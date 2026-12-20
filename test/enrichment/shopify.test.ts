@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_BYTES } from "../../src/modules/enrichment/bounds";
 import {
   analyticsBlob,
   shopifyExtractor,
+  TAG_MAX,
+  TAGS_MAX,
   tagsGender,
 } from "../../src/modules/enrichment/rungs/shopify";
 
@@ -218,6 +221,55 @@ describe("tagsGender: the gender a Shopify product's data names (design 369 §2)
 
   it("keeps the product type's gender when the tags are of no shape", () => {
     expect(tagsGender({ tags: 4, product_type: "Mens" })).toBe("men");
+  });
+
+  it("reads a tag as long as Shopify keeps one, and passes over a longer one", () => {
+    const longest = "Mens".padEnd(TAG_MAX, " ");
+    expect(tagsGender({ tags: [longest] })).toBe("men");
+    expect(tagsGender({ tags: [`${longest} `] })).toBeUndefined();
+    expect(
+      tagsGender({ tags: [`${longest} `, "Women"], product_type: "Tops" }),
+    ).toBe("women");
+  });
+
+  it("reads a list of as many tags as it takes, and none from a longer one", () => {
+    const tags = Array.from({ length: TAGS_MAX }, () => "Sale");
+    tags[0] = "Mens";
+    expect(tagsGender({ tags })).toBe("men");
+    expect(tagsGender({ tags: [...tags, "Sale"] })).toBeUndefined();
+    expect(
+      tagsGender({ tags: [...tags, "Sale"], product_type: "Women's Tops" }),
+    ).toBe("women");
+  });
+
+  it("reads a type as long as a tag, and passes over a longer one", () => {
+    const longest = "Mens".padEnd(TAG_MAX, " ");
+    expect(tagsGender({ product_type: longest })).toBe("men");
+    expect(tagsGender({ product_type: `${longest} ` })).toBeUndefined();
+    expect(tagsGender({ tags: ["Women"], product_type: `${longest} ` })).toBe(
+      "women",
+    );
+  });
+
+  it("passes over a comma list's piece longer than a tag", () => {
+    const longest = "Mens".padEnd(TAG_MAX, " ");
+    expect(tagsGender({ tags: `Sale,${longest}` })).toBe("men");
+    expect(tagsGender({ tags: `Sale,${longest} ` })).toBeUndefined();
+    expect(tagsGender({ tags: `${longest} ,Women` })).toBe("women");
+  });
+
+  it("reads a long type or comma list piece as nothing, at once", () => {
+    const spaces = `a${" ".repeat(100_000)}b`;
+    const started = performance.now();
+    expect(tagsGender({ product_type: spaces })).toBeUndefined();
+    expect(tagsGender({ tags: spaces })).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("reads a comma list as long as a page, and none from a longer one", () => {
+    const list = "Mens,".padEnd(MAX_BYTES, " ");
+    expect(tagsGender({ tags: list })).toBe("men");
+    expect(tagsGender({ tags: `${list} ` })).toBeUndefined();
   });
 
   it("is what the rung reads off the product JSON", () => {

@@ -4,6 +4,12 @@ import {
   FIELD_REFUSAL_CODE,
   fieldRefusalAdapter,
 } from "../../src/lib/field-refusal";
+import {
+  WIRE_ISSUES_MAX,
+  WIRE_MESSAGE_MAX,
+  WIRE_PATH_DEPTH_MAX,
+  WIRE_PATH_KEY_MAX,
+} from "../../src/lib/wire-error";
 import { DeniedLinkError } from "../../src/modules/closet/service";
 import { DENIED_LINK } from "../../src/modules/closet/link-copy";
 
@@ -78,5 +84,37 @@ describe("fieldRefusalAdapter", () => {
     expect(arrived.issues).toStrictEqual([
       { path: ["productUrl"], message: DENIED_LINK },
     ]);
+  });
+});
+
+/**
+A field refusal with this sentence and these issues.
+*/
+function sized(sentence: string, carried: unknown): Error {
+  return Object.assign(new Error(sentence), {
+    code: FIELD_REFUSAL_CODE,
+    issues: carried,
+  });
+}
+
+describe("a field refusal's sizes", () => {
+  const key = "k".repeat(WIRE_PATH_KEY_MAX);
+  const path = Array.from({ length: WIRE_PATH_DEPTH_MAX }, () => key);
+  const message = "m".repeat(WIRE_MESSAGE_MAX);
+  const issue = { path, message };
+  const issues = Array.from({ length: WIRE_ISSUES_MAX }, () => issue);
+
+  it("crosses at the most the wire carries of each", () => {
+    expect(fieldRefusalAdapter.test(sized(message, issues))).toBe(true);
+  });
+
+  it.each([
+    ["its sentence", sized(`${message}m`, [issue])],
+    ["an issue's sentence", sized("x", [{ path, message: `${message}m` }])],
+    ["a path's depth", sized("x", [{ path: [...path, key], message }])],
+    ["a path's key", sized("x", [{ path: [`${key}k`], message }])],
+    ["its issues", sized("x", [...issues, issue])],
+  ])("is left to the framework one past %s", (_what, error) => {
+    expect(fieldRefusalAdapter.test(error)).toBe(false);
   });
 });

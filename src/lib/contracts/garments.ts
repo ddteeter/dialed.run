@@ -17,9 +17,16 @@
  */
 import { z } from "zod";
 
+import { ROW_ID_MAX } from "../ids";
 import { isOneOf } from "../narrow";
+import { celsius, EMAIL_MAX_LENGTH, textUpTo } from "../sized";
 
-import { ACCESS_NOTE_MAX, IS_INVITE_ONLY, inviteCodeField } from "./access";
+import {
+  ACCESS_NOTE_MAX,
+  INVITE_TYPED_MAX,
+  IS_INVITE_ONLY,
+  inviteCodeField,
+} from "./access";
 import { birthDateField } from "./age";
 import { productLinkSchema, withoutHiddenControls } from "./common";
 import { PRODUCT_GENDERS } from "./product-genders";
@@ -138,9 +145,14 @@ export function colorClass(name: ColorName): "neutral" | "chromatic" {
  * rejected rather than expanded — the field is filled by sampling a photo
  * or by pasting what a brand published, and neither produces `#abc`.
  */
-export const colorHexSchema = z
-  .string()
-  .regex(/^#[0-9a-f]{6}$/, "Use a six-digit hex like #1f2a44.");
+export const HEX_ASK = "Use a six-digit hex like #1f2a44.";
+
+// No anchors: the text is at most 7 characters, so a `#` and six digits
+// is all of it, and an anchor would change nothing.
+export const colorHexSchema = textUpTo(7, HEX_ASK).regex(
+  /#[0-9a-f]{6}/,
+  HEX_ASK,
+);
 
 /**
  * How much a garment is built to be seen — §AH's VISIBILITY attribute.
@@ -192,6 +204,15 @@ export const GARMENT_NAME_MAX = 80;
 export const GARMENT_BRAND_MAX = 60;
 
 /**
+ * What a runner reads of a garment's text past its length. Named, so the
+ * closet form says the same of text past what it takes as typed.
+ */
+export const GARMENT_NAME_TOO_LONG = `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`;
+export const GARMENT_BRAND_TOO_LONG = `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`;
+export const GARMENT_SIZE_TOO_LONG = "Keep the size under 20 characters.";
+export const GARMENT_COLOR_TOO_LONG = "Keep the color under 30 characters.";
+
+/**
  * The brand and name a page showed a piece with, as stored, sent back
  * with a press that renames it so the write is held to them (#1407,
  * design 325). Not trimmed or capped beyond the stored bounds: it is
@@ -223,20 +244,14 @@ const garmentBase = z.strictObject({
     .string()
     .overwrite(withoutHiddenControls)
     .min(1, "Give it a name.")
-    .max(
-      GARMENT_NAME_MAX,
-      `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`,
-    ),
+    .max(GARMENT_NAME_MAX, GARMENT_NAME_TOO_LONG),
   brand: z
     .string()
     .overwrite(withoutHiddenControls)
-    .max(
-      GARMENT_BRAND_MAX,
-      `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`,
-    )
+    .max(GARMENT_BRAND_MAX, GARMENT_BRAND_TOO_LONG)
     .optional(),
-  size: z.string().max(20, "Keep the size under 20 characters.").optional(),
-  color: z.string().max(30, "Keep the color under 30 characters.").optional(),
+  size: z.string().max(20, GARMENT_SIZE_TOO_LONG).optional(),
+  color: z.string().max(30, GARMENT_COLOR_TOO_LONG).optional(),
   /**
    * §AH, and additive: the free-text `color` above is the *colourway* the
    * runner typed ("Obsidian") and stays exactly as it was, as the row's
@@ -249,15 +264,15 @@ const garmentBase = z.strictObject({
   colorHex: colorHexSchema.optional(),
   visibilityLevel: garmentVisibilitySchema.optional(),
   productUrl: productLinkSchema.optional(),
-  productId: z.string().optional(),
+  productId: textUpTo(ROW_ID_MAX).optional(),
   /**
    * The cut the runner chose on F (design 369 §4): absent is none. Kept
    * on the garment as the runner's, and the gender of the product a save
    * makes or finds.
    */
   gender: z.enum(PRODUCT_GENDERS).optional(),
-  estTempLowC: z.number().optional(),
-  estTempHighC: z.number().optional(),
+  estTempLowC: celsius().optional(),
+  estTempHighC: celsius().optional(),
 });
 /**
  * A top's or a bottom's attributes, each optional: one shape for the
@@ -290,12 +305,11 @@ const layered = garmentBase.extend(layeredAttributes);
  * importing nothing from a server.
  */
 /**
- * The longest address any field takes: 254 characters, the most a mail
- * path can carry (RFC 5321). One number for every form that asks for an
- * address. A longer one is refused with the format sentence, and the
- * format check does not run on it.
+ * The longest address any field takes (`lib/sized`): one number for every
+ * form that asks for an address. A longer one is refused with the format
+ * sentence, and the format check does not run on it.
  */
-export const EMAIL_MAX_LENGTH = 254;
+export { EMAIL_MAX_LENGTH } from "../sized";
 
 const EMAIL_FORMAT_REFUSAL = "That does not look like an email address.";
 
@@ -360,7 +374,9 @@ function newPasswordField() {
  */
 export function signUpSchemaFor(isInviteOnly: boolean) {
   return z.object({
-    inviteCode: isInviteOnly ? inviteCodeField : z.string().optional(),
+    inviteCode: isInviteOnly
+      ? inviteCodeField
+      : textUpTo(INVITE_TYPED_MAX).optional(),
     birthDate: birthDateField,
     email: emailField(),
     password: newPasswordField(),
@@ -520,6 +536,12 @@ export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 20;
 
 /**
+ * More than a handle takes as it is typed, with its `@` and the spaces
+ * around it: anything longer is not one.
+ */
+const USERNAME_TYPED_MAX = 64;
+
+/**
  * One character a handle may hold (round 26 #7: "letters, numbers or _").
  */
 const HANDLE_CHARACTER = "[a-z0-9_]";
@@ -612,8 +634,7 @@ export function spokenFormOf(message: string): string | undefined {
 }
 
 function storedUsername() {
-  return z
-    .string()
+  return textUpTo(USERNAME_MAX_LENGTH, USERNAME_SHAPE_REFUSAL.shown)
     .check(
       z.regex(usernameShape(), {
         error: USERNAME_SHAPE_REFUSAL.shown,
@@ -626,7 +647,9 @@ function storedUsername() {
 }
 
 export function usernameSchema() {
-  return z.string().transform(normalizeUsername).pipe(storedUsername());
+  return textUpTo(USERNAME_TYPED_MAX, USERNAME_SHAPE_REFUSAL.shown)
+    .transform(normalizeUsername)
+    .pipe(storedUsername());
 }
 
 export function usernameInput() {

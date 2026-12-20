@@ -7,6 +7,7 @@ import { z } from "zod";
 import { DELETION_GRACE_S } from "../../../../lib/contracts/garments";
 import { monthDayLabel, proseDayLabel } from "../../../../lib/dates";
 import { keysOf } from "../../../../lib/narrow";
+import { textUpTo } from "../../../../lib/sized";
 import {
   Bracketed,
   ControlFailureBand,
@@ -93,8 +94,13 @@ const FILTERS = keysOf(FILTER_LABEL).map((value) => ({
   label: FILTER_LABEL[value],
 }));
 
+/**
+The longest a reason's label is: each is the reason's own word.
+*/
+const RENAME_LABEL_MAX = 64;
+
 export const RENAME_LABELS: Readonly<Record<RenameReason, string>> = z
-  .record(renameReasonSchema, z.string())
+  .record(renameReasonSchema, textUpTo(RENAME_LABEL_MAX))
   .parse(Object.fromEntries(renameReasons.map((reason) => [reason, reason])));
 
 /**
