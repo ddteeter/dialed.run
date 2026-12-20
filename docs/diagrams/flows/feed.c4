@@ -162,7 +162,7 @@ views {
         Never the observation cache: a reading for an hour in progress is partly forecast, and a run\'s weather is only cached once its hour has settled.
       '''
     }
-    // source: src/modules/weather/forecast.ts forecast; src/modules/weather/budget.ts runnerWeatherBudget, isWithinRateLimit, WEATHER_CALLS_PER_DAY; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
+    // source: src/modules/weather/forecast.ts forecast; src/modules/weather/budget.ts runnerWeatherBudget, countWithin, WEATHER_CALLS_PER_DAY; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
     cf.app.weather -> provider 'asks for the reading now, when none is stored' {
       notes '''
         **It spends one of the viewer\'s 60 calls a day first.** The spend is a write of its own, to the runner\'s `weather-runner` counter in dialed-core, made before the provider is asked, so a call the provider fails is counted too. A stored reading costs nothing, so one call serves every runner in the place for the hour.

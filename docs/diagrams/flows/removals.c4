@@ -19,18 +19,26 @@ views {
         No account is needed.
       '''
     }
-    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest; src/modules/ops/edge/turnstile.ts TIMEOUT_MS (10 s), refuse
-    cf.app.safety.takedownRequest -> turnstile 'verifies the bot check, before anything is read' {
+    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest, visitorCount; src/lib/turnstile-token.ts isCheckableToken; src/modules/ops/limits/rate-limit.ts countSend, SENDS_PER_WINDOW (5)
+    cf.app.safety.takedownRequest -> cf.coreDb 'counts a send for the visitor\'s network, before the bot check' {
       notes '''
-        **Bounded.** One call, with a 10-second timeout, and it fails closed: a refusal, or no answer, answers "refused" and writes nothing.
+        **Bounded.** 5 sends an hour for each visitor\'s network, counted after the repeat check and before Turnstile is asked, so a visitor past the hour costs no check. A token Turnstile could not accept answers "refused" before anything is counted. Over the hour, the form answers "limited", with when it may send again, and nothing else is written.
+
+        **Not atomic with the batch.** The count is a write of its own, so a count whose request then fails has spent one send.
       '''
     }
-    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest, limitedUntil; src/modules/ops/limits/rate-limit.ts countSend, claimLimit, SENDS_PER_WINDOW (5), TAKEDOWN_RECEIPTS_PER_HOUR (5)
-    cf.app.safety.takedownRequest -> cf.coreDb 'counts a send for the visitor\'s network, then a receipt for the requester' {
+    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest; src/modules/ops/edge/turnstile.ts TIMEOUT_MS (10 s), refuse
+    cf.app.safety.takedownRequest -> turnstile 'verifies the bot check, before the requester is counted' {
       notes '''
-        **Bounded.** 5 sends an hour for each visitor\'s network, and 5 receipts an hour for each requester, counted after the repeat check. Over either, the form answers "limited", with when it may send again, and nothing is written.
+        **Bounded.** One call, with a 10-second timeout, and it fails closed: a refusal, or no answer, answers "refused", and the visitor\'s send is all it has spent.
+      '''
+    }
+    // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest, requestCount; src/modules/ops/limits/rate-limit.ts claimLimit, TAKEDOWN_RECEIPTS_PER_HOUR (5)
+    cf.app.safety.takedownRequest -> cf.coreDb 'counts a receipt for the requester' {
+      notes '''
+        **Bounded.** 5 receipts an hour for each requester, counted after Turnstile, so a request it refuses spends none. Over it, the form answers "limited", with when it may send again, and nothing is written. The count is the receipt the request\'s emails are built with.
 
-        **Not atomic with the batch.** Each count is a write of its own, so a count whose batch then fails has spent one send.
+        **Not atomic with the batch.** The count is a write of its own, so a count whose batch then fails has spent one receipt.
       '''
     }
     // source: src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (db.batch), decisionWrites, holdWrites, holdNotice, operatorAlerts, valveAlerts, receipts; src/modules/safety/takedowns/takedown-limits.ts holdStateSql, valveShutSql, alertRoomSql, TAKEDOWN_CAP (2), TAKEDOWN_VALVE_PER_HOUR (10), TAKEDOWN_ALERTS_PER_HOUR (10); src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS; src/modules/feed/entries/retract.ts withdrawnUnderReview; src/modules/safety/review/withdrawn.ts withdrawnUnderReview
@@ -43,7 +51,7 @@ views {
         **Bounded.** A requester with 2 requests already open (`TAKEDOWN_CAP`) confirms by email first. Past 10 kits newly hidden in the hour, site-wide (`TAKEDOWN_VALVE_PER_HOUR`), the valve shuts, and a request hides nothing unless its subject is on a kit already counted. A request that hid nothing alerts the Desk one by one only while fewer than 10 such alerts went out in the hour (`TAKEDOWN_ALERTS_PER_HOUR`), and past that is owed in the valve\'s hourly alert instead; a request that holds its subject still holds it. A blocked requester\'s request is recorded as declined.
       '''
     }
-    // source: src/modules/safety/takedowns/takedown-requests.ts purgeIfHeld, subjectCacheTagsOf, fileTakedownRequest; src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeIfAllowed, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/safety/functions.ts REMOVAL_REQUESTS_PURGE_KEY
+    // source: src/modules/safety/takedowns/takedown-requests.ts purgeIfHeld, subjectCacheTagsOf, fileTakedownRequest; src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/safety/functions.ts REMOVAL_REQUESTS_PURGE_KEY
     cf.app.safety.takedownRequest -[async]-> cf.app.ops.publicWeb.purge 'purges the hidden subject\'s pages, after the response' {
       notes '''
         **Timing boundary: the request has answered.** Only when this request is the one that hid the subject, which the request\'s row says once it is read back. Its public photos follow the withdraw path.

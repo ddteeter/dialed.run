@@ -171,8 +171,9 @@ export async function reportRefusalOf(
 }
 
 /**
-Count one report, and hand back its receipt when it is within today's.
-*/
+ * Count one report, and hand back its receipt when it is within today's.
+ * A filing that loses the race to `stillReportable` has spent its count.
+ */
 export async function countReport(
   db: Db,
   reporterId: string,

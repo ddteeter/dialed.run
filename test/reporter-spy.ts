@@ -1,4 +1,5 @@
 import type { PurgeTags } from "../src/lib/cache-tags";
+import { Uncounted } from "../src/modules/ops/limits";
 import {
   purgeTags,
   type PurgeDeps,
@@ -93,7 +94,7 @@ export function reporterSpy(failure: PurgeFailure): ReporterSpy {
   };
   return {
     purge: (tags) => {
-      purgeTags(deps, tags);
+      purgeTags(new Uncounted("operator"), deps, tags);
     },
     named,
     reports,

@@ -182,7 +182,7 @@ describe("the answer's size", () => {
     const clear = Array.from({ length: 63 }, () => ({ flagged: false }));
     const most = { results: [...clear, { flagged: true }] };
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answering(most),
         report: vi.fn(),
@@ -190,7 +190,7 @@ describe("the answer's size", () => {
     ).toBe("flagged");
     const more = { results: [{ flagged: false }, ...most.results] };
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answering(more),
         report: vi.fn(),
@@ -226,7 +226,7 @@ describe("the answer's body", () => {
   it("is not read past its limit: a body that never ends fails open", async () => {
     const { report, reports } = reporter();
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answeringWithoutEnd(),
         report,
@@ -238,7 +238,7 @@ describe("the answer's body", () => {
   it("is read up to its limit, and no further", async () => {
     const { report, reports } = reporter();
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answerOf(ANSWER_MAX_BYTES),
         report,
@@ -247,7 +247,7 @@ describe("the answer's body", () => {
     expect(reports).toStrictEqual([]);
 
     expect(
-      await screenHandle("x", {
+      await screenHandle(uncounted(), "x", {
         apiKey: "k",
         fetchImpl: answerOf(ANSWER_MAX_BYTES + 1),
         report,
