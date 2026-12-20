@@ -13,12 +13,12 @@ on:
   push:
     branches: [main]
 
+# No `actions: read`: the ci rung runs no Stryker since guardrails-core
+# 0.25.0 (`"until": "push"` in guardrails.config.json), so it reads no
+# mutation seed, which was the only reason the job read Actions artifacts
+# (#2057, design 376).
 permissions:
   contents: read
-  # The gate's mutation seed (`mutationCache.seedFrom`,
-  # scripts/fetch-mutation-seed.sh) downloads main's Mutation reports with
-  # `gh run download`, which reads Actions artifacts.
-  actions: read
 
 # The same group `ci.yml` and `mutation.yml` have carried all along, and the
 # only one of the three that was missing it -- which mattered most here,
@@ -61,22 +61,11 @@ jobs:
           check-latest: true
           cache: npm
       - run: npm ci
-      # packages.microsoft.com sometimes answers 403 on its apt index on the
-      # 24.04 images, failing the install below; Playwright's packages come
-      # from the Ubuntu archive alone (#1752; owner, 2026-12-11).
-      - name: Drop the Microsoft apt source
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
-      # The stryker analyzer runs at the `push`/`ci` rung, and stryker runs
-      # vitest — which boots all three projects, `browser` among them. No
-      # Chromium, no dry run, and the gate fails for a reason unrelated to
-      # the diff it was asked about.
-      - run: npx playwright install --with-deps chromium
-      # MediaPipe's WASM is gitignored and staged out of node_modules, and
-      # the `browser` vitest project fetches it over HTTP. `npm test` stages
-      # it through `pretest`; anything that reaches vitest by another road —
-      # stryker here, the dev server for e2e — has to ask for it, or the
-      # model 404s and every browser test fails as "unavailable".
-      - run: npm run stage:mediapipe
+      # No Chromium and no MediaPipe staging: they were for Stryker's dry
+      # run, which boots the `browser` vitest project, and the ci rung no
+      # longer runs Stryker (guardrails-core 0.25.0; its log says "skipped
+      # by config at ci: stryker"). No analyzer left at this rung runs
+      # vitest. They cost 0.3 to 0.7 minutes of a 1.6-minute job (#2057).
       # `gate --mode=ci` runs verify PLUS the diff-auditor PLUS the sanction
       # budget. Bare `verify` runs none of the last two.
       #
@@ -91,12 +80,11 @@ jobs:
       # than a stranger's -- but it can still fetch a different VERSION than
       # `npm ci` installed. CI must run exactly what it installed, and only the
       # path form guarantees that.
-      # GH_TOKEN lets the seed's `gh` calls find main's newest Mutation run
-      # and download its reports, so Stryker re-tests only what the branch
-      # changed, as the local push gate does. Without it the seed failed and
-      # every run mutated the PR's files cold: #2027's 88 files ran past
-      # GitHub's 6 h job limit twice (#878).
+      #
+      # Stryker is capped at the push rung (`"until": "push"`), so this pass
+      # skips it: the whole-scope `Mutation` workflow is CI's mutation check.
+      # If Stryker ever returns to this rung, it needs back what #2057
+      # removed: Chromium, `npm run stage:mediapipe`, `GH_TOKEN` and
+      # `actions: read` for the seed.
       - run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci
-        env:
-          GH_TOKEN: ${{ github.token }}
       - run: node ./node_modules/guardrails-core/dist/cli.mjs sanctions-check

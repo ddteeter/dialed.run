@@ -68,11 +68,9 @@ describe("what a forced guardrails init would remove", () => {
     ).toEqual([]);
   });
 
-  it.each([
-    ["a concurrency group", "\nconcurrency:\n  group: guardrails-"],
-    ["the Chromium install", "npx playwright install --with-deps chromium"],
-    ["the MediaPipe staging step", "npm run stage:mediapipe"],
-  ])("keeps %s in guardrails.yml", (_what, text) => {
-    expect(guardrailsWorkflow).toContain(text);
+  it("keeps a concurrency group in guardrails.yml", () => {
+    expect(guardrailsWorkflow).toContain(
+      "\nconcurrency:\n  group: guardrails-",
+    );
   });
 });
