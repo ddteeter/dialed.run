@@ -44,6 +44,15 @@ fix: do not retry the commit to force a run, and do not wait for the lock. Only
 the push rung waits, and it blocks with `gave up waiting for the gate lock` if
 the wait runs out; re-run the push to re-queue, and never use `--no-verify`.
 
+The commit rung in an agent's hook also defers when **the hook runs out of
+time**: its stryker run gets what is left of the hook deadline, and a run (or a
+timeout re-test) that does not finish inside it is stopped, keeps what it
+tested, and is reported as `guardrails/mutation-deferred` with `the hook ran out
+of time`. This is not a mutant and not a fault in your tests. Do not retry the
+commit to force it: git's own pre-commit hook, run from a terminal, has no
+deadline and finishes the run, and the push rung measures it in any case. Do not
+report the work done before that push has passed.
+
 **A `Timeout` that is still in the report is a kill, at every rung.** Stryker
 counts a mutant that hangs as detected, and the gate reports only `Survived`
 and `NoCoverage`. Before it counts one, though, the gate re-tests it: each
@@ -58,10 +67,38 @@ harden a loop because it timed out.
 Three kinds of `Timeout` are not re-tested and stay kills: one a test is named
 as killing, one stryker cut off at its hit limit (`statusReason: "Hit limit
 reached …"` — load cannot cause that), and one reused from the cache or a
-seed. At most `mutationTimeouts.retestLimit` (default 10) are re-tested per
-run, and the gate's progress lines say how many and how many it left counted
-as killed. If a re-test cannot run (the lock was busy, stryker crashed), the
+seed. If a re-test cannot run (the lock was busy, stryker crashed), the
 timeouts stay kills and the progress line says so.
+
+## `stryker/timeout-unexamined`: a timeout nobody measured
+
+On a warm run, at most `mutationTimeouts.retestLimit` (default 10) timeouts
+are re-tested. Every other one that would have been is **not** a kill: it is
+reported as `stryker/timeout-unexamined` at the mutant's line, and its message
+names the limit. Nobody has measured whether that mutant hangs or the machine
+was slow, so it counts as not killed until someone does. It blocks at the push
+and ci rungs; at commit and stop it is a warning.
+
+A cold push, ci or verify run (one that reused fewer verdicts from the cache
+than it measured, as after a rebase, a dependency bump or a test edit)
+re-tests every timeout, and the limit does not apply. So at push this finding
+comes from a warm run, where the limit bounds the cost of a re-test.
+
+There are two honest ways out:
+
+- **Kill it with a test**, as you would a survivor: a test that asserts what
+  the mutant changed fails on it, quickly, instead of waiting for it to hang.
+  This is the only way out a fixer has.
+- **Measure it.** Re-run the push rung: the gate keeps no unexamined timeout in
+  its cache, so each run measures them again and re-tests up to the limit more.
+  Or raise `mutationTimeouts.retestLimit`, or run
+  `guardrails gate --mode=push --retest-all` once, which re-tests every one,
+  the cache's own timeouts included.
+
+Never harden a loop just because it timed out, and never reshape code until
+stryker stops timing out on it: the finding goes away and nothing about the
+tests has changed. It is not an equivalent mutant either; it is unmeasured, so
+there is no argument for a sanction to rest on.
 
 ## When stryker will not start at all
 
@@ -302,7 +339,9 @@ the exact key from the auditor's own lexer, the real `count`, a ready-to-paste
 that shape the repo already holds. It writes nothing — there is no `--apply`,
 deliberately. The entry it prints is what you take to the developer, and the
 precedent count is the number that should start that conversation rather than
-end it.
+end it. If the developer's approval reached you through another agent, write
+nothing: hand the derived entry back to the session that asked them. That
+session writes it.
 
 The counted entry is always the proposal. Where the file's path or header
 **reads as** generated, an `ALSO CONSIDER` block offers the whole-file

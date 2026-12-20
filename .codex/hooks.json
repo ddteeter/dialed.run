@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"import('guardrails-core/cli')\" guardrails session-end",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails session-end --dialect=codex",
             "timeout": 3
           }
         ]
@@ -29,7 +29,8 @@
           {
             "type": "command",
             "command": "node -e \"import('guardrails-core/cli')\" guardrails scope-check --dialect=codex",
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -39,7 +40,8 @@
           {
             "type": "command",
             "command": "node -e \"import('guardrails-core/cli')\" guardrails gate --mode=pretooluse --dialect=codex",
-            "timeout": 300
+            "timeout": 300,
+            "onFailure": "block"
           }
         ]
       },
@@ -49,22 +51,13 @@
           {
             "type": "command",
             "command": "node -e \"import('guardrails-core/cli')\" guardrails scope-check --dialect=codex",
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "apply_patch|Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node -e \"import('guardrails-core/cli')\" guardrails autofix",
-            "timeout": 120
-          }
-        ]
-      },
       {
         "matcher": "Edit|Write|apply_patch",
         "hooks": [
@@ -76,18 +69,19 @@
             "statusMessage": "Checking UI changes"
           }
         ]
-      }
-    ],
-    "Stop": [
+      },
       {
+        "matcher": "apply_patch|Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "node -e \"import('guardrails-core/cli')\" guardrails gate --mode=stop --dialect=codex",
-            "timeout": 300
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails autofix --dialect=codex",
+            "timeout": 120
           }
         ]
-      },
+      }
+    ],
+    "Stop": [
       {
         "hooks": [
           {
@@ -96,6 +90,38 @@
             "commandWindows": "if exist \"%USERPROFILE%/.agents/skills/impeccable/scripts/impeccable.cmd\" (\"%USERPROFILE%/.agents/skills/impeccable/scripts/impeccable.cmd\" hook & exit /b)",
             "timeout": 30,
             "statusMessage": "Design deep pass"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails gate --mode=stop --dialect=codex",
+            "timeout": 300,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails fixer-start --dialect=codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails fixer-end --dialect=codex",
+            "timeout": 3
           }
         ]
       }
