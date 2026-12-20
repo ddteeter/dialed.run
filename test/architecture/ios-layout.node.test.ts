@@ -11,9 +11,13 @@
  * - No `package.json` and no JavaScript or TypeScript under `ios/`: scripts
  *   are `sh` or Swift, and web-side code `ios/` needs lives in the web tree.
  *
+ * - The pins agree (REPO-08): every `DEVELOPER_DIR` in
+ *   `.github/workflows/ios.yml` is the Xcode `toolchain.env` pins, and each
+ *   pinned tool has the SHA-256 `scripts/install-tools` checks it against.
+ *
  * Build output (`.build/`, `.derived/`, DerivedData, `.swiftpm/`, the
- * generated `.xcodeproj`) is gitignored and not walked. REPO-04 and REPO-08
- * add their assertions here.
+ * generated `.xcodeproj`) is gitignored and not walked. REPO-04 adds its
+ * assertions here.
  *
  * In the `node` project because it reads the files from disk.
  */
@@ -24,6 +28,8 @@ import { describe, expect, it } from "vitest";
 
 const IOS = "ios";
 const SCRIPTS = "ios/scripts";
+const TOOLCHAIN = "ios/toolchain.env";
+const WORKFLOW = ".github/workflows/ios.yml";
 const SOURCE_LINE = '. "$(dirname -- "$0")/lib/toolchain.sh"';
 
 const BUILD_OUTPUT = new Set([
@@ -111,7 +117,84 @@ function scriptProblems(path: string, text: string): readonly string[] {
   ];
 }
 
+/**
+ * `KEY=value` lines of an env file, comments and blanks skipped.
+ */
+function pinsOf(text: string): readonly (readonly [string, string])[] {
+  return text
+    .split("\n")
+    .filter((line) => /^[A-Z][\dA-Z_]*=/u.test(line))
+    .map((line) => {
+      const at = line.indexOf("=");
+      return [line.slice(0, at), line.slice(at + 1)] as const;
+    });
+}
+
+/**
+ * Each way the workflow and the pins disagree.
+ */
+function pinProblems(env: string, workflow: string): readonly string[] {
+  const lines = pinsOf(env);
+  const pins = new Map(lines);
+  const xcode = `/Applications/Xcode_${pins.get("XCODE_VERSION") ?? ""}.app/Contents/Developer`;
+  const developerDirs = workflow
+    .split("\n")
+    .map((line) => /^\s*DEVELOPER_DIR:\s*(\S+)\s*$/u.exec(line)?.[1])
+    .filter((value) => value !== undefined);
+  const tools = lines
+    .map(([key]) => key)
+    .filter((key) => key.endsWith("_VERSION") && !key.startsWith("XCODE_"))
+    .map((key) => key.slice(0, -"_VERSION".length));
+  return [
+    ...(developerDirs.length === 0
+      ? ["the workflow sets no DEVELOPER_DIR"]
+      : []),
+    ...developerDirs
+      .filter((value) => value !== xcode)
+      .map((value) => `DEVELOPER_DIR ${value} is not ${xcode}`),
+    ...tools
+      .filter(
+        (tool) => !/^[\da-f]{64}$/u.test(pins.get(`${tool}_SHA256`) ?? ""),
+      )
+      .map((tool) => `${tool}_VERSION has no ${tool}_SHA256`),
+  ];
+}
+
 describe("the rules themselves", () => {
+  const env = [
+    "# a comment",
+    "XCODE_VERSION=26.6",
+    "SWIFTLINT_VERSION=0.65.1",
+    `SWIFTLINT_SHA256=${"a".repeat(64)}`,
+  ].join("\n");
+  const workflow =
+    "    env:\n      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer\n";
+
+  it("accepts a workflow on the pinned Xcode and a tool with its checksum", () => {
+    expect(pinProblems(env, workflow)).toStrictEqual([]);
+  });
+
+  it("names a DEVELOPER_DIR on another Xcode", () => {
+    expect(pinProblems(env, workflow.replace("26.6", "26.5"))).toStrictEqual([
+      "DEVELOPER_DIR /Applications/Xcode_26.5.app/Contents/Developer is not /Applications/Xcode_26.6.app/Contents/Developer",
+    ]);
+  });
+
+  it("names a workflow with no DEVELOPER_DIR", () => {
+    expect(pinProblems(env, "jobs:\n")).toStrictEqual([
+      "the workflow sets no DEVELOPER_DIR",
+    ]);
+  });
+
+  it("names a tool whose checksum is missing or malformed", () => {
+    expect(
+      pinProblems(
+        `${env}\nPERIPHERY_VERSION=3.8.0\nPERIPHERY_SHA256=abc`,
+        workflow,
+      ),
+    ).toStrictEqual(["PERIPHERY_VERSION has no PERIPHERY_SHA256"]);
+  });
+
   it("names a directory a web glob would match", () => {
     expect(
       webDirectories([
@@ -210,5 +293,14 @@ describe("ios/", () => {
 
   it("holds no package.json, JavaScript or TypeScript", () => {
     expect(webFiles(entries)).toStrictEqual([]);
+  });
+
+  it("pins the same Xcode in ios.yml as in toolchain.env, and a checksum for each tool", () => {
+    expect(
+      pinProblems(
+        readFileSync(TOOLCHAIN, "utf8"),
+        readFileSync(WORKFLOW, "utf8"),
+      ),
+    ).toStrictEqual([]);
   });
 });

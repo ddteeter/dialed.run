@@ -125,11 +125,22 @@ jobs:
   # runs, and its steps skip; it reports success under its own name in
   # about a minute. The base is the PR's own, for the reason mutation.yml
   # gives (#334).
+  #
+  # On a push to main it answers a second question: whether anything the
+  # Worker ships changed since main last passed, so an iOS-only merge
+  # (design 375, REPO-08) does not deploy an unchanged Worker.
+  # scripts/deploy-needed.sh decides, and its header says how; every doubt
+  # deploys (test/scripts/deploy-needed.node.test.ts).
   changes:
     name: Classify the change
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # To find main's newest successful CI run.
+      actions: read
     outputs:
       e2e: ${{ steps.classify.outputs.e2e }}
+      deploy: ${{ steps.classify.outputs.deploy }}
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
@@ -146,17 +157,22 @@ jobs:
       - id: classify
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             echo "e2e=true" >> "$GITHUB_OUTPUT"
+            scripts/deploy-needed.sh >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch --no-tags origin \
             "+refs/heads/$BASE:refs/remotes/origin/$BASE"
           # A file e2e can see is any file not on the prose list. grep -v
-          # exits 1 when every line was prose, hence the `|| true`.
+          # exits 1 when every line was prose, hence the `|| true`. The iOS
+          # app (ios/, its workflow; docs/ios is under docs/) is on the
+          # list: e2e drives the web app only. openapi/ is not: the Worker
+          # serves the contract it describes.
           seen="$(git diff --name-only "origin/$BASE...HEAD" \
-            | grep -vE '^(docs/|plan/|\.claude/|[^/]+\.md$)' || true)"
+            | grep -vE '^(docs/|plan/|\.claude/|ios/|\.github/workflows/ios\.yml$|[^/]+\.md$)' || true)"
           legal="$(git diff --name-only "origin/$BASE...HEAD" \
             | grep -E '^docs/legal/' || true)"
           if [ -n "$seen" ] || [ -n "$legal" ]; then
@@ -303,8 +319,10 @@ jobs:
   # environment and no secret. `deploy` below gets only its output.
   bundle:
     name: Build for deploy
-    needs: [test, e2e]
-    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    needs: [test, e2e, changes]
+    if: >-
+      github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true' &&
+      needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     # One build and deploy at a time, never cancelled, whatever starts
     # them. The workflow's own group already queues main's runs; this
