@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Grep|Glob|Edit|Write",
+        "matcher": "Read|Grep|Glob|Edit|Write|Bash",
         "hooks": [
           {
             "type": "command",
@@ -63,6 +63,28 @@
             "type": "command",
             "command": "node -e \"import('guardrails-core/cli')\" guardrails session-end",
             "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails fixer-start",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"import('guardrails-core/cli')\" guardrails fixer-end",
+            "timeout": 3
           }
         ]
       }
