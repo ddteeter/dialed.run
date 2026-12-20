@@ -243,18 +243,22 @@ views {
       cf.app.enrichment.readLink -[async]-> cf.enrichmentQueue 'sends read-link'
     }
     catch 'the send fails, or the Worker dies first' {
-      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, READ_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (limit 100); src/modules/dispatch/scheduled.ts runHourly; src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
+      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, READ_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (limit 100); src/modules/dispatch/scheduled.ts runHourly, failuresOf, handleScheduled; src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'finds reads pending 15+ minutes after their claim' {
         notes '''
           The enrichment sweep\'s hour, before it turns to the products. Fifteen minutes of grace from the claim. At most 100 a firing, drawn at random.
 
           Past the two-minute deadline nothing waits on the read. The re-drive is for the shared row, which serves the next paste of the link.
+
+          **If it fails:** nothing catches it inside the sweep, so that hour\'s enrichment re-drive stops there, the products\' included. The firing\'s other hourly upkeep still runs, its check-in closes as an error, and the next hour finds the rows again.
         '''
       }
-      // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads; src/lib/sql/queue-batch.ts redispatchEach
+      // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads; src/lib/sql/queue-batch.ts redispatchEach; src/modules/dispatch/scheduled.ts runHourly, hourlyReport; src/modules/enrichment/link-reads/consume.ts fetchAndStore, markDone; src/modules/enrichment/snapshot.ts readSnapshotKey
       cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends them again' {
         notes '''
-          Safe to repeat: the consumer works only a `pending` read, and reads back a page it already stored.
+          Safe to repeat for the answer: the consumer works only a `pending` read, and a delivery that starts after a page was stored reads it back. Two copies running at once each fetch and store a page under a fresh key; the first to finish wins, and the loser\'s page is left with no row.
+
+          The firing reports how many reads it found, sent or not, in the hourly upkeep\'s report to Sentry.
 
           **If a send fails:** it is reported, the rest are still sent, and the next firing finds the row again.
         '''
@@ -265,9 +269,13 @@ views {
       cf.enrichmentQueue -[async]-> cf.app.enrichment.readConsumer 'delivers read-link'
       // source: src/modules/enrichment/link-reads/consume.ts processReadJob
       cf.app.enrichment.readConsumer -> cf.coreDb 'reads the read, or stops'
-      // source: src/modules/enrichment/link-reads/consume.ts pageFor; src/modules/enrichment/snapshot.ts readSnapshot
+      // source: src/modules/enrichment/link-reads/consume.ts processReadJob, pageFor, claimPageFetch; src/modules/enrichment/snapshot.ts readSnapshot; src/modules/enrichment/model-turn.ts isTerminalFailure
       cf.app.enrichment.readConsumer -> cf.mediaBucket 'reads back the page it stored' {
-        notes 'A try that stored the page and then failed is read again from the stored page, with no second fetch.'
+        notes '''
+          A try that stored the page and then failed is read again from the stored page, with no second fetch. If the stored object is gone, the page is fetched again, counted against the hour\'s fetches like any other.
+
+          **If it fails:** an R2 error reading it back does not fail the read. It throws, and the queue retries the job.
+        '''
       }
     }
     opt 'every retry failed' {
@@ -275,10 +283,10 @@ views {
       cf.enrichmentQueue -[recovery]-> cf.enrichmentDlq 'dead-letters the job'
       // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment-dlq)
       cf.enrichmentDlq -[async]-> cf.app.enrichment.deadLetter 'delivers it'
-      // source: src/modules/enrichment/consume.ts handleEnrichmentDlqBatch; src/modules/enrichment/link-reads/consume.ts markReadFailed; src/modules/enrichment/link-reads/attach.ts useReadOnSave; wrangler.jsonc queues.consumers, max_retries (1 on the DLQ, no dead-letter queue of its own)
+      // source: src/modules/enrichment/consume.ts handleEnrichmentDlqBatch; src/modules/enrichment/link-reads/consume.ts markReadFailed; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/ops/gave-up/gave-up.ts dlqBatchHandler, giveUpEach; src/lib/sql/queue-batch.ts deadLetterEach; wrangler.jsonc queues.consumers, max_retries (1 on the DLQ, no dead-letter queue of its own)
       cf.app.enrichment.deadLetter -[recovery]-> cf.coreDb 'marks the read failed, if still pending' {
         notes '''
-          A read that gave up is a miss: nothing waits on it past its deadline, so nothing is listed on the Desk\'s Gave up. A piece saved mid-read keeps what its runner typed, and the next save that links its product asks for the product\'s own enrichment.
+          A read that gave up is a miss: nothing waits on it past its deadline, so nothing is listed on the Desk\'s Gave up. It is reported to Sentry as a dead-lettered job, then acked. A piece saved mid-read keeps what its runner typed, and the next save that links its product asks for the product\'s own enrichment.
 
           **If it fails:** the dead-letter batch retries once. After that the read stays `pending`, and the hourly sweep sends it again.
         '''
@@ -313,10 +321,12 @@ views {
     opt 'a runner pastes a failed link again, past its first day' {
       // source: src/modules/enrichment/link-reads/reads.ts readProductLink, isOwedAgain, claimRead; src/modules/enrichment/abandon.ts abandonedBefore
       runner -> cf.app.enrichment.readLink 'pastes the link'
-      // source: src/modules/enrichment/link-reads/reads.ts claimRead, sendRead; src/lib/sql/claim.ts didClaim
+      // source: src/modules/enrichment/link-reads/reads.ts claimRead, sendRead; src/lib/sql/claim.ts didClaim; src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/attach.ts applyIfOwed, fillPiecesSavedSince
       cf.app.enrichment.readLink -[recovery]-> cf.coreDb 'claims the failed read back: pending, and sends it' {
         notes '''
           **Guard: the claim.** Only a read still `failed` is claimed, and its tries, its deadline and its page start again: the page it failed on is fetched afresh. Inside the first day a failed read answers as a miss, and nothing retries it.
+
+          The product a save named while the read first ran stays on it. A re-read that finishes inside two minutes of this claim is applied to that product, as a save\'s product is, and fills its pieces saved since this claim.
         '''
       }
     }
