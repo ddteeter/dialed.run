@@ -14,12 +14,19 @@ gates of the functions it mirrors.
 
 ## Rulings (owner, 2026-12-20, on #1910)
 
-1. **A shared body stays where it lives.** It is the function the server
-   function already calls: the module's own file, or a sub-module through its
-   door. There is no `ops.ts`.
+1. **Each module gets one `ops/` sub-module** (re-ruled; it supersedes "the
+   body stays where it lives"). When a module gets its first `/v1` row, it
+   gains `<module>/ops/`, whose door is the module's operation surface. The
+   web's handler and the `/v1` row call the same name from that door. The
+   shared bodies move into `ops/`; the helpers they call stay where they are.
+   Parent doors never grow (their budget is 0), which is why the first answer
+   could not hold: the closet's door had none of the names the app needs.
 2. **The app gets rows of its own.** `/v1/closet/pieces…` on the session mirror
    the web's closet. The `/v1/pieces` token reads stay as they are. The app's
    piece extends the token piece's common members.
+3. **The `api` module's fan-out is not measured**, like `dispatch`'s
+   (`scripts/modules/shape.ts`): the API is glue over every module (D-252,
+   design 261 ruling 10's reason).
 
 ## Approach
 
@@ -39,17 +46,27 @@ Rule 3 reads the Desk's gate through `classOf`. **The class-match rule:** a
 session row's gate is at least as strong as each function it mirrors. The order
 is no gate < `…WhileLeaving` < `…BeforeTerms` < `requireUserId` <
 `verifiedUserId`. A Desk-gated function is never mirrored. `OPERATION_MIRRORS`
-stays beside the test, because nothing the Worker ships reads it (open question 3).
+stays beside the test, because nothing the Worker ships reads it (agreed with
+the coordinator).
 
-**B2. The shared-body pattern.** `test/architecture/ops-are-shared.test.ts`
-covers every server function an operation mirrors. The handler must be its gate
-plus exactly one call (the `db()` handle and the validator aside). That call's
-name must appear among the calls the mirroring row's `run` reaches in
-`src/modules/api/` (read as text, followed through the API module's own
-declarations). `listItemsFn` → `listItems` and `getItemFn` →
-`getItemDetailWithPairs` already have that shape. `session` mirrors three
-functions that read request headers and cannot share a body; its mirror row
-says so (`answersApart: why`, a list that only shrinks).
+**B2. The shared-body pattern: `closet/ops/`.** `listItems` and
+`getItemDetailWithPairs` leave `service.ts`, and `getItemPhotoObject` leaves
+`photos.ts`, for `closet/ops/`. They keep calling `service.ts`'s helpers, as
+`closet/pieces` and `closet/drafts` already do. Its door also re-exports
+`isPhotoBeingChecked` and a new `photoVersion` from `photo-url.ts`. Those are
+helpers, and they stay put, because the closet's components import that file
+and must not reach a door that reaches `env`. The parent door loses
+`listItems` and `getItemPhotoObject` (21 → 19, pin lowered); its other users
+import from `closet/ops`.
+
+`test/architecture/ops-are-shared.test.ts` covers every function an operation
+mirrors. The handler is its gate plus one call to a name imported from
+`<module>/ops` (the `db()` handle and the validator aside), and the mirroring
+row's `run` in `src/modules/api/` calls that same name: read as text, through
+the API module's own declarations. The photo route's GET is held the same way.
+`session` mirrors three functions that read request headers and cannot share a
+body, so its mirror row says so (`answersApart: why`, a list that only
+shrinks).
 
 **B3. The rows.** All three take the `requireUserId` gate, as both web
 functions do.
@@ -76,8 +93,8 @@ functions do.
 **B4. The contract (after api-2 merges, then a rebase).** The assembler learns
 the session scheme (bearer security, each gate's refusals) and the photo's
 binary answer. `openapi/v1.json` is regenerated. The Schemathesis runner is an
-npm script, run locally against these rows. Its workflow file depends on open
-question 1.
+npm script, run locally against these rows, and its workflow is the new file
+below.
 
 ## Contract touches
 
@@ -85,8 +102,8 @@ question 1.
   API is served by `src/server.ts`'s dispatch.
 - Screens: none on the web. Wire: three new `/v1` rows (D-255: additive).
 - Protected paths (owner-approved label): `test/architecture/` (the parity
-  files and the new `ops-are-shared`). A workflow file too, if open question
-  1 puts it here.
+  files, `ops-are-shared`, `module-shape.json`), `scripts/modules/shape.ts`,
+  and `.github/workflows/api-contract.yml`.
 
 ## Test plan
 
@@ -109,10 +126,10 @@ question 1.
 - Closes: #1797, #1910.
 - Opens: anything deferred, filed as it comes up.
 
-## Open questions (for the coordinator; building on the first option)
+## Open questions
 
-1. Where the Schemathesis workflow file goes (`.github/workflows/` is outside
-   this lane): my PR with a grant, or 32b/32c.
-2. Whether teaching the assembler the session rows (api-2 skips them) is this
-   lane's. Assumed yes, since #1910's done-when needs it.
-3. `OPERATION_MIRRORS` stays in `test/architecture/`, not on the rows.
+- The Schemathesis workflow is a new file in this PR,
+  `.github/workflows/api-contract.yml`, which calls `npm run api:contract`. It
+  waits on the owner's grant (asked with its diff and runner cost).
+- Teaching the assembler the session scheme, and emptying api-2's skip list,
+  is this lane's, after the rebase (coordinator, 2026-12-20).
