@@ -51,7 +51,7 @@ describe("the app auth instance", () => {
     // five characters leave the Worker, and the range comes back empty.
     const range = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(""));
+      .mockImplementation(() => Promise.resolve(new Response("")));
     // The test bindings set no Turnstile secret, so the wired gate must
     // refuse: this is the proof the gate is on the instance at all. Inside
     // a request's scope, as the Worker opens one (design 370 §A4).

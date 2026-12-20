@@ -290,20 +290,18 @@ describe("receiveAccessRequest", () => {
 });
 
 describe("the challenge's token", () => {
-  it("is handed on at 2,048 characters, and a longer one is no token", async () => {
+  it("is handed on at 2,048 characters, and a longer one is no token, refused asking Turnstile nothing", async () => {
     const longest = "t".repeat(2048);
     const { seen, verify } = verifyAs(true);
     await receiveAccessRequest(
       post({ email: "sam@x.test", "cf-turnstile-response": longest }),
       depsWith(verify),
     );
-    await receiveAccessRequest(
+    const longer = await receiveAccessRequest(
       post({ email: "kim@x.test", "cf-turnstile-response": `${longest}t` }),
       depsWith(verify),
     );
-    expect(seen.map((attempt) => attempt.token)).toStrictEqual([
-      longest,
-      undefined,
-    ]);
+    expectSeeOther(longer, "https://dialed.run/invite?error=turnstile");
+    expect(seen.map((attempt) => attempt.token)).toStrictEqual([longest]);
   });
 });
