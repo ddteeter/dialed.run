@@ -13,6 +13,7 @@ import { apiSchemaNames, PAGE_MAX } from "../../src/lib/contracts/api-v1/reads";
 import {
   apiStart,
   KIT_MAX,
+  offsetOf,
   pieceRunsQueryShape,
   RUN_CURSOR_LENGTH,
   runCursorOf,
@@ -389,6 +390,16 @@ describe("a run cursor", () => {
     expect(issuesOf(pieceRuns(), { cursor })[0]?.path[0]).toBe("cursor");
   });
 
+  it("refuses one that ends out of its alphabet, though it decodes to a sort key", () => {
+    // The last letter holds two bits of the id, and `+` holds the same two.
+    const id = `${AN_ID.slice(0, -1)}W`;
+    const cursor = `${runCursorOf(1, id).slice(0, -1)}+`;
+    expect(atob(cursor)).toBe(`0000000001.${id}`);
+    expect(issuesOf(pieceRuns(), { cursor })).toMatchObject([
+      { code: "invalid_format", path: ["cursor"] },
+    ]);
+  });
+
   it("refuses a sort key with a third part", () => {
     const cursor = btoa(`0000000001.${AN_ID.slice(0, 24)}.Z`).slice(0, 50);
     expect(atob(cursor).split(".")).toHaveLength(3);
@@ -431,6 +442,12 @@ describe("the dates a run query takes", () => {
     expect(window().parse({ from: "2026-03-03" })).toStrictEqual({
       from: DAY,
     });
+    expect(window().parse({ since: "2026-03-03" })).toStrictEqual({
+      since: DAY,
+    });
+    expect(window().parse({ since: "2026-03-03T06:42:00.100Z" })).toStrictEqual(
+      { since: DAY + 24_121 },
+    );
     expect(
       window().parse({
         since: "2026-03-03T06:42:00+00:00",
@@ -550,6 +567,16 @@ describe("a run's start", () => {
   ])("is on %s's clock, with its offset", (timeZone, written) => {
     expect(apiStart(START, timeZone)).toBe(written);
     expect(Date.parse(written)).toBe(START * 1000);
+  });
+
+  it.each([
+    ["GMT-05:00", "-05:00"],
+    ["GMT+05:30", "+05:30"],
+    ["GMT+00:00", "+00:00"],
+    // What a browser names a clock at UTC.
+    ["GMT", "+00:00"],
+  ])("reads the offset of a clock named %s as %s", (zoneName, offset) => {
+    expect(offsetOf(zoneName)).toBe(offset);
   });
 
   it("writes midnight as 00, and every part in two digits", () => {

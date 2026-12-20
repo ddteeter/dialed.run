@@ -18,6 +18,7 @@
 import { z } from "zod";
 
 import { type ApiTokenScope } from "../api-tokens";
+import { tempUnitSchema } from "../profile";
 import { bandFloorC, bandLabel } from "../temperature";
 import { apiNull } from "./reads";
 
@@ -89,9 +90,9 @@ export function apiBands(): readonly ApiBand[] {
       floorC,
       ceilingC,
       // measures-door -- an API field's label, not a measure on a page
-      labelC: bandLabel(floorC, "c"),
+      labelC: bandLabel(floorC, tempUnitSchema.enum.c),
       // measures-door -- an API field's label, not a measure on a page
-      labelF: bandLabel(floorC, "f"),
+      labelF: bandLabel(floorC, tempUnitSchema.enum.f),
       guidePublished: false,
       guideUrl: apiNull(),
     };

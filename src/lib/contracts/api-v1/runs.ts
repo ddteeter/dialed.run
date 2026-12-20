@@ -18,7 +18,7 @@ import { z } from "zod";
 
 import { GARMENT_NAME_MAX } from "../garments";
 import { gainNumber, metresPer } from "../measures";
-import type { DistanceUnit } from "../profile";
+import { distanceUnitSchema, type DistanceUnit } from "../profile";
 import {
   effortSchema,
   RUN_CLIMB_METERS_MAX,
@@ -138,17 +138,21 @@ function runCursorSchema() {
  * same.
  */
 function whenSchema(edge: "from" | "through") {
+  // Each end's own reading, by name: the second of a day it stands for,
+  // and whether a fraction moves it to the next second.
+  const { daySecond, isNextPastFraction } = {
+    from: { daySecond: 0, isNextPastFraction: true },
+    through: { daySecond: DAY_S - 1, isNextPastFraction: false },
+  }[edge];
   const day = z.iso
     .date()
-    .transform(
-      (date) => Date.parse(date) / 1000 + (edge === "from" ? 0 : DAY_S - 1),
-    );
+    .transform((date) => Date.parse(date) / 1000 + daySecond);
   const instant = z.iso
     .datetime({ offset: true })
     .max(WHEN_MAX)
     .transform((at) => {
       const second = Math.floor(Date.parse(at) / 1000);
-      return edge === "from" && /\.\d*[1-9]/u.test(at) ? second + 1 : second;
+      return isNextPastFraction && /\.\d*[1-9]/u.test(at) ? second + 1 : second;
     });
   return z.union([day, instant]);
 }
@@ -220,16 +224,15 @@ function pieceShape() {
  * alone.
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
+  const { mi, km } = distanceUnitSchema.enum;
   return {
     id: apiIdSchema(),
     startedAt: z.iso.datetime({ offset: true }).max(START_LENGTH),
     timeZone: z.string().max(ZONE_MAX).nullable(),
-    distance: z.strictObject({ mi: distanceIn("mi"), km: distanceIn("km") }),
+    distance: z.strictObject({ mi: distanceIn(mi), km: distanceIn(km) }),
     durationS: seconds(),
     movingS: seconds().nullable(),
-    elevation: z
-      .strictObject({ m: climbIn("km"), ft: climbIn("mi") })
-      .nullable(),
+    elevation: z.strictObject({ m: climbIn(km), ft: climbIn(mi) }).nullable(),
     indoor: z.boolean(),
     band: z
       // The weather at the run, or the runner's own pick.
@@ -305,6 +308,16 @@ export type ApiRun = z.infer<RunSchemas["everything"]>;
 export type ApiSharedRun = z.infer<RunSchemas["shared_and_public"]>;
 
 /**
+ * A clock's offset from the name `Intl` gives it: `GMT-05:00` is
+ * `-05:00`. A clock at UTC is `GMT+00:00` in one runtime and `GMT` alone
+ * in another, and `+00:00` from either.
+ */
+export function offsetOf(zoneName: string): string {
+  const offset = zoneName.replace("GMT", "");
+  return offset === "" ? "+00:00" : offset;
+}
+
+/**
  * A run's start as the API writes it: on the clock of `timeZone`, with
  * that clock's offset (`2026-03-03T06:42:00-05:00`), or in UTC
  * (`2026-03-03T11:42:00Z`) for a run with no zone.
@@ -326,13 +339,14 @@ export function apiStart(
     second: "2-digit",
     timeZoneName: "longOffset",
   }).formatToParts(at);
+  const named = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    String(parts.find((found) => found.type === type)?.value);
-  // "GMT-05:00", and "GMT" alone on a clock that is at UTC.
-  const offset = part("timeZoneName").replace("GMT", "");
+    String(named[type]);
   const date = `${part("year")}-${part("month")}-${part("day")}`;
   const time = `${part("hour")}:${part("minute")}:${part("second")}`;
-  return `${date}T${time}${offset === "" ? "+00:00" : offset}`;
+  return `${date}T${time}${offsetOf(part("timeZoneName"))}`;
 }
 
 /**

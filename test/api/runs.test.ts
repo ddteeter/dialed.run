@@ -486,6 +486,16 @@ describe("/v1/runs' bands, zones and kits", () => {
     ]);
   });
 
+  it("reads a runner with no profile row in UTC", async () => {
+    const { userId, token } = await runnerWithToken("everything");
+    const runId = await makeRun({ userId, startedAt: DAY });
+    await db.delete(userProfiles).where(eq(userProfiles.userId, userId));
+    const { data } = await everything("/v1/runs", token);
+    expect(data).toMatchObject([
+      { id: runId, startedAt: "2026-03-03T00:00:00Z", timeZone: NULL },
+    ]);
+  });
+
   it("lets the band a runner set win over the weather at the run", async () => {
     const { userId, token } = await runnerWithToken("everything");
     const runId = await makeRun({ userId, startedAt: DAY });

@@ -27,6 +27,7 @@ import {
   type ApiSharedRun,
 } from "../../lib/contracts/api-v1/runs";
 import { gainNumber, metresPer } from "../../lib/contracts/measures";
+import { distanceUnitSchema } from "../../lib/contracts/profile";
 import { bandFloorOf } from "../../lib/contracts/temperature";
 import { runZoneOf } from "../../lib/dates";
 import { PUBLIC_ORIGIN } from "../../lib/public-origin";
@@ -52,6 +53,15 @@ export interface RunRow {
   readonly entryId: string | null;
   readonly verdict: number | null;
   readonly visibility: ApiRun["visibility"];
+}
+
+/**
+The kits a page's runs have, in the page's order: a run with none names none.
+*/
+export function kitIdsOf(page: readonly Pick<RunRow, "entryId">[]): string[] {
+  return page
+    .map(({ entryId }) => entryId)
+    .filter((entryId) => entryId !== null);
 }
 
 /**
@@ -123,8 +133,8 @@ function verdictOf(stored: number | null): ApiRun["verdict"] {
 function elevationOf(gainM: number | null): ApiRun["elevation"] {
   if (gainM === null) return gainM;
   return {
-    m: Number(gainNumber(gainM, "km").value),
-    ft: Number(gainNumber(gainM, "mi").value),
+    m: Number(gainNumber(gainM, distanceUnitSchema.enum.km).value),
+    ft: Number(gainNumber(gainM, distanceUnitSchema.enum.mi).value),
   };
 }
 
@@ -141,9 +151,9 @@ export function runOf(
     timeZone: timeZone ?? apiNull(),
     distance: {
       // measures-door -- the API's two numeric fields, not a measure on a page
-      mi: toHundredths(run.distanceM / metresPer("mi")),
+      mi: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.mi)),
       // measures-door -- the API's two numeric fields, not a measure on a page
-      km: toHundredths(run.distanceM / metresPer("km")),
+      km: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.km)),
     },
     durationS: run.durationS,
     movingS: run.movingS,

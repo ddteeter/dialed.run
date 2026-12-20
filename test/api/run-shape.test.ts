@@ -9,6 +9,7 @@ import {
 } from "../../src/lib/contracts";
 import { runSchemas, verdictWords } from "../../src/lib/contracts/api-v1/runs";
 import {
+  kitIdsOf,
   runOf,
   type PageFacts,
   type RunRow,
@@ -159,6 +160,17 @@ describe("a run, shaped", () => {
     expect(run.elevation).toStrictEqual({ m: 101, ft: 330 });
     const flat = runOf({ ...ROW, elevationGainM: 0 }, NOTHING, "everything");
     expect(flat.elevation).toStrictEqual({ m: 0, ft: 0 });
+  });
+
+  it("names the kits a page's runs have, and none for a run with no kit", () => {
+    expect(
+      kitIdsOf([
+        { entryId: ENTRY_ID },
+        { entryId: NULL },
+        { entryId: PIECE_ID },
+      ]),
+    ).toStrictEqual([ENTRY_ID, PIECE_ID]);
+    expect(kitIdsOf([{ entryId: NULL }])).toStrictEqual([]);
   });
 
   it("answers a run at every bound it could be written under", () => {

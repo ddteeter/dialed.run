@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { outfitEntries, runs } from "../../src/db/schema-core";
+import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { runCursorOf } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
@@ -283,6 +283,21 @@ describe("/v1/pieces/{pieceId}/runs' bands and Garmin", () => {
     );
     expect(data).toMatchObject([
       { timeZone: NULL, band: { id: "5-10c", source: "manual" } },
+    ]);
+  });
+
+  it("reads a runner with no profile row in UTC", async () => {
+    const { userId, token } = await runnerWithToken("everything");
+    const piece = await makeItem({ userId });
+    const { runId } = await runWithKit(userId, "private", DAY, [piece]);
+    await db.delete(userProfiles).where(eq(userProfiles.userId, userId));
+    const { data } = await runsPageOf(
+      `/v1/pieces/${piece}/runs`,
+      token,
+      "everything",
+    );
+    expect(data).toMatchObject([
+      { id: runId, startedAt: "2026-03-03T00:00:00Z", timeZone: NULL },
     ]);
   });
 

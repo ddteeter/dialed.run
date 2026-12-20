@@ -56,7 +56,13 @@ import { garminConfigFor } from "../runs/garmin";
 import { publiclyVisibleEntry, worldVisibleEntry } from "../safety/rules";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import { piecesSelect } from "./pieces";
-import { runOf, type KitRow, type RunRow, type ShapedRun } from "./run-shape";
+import {
+  kitIdsOf,
+  runOf,
+  type KitRow,
+  type RunRow,
+  type ShapedRun,
+} from "./run-shape";
 import { UpstreamUnavailable } from "./unavailable";
 
 type Db = ReturnType<typeof coreDb>;
@@ -109,7 +115,12 @@ export interface RunWindow {
  * `started_at` and then the tie, so the start's index takes it as a
  * range.
  */
-function inWindow({ from, since, through, cursor }: RunWindow): SQL[] {
+function inWindow({
+  from,
+  since,
+  through,
+  cursor,
+}: RunWindow): (SQL | undefined)[] {
   return [
     from === undefined ? [] : [gte(runs.startedAt, from)],
     since === undefined ? [] : [gte(runs.startedAt, since)],
@@ -120,9 +131,7 @@ function inWindow({ from, since, through, cursor }: RunWindow): SQL[] {
           lte(runs.startedAt, cursor.startedAt),
           or(lt(runs.startedAt, cursor.startedAt), lte(runs.id, cursor.id)),
         ],
-  ]
-    .flat()
-    .filter((clause) => clause !== undefined);
+  ].flat();
 }
 
 /**
@@ -307,10 +316,9 @@ async function kitOf(
   holder: TokenHolder,
   page: readonly RunRow[],
 ): Promise<KitRow[]> {
-  const entryIds = page
-    .map(({ entryId }) => entryId)
-    .filter((entryId) => entryId !== null);
-  return readInChunks(entryIds, (chunk) => kitSelect(coreDb(), holder, chunk));
+  return readInChunks(kitIdsOf(page), (chunk) =>
+    kitSelect(coreDb(), holder, chunk),
+  );
 }
 
 /**
