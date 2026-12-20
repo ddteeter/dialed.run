@@ -152,6 +152,13 @@ What every shard runs on: the toolchain, the test harness and its setup,
 the databases the worker tests migrate, the selector and the scripts that
 find its reports. A change to
 any of them keeps every shard.
+
+Of the workflows, only `mutation.yml` runs Stryker, so only it (and any
+local action under `.github/actions/` it could call) is on the list. A
+`ci.yml` or `guardrails.yml` edit changes no verdict, and it ran all 48
+shards, about 17 runner-hours, until design 376. A test that names a
+workflow file still keeps the shards its report lists, as any changed
+file's readers do.
 */
 const EVERY_SHARD: readonly RegExp[] = [
   /^package(?:-lock)?\.json$/u,
@@ -163,7 +170,8 @@ const EVERY_SHARD: readonly RegExp[] = [
   /^tsconfig[^/]*$/u,
   /^wrangler\.jsonc?$/u,
   /^worker-configuration\.d\.ts$/u,
-  /^\.github\/workflows\//u,
+  /^\.github\/workflows\/mutation\.yml$/u,
+  /^\.github\/actions\//u,
   /^public\//u,
   /^src\/db\/migrations\//u,
   /^scripts\/mutation-shards(?:\.ts$|\/)/u,

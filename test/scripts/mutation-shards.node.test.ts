@@ -218,6 +218,18 @@ describe("a PR's shards", () => {
     expect(keptNames(changed("e2e/transcripts/x.txt"))).toStrictEqual([]);
   });
 
+  it("keep none for a workflow that runs no Stryker (design 376)", () => {
+    expect(
+      keptNames(
+        changed(
+          ".github/workflows/ci.yml",
+          ".github/workflows/guardrails.yml",
+          ".github/dependabot.yml",
+        ),
+      ),
+    ).toStrictEqual([]);
+  });
+
   it("keep a deleted file's own shard, and only that", () => {
     expect(
       keptNames([{ path: "src/modules/x/service.ts", deleted: true }]),
@@ -468,7 +480,8 @@ describe("every shard runs", () => {
       "tsconfig.json",
       "wrangler.jsonc",
       "worker-configuration.d.ts",
-      ".github/workflows/ci.yml",
+      ".github/workflows/mutation.yml",
+      ".github/actions/setup/action.yml",
       "public/mediapipe/x.wasm",
       "src/db/migrations/core/0001_x.sql",
       "scripts/mutation-shards.ts",
