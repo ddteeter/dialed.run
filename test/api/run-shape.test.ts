@@ -99,7 +99,7 @@ describe("a run, shaped", () => {
     expect(runSchemas().everything.parse(run)).toStrictEqual(run);
   });
 
-  it("answers what another runner sees under shared_and_public: no title, no effort, no piece's flag", () => {
+  it("answers what another runner sees under shared_and_public: no title, effort or piece's flag, and no moving time or climb", () => {
     const kit = [
       { entryId: ENTRY_ID, id: PIECE_ID, name: "Tights", flag: "too_much" },
     ] as const;
@@ -110,8 +110,8 @@ describe("a run, shaped", () => {
       timeZone: NULL,
       distance: { mi: 6.21, km: 10 },
       durationS: 3120,
-      movingS: 3045,
-      elevation: { m: 48, ft: 157 },
+      movingS: NULL,
+      elevation: NULL,
       indoor: false,
       band: NULL,
       verdict: "dialed",
@@ -121,6 +121,47 @@ describe("a run, shaped", () => {
       device: NULL,
     });
     expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
+  });
+
+  it("answers the weather's band under shared_and_public, on that place's clock, though the runner set one", () => {
+    const readings = facts({
+      observations: new Map([[RUN_ID, OBSERVED]]),
+      bands: new Map([[RUN_ID, { ...OBSERVED, tempC: 22.5 }]]),
+      homeZone: "Asia/Kolkata",
+    });
+    const run = runOf(ROW, readings, "shared_and_public");
+    expect(run).toMatchObject({
+      startedAt: "2026-03-03T06:42:00-05:00",
+      timeZone: "America/New_York",
+      band: { id: "0-5c", source: "observed" },
+    });
+    expect(runSchemas().shared_and_public.parse(run)).toStrictEqual(run);
+    // Its own runner reads the band they set, on their own clock.
+    expect(runOf(ROW, readings, "everything")).toMatchObject({
+      startedAt: "2026-03-03T17:12:00+05:30",
+      timeZone: "Asia/Kolkata",
+      band: { id: "20-25c", source: "manual" },
+    });
+  });
+
+  it("answers no band under shared_and_public for a run whose only band is one its runner set", () => {
+    const readings = facts({
+      bands: new Map([[RUN_ID, { ...OBSERVED, tempC: 22.5 }]]),
+    });
+    expect(runOf(ROW, readings, "shared_and_public").band).toBe(NULL);
+    expect(runOf(ROW, readings, "everything").band).toStrictEqual({
+      id: "20-25c",
+      source: "manual",
+    });
+  });
+
+  it("answers no band for a reading outside the list, from either source", () => {
+    const far = { ...OBSERVED, tempC: 200, feelsLikeC: 200 };
+    const observed = facts({ observations: new Map([[RUN_ID, far]]) });
+    expect(runOf(ROW, observed, "everything").band).toBe(NULL);
+    expect(runOf(ROW, observed, "shared_and_public").band).toBe(NULL);
+    const set = facts({ bands: new Map([[RUN_ID, far]]) });
+    expect(runOf(ROW, set, "everything").band).toBe(NULL);
   });
 
   it("answers a run with nothing beside it: no zone, band, kit or link, in UTC", () => {

@@ -5,8 +5,9 @@
  *
  * **One schema per scope**, as `./reads` says: `everything` reads a run's
  * title and `shared_and_public` never does (D-197: only the runner sees
- * it). No temperature, feels-like, wind or sky leaves the API: a run
- * carries its `band` and its `verdict`.
+ * it), and that scope's run is what another signed-in runner sees of it
+ * in the app. No temperature, feels-like, wind or sky leaves the API: a
+ * run carries its `band` and its `verdict`.
  *
  * Every leaf is bounded where it is built, and each schema is built on
  * call, not at module load (design 363).
@@ -211,6 +212,14 @@ function climbIn(unit: DistanceUnit) {
 }
 
 /**
+ * A run's band, or none: which band, and where it came from. `source` is
+ * the scope's to say: the weather at the run, or the runner's own pick.
+ */
+function bandShape<Source extends z.ZodType>(source: Source) {
+  return z.strictObject({ id: bandIdSchema(), source }).nullable();
+}
+
+/**
 A kit's piece under every scope: which piece it is, and its name.
 */
 function pieceShape() {
@@ -221,7 +230,7 @@ function pieceShape() {
  * A run's members under every scope (design 346 §Endpoints), its kit
  * made of `piece`. `startedAt` is written in `timeZone` with its offset,
  * or in UTC when there is none; `entryUrl` is present on a `public` run
- * alone.
+ * alone. `shared_and_public` narrows three of them (`sharedShape`).
  */
 function runShape<Piece extends z.ZodType>(piece: Piece) {
   const { mi, km } = distanceUnitSchema.enum;
@@ -234,13 +243,7 @@ function runShape<Piece extends z.ZodType>(piece: Piece) {
     movingS: seconds().nullable(),
     elevation: z.strictObject({ m: climbIn(km), ft: climbIn(mi) }).nullable(),
     indoor: z.boolean(),
-    band: z
-      // The weather at the run, or the runner's own pick.
-      .strictObject({
-        id: bandIdSchema(),
-        source: z.enum(["observed", "manual"]),
-      })
-      .nullable(),
+    band: bandShape(z.enum(["observed", "manual"])),
     verdict: z.enum(Object.values(verdictWords())).nullable(),
     kit: z.array(piece).max(KIT_MAX),
     // Who may see the run's kit: its runner alone, signed-in runners,
@@ -281,16 +284,30 @@ function ownShape() {
 }
 
 /**
- * Each scope's run, named for the document. `shared_and_public` is what
- * another signed-in runner sees of a shared kit (owner, 2026-12-18): it
- * has no `title` (D-197), no `effort` and no piece's `flag`, and being
- * strict refuses each.
+ * A run under `shared_and_public`: what another signed-in runner sees of
+ * a shared kit in the app (owner, 2026-12-18 and 2026-12-19). It has no
+ * `title` (D-197), no `effort` and no piece's `flag`. Its `movingS` and
+ * `elevation` are always `null`, and its `band` is the weather's at the
+ * run or none, never the runner's own pick: the app shows another runner
+ * none of the three on a shared kit.
+ */
+function sharedShape() {
+  return {
+    ...runShape(z.strictObject(pieceShape())),
+    movingS: z.null(),
+    elevation: z.null(),
+    band: bandShape(z.literal("observed")),
+  };
+}
+
+/**
+ * Each scope's run, named for the document. Each is strict, so
+ * `shared_and_public` refuses what only `everything` answers.
  */
 export function runSchemas(names: ApiSchemaNames = apiSchemaNames()) {
-  const piece = z.strictObject(pieceShape());
   return namedByScope(names, "RunRecord", {
     everything: z.strictObject(ownShape()),
-    shared_and_public: z.strictObject(runShape(piece)),
+    shared_and_public: z.strictObject(sharedShape()),
   });
 }
 
@@ -303,7 +320,8 @@ export type ApiRun = z.infer<RunSchemas["everything"]>;
 
 /**
  * A run as the API builds it under `shared_and_public`: without its
- * title, its effort and its pieces' flags.
+ * title, its effort and its pieces' flags, its moving time and climb
+ * `null`, and its band the weather's alone.
  */
 export type ApiSharedRun = z.infer<RunSchemas["shared_and_public"]>;
 

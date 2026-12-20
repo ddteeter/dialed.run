@@ -207,7 +207,7 @@ describe("/v1/runs", () => {
     }
   });
 
-  it("answers a shared run under shared_and_public as another runner sees it: no title, effort or flag", async () => {
+  it("answers a shared run under shared_and_public as another runner sees it: no title, effort or flag, no moving time or climb", async () => {
     const { userId, token } = await runnerWithToken("shared_and_public");
     const itemId = await makeItem({ userId, name: "Half-zip" });
     const { runId, entryId } = await runWithKit(userId, "runners", DAY, [
@@ -215,7 +215,15 @@ describe("/v1/runs", () => {
     ]);
     await db
       .update(runs)
-      .set({ title: "Morning loop", effort: "workout", lat: NULL, lng: NULL })
+      .set({
+        title: "Morning loop",
+        effort: "workout",
+        durationS: 3120,
+        movingS: 3045,
+        elevationGainM: 48,
+        lat: NULL,
+        lng: NULL,
+      })
       .where(eq(runs.id, runId));
     await db
       .update(outfitEntryItems)
@@ -241,8 +249,38 @@ describe("/v1/runs", () => {
       "source",
       "device",
     ]);
-    expect(body.data[0]?.id).toBe(runId);
-    expect(body.data[0]?.kit).toStrictEqual([{ id: itemId, name: "Half-zip" }]);
+    expect(body.data[0]).toMatchObject({
+      id: runId,
+      durationS: 3120,
+      movingS: NULL,
+      elevation: NULL,
+      kit: [{ id: itemId, name: "Half-zip" }],
+    });
+  });
+
+  it("answers a public run's moving time and climb under everything alone", async () => {
+    const userId = await makeVerifiedUser();
+    const { runId } = await runWithKit(userId, "world", DAY);
+    await db
+      .update(runs)
+      .set({ movingS: 3045, elevationGainM: 48 })
+      .where(eq(runs.id, runId));
+    const own = await runsPage(
+      holderOf(userId, "everything"),
+      {},
+      runReads(false),
+    );
+    expect(own.data).toMatchObject([
+      { visibility: "public", movingS: 3045, elevation: { m: 48, ft: 157 } },
+    ]);
+    const capped = await runsPage(
+      holderOf(userId, "shared_and_public"),
+      {},
+      runReads(false),
+    );
+    expect(capped.data).toMatchObject([
+      { visibility: "public", movingS: NULL, elevation: NULL },
+    ]);
   });
 
   it("finds one shared run under 250 private ones: the scope is asked before the limit", async () => {
@@ -514,6 +552,36 @@ describe("/v1/runs' bands, zones and kits", () => {
     ]);
   });
 
+  it("answers the weather's band under shared_and_public, never the one a runner set", async () => {
+    const { userId, token } = await runnerWithToken("shared_and_public");
+    const both = await runWithKit(userId, "runners", DAY + 42_120);
+    await makeObservation({
+      lat: 44.98,
+      lng: -93.27,
+      startedAt: DAY + 42_120,
+      tempC: 20,
+      feelsLikeC: 21,
+      timeZone: "America/New_York",
+    });
+    await makeManualBand(both.runId, 2.5);
+    const set = await runWithKit(userId, "runners", DAY);
+    await db
+      .update(runs)
+      .set({ lat: NULL, lng: NULL, weatherStatus: "manual" })
+      .where(eq(runs.id, set.runId));
+    await makeManualBand(set.runId, 7.5, "rain");
+    const { data } = await runsPageOf("/v1/runs", token, "shared_and_public");
+    expect(data).toMatchObject([
+      {
+        id: both.runId,
+        startedAt: "2026-03-03T06:42:00-05:00",
+        timeZone: "America/New_York",
+        band: { id: "20-25c", source: "observed" },
+      },
+      { id: set.runId, band: NULL },
+    ]);
+  });
+
   it("gives each run its own kit, in the order its pieces were put on", async () => {
     const { userId, token } = await runnerWithToken("everything");
     const [first, second, third] = [
@@ -658,4 +726,32 @@ describe("/v1/runs when the weather cannot be read", () => {
       });
     },
   );
+
+  it("reads no band a runner set under shared_and_public, so that read cannot fail it", async () => {
+    const userId = await makeVerifiedUser();
+    const { runId } = await runWithKit(userId, "runners", DAY);
+    const page = await runsPage(
+      holderOf(userId, "shared_and_public"),
+      {},
+      {
+        ...runReads(false),
+        bands: () => Promise.reject(new Error("D1 is away")),
+      },
+    );
+    expect(page.data).toMatchObject([{ id: runId, band: NULL }]);
+  });
+
+  it("fails under shared_and_public too when the observations cannot be read", async () => {
+    const userId = await makeVerifiedUser();
+    await runWithKit(userId, "runners", DAY);
+    const page = runsPage(
+      holderOf(userId, "shared_and_public"),
+      {},
+      {
+        ...runReads(false),
+        observations: () => Promise.reject(new Error("D1 is away")),
+      },
+    );
+    await expect(page).rejects.toBeInstanceOf(UpstreamUnavailable);
+  });
 });

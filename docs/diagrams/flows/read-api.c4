@@ -46,7 +46,7 @@ views {
     // source: src/modules/api/runs.ts readingsOf, runDeps; src/modules/weather/read.ts observationsForRuns, manualReadingsForRuns
     cf.app.api.serve -> cf.app.weather 'asks for the conditions at each run on the page' {
       notes '''
-        **Not a join.** The weather is a second database, so each run meets its reading by run id in code, after the page is chosen. An observation is found by the run\'s place and hour, which weather reads from the run\'s own row first.
+        **Not a join.** The weather is a second database, so each run meets its reading by run id in code, after the page is chosen. An observation is found by the run\'s place and hour, which weather reads from the run\'s own row first. A token for shared and public runs asks for the observations alone: the band a runner set is not read for it.
       '''
     }
     // source: src/modules/weather/read.ts observationsForRuns, manualReadingsForRuns, CELLS_PER_READ (30); src/modules/api/runs.ts readingsOf; src/modules/api/unavailable.ts UpstreamUnavailable; src/modules/api/serve.ts serveApi
@@ -55,10 +55,10 @@ views {
         **If it fails:** the answer is a 503, UPSTREAM_UNAVAILABLE, and the failure goes to Sentry with its cause. A run is never answered as if it had no band.
       '''
     }
-    // source: src/modules/api/run-shape.ts runOf, bandOf, zoneOf; src/lib/contracts/api-v1/bands.ts bandIdAt; src/lib/contracts/api-v1/runs.ts runSchemas, runsPageSchemas; src/modules/api/operations.ts answer; src/modules/api/etag.ts conditional
+    // source: src/modules/api/run-shape.ts runOf, bandOf, observedBandOf, ownReadingOf; src/lib/contracts/api-v1/bands.ts bandIdAt; src/lib/contracts/api-v1/runs.ts runSchemas, runsPageSchemas; src/modules/api/operations.ts answer; src/modules/api/etag.ts conditional
     runner <- cf.app.api.serve 'answers the page as JSON with an ETag, or 304' {
       notes '''
-        **Guard: parsed on the way out.** The page goes through the schema for the token\'s scope, and every object in it is strict: a member the schema does not name is a 500, never sent. A token for shared and public runs gets what another runner sees of a shared kit: no title, no effort and no piece\'s flag. A run carries its band\'s id and where it came from, and no temperature, wind or sky; the band its runner set wins over the observation.
+        **Guard: parsed on the way out.** The page goes through the schema for the token\'s scope, and every object in it is strict: a member the schema does not name is a 500, never sent. A token for shared and public runs gets what another runner sees of a shared kit: no title, no effort and no piece\'s flag, no moving time or climb, and the weather\'s band or none. A run carries its band\'s id and where it came from, and no temperature, wind or sky; for a token that reads everything, the band its runner set wins over the observation.
 
         **Timing boundary: the request ends here.** Never stored by a cache. A caller that sends the ETag back in If-None-Match is answered 304 with no body: that saves the transfer, not the reads.
       '''

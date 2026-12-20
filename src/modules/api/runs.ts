@@ -16,11 +16,13 @@
  * and not that, `private` otherwise (no kit, a private or groups one, or
  * one hidden or removed).
  *
- * A page is one core batch, then the page's kits and the weather's two
+ * A page is one core batch, then the page's kits and the weather's
  * reads, met by run id in code: `DIALED_WEATHER` is a second database, so
  * no SQL join can put a run beside its reading (the one exception to
  * "filter in SQL", `.claude/rules/server.md`). A weather read that fails
- * is the row's 503, never a run answered without its band.
+ * is the row's 503, never a run answered without its band. The bands
+ * runners set are read under `everything` alone: `shared_and_public`
+ * answers none, as no screen another runner sees does.
  */
 import {
   and,
@@ -322,13 +324,24 @@ async function kitOf(
 }
 
 /**
- * The weather's two reads for the page. Either failing is the row's 503:
- * a run is never answered as if it had no band.
+ * The weather's reads for the page: the observations, and under
+ * `everything` the bands its runner set, which the capped scope answers
+ * none of and so does not read. A read failing is the row's 503: a run
+ * is never answered as if it had no band.
  */
-async function readingsOf(page: readonly RunRow[], deps: RunDeps) {
+async function readingsOf(
+  holder: TokenHolder,
+  page: readonly RunRow[],
+  deps: RunDeps,
+) {
   const ids = page.map((run) => ulidSchema.parse(run.id));
   try {
-    return await Promise.all([deps.observations(ids), deps.bands(ids)]);
+    return await Promise.all([
+      deps.observations(ids),
+      holder.scope === "everything"
+        ? deps.bands(ids)
+        : new Map<string, WeatherObservation>(),
+    ]);
   } catch (error) {
     throw new UpstreamUnavailable(error);
   }
@@ -357,7 +370,7 @@ async function pageOf(
   const [following] = rows.slice(limit);
   const [kit, [observations, bands]] = await Promise.all([
     kitOf(holder, page),
-    readingsOf(page, deps),
+    readingsOf(holder, page, deps),
   ]);
   const facts = {
     kit,

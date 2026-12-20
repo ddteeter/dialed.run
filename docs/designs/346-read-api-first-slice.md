@@ -532,11 +532,19 @@ never a filter after `LIMIT`.
 | run title          | yes              | never                                                                                        |
 | run effort         | yes              | never                                                                                        |
 | a kit piece's flag | yes              | never                                                                                        |
+| moving time, climb | yes              | always `null`                                                                                |
+| run band           | set, or observed | observed or `null`, never the one the runner set                                             |
 
-The last three are what a kit's own runner sees in the app and no other
-runner does, so a capped token reads what another signed-in runner sees
-of a shared kit (owner, 2026-12-18; the design first held back the title
-alone).
+The last five follow one rule: a capped token reads what another
+signed-in runner sees of a shared kit in the app (owner, 2026-12-18 and
+2026-12-19; the design first held back the title alone). Title, effort
+and flag are shown to a kit's own runner alone. Moving time and climb
+are shown to others only on the open web's kit page, never on a shared
+kit's card or page, so the capped scope answers `null` for both on every
+run. Every screen another runner sees reads `observationsForRuns` alone,
+so under the capped scope a band the runner set is neither read nor
+answered, and the run's clock is the observation's zone, else the
+runner's.
 
 Each scope has its own schema, its keys pinned by a test
 (`test/lib/api-v1-reads.test.ts`), so a field added later is given to a
@@ -581,7 +589,9 @@ scope deliberately.
   `observationsForRuns` and `manualReadingsForRuns` for every run on the
   page, a band winning, so a manual band on a run with no place is kept.
   The contract says a caller counting measured conditions skips
-  `manual`, as the app's own aggregates do.
+  `manual`, as the app's own aggregates do. That is `everything`'s
+  reading; `shared_and_public` answers `observed` or `null` (the scope
+  table above).
 - **`source`** is `runs.source` (`manual`, `file` or `garmin`). **`device`**
   is `runs.device_name`: for a `garmin` run, the credit line Garmin's API
   names ("Garmin", or "Garmin {model}"), the text `ui/GarminAttribution.tsx`

@@ -876,7 +876,10 @@ show in a schema.
   reads all of the runner's pieces and runs. `shared_and_public` reads
   what a signed-in stranger could (`publiclyVisibleEntry()`): its run has
   no `title` (D-197), no `effort` and no `flag` on a kit's piece, the
-  three only a kit's own runner sees in the app. A thing outside the
+  three only a kit's own runner sees in the app. Its `movingS` and
+  `elevation` are always `null`, and its `band` is the weather's
+  (`observed`) or `null`, never one the runner set: the app shows
+  another runner none of those on a shared kit. A thing outside the
   scope answers as a made-up id does: 404.
 - **A run** says who may see its kit as `visibility`: `public`, `shared`
   or `private`. Only a `public` run carries `entryUrl`. Its `band` is an

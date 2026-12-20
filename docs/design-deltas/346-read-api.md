@@ -115,6 +115,12 @@ No screen changes. These are what the API answers that designs 130 and
   those to its own runner and no one else. An `everything` token reads
   all three. A page that wants flags or effort uses an `everything`
   token.
+- **The same token reads no moving time, no climb and no band the runner
+  set** (owner, 2026-12-19). Under `shared_and_public` a run's `movingS`
+  and `elevation` are always `null`, and its `band` is the weather's at
+  the run or `null`: the app shows another runner those two measures
+  only on the open web's kit page, and never a band a runner set. An
+  `everything` token reads all of them.
 - **The band list is wider than the Set conditions sheet's twelve**
   (owner, 2026-12-15, on #438): `/v1/bands` lists every 5 °C band from
   −60 °C to 60 °C, because an observed feels-like is not held to the

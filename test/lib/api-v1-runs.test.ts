@@ -38,8 +38,8 @@ const RUN = {
   timeZone: "America/New_York",
   distance: { mi: 6.21, km: 10 },
   durationS: 3120,
-  movingS: 3045,
-  elevation: { m: 48, ft: 157 },
+  movingS: NULL,
+  elevation: NULL,
   indoor: false,
   band: { id: "0-5c", source: "observed" },
   verdict: "dialed",
@@ -51,11 +51,14 @@ const RUN = {
 } as const;
 
 /**
-The same run as its runner reads it: titled, with its effort and its flags.
-*/
+ * The same run as its runner reads it: titled, with its moving time and
+ * climb, its effort and its flags.
+ */
 const OWN = {
   ...RUN,
   title: "Morning loop",
+  movingS: 3045,
+  elevation: { m: 48, ft: 157 },
   effort: "easy",
   kit: [{ ...RUN.kit[0], flag: "too_much" }],
 } as const;
@@ -135,6 +138,11 @@ describe("a run", () => {
     expect(runSchemas().everything.parse(run)).toStrictEqual(run);
   });
 
+  it("under everything takes the band its runner set", () => {
+    const run = { ...OWN, band: { id: "0-5c", source: "manual" } };
+    expect(runSchemas().everything.parse(run)).toStrictEqual(run);
+  });
+
   it("under shared_and_public has what another runner sees: no title, no effort, no flag", () => {
     const schema = runSchemas().shared_and_public;
     expect(Object.keys(schema.shape)).toStrictEqual(MEMBERS);
@@ -151,6 +159,11 @@ describe("a run", () => {
     ["an effort of none", { effort: NULL }],
     ["a piece's flag", { kit: OWN.kit }],
     ["a piece's flag of none", { kit: [{ ...RUN.kit[0], flag: NULL }] }],
+    ["a moving time", { movingS: OWN.movingS }],
+    ["a moving time of nothing", { movingS: 0 }],
+    ["a climb", { elevation: OWN.elevation }],
+    ["a climb of nothing", { elevation: { m: 0, ft: 0 } }],
+    ["a band its runner set", { band: { id: "0-5c", source: "manual" } }],
   ])("under shared_and_public refuses %s", (_, change) => {
     expect(
       runSchemas().shared_and_public.safeParse({ ...RUN, ...change }).success,
@@ -174,25 +187,9 @@ describe("a run", () => {
     ["a duration that is no whole second", { durationS: 1.5 }],
     ["a duration below zero", { durationS: -1 }],
     ["a duration past its bound", { durationS: 31_622_401 }],
-    ["a moving time that is no whole second", { movingS: 1.5 }],
-    ["a moving time below zero", { movingS: -1 }],
-    ["a moving time past its bound", { movingS: 31_622_401 }],
-    ["an elevation that is no whole unit", { elevation: { m: 1.5, ft: 5 } }],
-    [
-      "an elevation in feet that is no whole unit",
-      { elevation: { m: 1, ft: 3.3 } },
-    ],
-    ["an elevation with a third unit", { elevation: { m: 1, ft: 3, yd: 1 } }],
-    ["an elevation below zero", { elevation: { m: -1, ft: 0 } }],
-    ["an elevation in feet below zero", { elevation: { m: 0, ft: -1 } }],
-    [
-      "metres of climb past their bound",
-      { elevation: { m: 1_000_001, ft: 0 } },
-    ],
-    ["feet of climb past their bound", { elevation: { m: 0, ft: 3_280_841 } }],
     ["a band with a temperature", { band: { ...RUN.band, tempC: 3 } }],
     ["a band from somewhere else", { band: { id: "0-5c", source: "guess" } }],
-    ["a band that is none", { band: { id: "cold", source: "manual" } }],
+    ["a band that is none", { band: { id: "cold", source: "observed" } }],
     ["a verdict that is a stored token", { verdict: "bit_cold" }],
     ["a kit piece with a note", { kit: [{ ...RUN.kit[0], note: "x" }] }],
     [
@@ -222,6 +219,24 @@ describe("a run", () => {
     ["a flag the app has not", { kit: [{ ...RUN.kit[0], flag: "ok" }] }],
     ["a flagged piece with a note", { kit: [{ ...OWN.kit[0], note: "x" }] }],
     ["a title past its length", { title: "t".repeat(RUN_TITLE_MAX + 1) }],
+    ["a moving time that is no whole second", { movingS: 1.5 }],
+    ["a moving time below zero", { movingS: -1 }],
+    ["a moving time past its bound", { movingS: 31_622_401 }],
+    ["an elevation that is no whole unit", { elevation: { m: 1.5, ft: 5 } }],
+    [
+      "an elevation in feet that is no whole unit",
+      { elevation: { m: 1, ft: 3.3 } },
+    ],
+    ["an elevation with a third unit", { elevation: { m: 1, ft: 3, yd: 1 } }],
+    ["an elevation below zero", { elevation: { m: -1, ft: 0 } }],
+    ["an elevation in feet below zero", { elevation: { m: 0, ft: -1 } }],
+    [
+      "metres of climb past their bound",
+      { elevation: { m: 1_000_001, ft: 0 } },
+    ],
+    ["feet of climb past their bound", { elevation: { m: 0, ft: 3_280_841 } }],
+    ["a band from somewhere else", { band: { id: "0-5c", source: "guess" } }],
+    ["a band that is none", { band: { id: "cold", source: "manual" } }],
   ])("under everything refuses %s", (_, change) => {
     expect(
       runSchemas().everything.safeParse({ ...OWN, ...change }).success,

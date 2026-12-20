@@ -12,9 +12,11 @@
  *   runner's, else none, and `startedAt` is then UTC.
  * - **`entryUrl`** is the kit's page on the open web, for a `public` run
  *   alone.
- * - **`title`**, **`effort`** and each piece's **`flag`** are answered
- *   under `everything` alone: `shared_and_public` is what another
- *   signed-in runner sees of a shared kit (D-197; owner, 2026-12-18).
+ * - **`shared_and_public`** is what another signed-in runner sees of a
+ *   shared kit in the app (D-197; owner, 2026-12-18 and 2026-12-19). So
+ *   `title`, `effort` and each piece's `flag` are answered under
+ *   `everything` alone, `movingS` and `elevation` are `null`, and the
+ *   reading is the observation's: a band the runner set is not read.
  */
 import { verdictScale, type WeatherObservation } from "../../lib/contracts";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
@@ -99,30 +101,42 @@ function toHundredths(value: number): number {
 }
 
 /**
- * The run's band: the one its runner set, else the one the weather at
- * the run falls in, else none. A reading outside `/v1/bands`' list has
- * none either.
+ * The band a temperature falls in, and where it came from. A reading
+ * outside `/v1/bands`' list has none.
  */
-function bandOf(run: RunRow, facts: PageFacts): ApiRun["band"] {
-  const set = facts.bands.get(run.id);
-  const id = bandIdAt(
-    set === undefined
-      ? Number(facts.observations.get(run.id)?.feelsLikeC)
-      : bandFloorOf(set.tempC),
-  );
-  if (id === undefined) return apiNull();
-  return { id, source: set === undefined ? "observed" : "manual" };
+function bandAt<Source extends string>(celsius: number, source: Source) {
+  const id = bandIdAt(celsius);
+  return id === undefined ? apiNull() : { id, source };
 }
 
 /**
- * The zone of the reading the run screens show for it: a band the runner
- * set carries none, and wins.
+ * The band the weather at the run falls in, or none: all another runner
+ * sees of a run's conditions.
  */
-function zoneOf(run: RunRow, facts: PageFacts): string | undefined {
-  const reading = facts.bands.has(run.id)
-    ? undefined
-    : facts.observations.get(run.id);
-  return runZoneOf(reading?.timeZone, facts.homeZone);
+function observedBandOf(run: RunRow, facts: PageFacts): ApiSharedRun["band"] {
+  return bandAt(Number(facts.observations.get(run.id)?.feelsLikeC), "observed");
+}
+
+/**
+ * The run's band as its own runner reads it: the one they set, else the
+ * one the weather at the run falls in, else none.
+ */
+function bandOf(run: RunRow, facts: PageFacts): ApiRun["band"] {
+  const set = facts.bands.get(run.id);
+  return set === undefined
+    ? observedBandOf(run, facts)
+    : bandAt(bandFloorOf(set.tempC), "manual");
+}
+
+/**
+ * The observation the run screens read for the run: none where its
+ * runner set a band, which carries no zone and wins.
+ */
+function ownReadingOf(
+  run: RunRow,
+  facts: PageFacts,
+): WeatherObservation | undefined {
+  return facts.bands.has(run.id) ? undefined : facts.observations.get(run.id);
 }
 
 function verdictOf(stored: number | null): ApiRun["verdict"] {
@@ -138,14 +152,17 @@ function elevationOf(gainM: number | null): ApiRun["elevation"] {
   };
 }
 
-export function runOf(
+/**
+ * What both scopes answer of a run alike, on the clock of `reading`'s
+ * zone, else the runner's own.
+ */
+function membersOf(
   run: RunRow,
   facts: PageFacts,
-  scope: ApiTokenScope,
-): ShapedRun {
-  const timeZone = zoneOf(run, facts);
-  const pieces = facts.kit.filter(({ entryId }) => entryId === run.entryId);
-  const shared = {
+  reading: WeatherObservation | undefined,
+) {
+  const timeZone = runZoneOf(reading?.timeZone, facts.homeZone);
+  return {
     id: run.id,
     startedAt: apiStart(run.startedAt, timeZone),
     timeZone: timeZone ?? apiNull(),
@@ -156,10 +173,7 @@ export function runOf(
       km: toHundredths(run.distanceM / metresPer(distanceUnitSchema.enum.km)),
     },
     durationS: run.durationS,
-    movingS: run.movingS,
-    elevation: elevationOf(run.elevationGainM),
     indoor: run.indoor,
-    band: bandOf(run, facts),
     verdict: verdictOf(run.verdict),
     visibility: run.visibility,
     ...(run.visibility === "public" && {
@@ -168,13 +182,30 @@ export function runOf(
     source: run.source,
     device: run.deviceName,
   };
+}
+
+export function runOf(
+  run: RunRow,
+  facts: PageFacts,
+  scope: ApiTokenScope,
+): ShapedRun {
+  const pieces = facts.kit.filter(({ entryId }) => entryId === run.entryId);
   if (scope !== "everything") {
-    return { ...shared, kit: pieces.map(({ id, name }) => ({ id, name })) };
+    return {
+      ...membersOf(run, facts, facts.observations.get(run.id)),
+      movingS: apiNull(),
+      elevation: apiNull(),
+      band: observedBandOf(run, facts),
+      kit: pieces.map(({ id, name }) => ({ id, name })),
+    };
   }
   return {
-    ...shared,
+    ...membersOf(run, facts, ownReadingOf(run, facts)),
     title: run.title,
+    movingS: run.movingS,
+    elevation: elevationOf(run.elevationGainM),
     effort: run.effort,
+    band: bandOf(run, facts),
     kit: pieces.map(({ id, name, flag }) => ({ id, name, flag })),
   };
 }
