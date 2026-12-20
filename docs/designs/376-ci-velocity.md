@@ -37,10 +37,16 @@ the fixes are static-sweep's (#2021). Pins are never raised.
 against 18.9 s with `--no-isolate` (setup 0.9, import 5.3). 20 `ui` files:
 26.3 s against 16.0 s (setup 6.1 → 0.1). So per file, the migrations
 (0.4 s) and the module graph (0.7 s) are most of the overhead. But state
-leaks: 4 of 520 worker tests and 5 of 567 ui tests failed, and a static
-mutant needs a fresh module graph. PR 6 lands only if a shard's kill set
-is identical both ways, including a static-heavy shard; otherwise it
-becomes a cheaper per-file reset (a D1 wipe in place of a new workerd).
+leaks: 4 of 520 worker tests and 5 of 567 ui tests failed. Static
+mutants: Stryker's vitest runner reports `reloadEnvironment: true` without
+reloading (stryker-js#6209), and depends on a fresh vitest worker per
+mutant run, measured there for the standard pools. PR 6 lands only if,
+with the leaking tests fixed, a static-heavy shard's and a plain shard's
+kill sets match with `isolate` on and off. If the Workers pool reuses its
+worker, a local runner plugin (`appendPlugins`) reporting
+`reloadEnvironment: false` makes Stryker restart it around static
+mutants. #2063 (faster per-file migrations, about 0.3 s of each worker
+file's 1.3 s) is the fallback; the split is on #1891.
 
 **Not this wave:** merging shards waits on #2021 (a merged `lib` shard
 reaches GitHub's 360 min today); main's cold-on-every-merge cadence is
@@ -59,7 +65,7 @@ forbidden zone, each by the owner's grant, recorded on its issue.
 - PR 4: `test/scripts/mutation-shards.node.test.ts` (node): a
   `ci.yml`-only diff keeps no shard; a `mutation.yml` diff keeps every one.
 - PR 1, 2: before and after job and step times from the Actions API.
-- PR 6: kill-set diff of two shards, isolated and not.
+- PR 6: kill-set diff of two shards, `isolate` on and off, under Stryker.
 
 ## Issues
 
