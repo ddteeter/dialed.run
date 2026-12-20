@@ -281,6 +281,12 @@ describe("neverListHits", () => {
   const aws = ["AK", "IA", "ABCDEFGHIJKLMNOP"].join("");
   const slack = ["xo", "xb-", "1234567890ab"].join("");
   const key = ["-----BEGIN ", "RSA PRIVATE", " KEY-----"].join("");
+  const testflight = [
+    "https://testflight",
+    ".apple.com/join/",
+    "AbCd1234",
+  ].join("");
+  const device = ["00008110", "-", "001A2B3C4D5E6F70"].join("");
   const jwt = [
     "ey",
     "J",
@@ -303,6 +309,8 @@ describe("neverListHits", () => {
     ["API key", slack],
     ["private key", key],
     ["JWT", jwt],
+    ["TestFlight link", testflight],
+    ["device identifier", `phone ${device}`],
   ])("catches a %s", (kind, text) => {
     expect(neverListHits(text)).toEqual([{ kind, line: 1 }]);
   });
@@ -322,6 +330,8 @@ describe("neverListHits", () => {
     "@ddteeter owns it; [OWNER] markers stand in",
     "a 2026-11-06T12:00:00Z timestamp and version 1.2.3",
     "sk-short and ghp_short are not tokens",
+    "simulator 6F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9 and commit 62eba6292a1b2c3d4e5f60718293a4b5c6d7e8f9",
+    "testflight.apple.com is where the builds go",
   ])("leaves ordinary tracker text alone: %s", (text) => {
     expect(neverListHits(text)).toEqual([]);
   });

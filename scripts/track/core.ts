@@ -349,6 +349,12 @@ const NEVER_PATTERNS: readonly {
   },
   { kind: "private key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { kind: "JWT", pattern: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./ },
+  // The iOS app's never-list (owner, 2026-12-20; design 375). A public
+  // TestFlight link lets anyone join the beta. A real device's identifier is
+  // 8 hex, a dash and 16 hex; a simulator's is a UUID (8-4-4-4-12), which
+  // this does not match.
+  { kind: "TestFlight link", pattern: /testflight\.apple\.com\/join\//i },
+  { kind: "device identifier", pattern: /\b[\dA-F]{8}-[\dA-F]{16}\b/i },
 ];
 
 export interface NeverHit {
