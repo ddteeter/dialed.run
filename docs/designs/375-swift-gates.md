@@ -35,7 +35,29 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
   regions, `DialedDebugHooks`, the four test plans, `docs/ios/architecture.md`.
 - REPO-08: `.github/workflows/ios.yml` (`changes`, `packages`, `app`, and the
   required `iOS` context; `journeys` waits for REPO-05 and TEST-07); `ci.yml`'s
-  classifier counts `ios/**` and `docs/ios/**` as not web; `actions.lock`.
+  classifier counts `ios/**` and `docs/ios/**` as not web; `actions.lock`
+  (owner's grant, 2026-12-20, #1939).
+  - **An iOS-only merge does not deploy.** On a push to main, `changes` runs
+    `scripts/deploy-needed.sh`, and `bundle` (so the deploy) waits on its
+    answer. The base is main's newest _successful_ CI run's commit, not
+    `HEAD^`: a newer push replaces a pending main run, and the run that
+    replaced it carries that merge too. Every doubt deploys: no run found,
+    `gh` failing, a base outside the history, a re-run. It needs
+    `actions: read` on `changes`. A wrongly skipped deploy is silent, so
+    this is PR 2's riskiest line, and `test/scripts/deploy-needed.node.test.ts`
+    covers every branch.
+  - **`packages` slims down when GR-13's guardrails job lands.** Once
+    `guardrails init` writes the Swift CI job, which builds, tests and lints
+    every package, `packages` keeps only preflight and the scripts' own
+    tests (later also the regenerate-client, token and fixture checks).
+  - **One copy of the tool pins.** `ios/toolchain.env` holds each version
+    and its SHA-256, and `ios/scripts/install-tools` reads both. If the
+    seeded `.github/guardrails/swift-ci-setup.sh` (adopter-owned after
+    `init`) can source `toolchain.env`, it does, and the pin-agreement
+    test checks the config's `tools` against `toolchain.env` alone. If the
+    guardrails job reads the pins from the script as text, the test
+    covers all three instead. Which one applies is settled when the
+    release's script is in hand, and recorded here.
 - GR-13: the `stacks` block, the Swift lint and format configs, `sgconfig.yml`
   with `adapter-no-logic`, `guardrails-imports.json` and `importCounts`,
   `DialedArchitectureTests`, Dependabot `swift`, `--stack=typescript` on
@@ -67,14 +89,23 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 
 ## Test plan
 
-- `test/architecture/ios-layout.test.ts` (node; scripts source the
-  toolchain library, no `xcode-select`, no `e2e|src|test|tests` directory, no
-  JS or TS under `ios/`, `toolchain.env` agrees with `ios.yml`).
-- `test/architecture/ios-project-yml.test.ts` (every `entitlements:` has
-  `properties:`), with a failing fixture.
+- `test/architecture/ios-layout.node.test.ts`: scripts source the
+  toolchain library, nothing runs `xcode-select`, no `e2e|src|test|tests`
+  directory, no JS or TS under `ios/`, and `toolchain.env` agrees with
+  `ios.yml`, each tool with a checksum.
+- `test/architecture/ios-project-yml.node.test.ts`: every `entitlements:`
+  has `properties:`, with failing fixtures. Both are `.node.test.ts`, not
+  the workplan's `.test.ts`, because they read the disk.
+- `test/scripts/deploy-needed.node.test.ts`: the deploy decision's eight
+  cases, against a temp repo and a stub `gh`.
 - `scripts/track` tests for each new never-pattern.
 - Swift: `PlaceholderModel` tests; `DialedArchitectureTests` (adapter
   surface, `.defaultIsolation(MainActor.self)` on UI packages and the app).
+- TEST-02's verification "adding `import SwiftUI` to a logic package makes
+  its `swift test` fail" does not hold on macOS, where SwiftUI exists:
+  measured, the tests still pass. GR-13's `swift-imports` rule
+  (`frameworks-only-in-adapters`) is what fails it, proved among the
+  seeded violations.
 - Proof runs recorded in the PRs: the scratch `ios/` gates and Stryker dry
   run (PR 1); preflight's failing cases; GR-13's seeded violation per
   analyzer; the TypeScript verdict diff before and after the `stacks` block;
@@ -83,8 +114,9 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 ## Issues
 
 - Closes: PR 1 #1932, #1934, #1938. PR 2 #1922, #1923, #1924, #1939, #1918.
-- Opens: the `Team` configuration's half of PLAT-01's "done when", moved to
-  PLAT-09a; the `journeys` job (REPO-05, TEST-07).
+- Defers: the `Team` configuration's half of PLAT-01's "done when" to
+  PLAT-09a (#1963), which already covers it.
+- Opens: the `journeys` job (REPO-05, TEST-07).
 
 ## Open questions (proceeding on the marked guesses)
 
@@ -94,3 +126,14 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 - Guess: the allowlist stays empty; the skeleton adds no third-party package.
 - Guess: if GR-22 has not released when PR 2 is ready, ask the owner to
   accept the gap rather than wait.
+- Limit: the Swift pack builds every touched package on the macOS host at
+  Stop (`swift build --build-tests`), so the iOS-only packages
+  (`DialedAdapters`, `DialedDesignSystem`, `FeatureUI/*`,
+  `DialedDebugHooks`) also declare `.macOS(.v26)`, and none may import
+  UIKit or an iOS-only API until the pack builds them for iOS
+  (agentic-guardrails-scaffolding#415).
+- Sanction: the diff auditor counts `#if DEBUG` as an added suppression,
+  and every `DialedDebugHooks` file must open with it (05-testing.md,
+  section 4). Its grant joins the owner's sanction list with the `stacks`
+  block; until then the package and the app that links it stay out of
+  the branch's commits.

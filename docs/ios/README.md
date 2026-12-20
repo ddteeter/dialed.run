@@ -4,9 +4,9 @@ dialed.run is getting a native iOS app. This folder holds its plan. The
 decisions that are law for the whole project are D-250 to D-261 in
 `docs/decisions.md`; the epic is #765.
 
-Nothing under `ios/` exists yet. Each file under `workplan/` opens with a status
-table that says what is built, and that table is the place to look, not this
-page.
+`architecture.md` says how what is built in `ios/` fits together. Each file
+under `workplan/` opens with a status table that says what is built, and that
+table is the place to look, not this page.
 
 ## What is being built
 
