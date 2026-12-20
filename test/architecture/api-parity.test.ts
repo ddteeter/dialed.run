@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { SessionGateName } from "../../src/lib/contracts/api-v1/sessions";
 import { operations } from "../../src/modules/api/operations";
 import {
   IS_PARITY_COMPLETE,
@@ -8,7 +9,7 @@ import {
   type Mirror,
   type Place,
 } from "./api-parity-lists";
-import { serverFunctionsIn } from "./source-text";
+import { classOf, routeHandlersIn, serverFunctionsIn } from "./source-text";
 
 /**
  * **The parity gate** (design 370, #1797): the app gets what the web has,
@@ -27,6 +28,10 @@ import { serverFunctionsIn } from "./source-text";
  * - a `desk` row fails on a function the Desk's gate does not guard, so
  *   "it's the Desk's" cannot be said of a runner's function;
  * - every operation says what it mirrors, or why it mirrors nothing;
+ * - **the class-match rule** (design 374 §B1): an operation's gate is at
+ *   least as strong as the gate of every function it mirrors, so the app
+ *   never reaches with less what the web guards with more; and no
+ *   operation mirrors the Desk's;
  * - the `pending` rows only shrink: one an operation mirrors fails by
  *   the first rule, their count is pinned below, and once
  *   `IS_PARITY_COMPLETE` is set there are none.
@@ -37,18 +42,24 @@ import { serverFunctionsIn } from "./source-text";
  * pin is never raised.
  *
  * Read as text, as `verification-class` reads them: a `functions.ts`
- * cannot be imported by a test. Server functions only, for now: route
- * handlers join when their reader is shared (design 370 §A1).
+ * or a route cannot be imported by a test. Route handlers are placed as
+ * server functions are, by `verification-class`'s names
+ * (`routes/closet/photo.$itemId.$size.ts GET`).
  */
 const functionSources: Record<string, string> = import.meta.glob(
   "../../src/modules/*/functions.ts",
   { query: "?raw", import: "default", eager: true },
 );
 
+const routeSources: Record<string, string> = import.meta.glob(
+  "../../src/routes/**/*.{ts,tsx}",
+  { query: "?raw", import: "default", eager: true },
+);
+
 /**
 How many rows are `pending`. Lower it as operations land.
 */
-const PENDING_PIN = 117;
+const PENDING_PIN = 119;
 
 interface ServerFunction {
   readonly name: string;
@@ -62,16 +73,57 @@ interface Parity {
   readonly pendingPin: number;
   readonly isComplete: boolean;
   readonly mirrors: Readonly<Record<string, Mirror>>;
+  /**
+  Each session row's gate, by its id; a row with none here asks no session.
+  */
+  readonly gates: Readonly<Record<string, SessionGateName>>;
 }
 
 /**
  * Whether the Desk's gate guards this body: `requireAdmin`, or the gate
- * the Desk's door asks (`optionalVerifiedUserId`). Read here until
- * `verification-class`'s reader of a body's class is shared; then this is
- * its `admin` and `verified-viewer`.
+ * the Desk's door asks (`optionalVerifiedUserId`), as `classOf` reads it.
  */
 function isDeskGated(body: string): boolean {
-  return /\brequireAdmin\(|\boptionalVerifiedUserId\(/u.test(body);
+  return ["admin", "admin-unconfirmed", "verified-viewer"].includes(
+    classOf(body),
+  );
+}
+
+/**
+ * How much a gate asks, weakest first: nothing; any session a purge has
+ * not reached; a session behind on the terms; a runner on the terms; a
+ * confirmed address too. `strengthOf` reads a body's from its text, and a
+ * session row's from the gate it names.
+ */
+const GATE_ORDER = [
+  "none",
+  "requireUserIdWhileLeaving",
+  "requireUserIdBeforeTerms",
+  "requireUserId",
+  "verifiedUserId",
+] as const;
+
+type Strength = (typeof GATE_ORDER)[number];
+
+/**
+ * The strongest gate a body asks, read from its text: `verifiedUserId`;
+ * `requireUserId`; a gate that holds a runner behind on the terms
+ * (`requireUserIdBeforeTerms`, and the two that ask it inside,
+ * `requireSignedInSince` and `checkCurrentPassword`); then any session at
+ * all (`requireUserIdWhileLeaving`, or a route handler's
+ * `sessionFromRequest` that is not only optional).
+ */
+function strengthOf(body: string): Strength {
+  if (/\bverifiedUserId\(/u.test(body)) return "verifiedUserId";
+  if (/\brequireUserId\(/u.test(body)) return "requireUserId";
+  if (
+    /\b(?:requireUserIdBeforeTerms|requireSignedInSince|checkCurrentPassword)\(/u.test(
+      body,
+    )
+  ) {
+    return "requireUserIdBeforeTerms";
+  }
+  return classOf(body) === "unconfirmed" ? "requireUserIdWhileLeaving" : "none";
 }
 
 function mirroredBy(mirror: Mirror): readonly string[] {
@@ -108,6 +160,39 @@ function operationFailures(parity: Parity): string[] {
       .filter((id) => !ids.has(id))
       .map((id) => `OPERATION_MIRRORS names ${id}, which is no operation`),
   ];
+}
+
+/**
+ * The class-match rule: each mirroring operation's gate against each
+ * function it mirrors. A Desk function is mirrored by none.
+ */
+function gateFailures(
+  parity: Parity,
+  bodies: ReadonlyMap<string, string>,
+): string[] {
+  return Object.entries(parity.mirrors).flatMap(([id, mirror]) => {
+    const gate: Strength = parity.gates[id] ?? "none";
+    return mirroredBy(mirror)
+      .map((name) => gateFailure(id, gate, name, bodies.get(name)))
+      .filter((failure) => failure !== undefined);
+  });
+}
+
+/**
+One mirrored function against its operation's gate: a failure, or none.
+*/
+function gateFailure(
+  id: string,
+  gate: Strength,
+  name: string,
+  body: string | undefined,
+): string | undefined {
+  if (body === undefined) return undefined;
+  if (isDeskGated(body)) return `${id} mirrors ${name}, the Desk's`;
+  const asked = strengthOf(body);
+  return GATE_ORDER.indexOf(gate) < GATE_ORDER.indexOf(asked)
+    ? `${id} asks ${gate}, less than ${name}'s ${asked}`
+    : undefined;
 }
 
 /**
@@ -168,16 +253,36 @@ function parityFailures(parity: Parity): string[] {
     ),
     ...staleEntries(parity, new Set(parity.functions.map(({ name }) => name))),
     ...operationFailures(parity),
+    ...gateFailures(
+      parity,
+      new Map(parity.functions.map(({ name, body }) => [name, body])),
+    ),
     ...pendingFailures(parity),
   ];
 }
 
-describe("every server function has a place against the app's API (#1797)", () => {
-  const functions = serverFunctionsIn(functionSources);
+/**
+Each session row's gate, by its id.
+*/
+function gatesOf(): Record<string, SessionGateName> {
+  return Object.fromEntries(
+    operations().flatMap((row) =>
+      row.scheme === "session" ? [[row.id, row.gate]] : [],
+    ),
+  );
+}
 
-  it("finds the functions and operations it checks", () => {
+describe("every server function has a place against the app's API (#1797)", () => {
+  const functions = [
+    ...serverFunctionsIn(functionSources),
+    ...routeHandlersIn(routeSources),
+  ];
+
+  it("finds the functions, the route handlers and operations it checks", () => {
     expect(functions.length).toBeGreaterThan(100);
+    expect(routeHandlersIn(routeSources).length).toBeGreaterThan(10);
     expect(operations().length).toBeGreaterThan(0);
+    expect(Object.keys(gatesOf()).length).toBeGreaterThan(0);
   });
 
   it("finds the tree and the table in agreement", () => {
@@ -189,6 +294,7 @@ describe("every server function has a place against the app's API (#1797)", () =
         pendingPin: PENDING_PIN,
         isComplete: IS_PARITY_COMPLETE,
         mirrors: OPERATION_MIRRORS,
+        gates: gatesOf(),
       }),
     ).toStrictEqual([]);
   });
@@ -197,7 +303,8 @@ describe("every server function has a place against the app's API (#1797)", () =
 /**
  * The gate, tested: a small tree where every rule can be broken one at a
  * time. `listFn` is a runner's, mirrored by `list`; `draftFn` is pending;
- * `deskFn` and `doorFn` are the Desk's; `landingFn` is the web's alone.
+ * `deskFn` and `doorFn` are the Desk's; `landingFn` is the web's alone;
+ * the photo route's GET is a runner's too, mirrored by `photo`.
  */
 describe("the parity rules, over a fixture", () => {
   const SOURCE = `
@@ -217,7 +324,20 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
   readLanding(),
 );
 `;
+  const ROUTE = `
+export const Route = createFileRoute("/closet/photo/$itemId")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const session = await sessionFromRequest(request);
+        return photoOf(session);
+      },
+    },
+  },
+});
+`;
   const LIST = "closet/functions.ts listFn";
+  const PHOTO = "routes/closet/photo.$itemId.ts GET";
   const DRAFT = "closet/functions.ts draftFn";
   const DESK = "closet/functions.ts deskFn";
   const DOOR = "closet/functions.ts doorFn";
@@ -225,10 +345,11 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
   const GONE = "closet/functions.ts goneFn";
 
   const agreed: Parity = {
-    functions: serverFunctionsIn({
-      "../../src/modules/closet/functions.ts": SOURCE,
-    }),
-    operationIds: ["list", "meta"],
+    functions: [
+      ...serverFunctionsIn({ "../../src/modules/closet/functions.ts": SOURCE }),
+      ...routeHandlersIn({ "../../src/routes/closet/photo.$itemId.ts": ROUTE }),
+    ],
+    operationIds: ["list", "meta", "photo"],
     places: {
       [DRAFT]: "pending",
       [DESK]: "desk",
@@ -240,7 +361,9 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
     mirrors: {
       list: { mirrors: [LIST] },
       meta: { mirrorsNone: "the API's own version" },
+      photo: { mirrors: [PHOTO] },
     },
+    gates: { list: "requireUserId", photo: "requireUserIdWhileLeaving" },
   };
 
   /**
@@ -250,13 +373,14 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
     return { ...agreed, places: { ...agreed.places, ...rows } };
   }
 
-  it("reads the fixture's five functions, and passes it as it stands", () => {
+  it("reads the fixture's five functions and its route, and passes it as it stands", () => {
     expect(agreed.functions.map(({ name }) => name)).toStrictEqual([
       LIST,
       DRAFT,
       DESK,
       DOOR,
       LANDING,
+      PHOTO,
     ]);
     expect(parityFailures(agreed)).toStrictEqual([]);
   });
@@ -293,6 +417,7 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
         ...agreed,
         operationIds: [...agreed.operationIds, "listAgain"],
         mirrors: { ...agreed.mirrors, listAgain: { mirrors: [LIST] } },
+        gates: { ...agreed.gates, listAgain: "requireUserId" },
       }),
     ).toStrictEqual([]);
   });
@@ -322,11 +447,117 @@ export const landingFn = createServerFn({ method: "GET" }).handler(async () =>
 
   it("refuses an operation with no row, and a row with no operation", () => {
     expect(
-      parityFailures({ ...agreed, operationIds: ["list", "meta", "pieces"] }),
+      parityFailures({
+        ...agreed,
+        operationIds: [...agreed.operationIds, "pieces"],
+      }),
     ).toStrictEqual(["operation pieces has no row in OPERATION_MIRRORS"]);
-    expect(parityFailures({ ...agreed, operationIds: ["list"] })).toStrictEqual(
-      ["OPERATION_MIRRORS names meta, which is no operation"],
+    expect(
+      parityFailures({ ...agreed, operationIds: ["list", "photo"] }),
+    ).toStrictEqual(["OPERATION_MIRRORS names meta, which is no operation"]);
+  });
+
+  it("refuses a route handler nobody has placed, as it does a function", () => {
+    expect(
+      parityFailures({
+        ...agreed,
+        operationIds: ["list", "meta"],
+        mirrors: {
+          list: { mirrors: [LIST] },
+          meta: { mirrorsNone: "the API's own version" },
+        },
+      }),
+    ).toStrictEqual([`${PHOTO}: no operation and no row`]);
+  });
+
+  it.each<[string, SessionGateName | undefined, string]>([
+    ["no session at all", undefined, "none"],
+    [
+      "a leaving runner's",
+      "requireUserIdWhileLeaving",
+      "requireUserIdWhileLeaving",
+    ],
+    [
+      "one behind on the terms",
+      "requireUserIdBeforeTerms",
+      "requireUserIdBeforeTerms",
+    ],
+  ])(
+    "refuses an operation that asks %s of a function that asks requireUserId",
+    (_, gate, named) => {
+      const gates: Parity["gates"] =
+        gate === undefined
+          ? { photo: "requireUserIdWhileLeaving" }
+          : { ...agreed.gates, list: gate };
+      expect(parityFailures({ ...agreed, gates })).toStrictEqual([
+        `list asks ${named}, less than ${LIST}'s requireUserId`,
+      ]);
+    },
+  );
+
+  it.each([
+    ["requireAdmin(await verifiedUserId())", "the Desk's"],
+    ["await verifiedUserId()", "verifiedUserId"],
+    ["await requireUserId()", "requireUserId"],
+    ["await requireUserIdBeforeTerms()", "requireUserIdBeforeTerms"],
+    ["await requireSignedInSince()", "requireUserIdBeforeTerms"],
+    ["await checkCurrentPassword(data)", "requireUserIdBeforeTerms"],
+    ["await requireUserIdWhileLeaving()", "requireUserIdWhileLeaving"],
+    ["await sessionFromRequest(request)", "requireUserIdWhileLeaving"],
+    ["optionalUserIdFrom(await sessionFromRequest(request))", undefined],
+    ["await optionalUserId()", undefined],
+  ])("reads what %s asks of a session", (call, asked) => {
+    const name = "closet/functions.ts readFn";
+    const failures = parityFailures({
+      ...agreed,
+      functions: [{ name, body: `handler(async () => read(${call}))` }],
+      places: {},
+      pendingPin: 0,
+      operationIds: ["read"],
+      mirrors: { read: { mirrors: [name] } },
+      gates: {},
+    });
+    expect(failures).toStrictEqual(
+      asked === undefined
+        ? []
+        : [
+            asked === "the Desk's"
+              ? `read mirrors ${name}, the Desk's`
+              : `read asks none, less than ${name}'s ${asked}`,
+          ],
     );
+  });
+
+  it("lets an operation ask more than the function it mirrors", () => {
+    expect(
+      parityFailures({
+        ...agreed,
+        gates: { list: "verifiedUserId", photo: "requireUserId" },
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it("refuses an operation with no session that mirrors a route's session read", () => {
+    expect(
+      parityFailures({ ...agreed, gates: { list: "requireUserId" } }),
+    ).toStrictEqual([
+      `photo asks none, less than ${PHOTO}'s requireUserIdWhileLeaving`,
+    ]);
+  });
+
+  it("refuses an operation that mirrors the Desk's, whatever it asks", () => {
+    expect(
+      parityFailures({
+        ...agreed,
+        places: {
+          [DRAFT]: "pending",
+          [DOOR]: "desk",
+          [LANDING]: { webOnly: "x" },
+        },
+        mirrors: { ...agreed.mirrors, list: { mirrors: [LIST, DESK] } },
+        gates: { ...agreed.gates, list: "verifiedUserId" },
+      }),
+    ).toStrictEqual([`list mirrors ${DESK}, the Desk's`]);
   });
 
   it.each([
