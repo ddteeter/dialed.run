@@ -41,6 +41,16 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
   `DialedArchitectureTests`, Dependabot `swift`, `--stack=typescript` on
   `guardrails.yml`'s ci job (32c owns that file: sequenced through the
   coordinator), and the guardrails-core bump to 32-gr's GR-21/GR-22 release.
+- Stryker's `ignorePatterns` gain `ios/**/.build`, `ios/**/.swiftpm`,
+  `ios/**/DerivedData` and `ios/.derived` (REPO-01's entry, moved here).
+  **Cost: one cold mutation cache.** `ignorePatterns` is part of
+  guardrails' Stryker verdict fingerprint, so the merge turns every
+  lane's local cache and main's CI seed cold once (as #2042 did); the
+  coordinator times the merge to pay it once. Two verdict-neutral ways
+  out, both upstream guardrails questions: leave `ignorePatterns` out of
+  the fingerprint (it decides what is copied, not what is run), or let a
+  Swift stack build outside the project root (`swift build
+--scratch-path`), so no build output sits where a sandbox copies it.
 
 **Runner and pins.** `macos-26` (arm64, the image of 2026-12-07) carries Xcode
 26.6 (17F113) as default and the iOS 26.5 runtime, matching this machine,
