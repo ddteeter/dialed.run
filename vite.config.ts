@@ -37,7 +37,9 @@ const config = defineConfig({
        * dir and `test-results`), so this adds to them rather than
        * replacing them.
        */
-      ignored: ["**/.wrangler/**"],
+      // `ios/` (design 375): the iOS app, whose builds write SwiftPM's
+      // `.build/` and DerivedData inside the project root.
+      ignored: ["**/.wrangler/**", "**/ios/**"],
     },
   },
   plugins: [

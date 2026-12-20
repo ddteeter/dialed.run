@@ -20,3 +20,6 @@ public/mediapipe/wasm/
 # The /v1 contract, written by `npm run openapi` (design 371): the drift
 # test holds it byte for byte, so it stays as the assembler writes it.
 openapi/
+# The iOS app (design 375): Swift and shell, formatted by SwiftFormat, and
+# SwiftPM's `.build/` and DerivedData once built.
+ios/

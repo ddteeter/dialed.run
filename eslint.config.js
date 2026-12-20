@@ -498,6 +498,10 @@ export default tseslint.config(
       // files per worktree (measured 2026-10-24) and reported other
       // branches' errors as this one's. Gitignored — the same trap.
       ".claude/worktrees/",
+      // The iOS app (D-257, design 375): Swift and shell only, never a
+      // `.js` or `.ts` (ios-layout.test.ts), and once built it holds
+      // SwiftPM's `.build/` and DerivedData, which this would walk.
+      "ios/",
       // Scripts bundled with a skill, beside its SKILL.md. They are agent
       // tooling, not code the app ships, and a Workflow script cannot meet
       // these rules at all: it ends in a top-level `return` and calls

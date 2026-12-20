@@ -84,6 +84,9 @@
       // them Cloudflare's model catalogue declaring the same interface shape
       // for every AI model.
       "worker-configuration.d.ts",
+      // The iOS app (design 375): Swift, gated by the Swift pack's own
+      // duplication analyzer, not by fallow.
+      "ios/**",
       // Every module's `functions.ts` is server-function glue by convention
       // and nothing else — CLAUDE.md puts business logic in service.ts and
       // route files call these directly. So the file *class* is framework

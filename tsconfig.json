@@ -2,8 +2,9 @@
   "include": ["**/*.ts", "**/*.tsx"],
   // Read-only import archives (CLAUDE.md). The design handoff now ships a
   // reference `.tsx` — a prototype to port, not code to compile, and it
-  // would fail the gates on sight. eslint already ignores both.
-  "exclude": ["design/", "plan/"],
+  // would fail the gates on sight. eslint already ignores both. `ios/` is
+  // the iOS app (design 375): no TypeScript, and SwiftPM's `.build/` once built.
+  "exclude": ["design/", "plan/", "ios/"],
   "compilerOptions": {
     "target": "ES2024",
     "jsx": "react-jsx",

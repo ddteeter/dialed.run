@@ -1,0 +1,3 @@
+# Generated files collapse in a PR's diff (design 375, REPO-01).
+ios/**/Generated/** linguist-generated=true
+openapi/*.json linguist-generated=true
