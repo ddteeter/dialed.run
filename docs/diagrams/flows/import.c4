@@ -124,12 +124,14 @@ views {
   dynamic view importUpload {
     title 'Before a run file is stored'
 
-    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/modules/runs/inputs.ts importUploadFrom; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES
+    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts MULTIPART_BODY_LIMIT, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId
     runner -> cf.app.runs.upload 'sends the file and its key' {
       notes '''
         **Guard: the idempotency key.** Minted for each file the runner picks, and resent on every retry of that file.
 
-        **Bounded.** The form checks the file by the server\'s own rule and refuses a bad one before sending it. A request with no file in it, or with one over 25 MB, the largest format\'s cap, is refused before anything else happens.
+        **Bounded.** The form checks the file by the server\'s own rule and refuses a bad one before sending it. The Worker reads at most 26 MB of a multipart body, the largest file any upload takes and 1 MB for its form, and answers a larger one with a 413 before the app reads it. Then a request with no file in it, with one over 25 MB, the largest format\'s cap, or with no key or one that is not a ULID, is refused before anything is counted or stored. A tab open from before keys were required sends none, and a reload mints one.
+
+        Like every server function, the request must come from the app\'s own pages, and the runner must be signed in, before the next step looks for a repeat.
       '''
     }
     // source: src/modules/runs/imports/imports.ts startFileUpload, repeatOf; src/modules/ops/create-keys/answered.ts keyedRow, answeredRow
@@ -150,10 +152,12 @@ views {
         A file the next step refuses has already used one of the 30.
       '''
     }
-    // source: src/modules/runs/imports/imports.ts startImport; src/modules/runs/upload-limits.ts checkUpload, IMPORT_EXTENSIONS, IMPORT_BYTE_CAPS, UPLOAD_REFUSALS
+    // source: src/modules/runs/imports/imports.ts startImport, ImportUploadError; src/modules/runs/upload-limits.ts checkUpload, IMPORT_EXTENSIONS, IMPORT_BYTE_CAPS, UPLOAD_REFUSALS; src/modules/runs/imports/components/UploadForm.tsx checkUpload, refuse; src/ui/use-form-submit.ts classifyFailure
     cf.app.runs.upload -> cf.importsBucket 'checks the file, then stores it' {
       notes '''
-        **Guard: the file check.** A file that is not GPX, TCX or FIT, is empty, or is over its format\'s cap is refused with a sentence the runner reads, before anything is stored. The cap is 10 MB for a FIT file and 25 MB for a GPX or a TCX.
+        **Guard: the file check.** A file that is not GPX, TCX or FIT, is empty, or is over its format\'s cap is refused before anything is stored. The cap is 10 MB for a FIT file and 25 MB for a GPX or a TCX.
+
+        The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "Our end failed. Nothing changed."
 
         A Garmin import enters here, without the count: each activity imports once.
       '''
@@ -168,16 +172,20 @@ views {
       cf.coreDb with {
         description 'The imports row is the durable marker'
       }
+    include
+      cf.app.ops.deskRetry with {
+        description 'Puts what the system gave up on back to be tried again'
+      }
 
     try {
       // source: src/modules/runs/imports/imports.ts startImport (queue.send); src/modules/runs/imports/stalled.ts redispatchStalledImports
       cf.app.runs.upload -[async]-> cf.importsQueue 'enqueues ImportJob'
     }
     catch 'the send fails, or the Worker dies first' {
-      // source: src/modules/runs/imports/stalled.ts redispatchStalledImports, IMPORT_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending
-      cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'finds imports pending for 15+ minutes' {
+      // source: src/modules/runs/imports/stalled.ts redispatchStalledImports, IMPORT_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (createdAt)
+      cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'finds imports that are pending and were created 15+ minutes ago' {
         notes '''
-          Fifteen minutes of grace, so the sweep never races a dispatch still in flight.
+          Fifteen minutes of grace from the import\'s creation, so the sweep never races the upload\'s own send. A row put back to `pending` later (a delivery that threw, or the Desk\'s Retry) is past the grace at once, so the sweep can send a message beside one still on its way; the claim stops the second.
 
           **Bounded.** At most 100 imports a day, oldest first.
         '''
@@ -201,11 +209,11 @@ views {
         '''
       }
     }
-    opt 'a third delivery finds the row still processing, and its own' {
-      // source: src/modules/runs/consumer.ts processImportJob, heldBy, MAX_PARSE_DELIVERIES, DEAD_IMPORT_REASON, failImportWrites, failImport, FAILED_IMPORT_FILE_DAYS
+    opt 'a third or later delivery finds the row still processing, and its own' {
+      // source: src/modules/runs/consumer.ts processImportJob, heldBy, withPendingOnThrow, MAX_PARSE_DELIVERIES, DEAD_IMPORT_REASON, failImportWrites, failImport, FAILED_IMPORT_FILE_DAYS; src/lib/sql/queue-batch.ts consumeEach, attempts
       cf.app.runs.consumer -[recovery]-> cf.coreDb 'fails the import instead of parsing it again' {
         notes '''
-          A file whose parse ends the invocation twice is not given a third. This is read before any claim, so this delivery claims nothing.
+          From its third delivery on, a message that finds the row still `processing`, and its own, fails the import instead of parsing again. The count is of deliveries, not of parses the runtime ended: a delivery that threw put the row back to `pending` and counts as one of the three. This is read before any claim, so this delivery claims nothing.
 
           One batch: the import is `failed` with a sentence the runner reads, they get an import-failed notification, and the file\'s deletion is owed in 30 days. **Guard: the row is still this message\'s as the batch runs**, as the dead letter\'s is below; one another message concluded since the read keeps its conclusion, and nothing here lands.
 
@@ -216,16 +224,44 @@ views {
     opt 'every retry failed' {
       // source: wrangler.jsonc queues.consumers, max_retries, dead_letter_queue (max_retries 3)
       cf.importsQueue -[recovery]-> cf.importsDlq 'dead-letters the job'
-      // source: src/modules/dispatch/queues.ts handleQueueBatch, deliveries (dialed-imports-dlq)
-      cf.importsDlq -[async]-> cf.app.runs.deadLetter 'delivers it'
+      // source: src/modules/dispatch/queues.ts handleQueueBatch, deliveries (dialed-imports-dlq); src/lib/sql/queue-batch.ts deadLetterEach
+      cf.importsDlq -[async]-> cf.app.runs.deadLetter 'delivers it' {
+        notes '''
+          **Every dead letter is reported** and acknowledged once the next step has run, whether or not it wrote anything: a body that does not parse, an import row that is gone, and a row that is not this message\'s to fail are reported all the same.
+        '''
+      }
       // source: src/modules/runs/consumer.ts handleImportsDlqBatch, deadImportWrites, heldBy, failImportWrites; src/modules/runs/writes/writes.ts retryFailedImport; src/modules/notifications/service.ts notificationRaise; src/modules/ops/gave-up/gave-up.ts giveUpEach, gaveUpUpsert; src/lib/sql/batch-guard.ts guarded, runGuarded; wrangler.jsonc queues.consumers, max_retries (1 for dialed-imports-dlq, and no dead_letter_queue)
       cf.app.runs.deadLetter -[recovery]-> cf.coreDb 'fails the import, tells the runner, lists it on the Desk' {
         notes '''
-          **Guard: only a row that is its own to fail, as the batch runs.** An import that already ended is left alone, and so is a row another message claimed last, `processing` or put back `pending`: that message finishes it, or is dead-lettered for it. The failure is guarded on the row being `pending` under no claim, or under this message\'s claim, so a row another message claims or concludes after the read keeps what it says, and nothing in this batch lands. The Desk\'s Retry writes its new message\'s claim as it puts the row back, so a dead letter of the attempt before it, delivered again, leaves the retry alone. A Retry whose send fails keeps the claim, and the stalled-import sweep\'s message claims the `pending` row all the same. A Retry sends its message only when it moved the row off `failed` itself, so a second press sends nothing.
+          **Guard: only a row that is its own to fail, as the batch runs.** An import that already ended is left alone, and so is a row another message claimed last, `processing` or put back `pending`: that message finishes it, or is dead-lettered for it. The failure is guarded on the row being `pending` under no claim, or under this message\'s claim, so a row another message claims or concludes after the read keeps what it says, and nothing in this batch lands. The Desk\'s Retry writes its new message\'s claim as it puts the row back, so a dead letter of the attempt before it, delivered again, leaves the retry alone.
 
           One batch: the import is `failed`, the runner gets an import-failed notification, the file\'s deletion is owed in 30 days, and the Desk\'s Gave up lists it with its 4 tries, where an operator can retry it. A retried import that fails again raises its notification again, unread, so the runner is told each time.
 
-          **If this batch fails:** it is tried once more, then the message is dropped with only an error report. A row left `processing` that way is re-driven by nothing: the sweep reads `pending` rows only.
+          **If this batch fails:** it is tried once more, then the message is dropped with only an error report. A row left `pending` (every delivery threw) is found by the next day\'s sweep and sent again. A row left `processing` that way is re-driven by nothing: the sweep reads `pending` rows only.
+        '''
+      }
+    }
+    opt 'an operator presses Retry on the import in Gave up' {
+      // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryImport, changedSinceLoaded
+      operator -> cf.app.ops.deskRetry 'Retry on an import in Gave up' {
+        notes '''
+          **Guard: held to the failure the Desk showed.** A press that read fewer tries than the row now has is refused, and the page reads the row again.
+        '''
+      }
+      // source: src/modules/runs/writes/writes.ts retryFailedImport, stillFailed, owedExpiry; src/modules/ops/desk/gave-up.ts retryImport, clearAsRead, importFileExists; src/modules/runs/queue-messages.ts importJob
+      cf.app.ops.deskRetry -> cf.coreDb 'puts the import back to pending, cancels its file\'s deletion and clears its Gave up row, in one batch' {
+        notes '''
+          **Guard: held to `failed`.** The row takes the new message\'s claim as it goes back. An import no longer `failed` is not moved, and nothing is sent, so a second press sends nothing.
+
+          An import whose row or file has gone cannot be read again: its Gave up row is cleared, and nothing is sent.
+        '''
+      }
+      // source: src/modules/runs/writes/writes.ts retryFailedImport (deps.queue.send, deps.report); src/modules/runs/imports/stalled.ts redispatchStalledImports
+      cf.app.ops.deskRetry -[recovery]-> cf.importsQueue 'enqueues ImportJob again' {
+        notes '''
+          **Not atomic with the batch.** The send comes after it, only when this press moved the import off `failed`.
+
+          **If the send fails:** it is reported, the import stays `pending` under the claim no message carries, and the stalled-import sweep\'s message claims it all the same.
         '''
       }
     }
