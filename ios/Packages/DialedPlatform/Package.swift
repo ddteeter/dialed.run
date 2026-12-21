@@ -21,11 +21,12 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "DialedPlatform", targets: ["DialedPlatform"])],
   dependencies: [
+    .package(path: "../DialedDomain")
   ],
   targets: [
     .target(
       name: "DialedPlatform",
-      dependencies: [],
+      dependencies: [.product(name: "DialedDomain", package: "DialedDomain")],
       swiftSettings: strict
     ),
     .testTarget(

@@ -126,29 +126,32 @@ can set, and all twelve months. Mistakes planted in a scratch copy (Swift's own
 rounding, a hyphen for the minus, noon as morning, UTC for the run's zone) each
 fail a test.
 
-### #1956, `DialedDomain/Workout/`
+### #1956, `DialedDomain/Workout/` (built)
 
-| public type           | package             | holds                                                                                        |
-| --------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
-| `WorkoutRecord`       | `DialedDomain`      | what an adapter read, in plain values: id, kind, start, end, distance, indoor, effort, start |
-| `StartPoint`          | `DialedDomain`      | latitude and longitude, rounded to two decimals in `init`, so no precise one can be held     |
-| `WorkoutCandidate`    | `DialedDomain`      | a record that passed; made only by `candidate(from:now:known:)`                              |
-| `WorkoutRefusal`      | `DialedDomain`      | why not: not running, multisport, too old, already known                                     |
-| `KnownRun`, `Overlap` | `DialedDomain`      | a cached run's interval; `Overlap.share` = 0.5 of the shorter run                            |
-| `Freshness`           | `DialedDomain`      | `window` = 12 hours from the end                                                             |
-| `HealthRunPayload`    | `DialedDomain`      | the Health data rule's fields, and nothing else                                              |
-| `WorkoutAnchor`       | `DialedDomain`      | opaque bytes, or `startingNow` on first authorisation                                        |
-| `WorkoutSource`       | `DialedPlatform`    | `workouts(after:)`, giving records and the next anchor                                       |
-| `FakeWorkoutSource`   | `DialedTestSupport` | named fixtures, for tests and `-FakeHealth`                                                  |
+| public type                          | package             | holds                                                                                         |
+| ------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------- |
+| `WorkoutRecord`                      | `DialedDomain`      | what an adapter read, in plain values: id, kind, start, end, distance, setting, effort, start |
+| `WorkoutSetting`                     | `DialedDomain`      | `indoors`, `outdoors` or `unknown`                                                            |
+| `StartPoint`                         | `DialedDomain`      | latitude and longitude, rounded to two decimals in `init`, so no precise one can be held      |
+| `WorkoutCandidate`                   | `DialedDomain`      | a record that passed; its `init` throws the refusal, and `isRecent` is the 12 hours           |
+| `WorkoutRefusal`                     | `DialedDomain`      | why not: not running, multisport, too old, no length, already known                           |
+| `RunInterval`                        | `DialedDomain`      | a run's start and length; `isSameRun(as:)` with `sharedPart` = 0.5 of the shorter             |
+| `HealthRunPayload`                   | `DialedDomain`      | the Health data rule's fields, and nothing else                                               |
+| `WorkoutAnchor`, `WorkoutBatch`      | `DialedDomain`      | `startingNow`, or opaque bytes; the records since one, and the next                           |
+| `WorkoutSource`                      | `DialedPlatform`    | `workouts(after:)`, giving a batch                                                            |
+| `HealthFixture`, `FakeWorkoutSource` | `DialedTestSupport` | seven named fixtures, for tests and `-FakeHealth`                                             |
 
-- `indoor` is an optional: absent is unknown and stays absent in the payload.
-- A refusal is a value, so a test and a device log can both say which rule.
+- **`unknown` is a case, not a missing boolean**, so a view that switches on the
+  setting has to say what it does with it. It is left out of the payload.
+- **A run already known is known by its time alone.** The reads the app caches
+  carry no Health identifier, and the server answers a repeated one itself.
+- `-FakeHealth` is read by `DialedDebugHooks`, with PLAT-04's composition.
 
 Tests: a table of records to candidate or refusal; the 12-hour edge on both
 sides; overlap is symmetric, holds at exactly half and not a second under, and
 a run inside another matches; rounding on both sides of zero; a payload with
 every field encodes exactly the rule's keys; a payload with unknowns leaves
-their keys out.
+their keys out. Eleven mistakes planted in a scratch copy each fail one.
 
 **The other end's answers** (33a, 2026-12-21, for #1915; design 379 records
 them). The Health data rule's list does not change.

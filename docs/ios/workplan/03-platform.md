@@ -8,6 +8,8 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | -------- | ----------------------------------------------------------- | ------ | ------- | ----- |
 | PLAT-01  | Signing and capability skeleton                             | done   | –       | –     |
 | PLAT-02  | Workout domain package                                      | open   | friends | P5    |
+| PLAT-01  | Signing and capability skeleton                             | open   | friends | P3    |
+| PLAT-02  | Workout domain package                                      | done   | –       | –     |
 | PLAT-03a | Local notifications, permission flow and run-finished route | open   | friends | P5    |
 | PLAT-03b | Bell-kind routes, badge and per-kind switches               | open   | ios-v1  | P8    |
 | PLAT-04  | HealthKit adapter, run-finished prompt and device proof     | open   | friends | P5    |
@@ -31,6 +33,9 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 - **PLAT-01**: design 375 (wave 32, lane 32b). Differs from the section
   below: only the `Personal` configuration exists. `Team.xcconfig` and its
   half of "done when" are PLAT-09a's (#1963).
+- **PLAT-02** (done, design 381): `ios/Packages/DialedDomain/Sources/DialedDomain/Workout/`,
+  `WorkoutSource` in `DialedPlatform`, and `FakeWorkoutSource` in `DialedTestSupport`. Reading the
+  `-FakeHealth` argument is left to PLAT-04, which composes the source.
 - **PLAT-14** (done, design 381): `ios/Packages/DialedDomain/Sources/DialedDomain/Measures/`, with
   the vectors in the package's `Tests/DialedDomainTests/Golden/`, written by
   `scripts/ios-golden-vectors.ts`. `measuredLine`, `rangeForms` and `worksAtForms` are left to the
