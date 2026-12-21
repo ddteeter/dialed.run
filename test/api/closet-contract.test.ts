@@ -50,7 +50,10 @@ describe("the app's closet contract", () => {
 
   it("refuses a temperature or a flag a query cannot mean", () => {
     const { minTempC, windResistant } = closetQueryShape();
-    for (const bad of ["", "warm", "1e3", "12.", "--1", "12.345", "150.01"]) {
+    // " 12.5" and "+12.5" are numbers to `Number`, so only the pattern's
+    // start keeps them out.
+    const sent = ["", "warm", "1e3", "12.", "--1", "12.345", "150.01"];
+    for (const bad of [...sent, " 12.5", "+12.5"]) {
       expect(minTempC.safeParse(bad).success, bad).toBe(false);
     }
     for (const [good, read] of [

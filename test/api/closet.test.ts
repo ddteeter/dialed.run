@@ -14,11 +14,12 @@ import { closetSchemas } from "../../src/lib/contracts/api-v1/closet";
 import { garmentVersionId } from "../../src/lib/garment-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { apiDeps, serveApi } from "../../src/modules/api";
+import { operationRows } from "../../src/modules/api/operations";
 import { createItem, retireItem } from "../../src/modules/closet/service";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
 import type { Classify } from "../../src/modules/safety/screening";
 import { signedIn } from "../auth/app-sessions";
-import { liveToken } from "./helpers";
+import { liveToken, UNREAD } from "./helpers";
 
 const db = primaryCoreDb();
 
@@ -315,5 +316,41 @@ describe("GET /v1/closet/pieces/{pieceId}/photos/{size}", () => {
       owner.bearer,
     );
     expect(original.status).toBe(404);
+  });
+});
+
+/**
+ * The detail's and the photo's own answers, read from a table built for
+ * this test: the Worker builds its table once, so a row the first
+ * request in a file never reads is otherwise read from a table built
+ * before it.
+ */
+describe("the closet's rows, from a table of their own", () => {
+  it("answer the piece and its photo", async () => {
+    const { userId, shoe } = await runnerWithPhoto();
+    const rows = operationRows();
+    const handled = (id: string, params: Record<string, string>) => {
+      const row = rows.find((candidate) => candidate.id === id);
+      return row?.scheme === "session"
+        ? row.handle({
+            readBody: UNREAD,
+            bodyType: undefined,
+            connectingIp: undefined,
+            ifNoneMatch: undefined,
+            params,
+            query: {},
+            session: { userId, sessionId: newUlid() },
+          })
+        : undefined;
+    };
+    expect(await handled("closetPiece", { pieceId: shoe.id })).toMatchObject({
+      answer: "body",
+      body: { data: { id: shoe.id, name: "Daily trainer" } },
+    });
+    const served = await handled("closetPhoto", {
+      pieceId: shoe.id,
+      size: "card",
+    });
+    expect(served?.answer).toBe("served");
   });
 });

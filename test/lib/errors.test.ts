@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { ForbiddenError, NotFoundError } from "../../src/lib/errors";
+import {
+  ForbiddenError,
+  NotFoundError,
+  unlessNotFound,
+} from "../../src/lib/errors";
 import { requireOwned, requireOwner } from "../../src/lib/sql/owned";
 
 /**
@@ -33,6 +37,30 @@ describe("NotFoundError", () => {
 
   it("says something when given nothing", () => {
     expect(new NotFoundError().message).toBe("not found");
+  });
+});
+
+/**
+A read whose row is not there.
+*/
+function missing(): Promise<string> {
+  return Promise.reject(new NotFoundError());
+}
+
+describe("unlessNotFound", () => {
+  it("answers what the read answers", async () => {
+    expect(await unlessNotFound(() => Promise.resolve("row"))).toBe("row");
+  });
+
+  it("answers nothing for a row that is not there", async () => {
+    expect(await unlessNotFound(missing)).toBeUndefined();
+  });
+
+  it("still throws anything else, someone else's row included", async () => {
+    const theirs = new ForbiddenError();
+    await expect(unlessNotFound(() => Promise.reject(theirs))).rejects.toBe(
+      theirs,
+    );
   });
 });
 

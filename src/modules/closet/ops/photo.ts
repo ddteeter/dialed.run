@@ -10,8 +10,8 @@ import {
   garmentSizeKey,
   garmentVersionId,
 } from "../../../lib/garment-photo-key";
-import { isPhotoSize } from "../photos";
-import { NotFoundError } from "../../../lib/errors";
+import { isPhotoSize, photoConditions } from "../photos";
+import { unlessNotFound } from "../../../lib/errors";
 import { getOwnedItem } from "../service";
 
 type Db = ReturnType<typeof drizzle>;
@@ -45,11 +45,7 @@ async function storedPhoto(
   const item = await getOwnedItem(db, userId, itemId);
   if (item.photoKey === null || !isPhotoSize(size)) return undefined;
   const object = await env.MEDIA.get(garmentSizeKey(item.photoKey, size), {
-    onlyIf: new Headers(
-      ifNoneMatch === null || ifNoneMatch === undefined
-        ? undefined
-        : { "if-none-match": ifNoneMatch },
-    ),
+    onlyIf: photoConditions(ifNoneMatch),
   });
   return object === null
     ? undefined
@@ -87,13 +83,9 @@ export async function itemPhotoResponse(
   ifNoneMatch: string | null | undefined,
   version: string | null | undefined,
 ): Promise<Response | undefined> {
-  let stored: Stored | undefined;
-  try {
-    stored = await storedPhoto(db, userId, itemId, size, ifNoneMatch);
-  } catch (error) {
-    if (error instanceof NotFoundError) return undefined;
-    throw error;
-  }
+  const stored = await unlessNotFound(() =>
+    storedPhoto(db, userId, itemId, size, ifNoneMatch),
+  );
   if (stored === undefined) return undefined;
   const { object } = stored;
   const headers = new Headers();

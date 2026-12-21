@@ -38,6 +38,22 @@ export class NotFoundError extends Error {
 }
 
 /**
+ * What `read` answers, or nothing when the row is not there: a reader
+ * that answers "nothing" for a missing row, where a loader would answer
+ * 404. Anything else it throws is still thrown.
+ */
+export async function unlessNotFound<T>(
+  read: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof NotFoundError) return undefined;
+    throw error;
+  }
+}
+
+/**
  * The row exists and belongs to somebody else.
  *
  * Distinct from `NotFoundError` at the boundary where the decision is made,

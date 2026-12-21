@@ -229,12 +229,14 @@ function parametersOf(
   const required = new Set(sent.required);
   return Object.entries(sides.sent).map(([name, sentSide]) => {
     const readSide = sides.read[name];
-    const isText = typeof readSide !== "object" || readSide.type === "string";
+    const readType = z.object({ type: z.string() }).safeParse(readSide)
+      .data?.type;
     return {
       name,
       in: place,
       required: place === "path" || required.has(name),
-      schema: isText || unwritable.has(name) ? sentSide : readSide,
+      schema:
+        readType === "string" || unwritable.has(name) ? sentSide : readSide,
     };
   });
 }

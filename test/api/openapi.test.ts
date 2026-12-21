@@ -277,6 +277,29 @@ describe("a row's parameters", () => {
     ]);
   });
 
+  it("writes a member its read side cannot write from the side a caller sends", () => {
+    const dated: DocumentedRow = {
+      ...meta,
+      query: z.strictObject({
+        since: z
+          .string()
+          .max(10)
+          .transform((since) => new Date(since)),
+      }),
+    };
+
+    expect(
+      documentOf([dated]).paths["/v1/meta"]?.get?.parameters,
+    ).toStrictEqual([
+      {
+        name: "since",
+        in: "query",
+        required: true,
+        schema: { type: "string", maxLength: 10 },
+      },
+    ]);
+  });
+
   it("writes a string read as another string from the side a caller sends", () => {
     const decoded: DocumentedRow = {
       ...meta,

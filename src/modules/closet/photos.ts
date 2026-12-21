@@ -582,6 +582,19 @@ export function reasonFrom(error: unknown): string {
  * answers 404) rather than throwing when there's simply no photo yet.
  */
 /**
+ * The conditions R2 reads a photo under: the request's If-None-Match as
+ * it came, so a list, `*` and a weak tag answer as HTTP says, or none
+ * when the request sent none.
+ */
+export function photoConditions(ifNoneMatch: string | null | undefined) {
+  const conditions = new Headers();
+  if (ifNoneMatch !== null && ifNoneMatch !== undefined) {
+    conditions.set("if-none-match", ifNoneMatch);
+  }
+  return conditions;
+}
+
+/**
  * Whether the runner has room for one more photo held or waiting to be
  * screened, read from the primary, since the answer decides whether an
  * upload is written: the rule the photo's own write carries.

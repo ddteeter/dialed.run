@@ -34,6 +34,7 @@ import { heldGarmentPhotos } from "../held-photo-rows";
 import {
   isHeldPhotosRefusal,
   isPhotoSize,
+  photoConditions,
   PhotoValidationError,
   reasonFrom,
   removeItemPhoto,
@@ -283,6 +284,25 @@ describe("fitWithin", () => {
   });
 });
 
+describe("photoConditions", () => {
+  it("hands R2 the request's If-None-Match as it came", () => {
+    expect(photoConditions('W/"a", "b"').get("if-none-match")).toBe(
+      'W/"a", "b"',
+    );
+  });
+
+  it("hands R2 no condition for a request that sent none", () => {
+    // Both absences: the app's row has `undefined`, and the web's route
+    // `headers.get(...)`, which answers null.
+    const unsent = new Headers().get("if-none-match");
+    for (const absent of [undefined, unsent]) {
+      expect(photoConditions(absent).has("if-none-match"), String(absent)).toBe(
+        false,
+      );
+    }
+  });
+});
+
 describe("isPhotoSize", () => {
   it("admits the three stored sizes and nothing else", () => {
     for (const size of photoSizes) expect(isPhotoSize(size)).toBe(true);
@@ -517,6 +537,26 @@ describe("keys are built from real values, never from a null", () => {
     expect(
       await getItemPhotoObject(client, userId, item.id, "original"),
     ).toBeUndefined();
+  });
+
+  it("serves nothing for a piece with no photo, even if bytes sit where its key would name", async () => {
+    // A key built from no version reads `null/card.webp`; a read that
+    // took the missing photo for one would find these.
+    const client = db();
+    const userId = newUlid();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Never photographed",
+    });
+    for (const size of photoSizes) {
+      await env.MEDIA.put(`null/${size}.webp`, new Uint8Array([1, 2, 3]));
+    }
+    for (const size of photoSizes) {
+      expect(
+        await getItemPhotoObject(client, userId, item.id, size),
+        size,
+      ).toBeUndefined();
+    }
   });
 });
 

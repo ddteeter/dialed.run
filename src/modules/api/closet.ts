@@ -12,14 +12,11 @@ import type { z } from "zod";
 import { coreDb } from "../../env";
 import type { closetSchemas } from "../../lib/contracts/api-v1/closet";
 import { apiInstant } from "../../lib/contracts/api-v1/reads";
+import { unlessNotFound } from "../../lib/errors";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { garmentVersionId, type PhotoSize } from "../../lib/garment-photo-key";
 import { Served } from "./answers";
-import {
-  NotFoundError,
-  type ClosetItemView,
-  type WardrobeItemRow,
-} from "../closet";
+import type { ClosetItemView, WardrobeItemRow } from "../closet";
 import {
   getItemDetailWithPairs,
   isPhotoBeingChecked,
@@ -268,14 +265,10 @@ export async function closetPiece({
 }: InSession & { readonly params: { readonly pieceId: string } }): Promise<
   WireOne | undefined
 > {
-  try {
-    return pieceDetailOf(
-      await getItemDetailWithPairs(coreDb(), session.userId, params.pieceId),
-    );
-  } catch (error) {
-    if (error instanceof NotFoundError) return undefined;
-    throw error;
-  }
+  const detail = await unlessNotFound(() =>
+    getItemDetailWithPairs(coreDb(), session.userId, params.pieceId),
+  );
+  return detail === undefined ? undefined : pieceDetailOf(detail);
 }
 
 /**
