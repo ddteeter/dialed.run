@@ -164,12 +164,15 @@ examples: `lib/contracts/garment-fields.ts` reads `garmentSchema.options`, and
 - **Strava activity data is never stored, displayed, or used.** The webhook's
   only effect is a notification row and, if the runner allows it, a reminder
   email.
-- **Sharing**: an entry's audience is `private`, `groups` or `runners`
-  (D-109); launch writes only `private` and `runners` (PRIVATE / SHARED),
-  `runners` by default with a per-entry choice and a per-user default.
-  Strangers see only `runners` entries, and every check reads the audience,
-  never the legacy booleans. Only `runners` entries appear in feeds or in
-  in-app consensus and social-proof counts ("worn by N"), and the conditions
+- **Sharing**: an entry's audience is `private`, `groups`, `runners` or
+  `world` (D-109, D-151); writers store only `private`, `runners` and
+  `world` (PRIVATE / SHARED / PUBLIC), `runners` by default with a
+  per-entry choice and a per-user default (`world` only while the runner's
+  profile is public). Signed-in strangers see `runners` and `world`
+  entries (`publiclyVisibleEntry()`); the open web sees only `world`
+  (`worldVisibleEntry()`). Every check reads the audience, never the
+  legacy booleans. Only shared (`runners` or `world`) entries appear in
+  feeds or in in-app consensus and social-proof counts ("worn by N"), and the conditions
   consensus also drops the runs of anyone who turned off "Count my runs in
   anonymous totals" (`count_in_totals`), while still showing them the block.
   **Published anonymous totals** (the marketing site's guides and reports)

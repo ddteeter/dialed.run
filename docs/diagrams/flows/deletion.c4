@@ -224,16 +224,24 @@ views {
         No link is sent: the Desk made this call.
       '''
     }
-    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded); src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationAndRemoval, revocationOf; src/modules/ops/gave-up/gave-up.ts gaveUpClearPrefix
+    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded), moderationActionInsert, followRowsNaming, reporterNotices; src/modules/safety/notices/notices.ts reporterNotices; src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationAndRemoval, revocationOf; src/modules/ops/gave-up/gave-up.ts gaveUpClearPrefix
     cf.app.safety.closeAccount -> cf.coreDb 'closes it, signs it out, writes the claim, revokes Strava and owes the age email, in one batch' {
       notes '''
         **Guard: the open account the page showed.** The close lands only while the account is open and nothing has been closed or reopened on it since the page loaded, so a late duplicate after a Reopen writes nothing at all.
 
         **Guard: the deletion the read saw.** A runner whose own request is still there keeps its date and cause, and only that request is marked as closed for age. With none, a claim a week on is written only where none has appeared since. The email names the date the read saw.
 
+        The same batch records the closure, takes the follow rows that name the runner off others\' bells, and tells the runners who reported the profile that it went.
+
         **Strava is disconnected at once**, not at the purge: the batch records the revocation of the grant in the runner\'s connection row and deletes that row, with their dead-lettered reminders on the Desk. The revocation is read from the row as the batch runs, so a connection gone since the read revokes nothing and never refuses the close, and one made since is revoked with the rest. The reminders go only while the connection is still that athlete\'s. No Strava email is sent: the age email is the one notice.
 
         **If it fails:** a guard that misses writes nothing at all, and Close account reads "This account changed since the page loaded."
+      '''
+    }
+    // source: src/modules/safety/runners/bans.ts banUser (purge, runnerCacheTag); src/modules/safety/functions.ts banUserAction (purgePublicPages); src/modules/ops/public-web/edge-purge.ts purgePublicPages, purgeAndSync; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS
+    cf.app.safety.closeAccount -[async]-> cf.app.ops.publicWeb.purge 'purges every public page of the runner\'s, after the response' {
+      notes '''
+        **Timing boundary: the close has committed.** The edge purge and the sync of the runner\'s public photo copies go on under waitUntil. One tag names every page, and an operator\'s purge is not counted against the runner\'s share. A page the purge misses waits out its 60-second lifetime.
       '''
     }
     // source: src/modules/safety/functions.ts banUserAction; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/owed-email/still-true.ts isClosedNow; src/modules/email/debt.ts closureEmailKey
@@ -259,16 +267,26 @@ views {
           The Desk offers Reopen only while it can work: not once the runner chose deletion, nor once the purge has started.
         '''
       }
-      // source: src/modules/safety/runners/bans.ts unbanUser (db.batch), deskReopenAnswer; src/modules/account/data/deletion-link.ts reopenHeldBy, reopenDeletionWrites
-      cf.app.safety.reopenAccount -> cf.coreDb 'lifts the ban, cancels the deletion and withdraws any link, in one batch' {
+      // source: src/modules/safety/runners/bans.ts unbanUser (db.batch, moderationActionInsertWhere, reopening.owe), deskReopenAnswer; src/modules/safety/functions.ts unbanUserAction (outboxInsertWhere, reopenEmailFor); src/modules/account/data/deletion-link.ts reopenHeldBy, reopenDeletionWrites
+      cf.app.safety.reopenAccount -> cf.coreDb 'lifts the ban, cancels the deletion, withdraws any link, records the reopening and owes the reopen email, in one batch' {
         notes '''
           **Guard: the closure the page showed.** The lift is held to its time, so a late duplicate after the account was closed again lifts nothing.
 
           **Guard: held by a choice.** A deletion the runner chose, or a purge under way, keeps the account closed, and nothing is written.
 
+          **Guard: only a real reopen.** The record and the email are written only while the ban is still there to lift, so a second press records nothing and owes nothing.
+
           **If it fails:** a lift that did not land is refused, never read as done: Reopen reads "This changed since the page loaded.", and the page reads itself again.
 
           Strava stays disconnected: the runner connects it again.
+        '''
+      }
+      // source: src/modules/safety/runners/bans.ts unbanUser (isReopened, reopening.settle); src/modules/safety/functions.ts unbanUserAction (settleOwedEmail); src/modules/ops/owed-email/still-true.ts isOpenNow; src/modules/dispatch/scheduled.ts drainOwedEmail
+      cf.app.safety.reopenAccount -> cf.app.ops.owedEmail 'sends the reopen email, if it reopened the account' {
+        notes '''
+          **Guard: still true.** At the send it reads that the account is open; closed again since, it settles unsent.
+
+          **If it fails:** the owed row stays, and an hourly drain sends it.
         '''
       }
     }
@@ -286,10 +304,12 @@ views {
         description 'The account_deletions row is the durable marker'
       }
 
-    // source: src/modules/dispatch/scheduled.ts runDailyDigest (account-deletion), PURGED_LAST; src/modules/account/purge/purge.ts purgeDueAccounts, PURGE_BUDGET_MS, PURGE_RUNS_PER_FIRING
+    // source: src/modules/dispatch/scheduled.ts runDailyDigest (account-deletion), PURGED_LAST; src/modules/account/purge/purge.ts purgeDueAccounts, forgetClosedAddresses, PURGE_BUDGET_MS, PURGE_RUNS_PER_FIRING; src/modules/account/access/closed-addresses.ts forgetClosedAddresses, CLOSED_ADDRESS_KEPT_S
     cf.app.cronDaily1200 -> cf.app.account.purge 'purges the accounts past their week, after the rest of the daily upkeep' {
       notes '''
         **Bounded.** It runs last, after the digest email and the sweeps. It keeps claiming for 5 minutes at most, and deletes at most 8,000 runs a firing across every account it claims.
+
+        Before it claims anything, it forgets the closed accounts\' address fingerprints past their 3 years.
       '''
       navigateTo deletionRecovery
     }
@@ -315,7 +335,7 @@ views {
         Before the photos go, because the photos are how these rows are found. A firing that stops part way does this again for the entries left.
       '''
     }
-    // source: src/modules/account/purge/purge.ts didDeleteEveryRun, PURGE_RUNS_PAGE; src/modules/weather/index.ts forgetManualBands
+    // source: src/modules/account/purge/purge.ts didDeleteEveryRun, PURGE_RUNS_PAGE; src/modules/weather/store.ts forgetManualBands
     cf.app.account.purge -> cf.app.weather 'forgets the condition bands of the next page of runs' {
       notes '''
         **Bounded.** A page is 400 runs, in id order, and the bands go in one batch. Before the page\'s runs, because once they are gone nothing names these rows.
@@ -323,27 +343,39 @@ views {
         **Not atomic with the next step.** The bands live in the weather database, a second system; a page that stops between them is read again next time.
       '''
     }
-    // source: src/modules/account/purge/purge.ts didDeleteEveryRun; src/modules/feed/entries/retract.ts deleteRunsThrough, runStatements, commit; src/modules/ops/gave-up/gave-up.ts gaveUpClear
+    // source: src/modules/account/purge/purge.ts didDeleteEveryRun, heldBy, purgeNothing, purgeEach, claimable; src/modules/feed/entries/retract.ts deleteRunsThrough, runStatements, commit, batchUnlessHeld; src/modules/ops/gave-up/gave-up.ts gaveUpClear
     cf.app.account.purge -> cf.app.feed 'deletes that page of runs and their entries, page after page' {
       notes '''
-        With their kit, tags, reactions, photos and notifications, and the jobs given up on the runs and their uploads, in one batch, so no such row written meanwhile outlives what it names. Their photos and run files are left to the listings below, so nothing is owed a file at a time.
+        With their kit, tags, reactions, photos and notifications, and the jobs given up on the runs and their uploads, in one batch, so no such row written meanwhile outlives what it names. Their photos and run files are left to the listings below, so nothing is owed a file at a time, and their public pages are purged once, after the last page.
+
+        **Guard: still not held.** The claim waited only for the copyright holds there were when it was taken. Each batch checks again as it runs, and a hold placed since fails it whole: the purge is reported as stopped part way, and keeps its claim, which no firing takes while the hold is live.
 
         **If the firing\'s bound runs out:** the account keeps its claim, nothing is reported as failed, and the digest says how many purges continue on the next firing.
       '''
       navigateTo deletionRecovery
     }
-    // source: src/modules/account/purge/purge.ts purgeAccount; src/modules/feed/entries/retract.ts deleteRuns, mediaDebts
-    cf.app.account.purge -> cf.app.feed 'owes the runner\'s entry photos as one prefix' {
+    // source: src/modules/account/purge/purge.ts purgeAccount, heldBy; src/modules/feed/entries/retract.ts deleteRuns, mediaDebts, commit (settleOutbox); src/modules/dispatch/scheduled.ts runDailyDigest, PURGED_LAST
+    cf.app.account.purge -> cf.app.feed 'owes the runner\'s entry photos as one prefix, and clears it at once' {
       notes '''
-        Once every run is gone. No run file is owed here: the listing below deletes them.
+        Once every run is gone. Its batch opens with the same hold check. No run file is owed here: the listing below deletes them.
+
+        **If it fails:** the owed row stays, and the next day\'s drain clears the prefix: the daily drain runs before the purge.
       '''
     }
-    // source: src/modules/account/purge/purge.ts deleteCloset (photo_delete, settleOutbox, gaveUpClear); src/modules/ops/outbox/storage-handlers.ts reconcileItemPhotos
+    // source: src/modules/account/purge/purge.ts purgeAccount, livePurgeDeps (purgePages), purgeNothing; src/modules/feed/entries/retract.ts deleteRuns, deletionCacheTags; src/modules/ops/public-web/edge-purge.ts purgePublicPages, purgeAndSync; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS
+    cf.app.account.purge -[async]-> cf.app.ops.publicWeb.purge 'purges every public page of the runner\'s, once' {
+      notes '''
+        **Timing boundary: the purge does not wait for it.** The edge purge and the sync of the runner\'s public photo copies go on under waitUntil, as at the request. One tag names every page.
+
+        An account a firing leaves part way is purged by the firing that finishes it. Meanwhile nothing of a leaving runner\'s is public, and the edge keeps a page 60 seconds at most.
+      '''
+    }
+    // source: src/modules/account/purge/purge.ts deleteCloset (photo_delete, settleOutbox, gaveUpClear); src/modules/ops/outbox/storage-handlers.ts reconcileItemPhotos; src/modules/dispatch/scheduled.ts runDailyDigest, PURGED_LAST
     cf.app.account.purge -> cf.coreDb 'deletes the closet and any upload that never became a run, with the jobs given up on those, and owes the closet\'s photos as one prefix' {
       notes '''
         Retire, don\'t delete does not apply: every entry is already gone. One listing of the runner\'s garment prefix clears every photo at once, as their entry photos are cleared.
 
-        **If it fails:** the owed row stays, and the daily drain clears the prefix.
+        **If it fails:** the owed row stays, and the next day\'s drain clears the prefix: the daily drain runs before the purge.
       '''
     }
     // source: src/modules/account/purge/purge.ts deleteStoredFiles; src/lib/sql/r2-pages.ts listedPages
@@ -352,12 +384,20 @@ views {
         Found by listing the runner\'s prefixes, not from rows, so a file whose row was never written goes too.
       '''
     }
-    // source: src/modules/account/purge/purge.ts deleteAccountRows (db.batch, namedByOwnColumn, usernameHistory, forgetMaker, forgetReportNotes); src/modules/products/service.ts forgetMaker; src/modules/safety/reports/reports.ts forgetReportNotes
+    // source: src/modules/account/purge/purge.ts deleteAccountRows (db.batch, namedByOwnColumn, usernameHistory, forgetMaker, forgetReportNotes), inviteRedemptions, provedAddressesOf, keptIfClosed, ageClosureOf; src/modules/account/access/closed-addresses.ts closedAddressRows, CLOSED_ADDRESS_KEPT_S; src/modules/products/service.ts forgetMaker; src/modules/safety/reports/reports.ts forgetReportNotes
     cf.app.account.purge -> cf.coreDb 'deletes everything else, then the account and its claim, in one batch' {
       notes '''
         **Guard: the claim goes last,** with the account, so a claim that exists is always a purge still owed.
 
-        Kept on purpose: shared products, with the maker they name replaced, reports about the runner\'s content, moderation records, the reports they filed with the reporter replaced and the note erased, and the handle, which is never released.
+        Kept on purpose: shared products, with the maker they name replaced, reports about the runner\'s content, moderation records, the reports they filed with the reporter replaced and the note erased, the invite they spent, with its address replaced, so it stays spent, and the handle, which is never released.
+
+        For an account the Desk closed, and not for age, the addresses the runner proved are kept as keyed fingerprints for 3 years, which sign-up refuses. The batch reads the closure as it runs. With no key set, none are kept, and the digest says so.
+      '''
+    }
+    // source: src/modules/dispatch/scheduled.ts runDailyDigest (media-backup), PURGED_LAST; src/modules/ops/daily/media-backup.ts backUpMedia, backUpPrefix, setAside, expireGone, GONE_PREFIX, GONE_RETENTION_S (30 days)
+    cf.app.cronDaily1200 -> cf.mediaBackupBucket 'at the next daily backup, sets the photos\' copies aside under gone/, and deletes them 30 days later' {
+      notes '''
+        **Timing boundary: the next day\'s firing.** Each firing runs the backup after the drain and before the purge, so the copies of the photos purged today are set aside by tomorrow\'s, even when that drain is what cleared them.
       '''
     }
   }
@@ -374,7 +414,7 @@ views {
       // source: src/modules/account/purge/purge.ts purgeEach, purgeAccount
       cf.app.cronDaily1200 -> cf.app.account.purge 'purges a claimed account step by step'
     }
-    catch 'a step fails, or the Worker stops' {
+    catch 'a step throws' {
       // source: src/modules/account/purge/purge.ts purgeEach (account-purge)
       cf.app.account.purge -> sentry 'reports the failure, with the runner\'s id'
       // source: src/modules/account/purge/purge.ts purgeDueAccounts (anomalies), purgeEach
@@ -383,6 +423,14 @@ views {
       cf.app.cronDaily1200 -[recovery]-> cf.app.account.purge 'takes the claim again the next day' {
         notes '''
           Every step deletes what is left, so the next firing does only what the failure left undone. A claim a purge failed on goes behind every one not yet tried, so it cannot keep the others waiting.
+        '''
+      }
+    }
+    opt 'the Worker stops part way, or the firing never starts' {
+      // source: src/modules/dispatch/scheduled.ts handleScheduled (checkIn.finish); src/modules/account/purge/purge.ts due, PURGE_LEASE_S
+      cf.app.cronDaily1200 -> sentry 'checks in around the firing: one that never starts, or never ends, is a missed check-in' {
+        notes '''
+          Nothing else is reported: the steps that report a failure never ran. A claim already taken is kept, and the next day\'s firing, past its hour\'s lease, takes it again.
         '''
       }
     }
@@ -399,12 +447,16 @@ views {
       cf.app.cronDaily1200 -> sentry 'names how many wait for the next firing'
     }
     opt 'a copyright hold names the account' {
-      // source: src/modules/account/purge/purge.ts purgeDueAccounts (held, dueButHeld), liveHold
+      // source: src/modules/account/purge/purge.ts purgeDueAccounts (held, dueButHeld), liveHold, heldBy, claimable
       cf.app.cronDaily1200 -> sentry 'names the deletions waiting on a hold' {
         notes '''
-          The hold\'s own end lets the next firing in.
+          A hold there before the claim keeps the account from being claimed. One placed since fails the purge\'s next batch of runs, which is reported as stopped part way, and the claim is kept but not taken again while the hold is live. The hold\'s own end lets the next firing in.
         '''
       }
+    }
+    opt 'a closed account is purged with no key to keep its addresses' {
+      // source: src/modules/account/purge/purge.ts purgeDueAccounts (unremembered), deleteAccountRows (isUnremembered); src/modules/account/access/closed-addresses.ts closedAddressRows
+      cf.app.cronDaily1200 -> sentry 'names the closed accounts purged with their addresses unremembered'
     }
     opt 'a Strava revoke was never sent, or ran out of retries' {
       // source: src/modules/dispatch/scheduled.ts runDailyDigest, digestKinds (strava-revocation); src/modules/runs/strava/stranded.ts redispatchStrandedRevocations
@@ -415,10 +467,10 @@ views {
       }
     }
     opt 'an owed delete or email was not worked at once' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox), drainOwedEmail; src/modules/ops/outbox/outbox.ts drainOutbox
-      cf.app.cronDaily1200 -[recovery]-> cf.app.ops.outbox 'drains the owed photo and file deletes' {
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest (drainOutbox), drainOwedEmail, PURGED_LAST; src/modules/ops/outbox/outbox.ts drainOutbox
+      cf.app.cronDaily1200 -[recovery]-> cf.app.ops.outbox 'drains the owed photo deletes and emails' {
         notes '''
-          The daily drain works every kind. The "delete scheduled" email is also drained hourly. The outbox\'s own view walks the drain.
+          The daily drain works every kind, and runs before the purge, so a photo prefix the purge could not clear waits for the next day\'s. The emails are also drained hourly. The outbox\'s own view walks the drain.
         '''
       }
     }

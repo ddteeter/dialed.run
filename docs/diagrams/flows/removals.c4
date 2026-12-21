@@ -135,12 +135,12 @@ views {
     opt 'Take it down' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
       operator -> cf.app.feed.decideRemoval 'presses Take it down'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, stillThere, landTakeDown, keptFingerprints; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts
-      cf.app.feed.decideRemoval -> cf.coreDb 'deletes the subject, keeps its fingerprint, tells its author and owes its bytes, in one batch' {
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (moderateContent); src/modules/safety/takedowns/takedown-requests.ts stillPendingHold; src/modules/feed/moderation/moderation.ts moderateContent, takeDownPlanOf, stillThere, landTakeDown, keptFingerprints, moderationActionInsert, noticesOf, authorNotice; src/modules/safety/notices/notices.ts reporterNotices; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, failsWhileHeld, takenDownWrite; src/modules/feed/entries/retract.ts commit, mediaDebts; src/modules/feed/moderation/removal-requests.ts removalOf, ownRecord; src/modules/safety/takedowns/request-subject.ts requestSubjectOf
+      cf.app.feed.decideRemoval -> cf.coreDb 'records the action, deletes the subject, keeps its fingerprint, tells its author and whoever reported it, and owes its bytes and the author\'s email, in one batch' {
         notes '''
           **Guard: held to the request.** The batch fails, and takes nothing down, unless the request is still pending as it lands. The Desk is told it was already decided.
 
-          First, and its own batch. The fingerprint is how a copy uploaded later is held for a person.
+          First, and its own batch. The action\'s record leads it: it is the take-down on record that a Decline\'s guard and a repeated press read. The fingerprint is how a copy uploaded later is held for a person.
 
           If a live copyright hold keeps the subject, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends.
 
@@ -149,13 +149,15 @@ views {
           **Guard: the subject is still there as the batch runs.** A second take-down that read it at the same time lands nothing, and answers that it was already removed.
 
           **Guard: one record a held subject.** The record lands only while no other take-down has recorded the subject. Two decisions planned together write one: the second batch writes nothing, and the Desk is told it was already removed.
+
+          A request whose link names nothing of ours takes nothing down: this step, the fast path and the purge are skipped, and the claim below still marks it removed and owes the requester the answer.
         '''
         navigateTo copyrightHoldStory
       }
-      // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos
-      cf.app.feed.decideRemoval -> cf.app.ops.outbox 'deletes its photos now: the fast path' {
+      // source: src/modules/feed/entries/retract.ts commit (settleOutbox), settledHere; src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos; src/modules/ops/owed-email/owed-email.ts owedEmailHandlers; src/modules/dispatch/scheduled.ts drainOwedEmail
+      cf.app.feed.decideRemoval -> cf.app.ops.outbox 'deletes its photos and emails its author now: the fast path' {
         notes '''
-          **Degrade, don\'t fail.** A failure is reported and the debt stays for the daily drain.
+          **Degrade, don\'t fail.** A failure is reported and the debt stays: the photos\' for the daily drain, the email for the hourly ones.
         '''
         navigateTo outboxRecovery
       }
@@ -174,7 +176,7 @@ views {
     opt 'Decline' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts RemovalDecision
       operator -> cf.app.feed.decideRemoval 'presses Decline, with a reason'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch), claimable, takenDownFor; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, releaseHoldWrites, giveBacks; src/modules/safety/review/request-holds.ts requestHolds
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch), claimable, takenDownFor; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, releaseHoldWrites; src/modules/safety/review/request-holds.ts requestHolds
       cf.app.feed.decideRemoval -> cf.coreDb 'claims the request as declined, owes the answer, and gives the subject back, in one batch' {
         notes '''
           **Guard: no takedown for this request.** The claim lands only while the request is pending and no Take it down of it has been recorded, so a Take it down sent at the same moment and this Decline cannot both act.
@@ -380,7 +382,7 @@ views {
       }
     }
     opt 'a step of the sweep throws' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf, throwAny
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf, throwAny, handleScheduled
       cf.app.cronDaily1200 -> sentry 'closes the daily check-in as an error' {
         notes '''
           The other daily sweeps still run. What the sweep did not reach is still due, and the next day\'s firing takes it.

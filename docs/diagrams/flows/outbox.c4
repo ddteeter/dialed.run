@@ -150,19 +150,21 @@ views {
         notes '''
           **Guard: still true.** Before the send it asks its kind\'s check whether what the email says still holds: a closure lifted or replaced, a deletion kept, a Strava reconnected, an invite revoked, a removal decided, an export run out.
 
-          Some settle unsent: the row is deleted and nothing is marked. That is an email that no longer holds, one with nobody to send to, a notice that needs a confirmed address the runner has not confirmed, a kind the runner does not want, and a reminder summary with no request left undecided.
+          Some settle unsent: the row is deleted and nothing is marked. That is an email that no longer holds, one with nobody to send to, a notice that needs a confirmed address the runner has not confirmed, an optional email to an address not confirmed, a kind the runner does not want, every optional email while the unsubscribe secret is unset (it would go without its link), and a reminder summary with no request left undecided.
         '''
       }
-      // source: src/modules/email/deliver.ts deliverOwedEmail, send, refusedSendSchema; src/modules/ops/outbox/outbox.ts refusedRow, OUTBOX_REFUSED_ATTEMPTS (8)
+      // source: src/modules/email/deliver.ts deliverOwedEmail, send, refusedSendSchema; src/modules/ops/outbox/outbox.ts refusedRow, claimDue, settleOutbox, OUTBOX_REFUSED_ATTEMPTS (8)
       cf.app.ops.owedEmail -> cf.emailSending 'sends it' {
         notes '''
-          **If it fails:** a refused address is reported and the row waits its backoff. At the eighth refusal a runner\'s email is closed, deleted unsent, and the run says so once: the one way a debt ends unpaid. Any other failure is reported and waits its backoff.
+          **If it fails:** a refused address is reported and the row waits its backoff. A refusal on the eighth drain try or later closes a runner\'s email: every drain try counts, refused or not, and a fast path\'s refusal does not. It is deleted unsent, and the run says so once: the one way a debt ends unpaid. Any other failure is reported and waits its backoff.
         '''
       }
-      // source: src/modules/ops/owed-email/owed-email.ts emailHandler (markSent); src/modules/ops/outbox/outbox.ts workRow (sentAt)
-      cf.app.ops.owedEmail -> cf.coreDb 'marks the row sent, with the sender\'s id' {
+      // source: src/modules/ops/owed-email/owed-email.ts emailHandler (markSent); src/modules/ops/outbox/outbox.ts workRow (sentAt); src/modules/runs/strava/reminder-email.ts reminderEmailSent, stillOwedWhere
+      cf.app.ops.owedEmail -> cf.coreDb 'marks the row sent, with the sender\'s id, and a Strava reminder\'s day emailed, in one batch' {
         notes '''
           **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. Only a Worker that dies between the send and the mark sends twice.
+
+          The day\'s mark is what a Strava reminder\'s still-true check reads, so neither a re-firing drain nor a second debt for the same day sends it again.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts runHourly, hourlyReport, drainOwedEmail
@@ -193,14 +195,14 @@ views {
           The drain keeps trying a row past 5 attempts, its backoff still doubling until it reaches a week after the ninth: a runner\'s photo is worth deleting late.
         '''
       }
-      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine, drainOutbox; src/modules/dispatch/scheduled.ts runDailyDigest; src/modules/ops/desk/desk.ts outboxBehindOf, todayCounts
+      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine, drainOutbox; src/lib/sql/outbox.ts scheduledOutboxKinds; src/modules/dispatch/scheduled.ts runDailyDigest, oweDigestEmail; src/modules/ops/desk/desk.ts outboxBehindOf, todayCounts; src/modules/ops/daily/digest-email.ts digestTemplate (outboxBehind); src/lib/copy.ts outboxBehindSentence
       cf.app.cronDaily1200 -> sentry 'puts each in the digest; the still-due line says how long the oldest has waited' {
         notes '''
           No threshold to tune: a healthy drain leaves nothing due, so one row left is the cap at work, and its age says how far behind the drain is.
 
-          The drain also names each kind it found owed, settled or not: every row it finds is a fast path that failed.
+          The drain also names each kind it found owed, settled or not: every row of a kind with a fast path is one that failed. A kind owed on a schedule (an expired import\'s file, a product link, the operators\' mail) is named only when a row did not settle.
 
-          The Desk\'s Today shows, read only, how many rows the last digest\'s drain left due, and since when.
+          The Desk\'s Today shows, read only, how many rows the last digest\'s drain left due, and since when. The operators\' morning email, owed after the drain, says how many were still due after the run and points to Today.
         '''
       }
     }

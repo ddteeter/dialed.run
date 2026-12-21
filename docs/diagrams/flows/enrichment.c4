@@ -187,12 +187,12 @@ views {
         '''
       }
     }
-    // source: src/modules/enrichment/consume.ts fetchAndStore, isLandingDenied, dropSource, dropProductLink; src/modules/products/links/store.ts dropProductLink, followReads; src/modules/enrichment/home-landing.ts isHomeLanding, LOCALE_ROOT; src/modules/ops/desk/queues.ts enrichmentDeps; src/modules/safety/rules/denylist.ts isDeniedOnLanding
+    // source: src/modules/enrichment/consume.ts fetchAndStore, isLandingDenied, dropSource, dropProductLink, processEnrichJob (the clear after extractPending returns); src/modules/products/links/store.ts dropProductLink, followReads; src/modules/enrichment/home-landing.ts isHomeLanding, LOCALE_ROOT; src/modules/ops/desk/queues.ts enrichmentDeps; src/modules/safety/rules/denylist.ts isDeniedOnLanding
     cf.app.enrichment.consumer -> cf.coreDb 'records where the link landed and checks it against the denylist' {
       notes '''
         **Guard: an upsert on the link.** A landing on another domain is recorded in `link_landings`. A landing with no readable domain counts as denied.
 
-        **If the landing is denied, or is the shop\'s home page:** nothing from the page is kept. A home page is a path of `/` or a locale\'s root, where a shop sends a product it no longer sells. The product goes back to `none`, then lets go of that one link, and its `source_url` moves to the next link it reads, or to none. The next save asks again, of that link or the next runner\'s.
+        **If the landing is denied, or is the shop\'s home page:** nothing from the page is kept. A home page is a path of `/` or a locale\'s root, where a shop sends a product it no longer sells. The product goes back to `none`, then lets go of that one link, and its `source_url` moves to the next link it reads, or to none. The next save asks again, of that link or the next runner\'s. The job then ends as a finished one: the last step\'s clear of any give-up and parked tries still runs, and the job is acked.
 
         **Not atomic.** `none` goes first: a delivery that ends between the two leaves the link for the next read to drop again, never a `pending` product with no link.
       '''
@@ -205,18 +205,22 @@ views {
         **If the next step fails:** an object with no row is left behind. It is storage, not a wrong answer.
       '''
     }
-    // source: src/modules/enrichment/consume.ts fetchAndExtract, recordSnapshot, extractFrom (the rung update after rungAfterModel); src/modules/enrichment/snapshot.ts recordSnapshot
+    // source: src/modules/enrichment/consume.ts fetchAndStore, beforeStored, recordSnapshot, extractFrom (the rung update after rungAfterModel), reusableSnapshot, REUSE_WINDOW_MS, processEnrichJob (isTerminalFailure, markFailed, recordLinkRead); src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/enrichment/bounds.ts beforeStored
     cf.app.enrichment.consumer -> cf.coreDb 'records the snapshot before reading it' {
       notes '''
-        **Before the ladder runs.** The row is written with no rung yet, so a read that throws leaves a page the retry finds and reads again instead of fetching it again. The rung that read it is set once the model has answered.
+        **Before the ladder runs.** The row is written with no rung yet, so a read that throws leaves a page the retry finds and reads again instead of fetching it again.
+
+        **Not atomic with the write-back.** The rung that read it is set on the row once the model has answered, in its own statement before the write-back. A delivery that fails after it leaves a page with a rung and the product `pending`: the queue\'s retry of the same job still reads that page, but the sweep\'s re-send reads it only within the hour, and past that fetches the page again.
+
+        **If it fails:** the try is failed as a refused fetch\'s is (`failed`, reported, acked, its link recorded as not read), and the stored page is left with no row.
       '''
     }
-    // source: src/modules/enrichment/model/rung.ts modelPass; src/modules/enrichment/model/chat-completions.ts createChatCompletionsModel, TIMEOUT_MS, MAX_ANSWER_TOKENS, UnreadableAnswerError; src/modules/enrichment/model/from-env.ts extractionModelFromEnv; src/modules/enrichment/consume.ts latestSnapshot, markFailed, processEnrichJob (captureException); src/modules/enrichment/spend-limit.ts claimModelTurn, claimModelCall, MODEL_CALLS_PER_HOUR (200)
+    // source: src/modules/enrichment/model/rung.ts modelPass, pageTextFor; src/modules/enrichment/model/page-text.ts pageTextFor, MAX_CHARS (40,000), MAX_NODE_CHARS (8,000); src/modules/enrichment/model/chat-completions.ts createChatCompletionsModel, TIMEOUT_MS, MAX_ANSWER_TOKENS, UnreadableAnswerError, ModelUnavailableError, bodyOf (MAX_BYTES); src/modules/enrichment/bounds.ts MAX_BYTES (6 MB); src/modules/enrichment/model/from-env.ts extractionModelFromEnv; src/modules/enrichment/consume.ts latestSnapshot, markFailed, processEnrichJob (captureException); src/modules/enrichment/spend-limit.ts claimModelTurn, claimModelCall, MODEL_CALLS_PER_HOUR (200)
     cf.app.enrichment.consumer -> openai 'asks the model for what the page left blank' {
       notes '''
-        **Bounded.** 200 model calls an hour, shared by everyone, counted before the ladder reads the stored page, a re-read of one included. Over that, the job is acked and the product stays `pending` for the sweep, with the page kept for it: a stored page no rung has read is read on the next try whatever its age. The Desk\'s re-run is not counted. The answer is capped at 4,000 tokens, and a field the contract refuses is dropped, keeping the rest.
+        **Bounded.** 200 model calls an hour, shared by everyone, counted before the ladder reads the stored page, a re-read of one included. Over that, the job is acked and the product stays `pending` for the sweep, with the page kept for it: a stored page no rung has read is read on the next try whatever its age. The Desk\'s re-run is not counted. The model is shown at most 40,000 characters of the page\'s text, whole text nodes in order, any one over 8,000 left out; a spec past the cap is never seen. The answer is capped at 4,000 tokens, and a field the contract refuses is dropped, keeping the rest.
 
-        **If it fails:** no answer to read fails the try: an answer that is not an object at all (cut off at the cap, a list, a string), a completion with no choices or no content, or no answer inside the call\'s 30 seconds. That is one try on the product, reported to Sentry and acked, with the page kept, and the sweep\'s re-drive is the next try. An HTTP error, a body that is not the documented envelope, or a network error throws, the queue retries, and the product stays `pending`, because the model is the only source of composition and a `done` product would never be asked again.
+        **If it fails:** no answer to read fails the try: an answer that is not an object at all (cut off at the cap, a list, a string), a completion with no choices or no content, or no answer inside the call\'s 30 seconds. That is one try on the product, reported to Sentry and acked, with the page kept, and the sweep\'s re-drive is the next try. An HTTP error, a body over 6 MB, a body that is not the documented envelope, or a network error throws, the queue retries, and the product stays `pending`, because the model is the only source of composition and a `done` product would never be asked again.
 
         With no model key, this step is skipped and the declared fields are the answer.
       '''
@@ -237,16 +241,18 @@ views {
         The product\'s `source_url` follows its pick, so a brand\'s link that read OK stays the page it reads.
       '''
     }
-    // source: src/modules/enrichment/consume.ts extractFrom (the write-back last); src/modules/products/apply-extraction.ts applyExtraction
+    // source: src/modules/enrichment/consume.ts extractFrom (the snapshot's rung, then the write-back last); src/modules/products/apply-extraction.ts applyExtraction
     cf.app.enrichment.consumer -> cf.coreDb 'writes the rung and the specs back: pending to done' {
       notes '''
         **Last.** It is what marks the product `done`, so a delivery that fails before it leaves the product `pending`, and the next one does every step above again.
+
+        **Not atomic with the snapshot\'s rung,** set in its own statement before it (the snapshot step).
       '''
     }
-    // source: src/modules/enrichment/consume.ts processEnrichJob, gaveUpClear (the batch after the write-back)
+    // source: src/modules/enrichment/consume.ts processEnrichJob, gaveUpClear (the batch after the write-back); src/modules/ops/desk/gave-up.ts retryEnrichment, retryFailedEnrichment (claims nothing on a done product), dropGaveUp
     cf.app.enrichment.consumer -> cf.coreDb 'clears any give-up left from earlier tries' {
       notes '''
-        **Not atomic with the write-back.** A clear that fails throws, and the redelivery finds the product `done` and stops.
+        **Not atomic with the write-back.** A clear that fails throws, and the redelivery finds the product `done` and stops. That leaves a Gave up row on a product that is `done`: the operator\'s Retry finds nothing to claim and the row goes, or Drop removes it.
       '''
     }
   }
@@ -267,7 +273,7 @@ views {
       // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments, ENRICHMENT_STALL_GRACE_S; src/lib/sql/keyed-read.ts stalledPending (limit 100); src/modules/dispatch/scheduled.ts runHourly, hourlyReport; src/modules/ops/desk/crons.ts cronRegistry (30 * * * *)
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'finds products pending for 15+ minutes' {
         notes '''
-          Fifteen minutes of grace, counted from when the product was made, so the sweep rarely races a send still in flight. At most 100 a firing, drawn at random, so past 100 waiting each firing sends a random hundred and a product may wait more than one firing.
+          Fifteen minutes of grace, counted from when the product was made, not from when it went `pending`. It keeps the sweep off a new product\'s first send; a product asked for again later (a paste past its first day, a re-read, the Desk\'s Retry) has no grace, and the next :30 firing sends a second copy, which the consumer answers from the page that send stored. At most 100 a firing, drawn at random, so past 100 waiting each firing sends a random hundred and a product may wait more than one firing.
 
           **No age or try ceiling on `pending`.** A product the consumer cannot finish (the page budget is spent, or the dead-letter mark throws) is sent again every hour, and each firing\'s report counts it, until the consumer runs. Then a failure past the first day goes straight to Gave up.
         '''
@@ -286,9 +292,13 @@ views {
       cf.enrichmentQueue -[async]-> cf.app.enrichment.consumer 'delivers EnrichJob'
       // source: src/modules/enrichment/consume.ts processEnrichJob
       cf.app.enrichment.consumer -> cf.coreDb 'reads the product, or stops'
-      // source: src/modules/enrichment/consume.ts extractPending, latestSnapshot, reusableSnapshot, fetchedSinceAdded, REUSE_WINDOW_MS; src/modules/enrichment/request.ts claimAndSend (askedAt on every send)
+      // source: src/modules/enrichment/consume.ts extractPending, latestSnapshot, reusableSnapshot, fetchedSinceAdded, REUSE_WINDOW_MS, readSnapshot, claimPageFetch; src/modules/enrichment/request.ts claimAndSend (askedAt on every send)
       cf.app.enrichment.consumer -> cf.mediaBucket 'reads the page stored in the last hour, or not yet read' {
-        notes 'Every job a request sends (a garment save\'s, a naming\'s, a confirmation\'s link, a re-read or the Desk\'s Retry) carries `askedAt` and reads only a page stored since then, so its retries reuse its own fetch and nothing older. The sweep\'s re-send carries none, so it takes the last hour\'s page or one not yet read. Either way, never a page stored before the link it reads was added.'
+        notes '''
+          Every job a request sends (a garment save\'s, a naming\'s, a confirmation\'s link, a re-read or the Desk\'s Retry) carries `askedAt` and reads only a page stored since then, so its retries reuse its own fetch and nothing older. The sweep\'s re-send carries none, so it takes the last hour\'s page or one not yet read. Either way, never a page stored before the link it reads was added.
+
+          A row whose stored page is gone is fetched again, spending a page fetch.
+        '''
       }
     }
     opt 'every retry failed' {
@@ -301,15 +311,17 @@ views {
         notes '''
           A retry that won before the dead letter arrived is never un-done. Inside the product\'s first day the failure is parked for the sweep, every delivery counted as a try; past it, it goes on the Desk\'s Gave up at once.
 
+          Every dead letter is reported to Sentry and acked, one whose body does not parse included. One parked inside the product\'s first day writes no error text and no Gave up row, so that report is where a person sees it that day.
+
           **If it fails:** a throw fails the dead-letter batch, which retries once. After that the product stays `pending`, and the hourly sweep sends it again.
         '''
       }
     }
     opt 'failed, inside the product\'s first day, and under 6 tries' {
-      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments, failedAndOwed; src/modules/enrichment/abandon.ts sweepOwed, ENRICHMENT_RETRY_WINDOW_S, ENRICHMENT_SWEEP_TRIES (6), isSweepOwed; src/modules/closet/garment-link.ts linkedOutcome; src/modules/closet/components/GarmentDetail.tsx outcomeParts
+      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments, failedAndOwed, ENRICHMENT_STALL_GRACE_S (15 minutes); src/modules/enrichment/abandon.ts sweepOwed, ENRICHMENT_RETRY_WINDOW_S, ENRICHMENT_SWEEP_TRIES (6), isSweepOwed; src/modules/closet/garment-link.ts linkedOutcome; src/modules/closet/components/GarmentDetail.tsx outcomeParts
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'claims failed products back to pending' {
         notes '''
-          A claim, not just a send: the consumer ignores a product that is not `pending`. Hourly inside the product\'s first day, while it has fewer than 6 tries: a dead letter counts 4 (one for each delivery), a failed fetch or an unreadable answer 1. Past the cap it waits out its day `failed`.
+          A claim, not just a send: the consumer ignores a product that is not `pending`. Hourly inside the product\'s first day, once it is 15 minutes old (the same grace as `pending`), while it has fewer than 6 tries: a dead letter counts 4 (one for each delivery), a failed fetch or an unreadable answer 1. Past the cap it waits out its day `failed`.
 
           A failed fetch recorded its link as not read, so the retry reads the link the product now picks, another one when it has one that has not failed.
 
@@ -320,30 +332,38 @@ views {
       cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends them again'
     }
     opt 'failed, and past the product\'s first day' {
-      // source: src/modules/enrichment/abandon.ts listAbandonedEnrichments, ABANDONED_PER_FIRING (100)
+      // source: src/modules/enrichment/abandon.ts listAbandonedEnrichments (extraction_tries not null), listOne, ABANDONED_PER_FIRING (100); src/modules/enrichment/consume.ts markFailed (past the day, listed at once)
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'lists it on the Desk\'s Gave up' {
-        notes 'The system has stopped retrying, so a person is told. The daily digest reports it too. At most 100 a firing, oldest first; the rest wait for the next.'
+        notes '''
+          **Guard: the parked facts.** Only a product failed past its first day that still holds the tries it parked is listed. The Gave up row and the clear of those facts are one batch, each re-checking that, so a product is listed once, and one an operator dropped does not come back the next hour. A failure after that (a Retry that fails again) is listed by the consumer at once.
+
+          The system has stopped retrying, so a person is told. The daily digest reports it too. At most 100 a firing, oldest first; the rest wait for the next.
+        '''
       }
-      // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryEnrichment; src/modules/ops/inputs.ts gaveUpRetryInput; src/lib/seen-revision.ts changedSinceLoaded
+      // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryEnrichment, dropGaveUp; src/modules/ops/inputs.ts gaveUpRetryInput; src/lib/seen-revision.ts changedSinceLoaded
       operator -> cf.app.ops.deskRetry 'presses Retry, with the tries the row showed' {
         notes '''
           **Guard: held to the failure the Desk showed.** A job that gave up again since the page loaded is the same row with more tries, so a press that read fewer is refused, and the page reads the row again.
+
+          The other press is Drop: it removes the row, held to the same tries, and leaves the product `failed`. Nothing retries it after that.
         '''
       }
       // source: src/modules/ops/desk/gave-up.ts retryEnrichment, wasClaimed, clearAsRead, workingClaim, putBack, retryFailedEnrichment (claims a failed product whatever its age); src/modules/enrichment/request.ts retryFailedEnrichment
       cf.app.ops.deskRetry -[recovery]-> cf.app.enrichment.request 'takes the Gave up row as read, then claims the product and sends EnrichJob again' {
         notes '''
-          **Guard: the row, taken before the paid work.** The row is deleted as read before the fetch or the model\'s run, so of two presses one retries and the other finds nothing left to retry. If the work throws, or finds no stored page, the row is put back. An isolate cancelled between the two loses the row: nothing was retried and the failure is no longer listed, the cheaper of the two misses.
+          **Guard: the row, taken before the paid work.** The row is deleted as read before the fetch or the model\'s run, so of two presses one retries and the other finds nothing left to retry. If the work throws, or the re-run finds no stored page, the row is put back. A product no longer `failed` claims nothing, and its row stays gone, as there is nothing left to retry; a deleted product\'s row is cleared. An isolate cancelled between the two loses the row: nothing was retried and the failure is no longer listed, the cheaper of the two misses.
 
           The Desk can also re-run extraction over the stored page, with no fetch and no queue.
         '''
       }
     }
     opt 'a save left the product to a link\'s read still running' {
-      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads; src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/attach.ts useReadOnSave
+      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, abandonStalledReads; src/modules/dispatch/scheduled.ts runHourly, eachStep (enrichment-retry); src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/attach.ts useReadOnSave
       cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends stalled reads again, before the products' {
         notes '''
           The product was never claimed, so it stays `none` and no product sweep finds it. Its read is the link\'s own, re-driven here.
+
+          **If it fails:** both re-drives are one step of the firing, so if the reads\' re-drive throws (its update of day-old reads, or its read of the stalled ones), no product is re-driven that firing; the next one tries both again.
 
           A read that lands past its two minutes, or fails, is not applied to the product. The next save that links it applies the finished read, or asks for the product\'s own enrichment after a failure.
         '''

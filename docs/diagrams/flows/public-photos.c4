@@ -105,37 +105,41 @@ views {
         description 'Each copy\'s row is the durable marker'
       }
 
-    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf; src/modules/ops/public-web/public-photos.ts stillPublic
-    runner -> cf.app.feed.verdict 'makes the kit private again' {
+    // source: src/modules/feed/entries/entries.ts submitVerdict, WORLD_AUDIENCE; src/lib/contracts/audience.ts writableAudienceSchema, SHARED_AUDIENCE; src/modules/feed/entries/retract.ts retractEntries, deletionCacheTags, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts takeDownPlanOf, purgeTakenDown; src/modules/safety/reports/reports.ts hidePendingReview, subjectCacheTagsOf; src/modules/safety/takedowns/takedown-requests.ts purgeHeld; src/modules/safety/rules/kit-cache-tags.ts subjectCacheTagsOf; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf, restoreDueHolds, restoreAfterCase; src/modules/ops/public-web/public-photos.ts stillPublic
+    runner -> cf.app.feed.verdict 'makes the kit SHARED or PRIVATE' {
       notes '''
-        One of several ways a kit stops being public: it is made private or deleted, it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, and deleted when the hold ends), its runner is banned or is leaving. Each writer calls the same purge.
+        One of several ways a kit stops being public: it is made SHARED or PRIVATE, or deleted; it is hidden or removed by moderation (a kit a copyright hold keeps is hidden, then deleted when the hold runs out, unless a counter-notice or the case gives it back); its runner is banned or is leaving. Each writer calls the same purge.
 
-        Or one photo stops being public on a kit that stays public: the runner deletes it, or moderation holds or removes it. Its writer calls the same purge, and only that photo\'s copy goes.
+        Or one photo stops being public on a kit that stays public: the runner deletes it, a report or a removal request hides it, or the Desk takes it down. Its writer calls the same purge, and only that photo\'s copy goes; the kit\'s other copies stay.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict (database.batch, purge); src/modules/feed/moderation/moderation.ts purgePublicPages; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
+    // source: src/modules/feed/entries/entries.ts submitVerdict (runGuarded, purge); src/modules/feed/moderation/moderation.ts purgePublicPages; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/dispatch/scheduled.ts reconcileReportHides (cron); src/modules/account/purge/purge.ts livePurgeDeps, purgeAccount (cron); src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page, and asks for its photos' {
       notes '''
-        **Bounded.** A runner\'s own writes, a deletion request, a report\'s hide and the removal requests (one count for them all, since a requester may have no account) each get 2 edge purges a minute; a moderator\'s do not count. Past that the page waits out its 60 second lifetime. The photo sync always runs.
+        **Bounded.** A runner\'s own writes, a deletion request, a report\'s hide and the removal requests (one count for them all, since a requester may have no account) each get 2 edge purges a minute. A moderator\'s do not count, and nor do the crons\': the hourly reconcile of report hides, and the daily account purge. Past that the page waits out its 60 second lifetime. The photo sync always runs.
       '''
     }
-    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater
-    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the kit\'s photos, after the response' {
+    // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin, purgeAndSync; src/lib/cache-tags.ts kitCacheTags, scopeOfTags; src/modules/safety/runners/bans.ts runnerCacheTag; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncPublicPhotos, reachesOf
+    cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the photos of the kits and runners the purge names, after the response' {
       notes '''
         **Timing boundary: the save has answered.** The sync goes on under waitUntil, and the hourly sweep finds whatever it did not finish.
+
+        A kit\'s purge names the kit and its runner, so the sync covers the kit and then every kit of the runner\'s. A ban or a leaving names only the runner.
       '''
       navigateTo publicPhotosRecovery
     }
-    // source: src/modules/ops/public-web/public-photos.ts reconcile, deleteStale, IN_LIST_CHUNK, STALE_PAGES (25); src/lib/chunked.ts IN_LIST_CHUNK (80)
+    // source: src/modules/ops/public-web/public-photos.ts reachesOf, reconcile, deleteStale, IN_LIST_CHUNK, STALE_PAGES (25); src/lib/chunked.ts IN_LIST_CHUNK (80)
     cf.app.ops.publicWeb.sync -> cf.coreDb 'finds the copies the rule no longer admits, 80 at a time' {
       notes '''
-        Deleting comes before copying, in every pass. **Bounded.** Up to 25 pages of 80 a pass, so a ban takes every copy of the runner\'s in one go.
+        Deleting comes before copying, in every pass. **Bounded.** Up to 25 pages of 80 for the kits named, and as many again for the runners (for each 80 of either). So a ban withdraws up to 2000 of the runner\'s copies in one pass, and the rest wait for the next, the hourly sweep at the latest.
       '''
     }
-    // source: src/modules/ops/public-web/public-photos.ts didWithdraw (bucket.delete)
+    // source: src/modules/ops/public-web/public-photos.ts didWithdraw (deleteKeys); src/lib/sql/r2-delete.ts deleteKeys; src/lib/public-photos.ts PUBLIC_PHOTO_CACHE_CONTROL (60 seconds)
     cf.app.ops.publicWeb.sync -> cf.publicPhotosBucket 'deletes the objects first' {
       notes '''
         **Not atomic with the next step.** The objects go before their rows, so every object still up has a row naming it.
+
+        **Timing boundary: a cached copy outlives its object.** Nothing purges a photo\'s own address, so a copy already cached is served until its own 60 second lifetime runs out: the minute the privacy policy promises.
       '''
     }
     // source: src/modules/ops/public-web/public-photos.ts didWithdraw (delete publicPhotos), deleteStale
@@ -161,23 +165,29 @@ views {
     }
     catch 'the Worker stops first, or a copy or a delete fails' {
       // source: src/modules/ops/public-web/public-photos.ts settle, didWithdraw, syncReported, deleteStale, copyOwed
-      cf.app.ops.publicWeb.sync -> sentry 'reports the failure, with the photo id, the count, or (when a read fails and the pass ends) the scope'
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runScreeningRetry (the screening-retry case); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
+      cf.app.ops.publicWeb.sync -> sentry 'reports the failure, with the photo id, the count, or (when a read fails and the pass ends) the scope' {
+        notes '''
+          A Worker that stops reports nothing. The sweep finds its work.
+        '''
+      }
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runScreeningRetry (the screening-retry case); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *); src/modules/ops/public-web/public-photos.ts copyOwed, notYetLanded, deleteStale
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'sweeps every kit, after the screening retry' {
         notes '''
           Every hour at quarter past, after the photo screening retry, so a photo it just passed on a PUBLIC kit is copied the same hour.
+
+          A later sync that names the same kit or runner repairs it sooner: every pass copies a photo claimed and never landed, and deletes a stale copy. The sweep is what is certain.
         '''
       }
-      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, reconcile, deleteStale, copyOwed, COPIES_PER_PASS (50)
+      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, reconcile, deleteStale, STALE_PAGES (25), IN_LIST_CHUNK, copyOwed, COPIES_PER_PASS (50); src/lib/chunked.ts IN_LIST_CHUNK (80)
       cf.app.ops.publicWeb.sync -[recovery]-> cf.coreDb 'deletes the stale copies, then claims up to 50 owed' {
         notes '''
-          The same reconcile as the fast path, over every kit. **Bounded.** At most 50 copies a firing; more wait for the next hour.
+          The same reconcile as the fast path, over every kit. **Bounded.** Up to 25 pages of 80 deletes and at most 50 copies a firing; more wait for the next hour.
         '''
       }
-      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, deleteUnnamed, deleteUnnamedOf, copy, claim, withdraw
+      // source: src/modules/ops/public-web/public-photos.ts sweepPublicPhotos, deleteUnnamed, deleteUnnamedOf (deleteKeys), copy, claim, withdraw, didWithdraw; src/lib/sql/r2-delete.ts deleteKeys
       cf.app.ops.publicWeb.sync -[recovery]-> cf.publicPhotosBucket 'lists the bucket, and deletes every object no row names' {
         notes '''
-          An object no row names is a copy whose row was withdrawn while its bytes were in flight, and whose Worker stopped before deleting it.
+          An object no row names is a copy whose row was withdrawn while its bytes were in flight, and whose own delete then failed, or whose Worker stopped before making it.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runHourly, hourlyReport
@@ -196,10 +206,12 @@ views {
       }
     }
     opt 'a kit became public with no purge to say so' {
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies (a review's Approve, an unban, a photo screened late)
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies (a review's Approve, an unban, a photo screened late); src/modules/account/data/deletion.ts keepAccount; src/modules/safety/takedowns/copyright-holds.ts restoreDueHolds, restoreAfterCase, restoreBatch; src/modules/safety/takedowns/takedown-requests.ts releaseHoldWrites
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies its photos within the hour' {
         notes '''
-          An approval after review, an unban, or a photo screened late. Only the sweep sees these.
+          An approval after review, an unban, a photo screened late, a runner who keeps their account in the week of leaving, a copyright hold\'s restore (on its counter-notice date, or by the Desk\'s "Case over: restore"), or a removal request declined. None of these purges, so only the sweep sees them.
+
+          A photo given back returns unscreened, and is copied once the screening retry passes it.
         '''
       }
     }

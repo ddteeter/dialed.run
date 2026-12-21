@@ -178,10 +178,10 @@ views {
       }
     }
     loop 'up to 3 retries' {
-      // source: src/lib/sql/queue-batch.ts consumeEach; src/modules/account/export-build/export-build.ts buildExport (account-export-build); wrangler.jsonc queues.consumers, max_retries (3)
+      // source: src/lib/sql/queue-batch.ts consumeEach, report; src/modules/account/data/export-queue.ts exportConsumers, jobContext; src/modules/account/export-build/export-build.ts buildExport (account-export-build); wrangler.jsonc queues.consumers, max_retries (3)
       cf.exportsQueue -[async]-> cf.app.account.exportBuild.consumer 'redelivers the job after a build throws' {
         notes '''
-          The failure is reported with the export\'s and the runner\'s ids, never a file. The next build claims afresh and lists the files again.
+          The consumer reports every failure with the export\'s id, the queue and the message id, never a file. A failure while measuring, gathering or writing the ZIP is also reported by the build, with the export\'s and the runner\'s ids. The next build claims afresh and lists the files again.
         '''
       }
     }
