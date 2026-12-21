@@ -23,7 +23,7 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | PLAT-12a | TestFlight readiness                                        | open   | friends | P6    |
 | PLAT-12b | App Store review readiness                                  | open   | ios-v1  | P8    |
 | PLAT-13  | API client package and Keychain session store               | open   | friends | P5    |
-| PLAT-14  | Units, formatters and golden vectors                        | open   | friends | P5    |
+| PLAT-14  | Units, formatters and golden vectors                        | done   | –       | –     |
 | PLAT-15  | Location adapter                                            | open   | ios-v1  | P8    |
 
 ## Done
@@ -31,6 +31,10 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 - **PLAT-01**: design 375 (wave 32, lane 32b). Differs from the section
   below: only the `Personal` configuration exists. `Team.xcconfig` and its
   half of "done when" are PLAT-09a's (#1963).
+- **PLAT-14** (done, design 381): `ios/Packages/DialedDomain/Sources/DialedDomain/Measures/`, with
+  the vectors in the package's `Tests/DialedDomainTests/Golden/`, written by
+  `scripts/ios-golden-vectors.ts`. `measuredLine`, `rangeForms` and `worksAtForms` are left to the
+  first screen that draws them.
 
 ## Design
 

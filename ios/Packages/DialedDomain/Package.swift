@@ -31,6 +31,7 @@ let package = Package(
     .testTarget(
       name: "DialedDomainTests",
       dependencies: ["DialedDomain"],
+      resources: [.copy("Golden")],
       swiftSettings: strict
     )
   ]
