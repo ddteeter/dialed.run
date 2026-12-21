@@ -32,11 +32,13 @@ here (D-258).
   note. The generator derives all three from other cells, as
   `src/ui/tokens.css` does, and a test holds the notes to the Theme board.
 - **Guesses are marked, not blocking.** `provisional.json` holds round
-  iOS-1's guesses, each with its item. The workplan makes a missing breathe
-  token a hard failure; the coordinator's call (2026-12-21) is to stand on
-  the 900 ms loop `SURFACES` describes, marked, until Design adds the token.
-- **A ruling retires its guess.** A `DURATION.breathe` beside the guess, or a
-  `design/ios.js`, stops the generator and says what to read and remove.
+  iOS-1's guesses, each with its item, until its ruling lands in
+  `design/ios.js`. That file is read strictly: a ruling the generator does
+  not know yet stops it, so none goes unused beside its guess.
+- **Ruled already** (owner, 2026-12-21, round 72): the weights are
+  400/600/700 with `BOLD_TEXT`'s map a family, and the breathe loop is
+  `LOOP.breathe` in `design/motion.js`. 900 ms is the whole cycle, so a
+  SwiftUI animation that autoreverses runs 450 ms each way.
 - **Left out on purpose:** `MARKETING` (never in-app), `RADIUS.sheet` (the
   system draws a sheet's corners), and the web's `NAV` and `SURFACES`.
   Breakpoints and measures sit under `iPadOnly`.
@@ -60,12 +62,51 @@ here (D-258).
 ## Issues
 
 - Closes: #1945 with the Swift PR; #1946 to #1949 after it.
-- Waits on round iOS-1 (#1943): items 1 to 4, 6 and 7.
+- Waits on round iOS-1 (#1943): items 3, 4, 6 and 7.
 
 ## Open questions (proceeding on the marked guesses)
 
-- Design: the font weights. `design/tokens.js` says 400/600/700 and
-  `docs/product.md` 400/600/800; the contract outranks, so 400/600/700 is
-  what is generated. Bold Text moves each up one, so `bold` goes to 800,
-  which is a cut to bundle only for that.
-- Design: the breathe token, and the rest of `--report-provisional`.
+- Design: the rest of `--report-provisional`.
+
+## The Swift, for when it may be written
+
+No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
+`DialedDesignSystem` (from `_template-ios`, exempt). One new edge,
+`DialedDesignSystem` on `DialedDesignCore`. `Generated/` is exempt by path.
+
+| issue | public types                                                                                                                 | package      |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| #1945 | hand-written `TypeStep`, `Shadow`, `Curve`, `ColorPair`, `Glyph`; generated tables of them, and the `Role`, `IconName` enums | core         |
+| #1946 | `Typography`: one modifier a step                                                                                            | system       |
+| #1947 | `Ground`, `Palette.color(_:scheme:ground:)`; `.ground(_:)`, `Theme`                                                          | core; system |
+| #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                               | core; system |
+| #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                                         | core; system |
+
+- **The generator writes data, never logic.** Each generated file is a table
+  of a type somebody wrote and tested, so the exempt folder has nothing to
+  mutate.
+- **`Palette` answers a colour and the edge it needs.** An inverted block is
+  the other column on a light page. On a dark one it keeps the dark column,
+  moves its ground to `panel` and takes a hairline (R50·143.1), which the
+  workplan's "`data-ground="ink"` inverts" leaves out.
+- **Reduce Motion is decided in core**, so the 90 ms rule is tested on macOS
+  and the view only plays the plan.
+- **Stroke width** follows `src/ui/icons.tsx`: 2 from 28, 1.75 from 20, else
+  1.5, asked with the size after Dynamic Type.
+
+Tests, all Swift Testing on macOS unless named:
+
+- #1945: `ContractTests` decodes `contract.json` against every constant, both
+  ways; vitest compares the regenerated Swift, holds each header to its
+  hashes, and runs the use-site scan.
+- #1946: every step's scaled size at each Dynamic Type size follows the map
+  and stops at its cap. On a simulator: every font name resolves.
+- #1947: every role in both columns, inverted and night; the WCAG ratios of
+  `contrast.dom.test.tsx`.
+- #1948: each path command, absolute and relative; compact arc flags; a bad
+  path is an error with its position; every glyph parses and stays in 3 to 21.
+- #1949: each curve's control points; nothing over 400 ms; every move under
+  Reduce Motion is 90 ms of opacity, and the breathe holds still.
+
+Until guardrails ships its fix (its #426), `DialedDesignSystem` cannot use an
+iOS-only API, so the haptics view and the font check wait on it.

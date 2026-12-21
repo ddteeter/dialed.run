@@ -12,7 +12,7 @@ and `09-order.md` holds the order the packages run in.
 | DES-01  | Design trial                                             | dropped | –         | –     |
 | DES-02  | Design home and import path                              | done    | –         | –     |
 | DES-03  | Round iOS-1: send and import                             | open    | `friends` | P4    |
-| DES-04  | Shared T1 parser (web side)                              | open    | `friends` | P4    |
+| DES-04  | Shared T1 parser (web side)                              | done    | –         | –     |
 | DES-05  | Design contract generator and drift tests                | open    | `friends` | P4    |
 | DES-06  | Typography and fonts                                     | open    | `friends` | P4    |
 | DES-07  | Colour roles, grounds and theme                          | open    | `friends` | P4    |
@@ -33,6 +33,8 @@ and `09-order.md` holds the order the packages run in.
   `coordinating-a-wave` skill describes.
 - **DES-02** (done, `.claude/skills/coordinating-a-wave/SKILL.md`): overtaken; design rounds
   run on the Design artifact as the `coordinating-a-wave` skill describes.
+- **DES-04** (done, design 381): `scripts/design/t1.ts`. The scan for a second pattern is in
+  `test/scripts/t1.node.test.ts`, with the parser's own tests.
 
 ## Design
 

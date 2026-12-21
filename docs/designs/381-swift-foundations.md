@@ -12,22 +12,24 @@ are `docs/ios/workplan/07-design.md` and `03-platform.md`; the design tokens
 
 ## Approach
 
-**PR 1, web only: #1944.** `scripts/design/t1.ts` exports `parseT1(html)`.
+**#1944, web only.** `scripts/design/t1.ts` exports `parseT1(html)`.
 The contrast test and the e2e conformance helper import it, and a scan
 fails a second pattern for T1's rows.
 
-**PR 2: #1961.** `scripts/ios/golden-vectors.ts` runs the web's functions
+**#1961.** `scripts/ios/golden-vectors.ts` runs the web's functions
 over chosen inputs; `scripts/ios-golden-vectors.ts` writes the answers to
 `ios/Packages/DialedDomain/Tests/DialedDomainTests/Golden/`, one JSON file a
 subject. A Vitest test regenerates and compares, so a changed web rule fails
 the web's own suite until the vectors, and then the Swift, follow. The Swift
 in `DialedDomain/Measures/` is written against the vectors.
 
-**PR 3: #1956.** Workout, dedupe and payload in `DialedDomain`,
+**#1956.** Workout, dedupe and payload in `DialedDomain`,
 `WorkoutSource` in `DialedPlatform`. Pure Foundation, no HealthKit.
 
-No Swift is written until 32b's stop and commit gates run here (D-258). PR 1
-and the web half of PR 2 don't wait.
+No Swift is written until 32b's stop and commit gates run here (D-258). The
+web side doesn't wait: #1944, the vectors and design 382's contract ship as one
+PR, a commit each, so three small changes cost one push gate. That PR closes
+#1944; the others stay open for their Swift.
 
 ### What the vectors hold
 
@@ -63,7 +65,7 @@ All vitest `node` or Swift Testing; nothing here needs a browser.
   exactly what the web answers now, and none is left over.
 - Swift: each vector file replayed; property tests for the overlap rule; the
   payload's encoded keys equal the Health data rule's list.
-- Proof run, recorded in PR 2: a rounding rule changed in `measures.ts` fails
+- Proof run, recorded in the PR: a rounding rule changed in `measures.ts` fails
   the drift test.
 
 ## Issues
@@ -77,3 +79,82 @@ All vitest `node` or Swift Testing; nothing here needs a browser.
 - Guess: an unknown time zone reads as UTC in Swift too. `Intl` and
   `TimeZone(identifier:)` accept different odd names, so the vectors hold
   only IANA names and plain nonsense.
+
+## The Swift, for when it may be written
+
+No new package. All of it goes in three of 32b's packages, each already made
+from `_template-logic`, so each is under the bar: `DialedDomain`,
+`DialedPlatform` and `DialedTestSupport`. New edges in the manifests:
+`DialedPlatform` and `DialedTestSupport` on `DialedDomain`. The import rules
+that need to know are 32b's to change.
+
+### #1961, `DialedDomain/Measures/`
+
+| public type                    | holds                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `TempUnit`, `DistanceUnit`     | `f`/`c`, `mi`/`km`; the raw values are the API's                                |
+| `Forms`                        | `shown` and `said`, so a view cannot take one half                              |
+| `Temperature`, `Band`          | `whole`, `label`, `toCelsius`; a band's floor, middle, label and forms          |
+| `Distance`, `Pace`, `Wind`     | labels and forms; `Pace` is `nil` with no distance                              |
+| `RunDuration`                  | `clock` ("1:03:41") and `spoken`                                                |
+| `ThermalOffset`                | label and said form                                                             |
+| `RunDay`                       | the observed zone, else the runner's, else UTC; day, prose day and clock labels |
+| `Audience`, `WritableAudience` | the stored set, `writable`, `word`, `isSeenByStrangers`                         |
+| `Verdict`                      | −2 to 2, `token`, `label`, and its hue as role names (`fill`, `onFill`, `text`) |
+
+- **Two internal rounding functions, and no other rounding.** A half goes up:
+  the floor, plus one when what is left is 0.5 or more. (`floor(x + 0.5)` is
+  wrong just under a half.) A tenth takes the exact product of the value and
+  ten (`addingProduct` gives the part `*` drops), then rounds the same way.
+- **Names from a fixed English table, fields from a Gregorian `Calendar`** in
+  the given zone. No `DateFormatter`, so the phone's locale and 12- or
+  24-hour setting cannot reach a label.
+- **A hue is a role's name**, not a `Role`: `DialedDomain` does not depend on
+  the design packages. A web test holds each name to the design contract.
+
+Tests: one parameterised test for each group of each vector file, and one that
+fails when a file has a group no test replays. The bundle reads `Golden/` as a
+test resource.
+
+### #1956, `DialedDomain/Workout/`
+
+| public type           | package             | holds                                                                                        |
+| --------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| `WorkoutRecord`       | `DialedDomain`      | what an adapter read, in plain values: id, kind, start, end, distance, indoor, effort, start |
+| `StartPoint`          | `DialedDomain`      | latitude and longitude, rounded to two decimals in `init`, so no precise one can be held     |
+| `WorkoutCandidate`    | `DialedDomain`      | a record that passed; made only by `candidate(from:now:known:)`                              |
+| `WorkoutRefusal`      | `DialedDomain`      | why not: not running, multisport, too old, already known                                     |
+| `KnownRun`, `Overlap` | `DialedDomain`      | a cached run's interval; `Overlap.share` = 0.5 of the shorter run                            |
+| `Freshness`           | `DialedDomain`      | `window` = 12 hours from the end                                                             |
+| `HealthRunPayload`    | `DialedDomain`      | the Health data rule's fields, and nothing else                                              |
+| `WorkoutAnchor`       | `DialedDomain`      | opaque bytes, or `startingNow` on first authorisation                                        |
+| `WorkoutSource`       | `DialedPlatform`    | `workouts(after:)`, giving records and the next anchor                                       |
+| `FakeWorkoutSource`   | `DialedTestSupport` | named fixtures, for tests and `-FakeHealth`                                                  |
+
+- `indoor` is an optional: absent is unknown and stays absent in the payload.
+- A refusal is a value, so a test and a device log can both say which rule.
+
+Tests: a table of records to candidate or refusal; the 12-hour edge on both
+sides; overlap is symmetric, holds at exactly half and not a second under, and
+a run inside another matches; rounding on both sides of zero; a payload with
+every field encodes exactly the rule's keys; a payload with unknowns leaves
+their keys out.
+
+**The other end's answers** (33a, 2026-12-21, for #1915; design 379 records
+them). The Health data rule's list does not change.
+
+- **The run's id is the `Idempotency-Key`**, a ULID, and never in the body.
+  The answer's `runId` is the canonical one and may differ.
+- **Always sent:** `startedAt` (RFC 3339, UTC), `durationS`, `distanceM`,
+  `externalId`. **Left out when unknown, never `null`:** `indoor`, `rpe`, and
+  `lat` with `lng`, both or neither. So the point is one optional
+  `StartPoint`, not two numbers.
+- **`durationS` is elapsed time**, the end less the start in whole seconds,
+  because the overlap rule reads the start plus the duration as the run's
+  end. `WorkoutRecord` carries no duration of its own to be picked instead.
+- **`rpe`** is the effort score rounded, 1 to 10; no score is no key.
+- **A workout with no distance** opens with the rest filled in and the runner
+  types it (owner, 2026-12-21). A candidate's distance is therefore optional,
+  and the payload's `init` asks for one.
+- **Overlap** needs some time in common and at least half of the shorter run,
+  so a run of no length, or two that only touch, never match.
