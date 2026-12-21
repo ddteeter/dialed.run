@@ -28,7 +28,7 @@ import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
  * rows relate to this one".
  *
  * `follows` and `reactions` had written both of them out twice each —
- * `isFollowing`/`hasReacted` and `followeeIdsOf`/`followerCount`/
+ * `followedSince`/`hasReacted` and `followeeIdsOf`/`followerCount`/
  * `usefulCount` — differing only in the table and the column. That is the
  * copy-then-rename a clone detector in `semantic` mode sees and `mild`
  * does not.

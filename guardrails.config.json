@@ -392,8 +392,13 @@
       "count": 1
     },
     {
-      "key": "src/modules/feed/following/follows.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- isFollowing and hasReacted both delegate to hasRowWhere; following someone and finding an entry useful are different facts over different tables",
-      "reason": "Semantic clone detection reports skeletons, so it matches two shapes whether or not they are the same idea. Owner-approved 2026-09-10: per-group markers rather than a blanket src/routes ignore. This one: isFollowing and hasReacted both delegate to hasRowWhere; following someone and finding an entry useful are different facts over different tables.",
+      "key": "src/modules/feed/following/follows.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- follows and blocks are different facts over different tables; what must change together is takeBackAsShown, and what rhymes is each side's calls",
+      "reason": "Owner-approved 2026-12-21 (#1831). The shared logic is extracted (takeBackAsShown in lib/sql/held-delete.ts, followBetween in safety/rules); the remaining match is unfollow and followedSince against unblockRunner and isBlocked, each a signature and one call to shared code. Follows and blocks are different facts over different tables.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/feed/following/components/OtherProfile.tsx|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a profile page and a legal-text frame share no behaviour; what rhymes is the shape of two unrelated prop lists",
+      "reason": "Owner-approved 2026-12-21 (#1831). Semantic clone detection reports skeletons: OtherProfile's prop list began to match ReadingFrame's when isFollowing became an optional time. The two components share no behaviour, and a shared type would tie them together for no reason.",
       "count": 1
     },
     {

@@ -1234,6 +1234,7 @@ describe("A1: the parsed card", () => {
         data: {
           runId: RUN_ID,
           startedAt: SAT_MORNING + 90 * 60,
+          shownStartedAt: SAT_MORNING,
         },
       });
     });
@@ -1390,6 +1391,59 @@ describe("A1: the parsed card", () => {
       "true",
     );
     expect(retime).not.toHaveBeenCalled();
+  });
+
+  it("holds a second correction to the start the first moved to (#1832)", async () => {
+    const user = setupUser();
+    const retime = vi.fn<Retime>(() => Promise.resolve("moved"));
+    await renderWithRouter(form({ getOutcome: parsed(), retime }));
+    await user.upload(dropInput(), gpx());
+    for (const [opens, time] of [
+      ["6:04 AM Change", "07:34"],
+      ["7:34 AM Changed", "08:04"],
+    ] as const) {
+      await user.click(await screen.findByRole("button", { name: opens }));
+      const field = screen.getByLabelText("Start time");
+      await user.clear(field);
+      await user.type(field, time);
+      await user.click(screen.getByRole("button", { name: "Get weather" }));
+    }
+
+    await screen.findByRole("button", { name: "8:04 AM Changed" });
+    const held = retime.mock.calls.map((call) => call[0].data.shownStartedAt);
+    expect(held).toStrictEqual([SAT_MORNING, SAT_MORNING + 90 * 60]);
+  });
+
+  it("reads the run again when a correction is refused, and holds the next to what it reads", async () => {
+    // Corrected in another tab: the card's start is behind the run's.
+    const user = setupUser();
+    const since = SAT_MORNING + 30 * 60;
+    const retime = vi
+      .fn<Retime>()
+      .mockResolvedValueOnce("moved")
+      .mockResolvedValueOnce("refused")
+      .mockResolvedValue("moved");
+    const getOutcome = vi.fn<GetOutcome>(parsed());
+    await renderWithRouter(form({ getOutcome, retime }));
+    await user.upload(dropInput(), gpx());
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Change" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await user.click(
+      await screen.findByRole("button", { name: "6:04 AM Changed" }),
+    );
+    getOutcome.mockImplementation(parsed({ startedAt: since }));
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+    await screen.findByText("Nothing saved");
+    await screen.findByText(/The file said 6:34 AM/u);
+
+    await user.click(screen.getByRole("button", { name: "Get weather" }));
+
+    await waitFor(() => {
+      expect(retime).toHaveBeenCalledTimes(3);
+    });
+    expect(retime.mock.calls[2]?.[0].data.shownStartedAt).toBe(since);
   });
 
   it("treats a refused correction as a failure: nothing changed", async () => {
@@ -1635,6 +1689,7 @@ describe("A1: the parsed card", () => {
         data: {
           runId: RUN_ID,
           startedAt: SAT_MORNING + 3600,
+          shownStartedAt: SAT_MORNING,
         },
       });
     });

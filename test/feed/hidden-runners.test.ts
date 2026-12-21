@@ -263,13 +263,13 @@ describe("profileAtHandle", () => {
   it("finds the runner holding the handle, and whether the viewer follows them", async () => {
     const viewer = await makeVerifiedUser();
     const runner = await makeVerifiedUser({ username: "pia_runs" });
-    await follow(viewer, runner);
+    const followedAt = await follow(viewer, runner);
 
     const found = await profileAtHandle(viewer, "pia_runs");
 
     expect(found).toMatchObject({
       kind: "runner",
-      isFollowing: true,
+      followedAt,
       profile: { userId: runner, username: "pia_runs" },
     });
   });
@@ -280,7 +280,7 @@ describe("profileAtHandle", () => {
 
     expect(await profileAtHandle(viewer, "quin_runs")).toMatchObject({
       kind: "runner",
-      isFollowing: false,
+      followedAt: undefined,
     });
   });
 

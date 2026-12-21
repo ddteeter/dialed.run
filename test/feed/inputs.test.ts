@@ -23,6 +23,7 @@ import {
   MAX_KIT_ITEMS,
   submitVerdictInput,
   uploadPhotoFields,
+  unfollowInput,
   userIdInput,
 } from "../../src/modules/feed/inputs";
 
@@ -262,6 +263,18 @@ describe("the id inputs", () => {
     expect(entryIdInput.safeParse({ entryId: "12" }).success).toBe(false);
     expect(userIdInput.safeParse({ userId: newUlid() }).success).toBe(true);
     expect(userIdInput.safeParse({ userId: "12" }).success).toBe(false);
+  });
+});
+
+describe("unfollowInput", () => {
+  it("needs the follow the page showed, by its time (#1831)", () => {
+    const userId = newUlid();
+    const shown = { userId, followedAt: 1_755_000_000 };
+    expect(unfollowInput.parse(shown)).toStrictEqual(shown);
+    expect(unfollowInput.safeParse({ userId }).success).toBe(false);
+    expect(unfollowInput.safeParse({ userId, followedAt: -1 }).success).toBe(
+      false,
+    );
   });
 });
 

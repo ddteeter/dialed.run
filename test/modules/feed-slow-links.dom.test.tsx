@@ -104,7 +104,7 @@ describe("a slow shared run on a profile (H → D)", () => {
             },
           ],
         }}
-        isFollowing={false}
+        followedAt={undefined}
         follow={vi.fn()}
         unfollow={vi.fn()}
         reportAffordance={undefined}

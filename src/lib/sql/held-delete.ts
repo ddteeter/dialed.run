@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import { changedSinceLoaded } from "../seen-revision";
 
@@ -55,4 +55,23 @@ export async function heldDelete(
 export function didTakeAsShown(outcome: HeldDelete): boolean {
   if (outcome === "changed") throw changedSinceLoaded();
   return outcome === "deleted";
+}
+
+/**
+ * Takes back the row a page showed, by when it was made (#1405, #1831): an
+ * Unblock its block, an Unfollow its follow. A late duplicate, after the
+ * runner made it again, is refused and leaves the new one. A row already
+ * gone (a retry of a press that landed) is done.
+ *
+ * The page read the time after the row was made, so only a row, a load, the
+ * press and a second row all in one second could share it.
+ */
+export async function takeBackAsShown(
+  db: Handle,
+  table: SQLiteTable,
+  row: SQL | undefined,
+  made: Readonly<{ at: SQLiteColumn; shown: number }>,
+): Promise<void> {
+  const asShown = and(row, eq(made.at, made.shown));
+  didTakeAsShown(await heldDelete(db, table, { asShown, stands: row }));
 }

@@ -30,6 +30,7 @@ export {
   isDeniedLink,
   isDeniedOnLanding,
 } from "./denylist";
+export { followBetween } from "./follow-between";
 export { subjectCacheTagsOf } from "./kit-cache-tags";
 export { kitPiecesSelect } from "./kit-pieces";
 export {

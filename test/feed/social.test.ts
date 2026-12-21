@@ -13,9 +13,9 @@ import { newUlid } from "../../src/lib/ids";
 
 import {
   follow,
+  followedSince,
   followerCount,
   followingCount,
-  isFollowing,
   unfollow,
 } from "../../src/modules/feed/following/follows";
 import {
@@ -33,6 +33,7 @@ import {
   resetTables,
 } from "./helpers";
 import { nowSeconds } from "../../src/lib/now";
+import { changedSinceLoaded } from "../../src/lib/seen-revision";
 
 function core() {
   return drizzle(env.DIALED_CORE);
@@ -117,6 +118,21 @@ describe("useful reactions (D-11)", () => {
   });
 });
 
+/**
+A follow made an hour ago, and its time: older than any made in the test.
+*/
+async function followedAnHourAgo(
+  followerId: string,
+  followeeId: string,
+): Promise<number> {
+  const createdAt = (await follow(followerId, followeeId)) - 3600;
+  await core()
+    .update(followsTable)
+    .set({ createdAt })
+    .where(eq(followsTable.followeeId, followeeId));
+  return createdAt;
+}
+
 describe("follows", () => {
   beforeEach(resetTables);
 
@@ -124,14 +140,52 @@ describe("follows", () => {
     const follower = await makeUser();
     const followee = await makeVerifiedUser();
 
-    expect(await isFollowing(follower, followee)).toBe(false);
-    await follow(follower, followee);
-    expect(await isFollowing(follower, followee)).toBe(true);
+    expect(await followedSince(follower, followee)).toBeUndefined();
+    const followedAt = await follow(follower, followee);
+    expect(await followedSince(follower, followee)).toBe(followedAt);
     expect(await followingCount(follower)).toBe(1);
 
-    await unfollow(follower, followee);
-    expect(await isFollowing(follower, followee)).toBe(false);
+    await unfollow(follower, { userId: followee, followedAt });
+    expect(await followedSince(follower, followee)).toBeUndefined();
     expect(await followingCount(follower)).toBe(0);
+  });
+
+  it("refuses a late Unfollow after they followed again, and leaves the new follow (#1831)", async () => {
+    const follower = await makeUser();
+    const followee = await makeVerifiedUser();
+    const other = await makeVerifiedUser();
+    await follow(follower, other);
+    const press = {
+      userId: followee,
+      followedAt: await followedAnHourAgo(follower, followee),
+    };
+    await unfollow(follower, press);
+    const again = await follow(follower, followee);
+
+    await expect(unfollow(follower, press)).rejects.toThrow(
+      changedSinceLoaded().message,
+    );
+    expect(await followedSince(follower, followee)).toBe(again);
+    expect(await followingCount(follower)).toBe(2);
+  });
+
+  it("answers a repeat of an Unfollow that landed as done", async () => {
+    const follower = await makeUser();
+    const followee = await makeVerifiedUser();
+    const followedAt = await follow(follower, followee);
+    await unfollow(follower, { userId: followee, followedAt });
+
+    await expect(
+      unfollow(follower, { userId: followee, followedAt }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("answers a follow already there with the time it stands from", async () => {
+    const follower = await makeUser();
+    const followee = await makeVerifiedUser();
+    const followedAt = await followedAnHourAgo(follower, followee);
+
+    expect(await follow(follower, followee)).toBe(followedAt);
   });
 
   it("is idempotent under a repeated follow (queue-redelivery-safe)", async () => {
@@ -146,9 +200,10 @@ describe("follows", () => {
   it("ignores a runner following themselves, though they may see themselves", async () => {
     const runner = await makeVerifiedUser();
 
-    await follow(runner, runner);
+    // Answered as any follow is, so the answer tells nothing apart.
+    expect(await follow(runner, runner)).toBeGreaterThan(0);
 
-    expect(await isFollowing(runner, runner)).toBe(false);
+    expect(await followedSince(runner, runner)).toBeUndefined();
     expect(await followRowsOf(runner)).toHaveLength(0);
   });
 
@@ -168,7 +223,7 @@ describe("follows", () => {
     const follower = await makeVerifiedUser();
     const unconfirmed = await makeUser();
 
-    await follow(follower, unconfirmed);
+    expect(await follow(follower, unconfirmed)).toBeGreaterThan(0);
 
     expect(await followRowsOf(unconfirmed)).toHaveLength(0);
   });

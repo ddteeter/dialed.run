@@ -798,16 +798,28 @@ function isMoveKept(outcome: string): boolean {
  * getting its weather, this one asks too — and answers with what it got
  * rather than "moved", so a retry cannot report a move the first call is
  * about to undo.
+ *
+ * **Held to the start the card showed** (#1832): a run at neither that
+ * start nor the one asked for has been corrected since, so a late
+ * duplicate is refused and leaves it. The writes ask the same, so a
+ * correction that lands after the read is left too.
  */
 export async function retimeRun(
   db: PrimaryCoreDb,
   weather: Pick<WeatherWrites, "attach">,
   userId: string,
-  request: { runId: string; startedAt: number },
+  request: { runId: string; startedAt: number; shownStartedAt: number },
 ): Promise<RetimeOutcome> {
-  const { runId, startedAt } = request;
+  const { runId, startedAt, shownStartedAt } = request;
   const run = await getRun(db, userId, runId);
   if (run === undefined) return "refused";
+  if (run.startedAt !== shownStartedAt && run.startedAt !== startedAt) {
+    return "refused";
+  }
+  const asShownOrMoved = and(
+    eq(runs.id, runId),
+    inArray(runs.startedAt, [shownStartedAt, startedAt]),
+  );
   // The day is the one the run is drawn on: its conditions' zone, else
   // the runner's home zone, else UTC, read as run detail reads it.
   const summaries = await summariesOf(db, userId, [run]);
@@ -817,17 +829,23 @@ export async function retimeRun(
   }
   const isLocated = run.lat !== null && run.lng !== null;
   if (!isLocated) {
-    await db.update(runs).set({ startedAt }).where(eq(runs.id, runId));
-    return "moved";
+    const moved = await db
+      .update(runs)
+      .set({ startedAt })
+      .where(asShownOrMoved)
+      .returning({ id: runs.id });
+    return moved.length > 0 ? "moved" : "refused";
   }
   if (startedAt === run.startedAt && run.weatherStatus !== "pending") {
     return "moved";
   }
   // One write: the new start and the marker that says its weather is owed.
-  await db
+  const asked = await db
     .update(runs)
     .set({ startedAt, weatherStatus: "pending" })
-    .where(eq(runs.id, runId));
+    .where(asShownOrMoved)
+    .returning({ id: runs.id });
+  if (asked.length === 0) return "refused";
   if (isMoveKept(await weather.attach(ulidSchema.parse(runId)))) {
     return "moved";
   }

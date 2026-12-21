@@ -26,14 +26,14 @@ import {
 } from "../conditions";
 import { readInChunks } from "../../../lib/chunked";
 import { proseDayLabel, runDayOf } from "../../../lib/dates";
-import { topByCount } from "../../../lib/top-by-count";
+import { tallyOf, topByCount } from "../../../lib/top-by-count";
 import {
   bandsAscending,
   countedVerdictsOf,
   tallyJudged,
   type CoverageBand,
 } from "../consensus";
-import { followerCount, followingCount, isFollowing } from "./follows";
+import { followedSince, followerCount, followingCount } from "./follows";
 import { lookUpHandle } from "../../account/handles";
 import {
   isUnderReviewForAuthor,
@@ -148,10 +148,7 @@ export async function ownProfile(userId: string): Promise<OwnProfile> {
       .from(outfitEntryItems)
       .where(inArray(outfitEntryItems.entryId, chunk)),
   );
-  const wearCounts = new Map<string, number>();
-  for (const row of itemRows) {
-    wearCounts.set(row.itemId, (wearCounts.get(row.itemId) ?? 0) + 1);
-  }
+  const wearCounts = tallyOf(itemRows.map((row) => row.itemId));
   const topItemIds = topByCount(wearCounts, 5).map(([itemId]) => itemId);
   const nameById = await garmentNamesByIds(database, topItemIds, {
     withBrand: true,
@@ -391,7 +388,11 @@ export type ProfileAtHandle =
   | {
       readonly kind: "runner";
       readonly profile: OtherProfile;
-      readonly isFollowing: boolean;
+      /**
+      When the viewer followed them, which their Unfollow is held to
+      (#1831); nothing while they don't.
+      */
+      readonly followedAt: number | undefined;
     }
   | { readonly kind: "own" }
   | { readonly kind: "changed" }
@@ -424,6 +425,6 @@ export async function profileAtHandle(
   return {
     kind: "runner",
     profile,
-    isFollowing: await isFollowing(viewerId, found.userId),
+    followedAt: await followedSince(viewerId, found.userId),
   };
 }

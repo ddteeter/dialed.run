@@ -39,7 +39,7 @@ import { ConditionsRow } from "../../components/ConditionsBlock";
  * The server function that moves a run's start, in its own shape.
  */
 export type Retime = (input: {
-  data: { runId: string; startedAt: number };
+  data: { runId: string; startedAt: number; shownStartedAt: number };
 }) => Promise<"moved" | "no-weather" | "refused">;
 
 /**
@@ -433,16 +433,22 @@ function StartTimeRow({
  */
 function useRetimeForm({
   run,
+  shownStartedAt,
   zone,
   retime,
   on,
 }: Readonly<{
   run: RunSummary;
+  /**
+  The start the card shows, which the move is held to (#1832).
+  */
+  shownStartedAt: number;
   zone: string | undefined;
   retime: Retime;
   on: {
     moved: (startedAt: number) => void;
     noWeather: (time: string) => void;
+    refused: () => void;
     /**
     The step's one status region (design 112: one per screen; #1123).
     */
@@ -455,12 +461,17 @@ function useRetimeForm({
     action: async (values) => {
       const startedAt = startAtTimeOfDay(run.startedAt, zone, values.time);
       const outcome = await retime({
-        data: { runId: run.id, startedAt },
+        data: { runId: run.id, startedAt, shownStartedAt },
       });
       // Refused is the server saying no to a run this card should not be
-      // able to ask about — another day, or not this runner's. A failure
-      // like any other: nothing changed.
-      if (outcome === "refused") throw new Error(outcome);
+      // able to ask about (another day, or not this runner's), or to one
+      // corrected elsewhere since the card was drawn. A failure like any
+      // other: nothing changed. The run is read again, so the next press
+      // holds the start it has now.
+      if (outcome === "refused") {
+        on.refused();
+        throw new Error(outcome);
+      }
       return { outcome, startedAt };
     },
     // The sentence depends on the answer, so `onSuccess` says it.
@@ -534,7 +545,8 @@ export function ParsedCard({
   */
   region: Region;
   /**
-  After the start moved: the caller asks for the run again.
+  After the start moved, or a move was refused: the caller asks for the
+  run again.
   */
   onRetimed: () => void;
   onReplace: () => void;
@@ -547,8 +559,10 @@ export function ParsedCard({
   const [time, setTime] = useState(timeOfDay(run.startedAt, zone));
   const [movedTo, setMovedTo] = useState<number | undefined>();
   const [noWeatherFor, setNoWeatherFor] = useState<string | undefined>();
+  const shownStartedAt = movedTo ?? run.startedAt;
   const form = useRetimeForm({
     run,
+    shownStartedAt,
     zone,
     retime,
     on: {
@@ -559,10 +573,14 @@ export function ParsedCard({
         onRetimed();
       },
       noWeather: setNoWeatherFor,
+      refused: () => {
+        setMovedTo(undefined);
+        onRetimed();
+      },
       say: region.say,
     },
   });
-  const clock = runClockLabel(movedTo ?? run.startedAt, zone);
+  const clock = runClockLabel(shownStartedAt, zone);
 
   return (
     <div className="flex flex-col gap-3">

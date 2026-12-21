@@ -23,13 +23,13 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { blocks, follows, userProfiles } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb } from "../../../env";
 import type { PrimaryCoreDb } from "../../../env";
-import { heldDelete } from "../../../lib/sql/held-delete";
+import { takeBackAsShown } from "../../../lib/sql/held-delete";
 import { columnSetAmong } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
-import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { keyRow } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { counted } from "../limits";
+import { followBetween } from "../rules";
 
 function db() {
   return coreDb();
@@ -155,34 +155,22 @@ function blockBetween(blockerId: string, blockedId: string) {
   return and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId));
 }
 
-// The follow row running from `followerId` to `followeeId`, if there is one.
-function followBetween(followerId: string, followeeId: string) {
-  return and(
-    eq(follows.followerId, followerId),
-    eq(follows.followeeId, followeeId),
-  );
-}
-
 /**
  * Unblocks, taking effect immediately. W2: "Unblocking takes effect
  * immediately and doesn't re-follow anyone" — so this touches `blocks` and
  * nothing else. Restoring a follow would be inventing an intent.
  *
  * **Held to the block W2 listed** (design 324, #1405), by when it was
- * made: a late duplicate of an Unblock, after the runner blocked them
- * again, is refused and leaves the new block. The roster read the time
- * after the block was made, so only a block, a load, the press and a
- * second block all in one second could share it. A block that is gone
- * (a retry of an Unblock that landed) is done.
+ * made (`takeBackAsShown`).
  */
 export async function unblockRunner(
   blockerId: string,
   shown: Readonly<{ userId: string; blockedAt: number }>,
 ): Promise<void> {
-  const pair = blockBetween(blockerId, shown.userId);
-  const asShown = and(pair, eq(blocks.createdAt, shown.blockedAt));
-  const undone = await heldDelete(db(), blocks, { asShown, stands: pair });
-  if (undone === "changed") throw changedSinceLoaded();
+  await takeBackAsShown(db(), blocks, blockBetween(blockerId, shown.userId), {
+    at: blocks.createdAt,
+    shown: shown.blockedAt,
+  });
 }
 
 /**

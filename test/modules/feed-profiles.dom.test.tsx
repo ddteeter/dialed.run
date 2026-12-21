@@ -35,6 +35,8 @@ import { expectTheColumn } from "../ui/the-column";
  */
 const NOTHING = z.null().parse(JSON.parse("null"));
 const done = () => Promise.resolve();
+const FOLLOWED_AT = 1_755_000_000;
+const followed = () => Promise.resolve(FOLLOWED_AT);
 
 function ownProfile(overrides: Partial<OwnProfileData> = {}): OwnProfileData {
   return {
@@ -106,8 +108,8 @@ function otherScreen(overrides: Partial<OtherProfileData> = {}) {
   return (
     <OtherProfile
       profile={otherProfile(overrides)}
-      isFollowing={false}
-      follow={done}
+      followedAt={undefined}
+      follow={followed}
       unfollow={done}
       reportAffordance={<button type="button">Report</button>}
     />
@@ -116,14 +118,14 @@ function otherScreen(overrides: Partial<OtherProfileData> = {}) {
 
 function followScreen(options: {
   isFollowing?: boolean;
-  follow?: () => Promise<unknown>;
+  follow?: () => Promise<number>;
   unfollow?: () => Promise<unknown>;
 }) {
   return (
     <OtherProfile
       profile={otherProfile()}
-      isFollowing={options.isFollowing ?? false}
-      follow={options.follow ?? done}
+      followedAt={options.isFollowing === true ? FOLLOWED_AT : undefined}
+      follow={options.follow ?? followed}
       unfollow={options.unfollow ?? done}
     />
   );
@@ -133,7 +135,7 @@ function results(...names: string[]): SearchResult[] {
   return names.map((username, index) => ({
     userId: `01R${String(index)}`,
     username,
-    following: index === 1,
+    followedAt: index === 1 ? FOLLOWED_AT : undefined,
     sharedRuns: 0,
     sharedSince: undefined,
   }));
@@ -146,7 +148,7 @@ function searchScreen(
   return (
     <RunnerSearch
       search={({ data }) => found(data.prefix)}
-      follow={done}
+      follow={followed}
       unfollow={done}
     />
   );
@@ -778,17 +780,17 @@ describe("OtherProfile (H)", () => {
     // #590: the line turns with the pill, on the server's answer and not
     // before it, and it is said by nothing but itself.
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<undefined>();
+    const answer = Promise.withResolvers<number>();
     await renderFeedScreen(followScreen({ follow: () => answer.promise }));
     const ask = "Follow @ravi_k and their shared runs will show in your feed.";
-    const followed = "Their shared runs will show in your feed.";
+    const nowFollowed = "Their shared runs will show in your feed.";
 
     await user.click(screen.getByRole("button", { name: "Follow" }));
     expect(emptyLine()).toHaveTextContent(ask, { normalizeWhitespace: false });
 
-    answer.resolve(undefined);
+    answer.resolve(FOLLOWED_AT);
     await waitFor(() => {
-      expect(emptyLine()?.textContent).toBe(followed);
+      expect(emptyLine()?.textContent).toBe(nowFollowed);
     });
     expect(screen.getByText("No shared runs yet.")).toBeVisible();
     // The pill's in-flight word is also its result, so the region says it
@@ -948,7 +950,7 @@ function shownWords(button: HTMLElement, words: string): HTMLElement {
 describe("Follow, on the control-failure pattern", () => {
   it("is the ink pill until followed, then the hairline secondary (R61·334.3)", async () => {
     const user = userEvent.setup();
-    const follow = vi.fn(done);
+    const follow = vi.fn(followed);
     await renderFeedScreen(followScreen({ follow }));
     const button = screen.getByRole("button", { name: "Follow" });
     expect(button).toHaveClass(
@@ -1029,7 +1031,7 @@ describe("Follow, on the control-failure pattern", () => {
     // while one is taken back) and the row's handle its description; it
     // is pressed only once the follow has landed (#1633 A2).
     const user = userEvent.setup();
-    const out = Promise.withResolvers<undefined>();
+    const out = Promise.withResolvers<number>();
     const back = Promise.withResolvers<undefined>();
     await renderFeedScreen(
       <RunnerSearch
@@ -1054,7 +1056,7 @@ describe("Follow, on the control-failure pattern", () => {
     expect(pill).toHaveAccessibleName("Following");
     expect(pill).toHaveAccessibleDescription("@ana");
     expect(pill).toHaveAttribute("aria-pressed", "false");
-    out.resolve(undefined);
+    out.resolve(FOLLOWED_AT);
     await waitFor(() => {
       expect(pill).not.toHaveAttribute("aria-busy");
     });
@@ -1089,7 +1091,7 @@ describe("Follow, on the control-failure pattern", () => {
 
   it("waits behind [ Following ] without flipping first", async () => {
     const user = userEvent.setup();
-    const pending = Promise.withResolvers<undefined>();
+    const pending = Promise.withResolvers<number>();
     await renderFeedScreen(followScreen({ follow: () => pending.promise }));
     const button = screen.getByRole("button", { name: "Follow" });
 
@@ -1098,7 +1100,7 @@ describe("Follow, on the control-failure pattern", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toHaveClass("bg-ink");
     expect(shownWords(button, "Following")).toBeVisible();
-    pending.resolve(undefined);
+    pending.resolve(FOLLOWED_AT);
     await waitFor(() => {
       expect(button).not.toHaveAttribute("aria-busy");
     });
@@ -1123,7 +1125,7 @@ describe("Follow, on the control-failure pattern", () => {
 
   it("unfollows behind [ Unfollowing ], calling the other endpoint", async () => {
     const user = userEvent.setup();
-    const follow = vi.fn(done);
+    const follow = vi.fn(followed);
     const unfollow = vi.fn(done);
     await renderFeedScreen(
       followScreen({ isFollowing: true, follow, unfollow }),
@@ -1135,8 +1137,28 @@ describe("Follow, on the control-failure pattern", () => {
     await waitFor(() => {
       expect(button).toHaveAccessibleName("Follow");
     });
-    expect(unfollow).toHaveBeenCalledWith({ data: { userId: "01RAVI" } });
+    expect(unfollow).toHaveBeenCalledWith({
+      data: { userId: "01RAVI", followedAt: FOLLOWED_AT },
+    });
     expect(follow).not.toHaveBeenCalled();
+  });
+
+  it("holds an Unfollow to the follow its own press was answered with (#1831)", async () => {
+    const user = userEvent.setup();
+    const unfollow = vi.fn(done);
+    const answered = FOLLOWED_AT + 60;
+    await renderFeedScreen(
+      followScreen({ follow: () => Promise.resolve(answered), unfollow }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Follow" }));
+    await user.click(await screen.findByRole("button", { name: "Following" }));
+
+    await waitFor(() => {
+      expect(unfollow).toHaveBeenCalledWith({
+        data: { userId: "01RAVI", followedAt: answered },
+      });
+    });
   });
 
   it("says NOT FOLLOWING under it when following fails, and keeps the label", async () => {
@@ -1241,7 +1263,7 @@ describe("RunnerSearch", () => {
         {
           userId: "01A",
           username: "runner_rae",
-          following: false,
+          followedAt: undefined,
           sharedRuns: 41,
           // 2026-10-05, UTC.
           sharedSince: 1_791_158_400,
@@ -1249,14 +1271,14 @@ describe("RunnerSearch", () => {
         {
           userId: "01B",
           username: "runner_ro",
-          following: false,
+          followedAt: undefined,
           sharedRuns: 1,
           sharedSince: 1_791_158_400,
         },
         {
           userId: "01C",
           username: "runner_new",
-          following: false,
+          followedAt: undefined,
           sharedRuns: 0,
           sharedSince: undefined,
         },

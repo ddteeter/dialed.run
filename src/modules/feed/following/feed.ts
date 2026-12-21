@@ -31,6 +31,7 @@ import {
   userProfiles,
 } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
+import { tallyOf } from "../../../lib/top-by-count";
 import {
   garmentNamesByIds,
   observationsForRuns,
@@ -348,10 +349,7 @@ async function hydrateEntries(
 
   const observations = await conditionsOrNone(runRows, viewerId, report);
 
-  const usefulCounts = new Map<string, number>();
-  for (const row of reactionRows) {
-    usefulCounts.set(row.entryId, (usefulCounts.get(row.entryId) ?? 0) + 1);
-  }
+  const usefulCounts = tallyOf(reactionRows.map((row) => row.entryId));
   const reactedByViewer = new Set(markedRows.map((row) => row.entryId));
 
   return entryRows.map((entry) => {

@@ -13,6 +13,16 @@
  */
 
 /**
+ * How many times each id appears, in the order each first does: a kit's
+ * Useful marks, a piece's wears.
+ */
+export function tallyOf(ids: Iterable<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts;
+}
+
+/**
  * The single highest-counted entry, or `undefined` for an empty tally.
  * Ties go to the one enumerated first, which for a `Map` is insertion
  * order — arbitrary, but stable, which is what a list rendered twice needs.

@@ -157,7 +157,7 @@ describe("orHandlePage", () => {
     const changed: ProfileAtHandle = { kind: "changed" };
     const runner: ProfileAtHandle = {
       kind: "runner",
-      isFollowing: false,
+      followedAt: undefined,
       profile: {
         userId: "01RAVI",
         username: "ravi_k",

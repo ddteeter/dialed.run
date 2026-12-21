@@ -7,7 +7,7 @@ import { Avatar } from "./Avatar";
 import { Handle, handleText } from "./Handle";
 import { ReportFoot } from "./ReportFoot";
 import { FollowBand, FollowPill, useFollowToggle } from "./Follow";
-import type { FollowAction } from "./Follow";
+import type { FollowAction, UnfollowAction } from "./Follow";
 import { RunRow } from "./RunRow";
 import { BackToFeed } from "./BackToFeed";
 
@@ -23,17 +23,18 @@ import { BackToFeed } from "./BackToFeed";
  *   viewer — a plain lead, no brackets.
  * - **Report is the foot link**, in the same place as D's.
  */
+// fallow-ignore-next-line code-duplication -- a profile page and a legal-text frame share no behaviour; what rhymes is the shape of two unrelated prop lists
 export function OtherProfile({
   profile,
-  isFollowing,
+  followedAt,
   follow,
   unfollow,
   reportAffordance,
 }: Readonly<{
   profile: OtherProfileData;
-  isFollowing: boolean;
+  followedAt: number | undefined;
   follow: FollowAction;
-  unfollow: FollowAction;
+  unfollow: UnfollowAction;
   /**
    * W1's report control, composed by the route — a node rather than a
    * callback for the same boundary reason as `EntryDetail`: this module
@@ -47,7 +48,7 @@ export function OtherProfile({
   const handleId = useId();
   const toggle = useFollowToggle({
     runner: { userId: profile.userId, name },
-    isFollowing,
+    followedAt,
     follow,
     unfollow,
     onStatus: setStatus,

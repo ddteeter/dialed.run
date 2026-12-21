@@ -7,10 +7,11 @@ import { and, eq, exists, sql } from "drizzle-orm";
 
 import { follows, userProfiles } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
-import { hasRowWhere } from "../../../lib/sql/keyed-read";
+import { takeBackAsShown } from "../../../lib/sql/held-delete";
+import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { rowWhere } from "../../../lib/sql/row-where";
-import { runnerVisibleToViewer } from "../../safety/rules";
+import { followBetween, runnerVisibleToViewer } from "../../safety/rules";
 import { countWhere } from "../conditions";
 import { ringFollowQuietly } from "./follow-notices";
 
@@ -18,11 +19,18 @@ function db() {
   return coreDb();
 }
 
+/**
+ * Follows `followeeId`, and answers when: the time the pill holds its next
+ * Unfollow to (#1831). One already followed answers the time it stands
+ * from. One that is ignored answers a time too, so the answer says nothing
+ * about who is there.
+ */
 export async function follow(
   followerId: string,
   followeeId: string,
-): Promise<void> {
-  if (followerId === followeeId) return; // no self-follow, silently ignored
+): Promise<number> {
+  const at = nowSeconds();
+  if (followerId === followeeId) return at; // no self-follow, silently ignored
   // SA-L02: only a runner the follower may see, by H's own rule, can be
   // followed; anyone else is ignored as silently as a self-follow, so the
   // answer says nothing about who is there. The rule is the insert's own
@@ -32,14 +40,18 @@ export async function follow(
     .select(
       rowWhere(
         follows,
-        { followerId, followeeId, createdAt: nowSeconds() },
+        { followerId, followeeId, createdAt: at },
         followeeStillVisible(followerId, followeeId),
       ),
     )
     .onConflictDoNothing()
     .returning({ at: follows.createdAt });
+  if (inserted.length === 0) {
+    return (await followedSince(followerId, followeeId)) ?? at;
+  }
   // A follow that was already there rings nothing (R48·131).
-  if (inserted.length > 0) await ringFollowQuietly(followerId, followeeId);
+  await ringFollowQuietly(followerId, followeeId);
+  return at;
 }
 
 /**
@@ -55,34 +67,39 @@ function followeeStillVisible(followerId: string, followeeId: string) {
     db()
       .select({ one: sql`1` })
       .from(userProfiles)
+      // fallow-ignore-next-line code-duplication -- follows and blocks are different facts over different tables; what must change together is takeBackAsShown, and what rhymes is each side's calls
       .where(visible),
   );
 }
 
+/**
+ * Takes back the follow the page showed, by when it was made (#1831,
+ * `takeBackAsShown`).
+ */
 export async function unfollow(
   followerId: string,
-  followeeId: string,
+  shown: Readonly<{ userId: string; followedAt: number }>,
 ): Promise<void> {
-  await db()
-    .delete(follows)
-    .where(
-      and(
-        eq(follows.followerId, followerId),
-        eq(follows.followeeId, followeeId),
-      ),
-    );
-}
-
-// fallow-ignore-next-line code-duplication -- isFollowing and hasReacted both delegate to hasRowWhere; following someone and finding an entry useful are different facts over different tables
-export async function isFollowing(
-  followerId: string,
-  followeeId: string,
-): Promise<boolean> {
-  return hasRowWhere(
+  await takeBackAsShown(
     db(),
     follows,
-    follows.followeeId,
-    and(eq(follows.followerId, followerId), eq(follows.followeeId, followeeId)),
+    followBetween(followerId, shown.userId),
+    { at: follows.createdAt, shown: shown.followedAt },
+  );
+}
+
+/**
+When `followerId` followed `followeeId`, or nothing while they don't.
+*/
+export async function followedSince(
+  followerId: string,
+  followeeId: string,
+): Promise<number | undefined> {
+  return firstColumnWhere(
+    db(),
+    follows,
+    follows.createdAt,
+    followBetween(followerId, followeeId),
   );
 }
 

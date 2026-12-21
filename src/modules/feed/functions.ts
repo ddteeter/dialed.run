@@ -26,6 +26,7 @@ import {
   searchInput,
   submitVerdictInput,
   usefulInput,
+  unfollowInput,
   userIdInput,
 } from "./inputs";
 import {
@@ -268,14 +269,14 @@ export const followAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => userIdInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await verifiedUserId();
-    await follow(userId, data.userId);
+    return follow(userId, data.userId);
   });
 
 export const unfollowAction = createServerFn({ method: "POST" })
-  .validator((input: unknown) => userIdInput.parse(input))
+  .validator((input: unknown) => unfollowInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await unfollow(userId, data.userId);
+    await unfollow(userId, data);
   });
 
 // ---- Following feed (E1) -----------------------------------------------------

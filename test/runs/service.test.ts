@@ -1,6 +1,6 @@
 import { primaryCoreDb } from "../../src/env";
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
@@ -21,6 +21,7 @@ import {
   listRunSummaries,
 } from "../../src/modules/runs/service";
 import { recordManualObservation } from "../../src/modules/weather";
+import { beforeNextWrite } from "../before-write-batch";
 import { makeObservation } from "../feed/helpers";
 
 import { nowSeconds } from "../../src/lib/now";
@@ -909,11 +910,20 @@ function retime(
   userId: string,
   runId: string,
   startedAt: number,
+  shownStartedAt = START,
 ) {
-  return retimeRun(primaryCoreDb(), weather, userId, { runId, startedAt });
+  return retimeRun(primaryCoreDb(), weather, userId, {
+    runId,
+    startedAt,
+    shownStartedAt,
+  });
 }
 
 describe("retimeRun: A1's time correction", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("moves the start and asks for the weather at the new hour", async () => {
     const userId = newUlid();
     const runId = await aRun(userId, { weatherStatus: "attached" });
@@ -958,7 +968,7 @@ describe("retimeRun: A1's time correction", () => {
     const weather = fakeWeather();
 
     await retime(weather, userId, halfway, START + 60);
-    await retime(weather, userId, otherHalf, START + 120);
+    await retime(weather, userId, otherHalf, START + 120, START + 60);
 
     expect(weather.attached).toHaveLength(0);
     expect(await statusOf(halfway)).toBe("failed");
@@ -1052,6 +1062,7 @@ describe("retimeRun: A1's time correction", () => {
     const request = {
       runId,
       startedAt: lastMinute,
+      shownStartedAt: START,
       timeZone: "America/Chicago",
     };
 
@@ -1168,5 +1179,76 @@ describe("retimeRun: A1's time correction", () => {
     expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
       startedAt: START + 1800,
     });
+  });
+
+  it.each([
+    ["a run with a place", {}, "attached"],
+    ["a run with no place", { lat: NOWHERE, lng: NOWHERE }, "failed"],
+  ] as const)(
+    "refuses a late copy of a correction once %s was corrected again (#1832)",
+    async (_, place, weatherStatus) => {
+      const userId = newUlid();
+      const runId = await aRun(userId, { ...place, weatherStatus });
+      const weather = fakeWeather();
+      const [first, second] = [START + 600, START + 1200];
+      expect(await retime(weather, userId, runId, first)).toBe("moved");
+      expect(await retime(weather, userId, runId, second, first)).toBe("moved");
+      await primaryCoreDb()
+        .update(runs)
+        .set({ weatherStatus })
+        .where(eq(runs.id, runId));
+      const asked = weather.attached.length;
+
+      expect(await retime(weather, userId, runId, first)).toBe("refused");
+
+      expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+        startedAt: second,
+        weatherStatus,
+      });
+      expect(weather.attached).toHaveLength(asked);
+    },
+  );
+
+  it.each([
+    ["a run with a place", {}],
+    ["a run with no place", { lat: NOWHERE, lng: NOWHERE }],
+  ] as const)(
+    "leaves %s corrected between its read and its write",
+    async (_, place) => {
+      const userId = newUlid();
+      const runId = await aRun(userId, { ...place, weatherStatus: "attached" });
+      const weather = fakeWeather();
+      const since = START + 1200;
+      const race = beforeNextWrite(() =>
+        primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: since })
+          .where(eq(runs.id, runId)),
+      );
+
+      expect(await retime(weather, userId, runId, START + 600)).toBe("refused");
+
+      expect(race.fired()).toBe(true);
+      expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+        startedAt: since,
+        weatherStatus: "attached",
+      });
+      expect(weather.attached).toHaveLength(0);
+    },
+  );
+
+  it("counts a copy that finds the run already moved between its read and its write as moved", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { lat: NOWHERE, lng: NOWHERE });
+    beforeNextWrite(() =>
+      primaryCoreDb()
+        .update(runs)
+        .set({ startedAt: START + 600 })
+        .where(eq(runs.id, runId)),
+    );
+
+    expect(await retime(fakeWeather(), userId, runId, START + 600)).toBe(
+      "moved",
+    );
   });
 });
