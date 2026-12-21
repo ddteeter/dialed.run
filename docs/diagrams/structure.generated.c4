@@ -86,6 +86,7 @@ model {
     closet = module 'closet' {
       drafts = module 'closet/drafts'
       genders = module 'closet/genders'
+      ops = module 'closet/ops'
       out = module 'closet/out'
       pieces = module 'closet/pieces'
     }
@@ -235,6 +236,8 @@ model {
   cf.app.api -[imports]-> cf.app.account.data
   cf.app.api -[imports]-> cf.app.auth.apiSessions
   cf.app.api -[imports]-> cf.app.auth.apiTokens
+  cf.app.api -[imports]-> cf.app.closet
+  cf.app.api -[imports]-> cf.app.closet.ops
   cf.app.api -[imports]-> cf.app.feed.publicWeb
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
@@ -422,6 +425,7 @@ model {
   cf.app.notifications -[wiring]-> cf.app.safety.rules
   cf.app.onboarding -[wiring]-> cf.app.auth
   cf.app.onboarding -[imports]-> cf.app.closet
+  cf.app.onboarding -[imports]-> cf.app.closet.ops
   cf.app.onboarding -[wiring]-> cf.app.ops.publicWeb
   cf.app.onboarding -[wiring]-> cf.app.ops.sentry
   cf.app.onboarding -[imports]-> cf.app.products
