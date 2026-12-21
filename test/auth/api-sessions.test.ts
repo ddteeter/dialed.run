@@ -1,6 +1,6 @@
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { session } from "../../src/db/schema-auth";
 import { accountDeletions } from "../../src/db/schema-core";
@@ -562,6 +562,10 @@ function throwsOnce(thrown: Error) {
 }
 
 describe("cappedSessions", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("passes a session inside its cap, and none at all, without ending anything", async () => {
     const ended: string[] = [];
     const end = (id: string) => {
@@ -578,7 +582,10 @@ describe("cappedSessions", () => {
     expect(ended).toStrictEqual([]);
   });
 
-  it("ends a session past its cap, then answers what a read finds", async () => {
+  it("ends a session at its cap to the millisecond, then answers what a read finds", async () => {
+    // One moment for the session's age and the gate's check: on a running
+    // clock the boundary is met only when both land in one millisecond.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
     const ended: string[] = [];
     const end = (id: string) => {
       ended.push(id);
