@@ -1196,6 +1196,37 @@ describe("Follow, on the control-failure pattern", () => {
   });
 });
 
+describe("a follow that changed since the page loaded (#1831)", () => {
+  it("unfollows by the time a fresh search answers, not the one it first showed", async () => {
+    const user = userEvent.setup();
+    const unfollow = vi.fn(done);
+    let followedAt = FOLLOWED_AT;
+    await renderFeedScreen(
+      <RunnerSearch
+        search={() =>
+          Promise.resolve(
+            results("ana").map((result) => ({ ...result, followedAt })),
+          )
+        }
+        follow={followed}
+        unfollow={unfollow}
+      />,
+    );
+    await user.type(screen.getByLabelText("Search by name"), "an");
+    await screen.findByRole("button", { name: "Following" });
+    // Another tab unfollowed and followed again.
+    followedAt = FOLLOWED_AT + 60;
+    await user.type(screen.getByLabelText("Search by name"), "a");
+
+    await waitFor(async () => {
+      await user.click(screen.getByRole("button", { name: "Following" }));
+      expect(unfollow).toHaveBeenLastCalledWith({
+        data: { userId: "01R0", followedAt: FOLLOWED_AT + 60 },
+      });
+    });
+  });
+});
+
 describe("RunnerSearch", () => {
   it("says nothing at rest, and lists nothing", async () => {
     await renderFeedScreen(searchScreen());

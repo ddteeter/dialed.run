@@ -465,6 +465,25 @@ describe("requestExport", () => {
     expect(live.sent).toHaveLength(1);
   });
 
+  it.each(["building", "ready"] as const)(
+    "builds nothing for a late copy of a press a %s export had already answered",
+    async (status) => {
+      const userId = newUlid();
+      await seedExport(userId, status);
+      const press = { userId, idempotencyKey: newUlid() };
+      const live = effects();
+      await requestExport(db, press, live.effects, NOW);
+      expect(live.sent).toStrictEqual([]);
+      await db.delete(dataExports).where(eq(dataExports.userId, userId));
+
+      expect(
+        await requestExport(db, press, live.effects, NOW + EXPORT_EVERY_S),
+      ).toStrictEqual({ state: "idle" });
+      expect(await rowsOf(userId)).toStrictEqual([]);
+      expect(live.sent).toStrictEqual([]);
+    },
+  );
+
   it("lets two copies of one press that raced past the reads make one export", async () => {
     const userId = newUlid();
     const press = { userId, idempotencyKey: newUlid() };

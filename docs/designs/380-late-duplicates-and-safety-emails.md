@@ -38,10 +38,25 @@ runner set.
   Try again. The mark is not exclusive: revoking twice is the same as once,
   so a redelivery marks again and calls again. Needs a column (below).
 
+**From the second-model review of PR 1.** Five changes: a reconnect also
+connects nothing when the revoke landed while Strava was answering it; an
+export press answered by an export already there keeps its key too; the day
+a retime must stay on is read from the weather primary; the Follow pill
+takes the time a fresh read of the page shows; and `follow` answers every
+runner the follower may not see alike.
+
+Left: two different export presses can still both pass the one-a-day check
+when the first one's build ends between the second one's read and its
+write. That was so before, and it is a second press, not a late copy. An
+export made before the deploy has no key row, so a late copy of its press
+after the sweep still builds one.
+
 **Left as is.** Both holds are to a time in whole seconds. A follow, an
 Unfollow and a second follow inside one second share a value, and so does a
 start moved away and back to exactly where it was. Only a counter column
-would close those; neither is worth one.
+would close those; neither is worth one. The second needs no one second: a
+late copy of the first correction, after the runner put the time back by
+hand, moves the run again.
 
 ## Approach (PR 2)
 

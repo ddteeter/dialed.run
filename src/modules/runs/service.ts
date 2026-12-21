@@ -26,6 +26,7 @@ import { newUlid, ulidSchema } from "../../lib/ids";
 import type { Ulid } from "../../lib/ids";
 import type { CoreDb } from "./core-db";
 import { bandMiddleC } from "../../lib/contracts/temperature";
+import { pinPrimary } from "../../lib/sql/d1-session";
 import { selectOwnedRow } from "../../lib/sql/owned";
 import { isWithinRateLimit } from "../ops/limits";
 import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
@@ -821,7 +822,9 @@ export async function retimeRun(
     inArray(runs.startedAt, [shownStartedAt, startedAt]),
   );
   // The day is the one the run is drawn on: its conditions' zone, else
-  // the runner's home zone, else UTC, read as run detail reads it.
+  // the runner's home zone, else UTC, read as run detail reads it, but on
+  // the primary: it decides the write.
+  pinPrimary("weather");
   const summaries = await summariesOf(db, userId, [run]);
   const [zone] = summaries.map((summary) => summary.clockZone);
   if (calendarDay(startedAt, zone) !== calendarDay(run.startedAt, zone)) {

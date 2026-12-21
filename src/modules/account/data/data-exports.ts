@@ -227,21 +227,26 @@ export async function requestExport(
   );
   if (repeat !== undefined) return rowState(repeat, now);
   const { latest, failedToday } = await exportHistory(db, userId, now);
+  const exportId = newUlid();
+  const pressKey = keyRow(db, {
+    userId,
+    kind: "export",
+    key: idempotencyKey,
+    targetId: exportId,
+    while: sql`1`,
+  });
   if (!canRequest(latest, now, failedToday)) {
+    // This press is answered by the export already there, so its key is
+    // kept as one that made an export is: a late copy, once another may be
+    // asked for, builds nothing.
+    await pressKey;
     return rowState(latest, now, failedToday);
   }
-  const exportId = newUlid();
-  const keyed = { userId, kind: "export", key: idempotencyKey } as const;
   const made = await runGuarded(db, [
     // First, so a copy of this press, racing past the reads above or
     // arriving once the sweep took the export, finds the key taken and makes
-    // nothing. Kept though an export in flight stops the
-    // insert: this press was answered, so a late copy builds nothing either.
-    ...guarded(
-      db,
-      keyRow(db, { ...keyed, targetId: exportId, while: sql`1` }),
-      "export-key",
-    ),
+    // nothing. Kept though an export in flight stops the insert: this press was answered, so a late copy builds nothing either.
+    ...guarded(db, pressKey, "export-key"),
     // batch-unguarded -- an export already in flight is this press's answer,
     // read back below from the rows returned
     db

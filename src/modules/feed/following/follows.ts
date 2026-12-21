@@ -47,7 +47,19 @@ export async function follow(
     .onConflictDoNothing()
     .returning({ at: follows.createdAt });
   if (inserted.length === 0) {
-    return (await followedSince(followerId, followeeId)) ?? at;
+    // Already followed: since when, asked under the insert's own rule. A
+    // runner no longer visible is answered `at`, follow or no follow.
+    const standing = and(
+      followBetween(followerId, followeeId),
+      followeeStillVisible(followerId, followeeId),
+    );
+    const since = await firstColumnWhere(
+      db(),
+      follows,
+      follows.createdAt,
+      standing,
+    );
+    return since ?? at;
   }
   // A follow that was already there rings nothing (R48·131).
   await ringFollowQuietly(followerId, followeeId);

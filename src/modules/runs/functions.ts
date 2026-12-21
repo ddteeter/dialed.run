@@ -205,7 +205,7 @@ export const completeStravaConnectFn = createServerFn({ method: "POST" })
     const { nonce, from } = readStateCookie(getCookie(STRAVA_STATE_COOKIE));
     deleteCookie(STRAVA_STATE_COOKIE, STRAVA_STATE_COOKIE_CLEAR);
     const result = await connectFromCallback(
-      coreDb(),
+      primaryCoreDb(),
       stravaApiFromEnv(),
       userId,
       { ...data, expectedState: nonce },

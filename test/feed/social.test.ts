@@ -241,6 +241,18 @@ describe("follows", () => {
     expect(await followRowsOf(banned)).toHaveLength(0);
   });
 
+  it("answers a runner no longer visible with the time asked, never an old follow's", async () => {
+    const follower = await makeVerifiedUser();
+    const banned = await makeVerifiedUser();
+    const followedAt = await followedAnHourAgo(follower, banned);
+    await core()
+      .update(userProfiles)
+      .set({ bannedAt: nowSeconds() })
+      .where(eq(userProfiles.userId, banned));
+
+    expect(await follow(follower, banned)).toBeGreaterThan(followedAt);
+  });
+
   it("counts a runner's followers by a seek on follows_followee, never a scan", async () => {
     // followerCount's statement: COUNT(*) over the follows naming them.
     const { sql, params } = core()

@@ -299,18 +299,29 @@ drains. The same athlete owes none: revoking its old token could take the
 new grant with it.
 
 It connects nothing while a revoke job may be calling Strava with
-the token this exchange was handed (#1834). That call would take the new
-grant with it, so nothing is written, and the runner can try again once it
+the token this exchange was handed, nor once one did while Strava was
+answering (#1834). That call takes the new grant with it, so nothing is
+written, and the runner can try again once it
 has landed.
 */
 export async function completeStravaConnect(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   receipt: ExchangeReceipt,
   api: StravaApi,
   userId: string,
   code: string,
 ): Promise<"connected" | "revoke-on-its-way"> {
+  // Read before the exchange, so a revoke that lands while Strava answers,
+  // and takes its row with it, is still seen: a token owed a revoke then,
+  // with no row now, is dead. Every row is one grant awaiting its revoke,
+  // so there are few.
+  const owedBefore = await db
+    .select({ refreshToken: stravaRevocations.refreshToken })
+    .from(stravaRevocations);
   const tokens = await api.exchangeCode(receipt, code);
+  const wasOwed = owedBefore.some(
+    (owed) => owed.refreshToken === tokens.refreshToken,
+  );
   const connection = {
     athleteId: tokens.athleteId,
     refreshToken: tokens.refreshToken,
@@ -321,7 +332,9 @@ export async function completeStravaConnect(
   // owes a revoke, the same athlete's none.
   const anotherAthletes = sql`${stravaConnections.userId} = ${userId} and ${stravaConnections.athleteId} <> ${tokens.athleteId}`;
   const leaseStart = connection.connectedAt - REVOKE_LEASE_SECONDS;
-  const noRevokeOnItsWay = sql`not exists (select 1 from ${stravaRevocations} where ${stravaRevocations.refreshToken} = ${tokens.refreshToken} and ${stravaRevocations.claimedAt} > ${leaseStart})`;
+  const itsRevoke = sql`select 1 from ${stravaRevocations} where ${stravaRevocations.refreshToken} = ${tokens.refreshToken}`;
+  const notRevokedSince = wasOwed ? sql`exists (${itsRevoke})` : sql`1`;
+  const noRevokeOnItsWay = sql`not exists (${itsRevoke} and ${stravaRevocations.claimedAt} > ${leaseStart}) and ${notRevokedSince}`;
   const row = { userId, ...connection };
   const connect = db
     .insert(stravaConnections)
@@ -381,7 +394,7 @@ export type StravaConnectResult =
  * capacity is something we did not expect.
  */
 export async function connectFromCallback(
-  db: CoreDb,
+  db: PrimaryCoreDb,
   api: StravaApi | undefined,
   userId: string,
   callback: Parameters<typeof stravaCallbackOutcome>[0],

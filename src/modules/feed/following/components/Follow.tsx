@@ -71,6 +71,14 @@ export function useFollowToggle({
   onStatus: (status: string) => void;
 }>): FollowToggle {
   const [followedAt, setFollowedAt] = useState(initiallyFollowedAt);
+  // A fresh read of the page is newer than what the pill held (#1831): a
+  // follow made again in another tab has another time, and Unfollow names
+  // it. Set during render, as React asks for state that follows a prop.
+  const [shownAt, setShownAt] = useState(initiallyFollowedAt);
+  if (shownAt !== initiallyFollowedAt) {
+    setShownAt(initiallyFollowedAt);
+    setFollowedAt(initiallyFollowedAt);
+  }
   const isFollowing = followedAt !== undefined;
   const control = useControlAction<[]>({
     // The call and the flip are paired per direction: they are two

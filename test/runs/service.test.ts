@@ -1,4 +1,5 @@
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
+import { runInD1Scope } from "../../src/lib/sql/d1-session";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -935,6 +936,19 @@ describe("retimeRun: A1's time correction", () => {
     expect(run?.startedAt).toBe(START - 5400);
     expect(run?.weatherStatus).toBe("pending");
     expect(weather.attached).toStrictEqual([runId]);
+  });
+
+  it("reads the zone that decides the day from the weather primary", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "attached" });
+    const opened = vi.spyOn(env.DIALED_WEATHER, "withSession");
+
+    await runInD1Scope(undefined, () =>
+      retime(fakeWeather(), userId, runId, START - 5400),
+    );
+
+    const constraints = new Set(opened.mock.calls.map(([asked]) => asked));
+    expect([...constraints]).toStrictEqual(["first-primary"]);
   });
 
   it("moves the start of a run with no place, and asks for no weather", async () => {
