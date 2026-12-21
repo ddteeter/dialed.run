@@ -1,3 +1,4 @@
+export { followBetween } from "./blocks";
 export {
   isRemovalUndecided,
   REMOVAL_REMINDER_LEAD_SECONDS,

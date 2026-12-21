@@ -29,7 +29,19 @@ import { nowSeconds } from "../../../lib/now";
 import { keyRow } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { counted } from "../limits";
-import { followBetween } from "../rules";
+
+/**
+ * The follow running from `followerId` to `followeeId`, if there is one,
+ * by the table's key. Here, below both: a block ends the pair's follows by
+ * it, and `feed`, which owns the table and follows by it, may import
+ * `safety`, never the other way.
+ */
+export function followBetween(followerId: string, followeeId: string) {
+  return and(
+    eq(follows.followerId, followerId),
+    eq(follows.followeeId, followeeId),
+  );
+}
 
 function db() {
   return coreDb();

@@ -11,7 +11,8 @@ import { takeBackAsShown } from "../../../lib/sql/held-delete";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import { rowWhere } from "../../../lib/sql/row-where";
-import { followBetween, runnerVisibleToViewer } from "../../safety/rules";
+import { followBetween } from "../../safety/reports";
+import { runnerVisibleToViewer } from "../../safety/rules";
 import { countWhere } from "../conditions";
 import { ringFollowQuietly } from "./follow-notices";
 
