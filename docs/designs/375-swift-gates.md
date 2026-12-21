@@ -50,14 +50,12 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
     `guardrails init` writes the Swift CI job, which builds, tests and lints
     every package, `packages` keeps only preflight and the scripts' own
     tests (later also the regenerate-client, token and fixture checks).
-  - **One copy of the tool pins.** `ios/toolchain.env` holds each version
-    and its SHA-256, and `ios/scripts/install-tools` reads both. If the
-    seeded `.github/guardrails/swift-ci-setup.sh` (adopter-owned after
-    `init`) can source `toolchain.env`, it does, and the pin-agreement
-    test checks the config's `tools` against `toolchain.env` alone. If the
-    guardrails job reads the pins from the script as text, the test
-    covers all three instead. Which one applies is settled when the
-    release's script is in hand, and recorded here.
+  - **Three copies of the tool pins, one test.** guardrails 0.26's seeded
+    `.github/guardrails/swift-ci-setup.sh` keeps its own table of versions
+    and checksums, and the stack's `tools` names the versions again. CI
+    installs from that script, so `ios/scripts/install-tools` is gone, and
+    `ios-layout.node.test.ts` fails when `toolchain.env`, the script and
+    the config disagree.
 - GR-13: the `stacks` block, the Swift lint and format configs, `sgconfig.yml`
   with `adapter-no-logic`, `guardrails-imports.json` and `importCounts`,
   `DialedArchitectureTests`, Dependabot `swift`, `--stack=typescript` on
@@ -96,7 +94,7 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 - `test/architecture/ios-project-yml.node.test.ts`: every `entitlements:`
   has `properties:`, with failing fixtures. Both are `.node.test.ts`, not
   the workplan's `.test.ts`, because they read the disk.
-- `test/scripts/deploy-needed.node.test.ts`: the deploy decision's eight
+- `test/scripts/deploy-needed.node.test.ts`: the deploy decision's nine
   cases, against a temp repo and a stub `gh`.
 - `scripts/track` tests for each new never-pattern.
 - Swift: `PlaceholderModel` tests; `DialedArchitectureTests` (adapter
@@ -120,20 +118,19 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 
 ## Open questions (proceeding on the marked guesses)
 
-- Owner: REPO-07's rows, the bundle and group ids, the Health purpose
-  string, `ITSAppUsesNonExemptEncryption`, the runner, how CI installs tools.
-  Later, with exact diffs: the config edit and its sanctions, the workflows.
+- Answered by the owner: REPO-07's rows, the bundle and group ids, the
+  Health purpose string, `ITSAppUsesNonExemptEncryption`, the runner and
+  how CI installs tools (on their issues); and on 2026-12-21 the `stacks`
+  block, the lint, format and import rules with their sanctions (#1918),
+  and the workflows (#1939).
 - Guess: the allowlist stays empty; the skeleton adds no third-party package.
-- Guess: if GR-22 has not released when PR 2 is ready, ask the owner to
-  accept the gap rather than wait.
-- Limit: the Swift pack builds every touched package on the macOS host at
-  Stop (`swift build --build-tests`), so the iOS-only packages
-  (`DialedAdapters`, `DialedDesignSystem`, `FeatureUI/*`,
-  `DialedDebugHooks`) also declare `.macOS(.v26)`, and none may import
-  UIKit or an iOS-only API until the pack builds them for iOS
-  (agentic-guardrails-scaffolding#415).
-- Sanction: the diff auditor counts `#if DEBUG` as an added suppression,
-  and every `DialedDebugHooks` file must open with it (05-testing.md,
-  section 4). Its grant joins the owner's sanction list with the `stacks`
-  block; until then the package and the app that links it stay out of
-  the branch's commits.
+- Settled: GR-22 came with guardrails-core 0.26, so a package's local
+  dependents are built at Stop and tested at commit.
+- Settled: the iOS-only packages (`DialedAdapters`, `DialedDesignSystem`,
+  `FeatureUI/*`, `DialedDebugHooks`, `_template-ios`) declare iOS alone.
+  guardrails-core 0.27 builds such a package through xcodebuild, and leaves
+  it out of `swift test`, Periphery and mutation testing; 0.27.1 is the
+  first that builds one with a local dependency.
+- Settled: `#if DEBUG`, which the diff auditor counts as an added
+  suppression and every `DialedDebugHooks` file must open with
+  (05-testing.md, section 4), is covered by the stack's `debugTargets`.

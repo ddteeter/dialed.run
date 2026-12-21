@@ -7,10 +7,11 @@ name: iOS
 # `iOS` passes on that. `journeys` (REPO-05, TEST-07) joins later.
 #
 # The toolchain is ios/toolchain.env's. The runner image and Xcode's path
-# are pinned here, and test/architecture/ios-layout.node.test.ts fails when
-# the two disagree. Tools the image lacks, or carries at another version,
-# come from ios/scripts/install-tools: release assets checked by SHA-256,
-# never an unpinned brew install.
+# are pinned here; tools the image lacks, or carries at another version,
+# come from .github/guardrails/swift-ci-setup.sh (seeded by `guardrails
+# init`): release assets checked by SHA-256, never an unpinned brew install.
+# test/architecture/ios-layout.node.test.ts fails when toolchain.env, that
+# script, the Swift stack's `tools` and the Xcode path here disagree.
 on:
   pull_request:
   push:
@@ -63,7 +64,7 @@ jobs:
             "+refs/heads/$BASE:refs/remotes/origin/$BASE"
           # grep exits 1 when nothing matches, hence the `|| true`.
           touched="$(git diff --name-only "origin/$BASE...HEAD" \
-            | grep -E '^(ios/|openapi/|\.github/workflows/ios\.yml$)' || true)"
+            | grep -E '^(ios/|openapi/|\.github/workflows/ios\.yml$|\.github/guardrails/|guardrails\.config\.json$|package-lock\.json$)' || true)"
           if [ -n "$touched" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
@@ -90,19 +91,27 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
+          # The gate diffs against the merge-base, which needs history.
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24"
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      # Seeded by `guardrails init` (0.26.0): the Xcode by its versioned
+      # path, and each pinned tool from its own release, checksum-checked.
       - name: Install the pinned tools
-        run: |
-          ios/scripts/install-tools "$RUNNER_TEMP/tools"
-          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+        run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
       - name: Preflight
         run: ios/scripts/preflight
-      - name: Build and test the packages
-        run: ios/scripts/test-packages
-      - name: SwiftLint
-        run: swiftlint lint --strict --quiet ios
-      - name: SwiftFormat
-        run: swiftformat --lint ios
+      # The Swift stack's gate (GR-13): every package built and tested with
+      # the coverage floor, the manifest checks, Periphery and the app build
+      # over everything; SwiftLint, SwiftFormat and ast-grep on the files
+      # the branch changed.
+      - name: Swift gate
+        run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
       - name: The entitlement check's own test
         run: ios/scripts/test-check-entitlements
 
@@ -130,9 +139,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the pinned tools
-        run: |
-          ios/scripts/install-tools "$RUNNER_TEMP/tools"
-          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+        run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
       # Preflight regenerates the project, and with it App/Info.plist and
       # the entitlements, from project.yml.
       - name: Preflight

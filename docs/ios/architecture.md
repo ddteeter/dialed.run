@@ -37,10 +37,10 @@ ios/
   `DialedAdapters`, `DialedDebugHooks`) is tested through xcodebuild and is
   exempt from the bar under `workplan/04-swift-gates.md`'s rule.
 
-Every manifest also declares `.macOS(.v26)`, the iOS-only ones included:
-the Swift pack builds a touched package on the macOS host at Stop, so for
-now no iOS-only package may import UIKit or another iOS-only API
-(agentic-guardrails-scaffolding#415, design 375).
+An iOS-only manifest names iOS and not macOS. The Swift pack reads that and
+builds the package for iOS, so it may import UIKit; `swift test`, Periphery
+and mutation testing leave it out. A logic package names
+both, because its tests run on the Mac.
 
 The two kinds are separate packages, never targets of one, because
 `swift test` builds every target in a package.
@@ -52,7 +52,7 @@ new package starts: copy the folder and rename it.
 
 ### Direction
 
-`FeatureUI/<Feature>` depends on `Features/<Feature>` and on
+`FeatureUI/<Feature>FeatureUI` depends on `Features/<Feature>` and on
 `DialedDesignSystem`; `DialedDesignSystem` on `DialedDomain`;
 `Features/*` on `DialedDomain` and `DialedPlatform`; `DialedAdapters`
 implements `DialedPlatform`'s protocols. Only the app and
@@ -62,7 +62,7 @@ and `DialedDebugHooks` only.
 A package depends on another by `.package(path:)` in its manifest, so the
 manifests are the graph. SwiftPM names a local package after its folder,
 so two folders may not share a name: a feature's views are
-`FeatureUI/<Feature>UI`, beside the logic in `Features/<Feature>`.
+`FeatureUI/<Feature>FeatureUI`, beside the logic in `Features/<Feature>`.
 
 ## A screen
 
