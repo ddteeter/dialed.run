@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import type { ConsoleMessage, Page, Route } from "@playwright/test";
 
+import { parseT1 } from "../../scripts/design/t1";
+
 /**
  * Composition conformance: does the built screen match the board?
  *
@@ -46,20 +48,15 @@ const BOARDS = new URL("../../design/", import.meta.url);
  * Both columns are indexed, so a dark-mode board resolves to the same role
  * as its light twin and one table serves both themes.
  *
- * Parsed from `Theme.dc.html` exactly as `test/ui/contrast.dom.test.tsx`
- * does — the same regex against the same rows, because a second spelling
- * of "what T1 says" is a rival truth.
+ * Read through `parseT1`, the reader `test/ui/contrast.dom.test.tsx` uses:
+ * a second spelling of "what T1 says" is a rival truth.
  */
-const T1_ROW =
-  /\[\s*'[^']*',\s*'(?<role>--\w[\w-]*)',\s*'(?<light>#[\dA-Fa-f]{6})',\s*'(?<dark>#[\dA-Fa-f]{6})'/gu;
-
 function roleByHex(): Map<string, string> {
   const theme = readFileSync(new URL("Theme.dc.html", BOARDS), "utf8");
   const table = new Map<string, string>();
-  for (const match of theme.matchAll(T1_ROW)) {
-    const role = match.groups?.role ?? "";
-    table.set((match.groups?.light ?? "").toLowerCase(), role);
-    table.set((match.groups?.dark ?? "").toLowerCase(), role);
+  for (const { role, light, dark } of parseT1(theme)) {
+    table.set(light, role);
+    table.set(dark, role);
   }
   return table;
 }
