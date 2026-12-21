@@ -22,15 +22,17 @@ views {
     // source: src/ui/ProductLink.tsx ProductLink; src/routes/out/$ref.ts Route; src/modules/closet/out/out.ts linkOutResponse, garmentIdOf, GARMENT_REF; src/lib/fetch-site.ts isSameOriginRequest
     runner -> cf.app.closet.out.open 'opens a product link: /out/g_<garment>?d=<domain>' {
       notes '''
-        **Guard: no URL is taken from the request.** The ref names a garment, and what opens is that garment\'s own stored link. A ref that is not a garment\'s is refused before anything is read.
+        **Guard: no URL is taken from the request.** The ref names a garment, and what opens is that garment\'s own stored link. A ref that is not a garment\'s is refused before the garment is read.
 
-        **Guard: only from our own pages.** A request another site, a sibling host or a typed address sent is refused before anything is read, so a copied link opens nothing. A browser that sends no fetch metadata is let through.
+        **Guard: only from our own pages.** A request another site, a sibling host or a typed address sent is refused before the garment is read, so a copied link opens nothing. A browser that sends no fetch metadata is let through.
       '''
     }
-    // source: src/modules/closet/out/out.ts garmentFor, onAnOpenKitOf, kitOpenTo; src/modules/safety/rules/visibility.ts entryVisibleTo, worldVisibleEntry; src/db/schema-core.ts outfitEntryItems (entry_items_item)
+    // source: src/modules/closet/out/out.ts garmentFor, onAnOpenKitOf, kitOpenTo; src/modules/safety/rules/visibility.ts entryVisibleTo, worldVisibleEntry, publiclyVisibleEntry, inStanding; src/db/schema-core.ts outfitEntryItems (entry_items_item)
     cf.app.closet.out.open -> cf.coreDb 'reads the garment, if the viewer may see it' {
       notes '''
-        **Guard: the kit\'s own rule.** The garment is read only when it is the viewer\'s, or on a kit they may open: signed out, a PUBLIC kit; signed in, one shared with them, under the same block, report and ban clauses as the kit page.
+        **Guard: the kit\'s own rule.** The garment is read only when it is the viewer\'s, or on a kit they may open: signed out, a PUBLIC kit; signed in, one shared with them. The kit page\'s clauses hold here too: moderation, a ban and a leaving runner for everyone, and blocks and the viewer\'s own reports when signed in.
+
+        **If it fails:** when this read or the denylist\'s throws, the request fails, with no redirect and nothing counted. The runner opens the link again.
       '''
     }
     // source: src/modules/closet/out/out.ts linkOutResponse, printedDomainOf; src/modules/closet/garment-link.ts allowedLinksOf; src/modules/safety/rules/denylist.ts deniedLinksOf; src/lib/domain.ts linkDomainOf
@@ -51,6 +53,12 @@ views {
         **Timing boundary: the request ends here.** Never cached and never indexed. Every refusal, from a request another site sent to a link not served, is the same 404.
       '''
     }
+    // source: src/modules/closet/out/out.ts linkOutResponse
+    runner -> shop 'follows the redirect to the shop\'s page' {
+      notes '''
+        The browser goes on to the page itself. The app is not in the request.
+      '''
+    }
     // source: src/modules/closet/out/out.ts linkOutResponse, countLater, workerLinkOut; src/modules/products/links/clicks.ts linkOpenPoint, LINK_OPENS_DATASET; wrangler.jsonc analytics_engine_datasets
     cf.app.closet.out.open -[async]-> cf.linkOpensDataset 'writes the open\'s one point: the garment and its product' {
       notes '''
@@ -61,32 +69,28 @@ views {
         **Degrade, don\'t fail.** A failed write is reported to Sentry and never reaches the viewer. **If it is lost**, that open is not counted, and nothing counts it again.
       '''
     }
-    // source: src/modules/dispatch/scheduled.ts runDailyDigest, liveLinkOpensRollup; src/server.ts scheduled; src/modules/products/links/opens-rollup.ts rollupLinkOpens, OPENS_ROLLUP_DAYS (3); src/lib/sql/analytics-days.ts rollupDays, daysBefore
+    // source: src/modules/dispatch/scheduled.ts runDailyDigest, liveLinkOpensRollup, handleScheduled (reporter.checkIn); src/server.ts scheduled; src/modules/products/links/opens-rollup.ts rollupLinkOpens, OPENS_ROLLUP_DAYS (3); src/lib/sql/analytics-days.ts rollupDays, daysBefore
     cf.app.cronDaily1200 -[async]-> cf.app.products.links.rollupOpens 'rolls up the last three days of opens' {
       notes '''
         **Timing boundary: once a day,** on the digest\'s firing, as one of its checks.
 
-        **If it fails:** a day the SQL API could not answer, or an account and token not set, is a line in the daily digest, and the next firing rolls the day up again. Each day is rolled by three firings and no more: a day still not rolled after its third, and points that arrive later than that, are never counted. With the account and token unset, the digest names it every morning, and each day that ages past three is lost.
+        **If it fails:** a day the SQL API could not answer, or an account and token not set, is a line in the daily digest, and the next firing rolls the day up again. Each day is rolled by at most three firings: a day still not rolled after its third, and points that arrive later than that, are never counted. With the account and token unset, the digest names it every morning, and each day that ages past three is lost.
+
+        **If the firing never comes:** it is a missed Sentry check-in, not a digest line, and each day it would have rolled up has one try fewer.
       '''
     }
-    // source: src/modules/products/links/opens-rollup.ts dayOpensQuery, dayRowSchema, MAX_OPENS_ROWS (500); src/modules/ops/speed/vitals-rollup.ts analyticsSqlQuery, TIMEOUT_MS (10 s)
+    // source: src/modules/products/links/opens-rollup.ts dayOpensQuery, dayRowSchema, MAX_OPENS_ROWS (500); src/modules/ops/speed/vitals-rollup.ts analyticsSqlQuery, TIMEOUT_MS (10 s), ANSWER_MAX_BYTES (8 MiB)
     cf.app.products.links.rollupOpens -> cf.linkOpensDataset 'reads each day\'s opens per garment and product' {
       notes '''
-        **Bounded.** Over the SQL API, with a 10-second timeout, at most 500 garments a day, the most opened, and its answer parsed before anything is written. A day that reaches 500 says so in the digest.
+        **Bounded.** Over the SQL API, with a 10-second timeout, an answer of at most 8 MiB, and at most 500 rows a day, one for a garment and a product, the most opened first. The answer is parsed before anything is written. A day that reaches 500 says so in the digest.
       '''
     }
-    // source: src/modules/products/links/opens-rollup.ts rollupLinkOpens, addOpens; src/lib/sql/analytics-days.ts rollupDays (anomalies); src/db/schema-core.ts productLinkClicks, product_link_clicks_day
+    // source: src/modules/products/links/opens-rollup.ts rollupLinkOpens, addOpens; src/lib/sql/analytics-days.ts rollupDays (anomalies); src/db/schema-core.ts productLinkClicks, product_link_clicks_day; src/modules/account/purge/purge.ts deleteAccountRows
     cf.app.products.links.rollupOpens -> cf.coreDb 'replaces the day\'s counts: runner, product, day' {
       notes '''
         **Guard: the day is replaced whole, in one batch,** so a re-run sets its counts and never adds to them. Each garment\'s opens go to the runner whose garment it is now: a garment that is gone, deleted or with its runner\'s account, adds no row. The rows leave with the runner\'s account.
 
         **If it fails:** the day is left as it was, it is a line in the daily digest, the other days carry on, and the next firing rolls it again while it is among its three.
-      '''
-    }
-    // source: src/modules/closet/out/out.ts linkOutResponse
-    runner -> shop 'follows the redirect to the shop\'s page' {
-      notes '''
-        The browser goes on to the page itself. The app is not in the request.
       '''
     }
   }
