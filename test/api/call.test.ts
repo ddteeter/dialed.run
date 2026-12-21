@@ -6,7 +6,6 @@ import {
   apiCallSchema,
   callQueryShape,
 } from "../../src/lib/contracts/api-v1/call";
-import { newUlid } from "../../src/lib/ids";
 import { apiDeps, serveApi } from "../../src/modules/api";
 import { callOf } from "../../src/modules/api/call";
 import { CALL_DAYS, callAskSchema } from "../../src/modules/call/ask";
@@ -19,7 +18,7 @@ import { signedIn } from "../auth/app-sessions";
  */
 const line = (text: string) => ({ shown: `[${text}]`, said: text });
 
-const pieceId = newUlid();
+const pieceId = "01KD0000000000000000000000";
 const coverage = [
   { bandFloorC: 5, label: "41-50°", said: "41 to 50 degrees", verdicts: 3 },
 ];
