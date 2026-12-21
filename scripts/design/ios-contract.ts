@@ -126,6 +126,7 @@ const iosSchema = z.strictObject({
   NAVIGATION: presentations,
   NAVIGATION_NOTES: z.array(note),
   HAPTICS: feedbacks,
+  FEED_STALE_MINUTES: positive,
 });
 
 /**
@@ -309,6 +310,7 @@ export function buildContract(sources: ContractSources): Record<string, object> 
     foreignMarks: icons.FOREIGN_MARK_PARTS,
     navigation: ios.NAVIGATION,
     haptics: ios.HAPTICS,
+    feed: { staleMinutes: ios.FEED_STALE_MINUTES },
     iPadOnly: { breakpoint: tokens.BREAKPOINT, measure: tokens.MEASURE },
   };
 }

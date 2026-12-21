@@ -107,6 +107,7 @@ function sources(
       NAVIGATION: { push: "push" },
       NAVIGATION_NOTES: [{ edge: "Signed in", type: "cut", note: "Swaps." }],
       HAPTICS: { verdictLock: "success" },
+      FEED_STALE_MINUTES: 5,
       ...change.ios,
     },
     t1: change.t1 ?? [
@@ -227,6 +228,7 @@ describe("buildContract", () => {
       foreignMarks: ["google-button"],
       navigation: { push: "push" },
       haptics: { verdictLock: "success" },
+      feed: { staleMinutes: 5 },
       iPadOnly: { breakpoint: { wide: 720 }, measure: { panel: 390 } },
     });
   });

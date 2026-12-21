@@ -4,7 +4,7 @@
     "design/tokens.js": "ee2b958a4a9ee2b13165e1cced832cb94daccb3e44a1c43ec576a720dcd97046",
     "design/motion.js": "8d3f44ffd3e53cf3242ce029619ba825e4c3147a521a0271a1d97dbebab6ae35",
     "design/icons.js": "6ad7d8fe549076c5807bd1d8b809c9d14163608f1a7e57d17ccf4f2bb16d4f96",
-    "design/ios.js": "e169ca994ba0ca6c288a0ad2d1834d10b6e7d920e3255d7e0e2e7a9b1d612609",
+    "design/ios.js": "3df595462034e5bbbd54f2dc339e4c0e2b5aacf8e69df58c7e8f69548550f593",
     "design/Theme.dc.html": "ed5bfbce8e75e32727f9c1acfbe4e140c49ebe35c72c072a34a958313c5cec65",
     "ios/DesignContract/provisional.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
   },
@@ -684,6 +684,9 @@
     "verdictLock": "success",
     "runLogged": "success",
     "navigation": "none"
+  },
+  "feed": {
+    "staleMinutes": 5
   },
   "iPadOnly": {
     "breakpoint": {

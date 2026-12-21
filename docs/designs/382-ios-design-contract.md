@@ -47,7 +47,9 @@ here (D-258).
 - **Left out on purpose:** `MARKETING` (never in-app), `RADIUS.sheet` (the
   system draws a sheet's corners), and the web's `NAV` and `SURFACES`.
   Breakpoints and measures sit under `iPadOnly`.
-- Sheet detents have no guess in the work order, so none is made up here.
+- Sheet detents are ruled in words (item 7f) and have no value here: a short
+  sheet is as tall as its content, a longer one opens at half and drags to
+  full.
 
 ## Contract touches
 
