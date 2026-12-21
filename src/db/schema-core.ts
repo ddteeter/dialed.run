@@ -1533,6 +1533,9 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "run_import",
         // An account deletion's press; its target is the day it ends.
         "deletion",
+        // A data export's press; its target is the export, which the hourly
+        // sweep deletes (design 380).
+        "export",
         // A read token's Create; its target is the token (design 346).
         "api_token",
         // A takedown press; its target is the subject. Kept only for a

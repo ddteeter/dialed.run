@@ -8,7 +8,7 @@
  * is written before the queue send, a lost send leaves it `pending`, and
  * the sweep re-sends it. So nothing here retries (law 3).
  */
-import { and, count, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
 import type { PrimaryCoreDb } from "../../../env";
@@ -21,7 +21,9 @@ import {
 } from "../../../lib/contracts/data-export";
 import { newUlid } from "../../../lib/ids";
 import { isOneOf } from "../../../lib/narrow";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
+import { keyRow } from "../../ops/create-keys";
 import type { ExportJob } from "./export-queue";
 
 type Db = ReturnType<typeof drizzle>;
@@ -202,9 +204,11 @@ export interface ExportEffects {
  * and either way, what the row shows now.
  *
  * Idempotent (law 8b): a repeat of the key answers what the first call
- * made. Two requests that race past the reads are settled by the table's
- * unique indexes (the key, and one in flight a runner), so the second
- * insert makes nothing and reads back the first's.
+ * made. The key has a row of its own, since the hourly sweep deletes the
+ * export's: a late copy of the press after that builds nothing, and is
+ * answered with what the row shows now (#1833). Two requests that race past
+ * the reads are settled by unique indexes (the key, and one in flight a
+ * runner), so the second makes nothing and reads back the first's.
  */
 export async function requestExport(
   db: PrimaryCoreDb,
@@ -227,19 +231,35 @@ export async function requestExport(
     return rowState(latest, now, failedToday);
   }
   const exportId = newUlid();
-  const made = await db
-    .insert(dataExports)
-    .values({
-      id: exportId,
-      userId,
-      idempotencyKey,
-      linkToken: newLinkToken(),
-      status: "pending",
-      requestedAt: now,
-    })
-    .onConflictDoNothing()
-    .returning({ id: dataExports.id });
-  if (made.length === 0) return exportRowState(db, userId, now);
+  const keyed = { userId, kind: "export", key: idempotencyKey } as const;
+  const made = await runGuarded(db, [
+    // First, so a copy of this press, racing past the reads above or
+    // arriving once the sweep took the export, finds the key taken and makes
+    // nothing. Kept though an export in flight stops the
+    // insert: this press was answered, so a late copy builds nothing either.
+    ...guarded(
+      db,
+      keyRow(db, { ...keyed, targetId: exportId, while: sql`1` }),
+      "export-key",
+    ),
+    // batch-unguarded -- an export already in flight is this press's answer,
+    // read back below from the rows returned
+    db
+      .insert(dataExports)
+      .values({
+        id: exportId,
+        userId,
+        idempotencyKey,
+        linkToken: newLinkToken(),
+        status: "pending",
+        requestedAt: now,
+      })
+      .onConflictDoNothing()
+      .returning({ id: dataExports.id }),
+  ]);
+  if (!made.ok || made.results[2].length === 0) {
+    return exportRowState(db, userId, now);
+  }
   // Two systems (law 8c): the row is written, and a send that fails here
   // leaves it `pending` for the hourly sweep to re-send. The runner is
   // told it is being prepared, which stays true.

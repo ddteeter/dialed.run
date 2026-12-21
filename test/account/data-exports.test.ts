@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dataExports } from "../../src/db/schema-core";
+import { dataExports, idempotencyKeys } from "../../src/db/schema-core";
 import { env } from "../../src/env";
 import {
   EXPORT_EVERY_S,
@@ -21,6 +21,7 @@ import {
   requestExport,
   rowState,
 } from "../../src/modules/account/data/data-exports";
+import { beforeNextWriteBatch } from "../before-write-batch";
 import { core } from "../email/helpers";
 
 /**
@@ -31,6 +32,10 @@ import { core } from "../email/helpers";
 
 const db = core();
 const NOW = 1_800_000_000;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 type Status = (typeof dataExports.$inferInsert)["status"];
 
@@ -420,6 +425,66 @@ describe("requestExport", () => {
       ),
     ).toStrictEqual({ state: "failed" });
     expect(sent).toStrictEqual([]);
+  });
+
+  it("builds nothing for a late copy of a press whose export the sweep deleted (#1833)", async () => {
+    const userId = newUlid();
+    const press = { userId, idempotencyKey: newUlid() };
+    await requestExport(db, press, effects().effects, NOW);
+    await db.delete(dataExports).where(eq(dataExports.userId, userId));
+    const late = effects();
+
+    expect(
+      await requestExport(db, press, late.effects, NOW + 9 * EXPORT_EVERY_S),
+    ).toStrictEqual({ state: "idle" });
+
+    expect(await rowsOf(userId)).toStrictEqual([]);
+    expect(late.sent).toStrictEqual([]);
+  });
+
+  it("builds nothing for a late copy of a press that an export in flight answered", async () => {
+    const userId = newUlid();
+    const first = { userId, idempotencyKey: newUlid() };
+    const second = { userId, idempotencyKey: newUlid() };
+    const live = effects();
+    const race = beforeNextWriteBatch(() =>
+      seedExport(userId, "building", { requestedAt: NOW }),
+    );
+    expect(await requestExport(db, first, live.effects, NOW)).toStrictEqual({
+      state: "preparing",
+    });
+    expect(race.fired()).toBe(true);
+    await db.delete(dataExports).where(eq(dataExports.userId, userId));
+
+    expect(
+      await requestExport(db, first, live.effects, NOW + EXPORT_EVERY_S),
+    ).toStrictEqual({ state: "idle" });
+    expect(live.sent).toStrictEqual([]);
+    // Another press is its own, and builds.
+    await requestExport(db, second, live.effects, NOW + EXPORT_EVERY_S);
+    expect(live.sent).toHaveLength(1);
+  });
+
+  it("lets two copies of one press that raced past the reads make one export", async () => {
+    const userId = newUlid();
+    const press = { userId, idempotencyKey: newUlid() };
+    const live = effects();
+    const race = beforeNextWriteBatch(async () => {
+      await db.insert(idempotencyKeys).values({
+        userId,
+        kind: "export",
+        idempotencyKey: press.idempotencyKey,
+        targetId: newUlid(),
+        createdAt: NOW,
+      });
+    });
+
+    expect(await requestExport(db, press, live.effects, NOW)).toStrictEqual({
+      state: "idle",
+    });
+    expect(race.fired()).toBe(true);
+    expect(await rowsOf(userId)).toStrictEqual([]);
+    expect(live.sent).toStrictEqual([]);
   });
 
   it("makes nothing new while one is in flight", async () => {
