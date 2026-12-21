@@ -51,7 +51,8 @@ const ANSWERS_APART_PIN = 1;
 /**
  * What a mirrored function may call besides its one shared call: its
  * gate, the D1 handle, the server function's own builder and validator,
- * and a route's request header and its `Response`.
+ * and a route's request: its header, its address (`URL`), and its
+ * `Response`.
  */
 const PLUMBING = new Set([
   "createServerFn",
@@ -67,6 +68,7 @@ const PLUMBING = new Set([
   "requireUserIdWhileLeaving",
   "sessionFromRequest",
   "get",
+  "URL",
   "Response",
 ]);
 

@@ -155,12 +155,16 @@ const userId = await signedUp(email, password);
 const pieceId = await closetPiece(userId);
 const session = await sessionBearer(email, password);
 const token = await personalToken(userId);
+// The caller sources this file, so each value is held to the characters a
+// bearer, a token and an id are made of before it is written: a header
+// the app answered is data, never shell.
+const credential = z.string().regex(/^[\w.~%+/=-]+$/u);
 writeFileSync(
   out,
   [
-    `API_CONTRACT_SESSION='${session}'`,
-    `API_CONTRACT_TOKEN='${token}'`,
-    `API_CONTRACT_PIECE='${pieceId}'`,
+    `API_CONTRACT_SESSION='${credential.parse(session)}'`,
+    `API_CONTRACT_TOKEN='${credential.parse(token)}'`,
+    `API_CONTRACT_PIECE='${credential.parse(pieceId)}'`,
     "",
   ].join("\n"),
   { mode: 0o600 },

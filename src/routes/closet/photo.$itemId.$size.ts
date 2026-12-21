@@ -21,6 +21,7 @@ export const Route = createFileRoute("/closet/photo/$itemId/$size")({
           params.itemId,
           params.size,
           request.headers.get("if-none-match"),
+          new URL(request.url).searchParams.get("v"),
         );
         return served ?? new Response("Not found", { status: 404 });
       },

@@ -148,6 +148,7 @@ function pieceOf(view: View): Omit<WirePiece, "reading"> {
   const { item, tempRange } = view;
   return {
     ...coreOf(item),
+    retired: item.retired,
     group: view.uiGroup,
     generic: view.isGeneric,
     layer: item.layer,
@@ -285,9 +286,11 @@ export async function closetPiece({
 export async function closetPhoto({
   session,
   params,
+  query,
   ifNoneMatch,
 }: InSession & {
   readonly params: { readonly pieceId: string; readonly size: PhotoSize };
+  readonly query: { readonly v?: string | undefined };
   readonly ifNoneMatch: string | undefined;
 }): Promise<Served | undefined> {
   const response = await itemPhotoResponse(
@@ -296,6 +299,12 @@ export async function closetPhoto({
     params.pieceId,
     params.size,
     ifNoneMatch,
+    query.v,
   );
-  return response === undefined ? undefined : new Served(response);
+  if (response === undefined) return undefined;
+  // The answer is the bearer's alone: a cache on a device two runners
+  // share keeps one copy per bearer, never hands one runner's photo to
+  // the other.
+  response.headers.set("vary", "Authorization");
+  return new Served(response);
 }

@@ -197,11 +197,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/closet/ops/photo.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
-      "reason": "Equivalent mutant: R2 treats `etagDoesNotMatch: undefined` as no condition at all, so both arms of the conditional-request branch answer the same for a caller that sent no usable If-None-Match. The branch is there to say so out loud.",
-      "count": 1
-    },
-    {
       "key": "src/modules/closet/service.ts|mutation-suppress|// Stryker disable next-line ConditionalExpression",
       "reason": "Seven equivalent guards, each with its proof at the site: a never-worn item gives NaN seconds and `NaN > threshold` is already false; deleting `undefined` from a Map removes nothing; an empty `inArray` matches nothing (twice \u2014 the id list and the product-defaults lookup); `allowed.includes(null)` is already false; `Map#get` of a null key answers undefined; and filtering nulls out of an `IN` list changes no match. Every one exists because the operation below it takes a value the type system will not let be null, and every one saves a query or says an intent that the runtime would otherwise leave implicit.",
       "count": 5

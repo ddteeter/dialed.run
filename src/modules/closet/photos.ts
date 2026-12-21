@@ -582,26 +582,6 @@ export function reasonFrom(error: unknown): string {
  * answers 404) rather than throwing when there's simply no photo yet.
  */
 /**
- * R2's `onlyIf` rejects a quoted etag outright — but `httpEtag` is quoted,
- * and so is every browser's If-None-Match, so passing one straight through
- * throws on exactly the requests this optimisation exists for. Strips the
- * quotes and the weak-comparison prefix, and gives up on the multi-etag
- * form (`a, b`) rather than guessing, since R2 takes a single value.
- */
-export function unquoteEtag(
-  value: string | null | undefined,
-): string | undefined {
-  if (value === null || value === undefined) return undefined;
-  const trimmed = value.trim().replace(/^W\//, "");
-  // No empty check here: an empty value falls through to the one at the
-  // bottom, which has to exist anyway for `""`. Mutation testing found the
-  // first one unkillable, which is what a redundant condition looks like.
-  if (trimmed === "*" || trimmed.includes(",")) return undefined;
-  const unquoted = trimmed.replaceAll(/^"|"$/g, "");
-  return unquoted === "" ? undefined : unquoted;
-}
-
-/**
  * Whether the runner has room for one more photo held or waiting to be
  * screened, read from the primary, since the answer decides whether an
  * upload is written: the rule the photo's own write carries.

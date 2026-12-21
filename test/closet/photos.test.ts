@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 // A 4000x3000 (12 MP) synthetic JPEG, named `.bin` so wrangler/vite's
 // default module rules load it as raw bytes (an ArrayBuffer) rather than
@@ -38,7 +37,6 @@ import {
   PhotoValidationError,
   reasonFrom,
   removeItemPhoto,
-  unquoteEtag,
   uploadItemPhoto,
   uploadPhotoFromForm,
   validatePhoto,
@@ -285,50 +283,6 @@ describe("fitWithin", () => {
   });
 });
 
-/**
-`Headers#get` answers null when the header is absent; parsed, not written.
-*/
-function noHeader(): string | null {
-  return z.null().parse(JSON.parse("null"));
-}
-
-describe("unquoteEtag", () => {
-  it("passes nothing through when there is no header", () => {
-    // Both absences: the parameter is optional and the route hands
-    // `request.headers.get(...)`, which answers null.
-    expect(unquoteEtag(undefined)).toBeUndefined();
-    expect(unquoteEtag(noHeader())).toBeUndefined();
-  });
-
-  it("strips the quotes R2 refuses", () => {
-    // `httpEtag` is quoted and so is every browser's If-None-Match, and
-    // R2's `onlyIf` rejects a quoted value outright — so this runs on
-    // exactly the requests the conditional GET exists for.
-    expect(unquoteEtag('"abc123"')).toBe("abc123");
-    expect(unquoteEtag('  "abc123"  ')).toBe("abc123");
-  });
-
-  it("strips the weak-comparison prefix, and only from the front", () => {
-    expect(unquoteEtag('W/"abc123"')).toBe("abc123");
-    // An etag is opaque: "W/" inside one is part of the value.
-    expect(unquoteEtag('"aW/b"')).toBe("aW/b");
-  });
-
-  it("strips only the outer quotes", () => {
-    // An unanchored strip would rewrite the value itself.
-    expect(unquoteEtag('"a"b"')).toBe('a"b');
-  });
-
-  it("gives up rather than guessing at a list or a wildcard", () => {
-    // R2 takes one value. Picking one out of `a, b` would answer a
-    // question the client did not ask.
-    expect(unquoteEtag('"a", "b"')).toBeUndefined();
-    expect(unquoteEtag("*")).toBeUndefined();
-    expect(unquoteEtag("")).toBeUndefined();
-    expect(unquoteEtag('""')).toBeUndefined();
-  });
-});
-
 describe("isPhotoSize", () => {
   it("admits the three stored sizes and nothing else", () => {
     for (const size of photoSizes) expect(isPhotoSize(size)).toBe(true);
@@ -469,18 +423,26 @@ describe("what the pipeline stores and refuses", () => {
     ).toBeUndefined();
   });
 
-  it("ignores a malformed If-None-Match rather than failing the request", async () => {
-    // R2 rejects a quoted etag, and a list of them has no single answer —
-    // either way the right outcome is a normal, unconditional hit.
+  it("reads If-None-Match as HTTP does: a list, a wildcard, a weak tag", async () => {
     const { client, userId, itemId } = await itemWithPhoto();
-    const object = await getItemPhotoObject(
-      client,
-      userId,
-      itemId,
-      "thumb",
-      '"a", "b"',
-    );
-    expect(object !== undefined && "body" in object).toBe(true);
+    const ask = (ifNoneMatch?: string | null) =>
+      getItemPhotoObject(client, userId, itemId, "thumb", ifNoneMatch);
+    const first = await ask();
+    if (first === undefined) throw new Error("expected an object");
+    const hasBody = (object: Awaited<ReturnType<typeof ask>>) =>
+      object !== undefined && "body" in object;
+    // None, or tags that are not this photo's: the bytes.
+    expect(hasBody(first)).toBe(true);
+    expect(hasBody(await ask('"a", "b"'))).toBe(true);
+    // The photo's own tag, however it is sent: no bytes read.
+    for (const header of [
+      first.httpEtag,
+      `W/${first.httpEtag}`,
+      `"a", ${first.httpEtag}`,
+      "*",
+    ]) {
+      expect(hasBody(await ask(header)), header).toBe(false);
+    }
   });
 });
 

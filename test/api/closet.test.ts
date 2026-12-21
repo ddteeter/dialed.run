@@ -3,9 +3,11 @@
  * and deps: what `/v1/closet/pieces`, one piece and its photo answer a
  * signed-in runner's bearer, and what they refuse.
  */
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import samplePhotoBytes from "../fixtures/sample-photo.bin";
+import { wardrobeItems } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { API_ORIGIN } from "../../src/lib/api-origin";
 import { closetSchemas } from "../../src/lib/contracts/api-v1/closet";
@@ -111,6 +113,7 @@ describe("GET /v1/closet/pieces", () => {
       reading: false,
     });
     // In use, its column's own NULL; no photo and no runs, left out.
+    expect(shoe?.retired).toBe(false);
     expect(shoe?.retiredAt).toBeNull();
     for (const key of ["photo", "record", "range"]) {
       expect(shoe, key).not.toHaveProperty(key);
@@ -193,7 +196,24 @@ describe("GET /v1/closet/pieces/{pieceId}", () => {
       runner.bearer,
     );
     const { data } = closetSchemas().one.parse(await answered.json());
+    expect(data.retired).toBe(true);
     expect(data.retiredAt).toMatch(/^\d{4}-\d\d-\d\dT/u);
+  });
+
+  it("answers a piece retired before its date was kept as retired, with no date", async () => {
+    const runner = await runnerWithCloset();
+    await db
+      .update(wardrobeItems)
+      // As a piece retired before the column was kept reads.
+      .set({ retiredAt: sql`NULL` })
+      .where(eq(wardrobeItems.id, runner.tee.id));
+    const answered = await read(
+      `/v1/closet/pieces/${runner.tee.id}`,
+      runner.bearer,
+    );
+    const { data } = closetSchemas().one.parse(await answered.json());
+    expect(data.retired).toBe(true);
+    expect(data.retiredAt).toBeNull();
   });
 
   it("answers another runner's piece as it answers a made-up one", async () => {
@@ -255,6 +275,26 @@ describe("GET /v1/closet/pieces/{pieceId}/photos/{size}", () => {
     expect(again.status).toBe(304);
     expect(again.headers.get("etag")).toBe(etag);
     expect(await again.text()).toBe("");
+  });
+
+  it("is kept apart per bearer, and for a year only at the stored version", async () => {
+    const { bearer, photo } = await runnerWithPhoto();
+    const path = String(photo?.card);
+    const unversioned = path.slice(0, path.indexOf("?"));
+    const answers = {
+      current: await read(path, bearer),
+      none: await read(unversioned, bearer),
+      old: await read(`${unversioned}?v=${newUlid()}`, bearer),
+    };
+    for (const [name, answered] of Object.entries(answers)) {
+      expect(answered.status, name).toBe(200);
+      expect(answered.headers.get("vary"), name).toBe("Authorization");
+    }
+    expect(answers.current.headers.get("cache-control")).toBe(
+      "private, max-age=31536000, immutable",
+    );
+    expect(answers.none.headers.get("cache-control")).toBe("private, no-cache");
+    expect(answers.old.headers.get("cache-control")).toBe("private, no-cache");
   });
 
   it("answers not found for a piece with no photo, another runner's, and a size it does not serve", async () => {
