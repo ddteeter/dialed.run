@@ -184,7 +184,7 @@ crossed by design 346's journey step, and B3 adds one step there.
 ## Issues
 
 - Closes: #1798 (B1, B2, B5), #1800 (B3, B4).
-- Opens: none yet.
+- Opens: #2064 (the session rows, `Retry-After` on a 429, `pascal()` on `-`).
 
 ## Open questions
 
