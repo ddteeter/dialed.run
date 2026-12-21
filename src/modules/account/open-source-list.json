@@ -968,9 +968,9 @@
     },
     {
       "name": "@sentry/cli",
-      "version": "3.8.2",
-      "licence": "FSL-1.1-MIT",
-      "project": "https://docs.sentry.io/hosted/learn/cli/"
+      "version": "4.8.0",
+      "licence": "FSL-1.1-Apache-2.0",
+      "project": "https://github.com/getsentry/toolkit#readme"
     },
     {
       "name": "@stoplight/spectral-core",
