@@ -12,6 +12,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { renameCites, renamesOf } from "../../scripts/build-on-call/cites";
 import { convert } from "../../scripts/build-on-call/convert";
 import type { Files } from "../../scripts/build-on-call/plan";
 
@@ -367,6 +368,37 @@ describe("#2021 · the codemod builds a module-scope value on call", () => {
         export function limit(): number | undefined { return rowLimit()[0]; }
       `),
     );
+  });
+
+  it("renames a story's cite of a file that declares or uses the constant", () => {
+    const { plan } = convert(
+      programOf({
+        "src/probe/a.ts": `
+          export const STALLED = { after: 1 };
+          export const kept = (): number => STALLED.after;
+        `,
+        "src/probe/b.ts": `
+          import { STALLED } from "./a";
+          export function read(): number { return STALLED.after; }
+        `,
+      }),
+      FILES,
+      ROOT,
+    );
+    const renames = renamesOf(plan.changes, (file) =>
+      file.fileName.slice(ROOT.length),
+    );
+    const story = [
+      "    // source: src/probe/a.ts STALLED, kept (STALLED; a note) STALLED; src/probe/b.ts read, STALLED.after",
+      "    // source: src/probe/c.ts STALLED, kept;src/probe/a.ts kept,STALLED",
+      "    runner -> app 'src/probe/a.ts STALLED is a step, not a cite'",
+    ];
+
+    expect(renameCites(story.join("\n"), renames).split("\n")).toStrictEqual([
+      "    // source: src/probe/a.ts stalled, kept (STALLED; a note) STALLED; src/probe/b.ts read, stalled.after",
+      "    // source: src/probe/c.ts STALLED, kept;src/probe/a.ts kept,stalled",
+      "    runner -> app 'src/probe/a.ts STALLED is a step, not a cite'",
+    ]);
   });
 
   it("changes nothing on a second run", () => {

@@ -8,18 +8,20 @@
  * (`modules/call (ts)`), and `--all` names every one. With `--write` the
  * changed files are written and formatted; without it only the report
  * is printed: what would change, and each site left for a hand edit,
- * with the reason.
+ * with the reason. A flow's story that cites a renamed constant
+ * (`docs/diagrams/`) is given the new name with them.
  *
  * Only the reading and the writing are here. What converts is decided in
  * `scripts/build-on-call/`.
  */
-import { writeFileSync } from "node:fs";
+import { globSync, readFileSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { format, resolveConfig } from "prettier";
 import ts from "typescript";
 
 import strykerConfig from "../stryker.conf.json";
+import { renameCites, renamesOf } from "./build-on-call/cites";
 import { convert } from "./build-on-call/convert";
 import type { Files } from "./build-on-call/plan";
 import { HOLDERS } from "./build-on-call/scope";
@@ -107,10 +109,22 @@ console.log(
   `${String(plan.changes.length)} constants become functions in ${String(texts.size)} files; ${String(plan.refused.length)} left for a hand edit`,
 );
 
+const renames = renamesOf(plan.changes, pathOf);
+const stories = globSync("docs/diagrams/**/*.c4")
+  .map((file) => {
+    const text = readFileSync(file, "utf8");
+    return { file, text, cited: renameCites(text, renames) };
+  })
+  .filter(({ text, cited }) => cited !== text);
+console.log(
+  `${String(stories.length)} stories cite a constant by its old name`,
+);
+
 if (process.argv.includes("--write")) {
   for (const [file, text] of texts) {
     const options = await resolveConfig(file);
     writeFileSync(file, await format(text, { ...options, filepath: file }));
   }
-  console.log(`wrote ${String(texts.size)} files`);
+  for (const { file, cited } of stories) writeFileSync(file, cited);
+  console.log(`wrote ${String(texts.size + stories.length)} files`);
 }
