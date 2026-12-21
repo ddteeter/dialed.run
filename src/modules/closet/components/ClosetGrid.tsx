@@ -539,8 +539,6 @@ export interface ClosetGridProps {
   deleted?: string | undefined;
 }
 
-const NO_SEARCH: ClosetSearch = {};
-
 /**
  * Everything the screen shows, from the rows, the retired switch and the
  * search: the rail counts what the switch admits (not narrowed by the
@@ -796,7 +794,7 @@ export function ClosetGrid({
   deleted,
   tempUnit,
   distanceUnit,
-  search: routed = NO_SEARCH,
+  search: routed,
   onSearch,
 }: Readonly<ClosetGridProps>) {
   // The router hands every route the whole query, its own parsed fields
@@ -804,7 +802,8 @@ export function ClosetGrid({
   // `lowest`, `highest` and `unit` here beside the Celsius they made, and
   // every link built from it would carry them on — `Any` landing on a URL
   // that brings the span straight back (e2e, design 174). Parsed again,
-  // which keeps what they made and drops them.
+  // which keeps what they made and drops them. With no search handed in,
+  // the spread is empty and so is what it parses to.
   const search = closetSearch({ ...routed });
   const [isRetiredShown, setRetiredShown] = useState(initialShowRetired);
   const said = useDeletedStatus(deleted);
