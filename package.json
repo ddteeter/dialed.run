@@ -46,6 +46,7 @@
     "plan-survey": "tsx scripts/plan-survey.ts",
     "docs:deltas": "sh scripts/design-deltas.sh",
     "e2e:ci": "sh scripts/e2e-ci.sh",
+    "api:contract": "sh scripts/api-contract.sh",
     "ship": "node ./node_modules/guardrails-core/dist/cli.mjs ship",
     "verify": "node ./node_modules/guardrails-core/dist/cli.mjs verify",
     "eval": "tsx eval/run.ts",

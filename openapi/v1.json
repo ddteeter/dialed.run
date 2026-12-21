@@ -59,9 +59,9 @@
             "required": false,
             "schema": {
               "type": "string",
-              "minLength": 26,
-              "maxLength": 26,
-              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+              "minLength": 35,
+              "maxLength": 35,
+              "pattern": "^[A-Za-z\\d]+$"
             }
           },
           {
@@ -1136,7 +1136,8 @@
             "schema": {
               "type": "number",
               "minimum": -150,
-              "maximum": 150
+              "maximum": 150,
+              "multipleOf": 0.01
             }
           },
           {
@@ -1146,7 +1147,8 @@
             "schema": {
               "type": "number",
               "minimum": -150,
-              "maximum": 150
+              "maximum": 150,
+              "multipleOf": 0.01
             }
           },
           {

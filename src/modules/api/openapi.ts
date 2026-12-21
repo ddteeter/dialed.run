@@ -13,10 +13,12 @@
  * - A path's `:pieceId` is written `{pieceId}`; a row's `id` is its
  *   `operationId`, under its method. A row's body is written from its
  *   schema's input side, closed, as JSON.
- * - A parameter is written from its schema's output side where zod can
- *   represent it (a digit string piped to a number is an integer with
- *   its bounds: what a caller means), and from its input side where it
- *   cannot (a cursor's decode: what a caller sends).
+ * - A parameter is written from its schema's input side, what a caller
+ *   sends, unless zod reads that text as a number or a boolean: then from
+ *   its output side, where zod can represent it (a digit string piped to
+ *   a number is an integer with its bounds: what a caller means). A
+ *   string read as another string (a cursor, decoded to an id) is the
+ *   text a caller sends.
  * - A row's answer is a component named for the row. A token's row
  *   answers one schema per scope, each a component, told apart by the
  *   `scope` member each must carry.
@@ -225,12 +227,16 @@ function parametersOf(
   });
   const sides = { sent: membersOf(sent, what), read: membersOf(read, what) };
   const required = new Set(sent.required);
-  return Object.entries(sides.sent).map(([name, sentSide]) => ({
-    name,
-    in: place,
-    required: place === "path" || required.has(name),
-    schema: unwritable.has(name) ? sentSide : sides.read[name],
-  }));
+  return Object.entries(sides.sent).map(([name, sentSide]) => {
+    const readSide = sides.read[name];
+    const isText = typeof readSide !== "object" || readSide.type === "string";
+    return {
+      name,
+      in: place,
+      required: place === "path" || required.has(name),
+      schema: isText || unwritable.has(name) ? sentSide : readSide,
+    };
+  });
 }
 
 /**

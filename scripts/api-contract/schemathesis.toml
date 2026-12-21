@@ -1,0 +1,28 @@
+# Schemathesis over the `/v1` contract (design 374, B4), read by
+# scripts/api-contract.sh. Each security scheme the document names takes
+# the credential scripts/api-contract/seed.ts made for it, from the
+# environment: nothing here is a credential.
+
+[auth.openapi.apiToken]
+bearer = "${API_CONTRACT_TOKEN}"
+
+[auth.openapi.session]
+bearer = "${API_CONTRACT_SESSION}"
+
+# Every piece id is the seeded runner's piece, so the rows that read one
+# answer it rather than a 404. A piece nobody holds is the unit tests'.
+[parameters]
+"path.pieceId" = "${API_CONTRACT_PIECE}"
+
+# Every method a path does not answer is tried but TRACE: the app runs
+# behind Vite's Node server, whose fetch refuses TRACE before the Worker
+# sees it, so a 500 there would be the harness's, not the API's.
+[phases.coverage]
+unexpected-methods = ["get", "put", "post", "delete", "options", "patch", "query"]
+
+# A cursor is opaque: only one the API made decodes to a place in a list,
+# so text of a cursor's shape that it did not make is refused (a 400) as
+# the document's 400 says. Every other check holds on these rows.
+[[operations]]
+include-operation-id = ["pieces", "pieceRuns", "runs"]
+checks.positive_data_acceptance.enabled = false

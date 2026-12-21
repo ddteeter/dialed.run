@@ -50,8 +50,15 @@ describe("the app's closet contract", () => {
 
   it("refuses a temperature or a flag a query cannot mean", () => {
     const { minTempC, windResistant } = closetQueryShape();
-    for (const bad of ["", "warm", "1e3", "12.", "--1", "123456789"]) {
+    for (const bad of ["", "warm", "1e3", "12.", "--1", "12.345", "150.01"]) {
       expect(minTempC.safeParse(bad).success, bad).toBe(false);
+    }
+    for (const [good, read] of [
+      ["-150.00", -150],
+      ["0.07", 0.07],
+      ["12.83", 12.83],
+    ] as const) {
+      expect(minTempC.parse(good), good).toBe(read);
     }
     for (const bad of ["", "yes", "1", "TRUE"]) {
       expect(windResistant.safeParse(bad).success, bad).toBe(false);

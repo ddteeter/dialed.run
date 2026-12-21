@@ -277,6 +277,53 @@ describe("a row's parameters", () => {
     ]);
   });
 
+  it("writes a string read as another string from the side a caller sends", () => {
+    const decoded: DocumentedRow = {
+      ...meta,
+      query: z.strictObject({
+        cursor: z
+          .string()
+          .length(8)
+          .regex(/^[a-z]+$/u)
+          .transform((cursor) => cursor.toUpperCase())
+          .pipe(
+            z
+              .string()
+              .length(8)
+              .regex(/^[A-Z]+$/u),
+          ),
+        flag: z
+          .string()
+          .max(5)
+          .transform((flag) => flag === "true")
+          .pipe(z.boolean()),
+      }),
+    };
+
+    expect(
+      documentOf([decoded]).paths["/v1/meta"]?.get?.parameters,
+    ).toStrictEqual([
+      {
+        name: "cursor",
+        in: "query",
+        required: true,
+        schema: {
+          type: "string",
+          minLength: 8,
+          maxLength: 8,
+          pattern: "^[a-z]+$",
+        },
+      },
+      // Read as a boolean: what a caller means.
+      {
+        name: "flag",
+        in: "query",
+        required: true,
+        schema: { type: "boolean" },
+      },
+    ]);
+  });
+
   it.each([
     ["path", { ...meta, params: z.string() }],
     ["query", { ...meta, query: z.array(z.string()) }],
