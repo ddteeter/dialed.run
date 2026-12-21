@@ -157,9 +157,9 @@ The ledger lists these as excluded, each with its reason: every file under `desk
 
 ### Navigation
 
-- **Tabs.** The app's tabs follow the web's `TABS` in `src/ui/tabs.ts`: Feed, Closet, the "+ Log" launcher, Call, You. The launcher is not a tab: it presents the log flow and the tab beneath stays selected. How the launcher sits in an iOS 26 `TabView` is a Design ruling. Candidate forms for Design: five items with the middle one intercepted to present a full-screen flow; four tabs and a floating action; a tab bar accessory. Lanes do not choose.
+- **Tabs.** The app's tabs follow the web's `TABS` in `src/ui/tabs.ts`: Feed, Closet, the "+ Log" launcher, Call, You. The launcher is not a tab: it presents the log flow and the tab beneath stays selected. The launcher is a separate glass "+" button beside the four system tabs (round 72, item 7a).
 - **The friends build.** Feed opens E1 or E2 and pushes D. Closet opens C and pushes Y and the add-by-link screen. The launcher opens "Runs ready to log", then A2, then A3. Call opens the Call. The You tab's root (G) is `ios-v1`; what the friends build shows there, and where Sign out sits, is a Design ruling FEAT-02a asks for.
-- **Push or sheet.** A list that can grow pushes; a short pick or confirm is a sheet. Whether each web sheet stays a sheet is a Design ruling.
+- **Push or sheet.** A list that can grow pushes; a short pick or confirm is a sheet. Every web sheet stays a sheet (round 72, item 6).
 - **Covers.** Update-required and sign-in are full-screen covers nothing dismisses; so are the terms, leaving, handle and onboarding gates once they are native (`ios-v1`). The session-lapse sign-in sheet is dismissible only by signing out.
 - **Ways into logging.** Friends: the launcher, and the local "what did you wear?" notification. The notification opens the screen the run's state calls for: A2 if no kit is attached, otherwise A3 (S-15). No answering from the notification. `ios-v1` adds manual entry and file import in the launcher, the bell's verdicts-waiting count (DS2), a Strava reminder bell row (manual entry with the carried day), and run detail's "log the kit".
 
@@ -208,19 +208,14 @@ Every bell kind in `src/modules/notifications/service.ts` has a per-kind switch 
 
 ### Design rulings pending
 
-Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`.
+Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`. The launcher, bars and titles, bell placement, sheets, confirms, text sizes, focus, pull to refresh, press-and-hold menus and haptics are ruled: `docs/design-deltas/round-72.md`.
 
-| Ruling                                                                                          | Packages                                          |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| The launcher in the tab bar                                                                     | FEAT-02a, FEAT-06a                                |
-| The friends build's You tab and where Sign out sits                                             | FEAT-02a                                          |
-| Navigation bars, titles, sheets, confirms versus alerts                                         | all                                               |
-| Smallest mono size; Dynamic Type caps; breathing brackets under Reduce Motion                   | all                                               |
-| Focus versus announcements on forms                                                             | all forms                                         |
-| Pull to refresh; where haptics fire                                                             | FEAT-03a, FEAT-06a, FEAT-07a and their `b` halves |
-| How a waiting Health run is presented, and whether Feed shows it                                | FEAT-04a, FEAT-06a, FEAT-07a                      |
-| Session-lapse notice (Au7) copy and layout                                                      | FEAT-02a                                          |
-| Welcome screen; bell placement; DS2 on iPhone; runs list empty copy with Health; P3 with Health | FEAT-02b, FEAT-08, FEAT-06b, FEAT-04b, FEAT-09b   |
+| Ruling                                                                          | Packages                                        |
+| ------------------------------------------------------------------------------- | ----------------------------------------------- |
+| The friends build's You tab and where Sign out sits                             | FEAT-02a                                        |
+| How a waiting Health run is presented, and whether Feed shows it                | FEAT-04a, FEAT-06a, FEAT-07a                    |
+| Session-lapse notice (Au7) copy and layout                                      | FEAT-02a                                        |
+| Welcome screen; DS2 on iPhone; runs list empty copy with Health; P3 with Health | FEAT-02b, FEAT-08, FEAT-06b, FEAT-04b, FEAT-09b |
 
 ### Module ownership
 

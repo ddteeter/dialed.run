@@ -58,3 +58,22 @@ work order in `docs/ios/workplan/07-design.md` §DES-03.
 - **iOS-1 item 7d · ruled (owner, 2026-12-21).** Haptics: selection on each
   verdict choice, success on verdict lock and on run logged, felt once when
   both land together, and none on navigation (`HAPTICS` in `design/ios.js`).
+- **iOS-1 item 7e · ruled (owner, 2026-12-21).** Pull to refresh is on the
+  feed only, with the system spinner: the one exception to "no spinners".
+- **iOS-1 item 7f · ruled (owner, 2026-12-21).** Sheets are the system's,
+  with its corners and grabber, filled with opaque `--panel`, not glass. A
+  short one is as tall as its content; a longer one (a picker, the report
+  form) opens at half height and drags to full. `RADIUS.sheet` is not used.
+- **iOS-1 item 7g · ruled (owner, 2026-12-21).** Press and hold on a garment,
+  a post or a run opens a context menu, from the friends build on. The work
+  order guessed none. The menu repeats actions already on that item's own
+  screen, a destructive one last and still through the confirm sheet, and an
+  action the build does not have is left out, not dimmed. No row swipes.
+- **iOS-1 item 7h · ruled (owner, 2026-12-21).** Return moves to the next
+  field and submits on the last. A failed submit moves focus to the error
+  summary; a success is one announcement, and focus stays. Buttons in content
+  are never disabled. Changing numbers use the system numeric transition, an
+  instant swap under Reduce Motion. Glyphs in content are ours; system
+  symbols appear only in parts iOS draws itself.
+- **Still open in item 7:** the permission primers for Health and
+  notifications, drawn with item 10's Health boards.
