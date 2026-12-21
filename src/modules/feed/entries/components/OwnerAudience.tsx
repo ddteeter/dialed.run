@@ -29,9 +29,15 @@ import {
  * A stored `groups`, which nothing can write yet, reads as PRIVATE, as
  * every writer stores it again.
  */
-export const PUBLIC_KIT_LINE = "Public: anyone with the link can see it.";
-export const LINK_COPIED = "Link copied.";
-export const LINK_NOT_COPIED = "Link not copied.";
+export function publicKitLine() {
+  return "Public: anyone with the link can see it.";
+}
+export function linkCopied() {
+  return "Link copied.";
+}
+export function linkNotCopied() {
+  return "Link not copied.";
+}
 
 /**
 The absolute address of a kit's public page, on the host the runner is on.
@@ -58,17 +64,28 @@ const PILL_WORD = {
 } as const;
 type PillState = keyof typeof PILL_WORD;
 
-const PILL_STATES: readonly PillState[] = ["rest", "copied", "refused"];
+function pillStates(): readonly PillState[] {
+  return ["rest", "copied", "refused"];
+}
 
 // AF1: "Same button, same width, label swaps to the past tense and fills
 // ink." The ink fill and edge are the copy's alone. At rest and refused the
 // edge is a hairline with no fill, as R55·171 draws both.
-const OUTLINE_PILL_CLASS =
-  "target inline-grid cursor-pointer items-center rounded-pill border border-hairline bg-transparent px-5 text-body font-bold text-ink";
-const FILLED_PILL_CLASS = `target inline-grid cursor-pointer items-center rounded-pill border border-ink bg-ink px-5 text-body font-bold text-ground ${INK_HOVER_CLASS}`;
+function outlinePillClass() {
+  const classes =
+    "target inline-grid cursor-pointer items-center rounded-pill border border-hairline bg-transparent px-5 text-body font-bold text-ink";
+  return classes;
+}
+function filledPillClass() {
+  const classes = `target inline-grid cursor-pointer items-center rounded-pill border border-ink bg-ink px-5 text-body font-bold text-ground ${INK_HOVER_CLASS}`;
+  return classes;
+}
 
-const CHANGE_CLASS =
-  "target inline-flex items-center text-body font-semibold text-ink underline underline-offset-4";
+function changeClass() {
+  const classes =
+    "target inline-flex items-center text-body font-semibold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * D's owner meta, drawn as round 41 draws it: the audiences as tags with
@@ -99,7 +116,7 @@ export function OwnerAudience({
         <Mono step="xs" className="text-muted">
           Seen by
         </Mono>
-        {TAG_ORDER.map((tag) =>
+        {tagOrder().map((tag) =>
           tag === shown ? (
             <span key={tag} className="flex">
               <Bracketed step="xs" className="text-ink">
@@ -117,13 +134,13 @@ export function OwnerAudience({
       </span>
       {shown === "world" ? (
         <>
-          <p className="m-0 text-body text-ink">{PUBLIC_KIT_LINE}</p>
+          <p className="m-0 text-body text-ink">{publicKitLine()}</p>
           <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <CopyLinkPill entryId={entryId} onStatus={onStatus} />
             <Link
               to="/feed/verdict/$entryId"
               params={{ entryId }}
-              className={CHANGE_CLASS}
+              className={changeClass()}
             >
               Change
             </Link>
@@ -137,7 +154,9 @@ export function OwnerAudience({
 /**
 The board's order: the picker's, reversed.
 */
-const TAG_ORDER: readonly WritableAudience[] = PICKED_AUDIENCES.toReversed();
+function tagOrder(): readonly WritableAudience[] {
+  return PICKED_AUDIENCES.toReversed();
+}
 
 /**
  * AF1's pill. Its words swap for `COPY_HOLD_MS` and then come back; its
@@ -166,14 +185,14 @@ function CopyLinkPill({
       type="button"
       data-state={state}
       aria-label={PILL_WORD.rest}
-      className={state === "copied" ? FILLED_PILL_CLASS : OUTLINE_PILL_CLASS}
+      className={state === "copied" ? filledPillClass() : outlinePillClass()}
       onClick={() => {
         void didCopyLink(entryId, onStatus).then((isCopied) => {
           setState(isCopied ? "copied" : "refused");
         });
       }}
     >
-      {PILL_STATES.map((word) => (
+      {pillStates().map((word) => (
         <span
           key={word}
           aria-hidden="true"
@@ -202,10 +221,10 @@ async function didCopyLink(
     await navigator.clipboard.writeText(
       publicKitUrl(entryId, globalThis.location.origin),
     );
-    onStatus(LINK_COPIED);
+    onStatus(linkCopied());
     return true;
   } catch {
-    onStatus(LINK_NOT_COPIED);
+    onStatus(linkNotCopied());
     return false;
   }
 }

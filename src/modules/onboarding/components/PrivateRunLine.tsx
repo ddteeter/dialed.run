@@ -31,21 +31,34 @@ import { TotalsSwitch } from "./TotalsSwitch";
  * holds the totals switch alone: the sharing default is a form of its own,
  * and a form cannot sit inside A3's.
  */
-export const CONFIRM_LINK = "Confirm your email";
-const PRIVATE_UNCONFIRMED_REST = " to share. This run saves private.";
-export const PRIVATE_UNCONFIRMED = `${CONFIRM_LINK}${PRIVATE_UNCONFIRMED_REST}`;
-export const PRIVATE_NOT_SHOWN = "Other runners won't see this run.";
-export const PRIVATE_COUNTED =
-  "Its kit and verdict still count, anonymously, in the guides.";
+export function confirmLink() {
+  return "Confirm your email";
+}
+function privateUnconfirmedRest() {
+  return " to share. This run saves private.";
+}
+export function privateUnconfirmed() {
+  return `${confirmLink()}${privateUnconfirmedRest()}`;
+}
+export function privateNotShown() {
+  return "Other runners won't see this run.";
+}
+export function privateCounted() {
+  return "Its kit and verdict still count, anonymously, in the guides.";
+}
 /**
 Change's name: what it changes, which "Change" alone does not say.
 */
-export const CHANGE_NAME = "Change whether runs count in the guides";
+export function changeName() {
+  return "Change whether runs count in the guides";
+}
 
 /**
 The share switch's sub-line, set as A3's shared line is.
 */
-const LINE = "text-small text-muted";
+function line() {
+  return "text-small text-muted";
+}
 
 /**
  * A press inside the line, Change or "Confirm your email": ink, semibold
@@ -54,8 +67,9 @@ const LINE = "text-small text-muted";
  * TYPE.small line), so a two-line sentence keeps its own spacing rather
  * than opening a gap around the line Change sits on (D2-06).
  */
-const IN_LINE_BUTTON =
-  "target -my-3.5 cursor-pointer border-none bg-transparent p-0 text-small font-semibold text-ink underline underline-offset-4";
+function inLineButton() {
+  return "target -my-3.5 cursor-pointer border-none bg-transparent p-0 text-small font-semibold text-ink underline underline-offset-4";
+}
 
 /**
  * A3's hold on the totals switch: its value and revision as A3 loaded
@@ -97,21 +111,21 @@ export function PrivateRunLine({
     // to open, so the words stand as text rather than a press that does
     // nothing.
     return (
-      <span id={hintId} className={LINE}>
+      <span id={hintId} className={line()}>
         {askToConfirm === undefined ? (
-          CONFIRM_LINK
+          confirmLink()
         ) : (
           <button
             type="button"
             onClick={() => {
               askToConfirm("share");
             }}
-            className={IN_LINE_BUTTON}
+            className={inLineButton()}
           >
-            {CONFIRM_LINK}
+            {confirmLink()}
           </button>
         )}
-        {PRIVATE_UNCONFIRMED_REST}
+        {privateUnconfirmedRest()}
       </span>
     );
   }
@@ -119,11 +133,11 @@ export function PrivateRunLine({
     <>
       {/* The id is on the sentences alone: Change sits beside them, so a
           description that names the line is never "… Change". */}
-      <span className={LINE}>
+      <span className={line()}>
         <span id={hintId}>
           {isCounted
-            ? `${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED}`
-            : PRIVATE_NOT_SHOWN}
+            ? `${privateNotShown()} ${privateCounted()}`
+            : privateNotShown()}
         </span>
         {isCounted ? (
           <>
@@ -132,11 +146,11 @@ export function PrivateRunLine({
               type="button"
               // "Change" first, as drawn, then what it changes: the sheet
               // it opens holds the anonymous-totals switch alone.
-              aria-label={CHANGE_NAME}
+              aria-label={changeName()}
               onClick={() => {
                 setIsSheetOpen(true);
               }}
-              className={IN_LINE_BUTTON}
+              className={inLineButton()}
             >
               Change
             </button>

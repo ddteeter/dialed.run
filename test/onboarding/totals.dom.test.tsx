@@ -14,19 +14,19 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { UnconfirmedRefusalAnswer } from "../../src/ui";
 
 import {
-  CHANGE_NAME,
-  CONFIRM_LINK,
-  PRIVATE_COUNTED,
-  PRIVATE_NOT_SHOWN,
-  PRIVATE_UNCONFIRMED,
+  changeName,
+  confirmLink,
+  privateCounted,
+  privateNotShown,
+  privateUnconfirmed,
   PrivateRunLine,
 } from "../../src/modules/onboarding/components/PrivateRunLine";
 import {
-  TOTALS_LABEL,
-  TOTALS_OFF,
-  TOTALS_OFF_UNCONFIRMED,
-  TOTALS_ON,
-  TOTALS_ON_UNCONFIRMED,
+  totalsLabel,
+  totalsOff,
+  totalsOffUnconfirmed,
+  totalsOn,
+  totalsOnUnconfirmed,
   TotalsSwitch,
 } from "../../src/modules/onboarding/components/TotalsSwitch";
 import type {
@@ -69,7 +69,7 @@ function stored(isCounted: boolean, revision = 1): CountInTotalsState {
 }
 
 function totalsBox() {
-  return screen.getByRole("switch", { name: TOTALS_LABEL });
+  return screen.getByRole("switch", { name: totalsLabel() });
 }
 
 /**
@@ -100,11 +100,11 @@ function Reloaded(): ReactElement {
 
 describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
   it("says the drawn copy, verbatim", () => {
-    expect(TOTALS_LABEL).toBe("Count my runs in anonymous totals");
-    expect(TOTALS_ON).toBe(
+    expect(totalsLabel()).toBe("Count my runs in anonymous totals");
+    expect(totalsOn()).toBe(
       "Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.",
     );
-    expect(TOTALS_OFF).toBe(
+    expect(totalsOff()).toBe(
       "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.",
     );
   });
@@ -114,7 +114,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
       <TotalsSwitch isVerified initial initialRevision={0} save={answered()} />,
     );
     expect(totalsBox()).toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOn());
     // The guides section of /how-it-works (#523).
     expect(
       screen.getByRole("link", { name: "How the guides are made" }),
@@ -131,7 +131,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     await user.click(screen.getByRole("button", { name: "Reload" }));
 
     expect(totalsBox()).not.toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOff());
   });
 
   it("moves as it is pressed, keeps the saved line until the save lands, then tags it SAVED (Design 382)", async () => {
@@ -148,14 +148,14 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
 
     await user.click(totalsBox());
     expect(totalsBox()).not.toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOn());
     expect(screen.queryByText("Saved")).toBeNull();
 
     pending.resolve(stored(false));
     const tag = await screen.findByText("Saved");
     expect(totalsBox().closest("label")).toContainElement(tag);
     expect(totalsBox()).not.toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOff());
   });
 
   it("keeps its tag, alone on its surface, until it is pressed again", async () => {
@@ -229,7 +229,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     await waitFor(() => {
       expect(totalsBox()).not.toBeChecked();
     });
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOff());
     expect(onSaved).toHaveBeenCalledWith(false);
     expect(screen.queryByRole("dialog")).toBeNull();
     // Alone on its surface (A3's sheet), it draws its own region and says
@@ -280,7 +280,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
       />,
     );
     expect(totalsBox()).not.toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOff());
 
     await user.click(totalsBox());
 
@@ -288,7 +288,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
       data: { countInTotals: true, seenRevision: 0 },
     });
     await waitFor(() => {
-      expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
+      expect(totalsBox()).toHaveAccessibleDescription(totalsOn());
     });
     // No `onSaved` here, as on Settings: its absence is not a failure.
     expect(screen.queryByText("Not changed")).toBeNull();
@@ -316,7 +316,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
     const band = await screen.findByText("Not changed");
     expect(band.closest("[data-part='failure-band']")).not.toBeNull();
     expect(totalsBox()).toBeChecked();
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOn());
     expect(onSaved).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -330,10 +330,10 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
   });
 
   it("says the unconfirmed runner's drawn lines, verbatim (round 38 #61d)", () => {
-    expect(TOTALS_ON_UNCONFIRMED).toBe(
+    expect(totalsOnUnconfirmed()).toBe(
       "Once you confirm your email, your runs add their temperature, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.",
     );
-    expect(TOTALS_OFF_UNCONFIRMED).toBe(
+    expect(totalsOffUnconfirmed()).toBe(
       "Off. Your runs won't count, even after you confirm your email.",
     );
   });
@@ -349,7 +349,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
         save={save}
       />,
     );
-    expect(totalsBox()).toHaveAccessibleDescription(TOTALS_ON_UNCONFIRMED);
+    expect(totalsBox()).toHaveAccessibleDescription(totalsOnUnconfirmed());
 
     await user.click(totalsBox());
 
@@ -357,7 +357,7 @@ describe("TotalsSwitch (round 32, frames 1a and 1b)", () => {
       data: { countInTotals: false, seenRevision: 0 },
     });
     await waitFor(() => {
-      expect(totalsBox()).toHaveAccessibleDescription(TOTALS_OFF_UNCONFIRMED);
+      expect(totalsBox()).toHaveAccessibleDescription(totalsOffUnconfirmed());
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -536,15 +536,15 @@ function line(props: { isVerified: boolean; countInTotals: boolean }) {
 
 describe("PrivateRunLine (round 32, frame 2a)", () => {
   it("says the drawn copy, verbatim", () => {
-    expect(PRIVATE_UNCONFIRMED).toBe(
+    expect(privateUnconfirmed()).toBe(
       "Confirm your email to share. This run saves private.",
     );
-    expect(PRIVATE_NOT_SHOWN).toBe("Other runners won't see this run.");
-    expect(PRIVATE_COUNTED).toBe(
+    expect(privateNotShown()).toBe("Other runners won't see this run.");
+    expect(privateCounted()).toBe(
       "Its kit and verdict still count, anonymously, in the guides.",
     );
     // "Change" first, as drawn, then what it changes.
-    expect(CHANGE_NAME).toBe("Change whether runs count in the guides");
+    expect(changeName()).toBe("Change whether runs count in the guides");
   });
 
   it("opted in, says the run still counts, with Change", async () => {
@@ -553,13 +553,13 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
     );
     // The sentences alone: Change sits beside what describes the switch.
     const hint = container.querySelector("#hint");
-    expect(hint?.textContent).toBe(`${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED}`);
+    expect(hint?.textContent).toBe(`${privateNotShown()} ${privateCounted()}`);
     // Set as A3's shared line is, so the two states read as one line.
     expect(hint?.parentElement).toHaveClass("text-small", "text-muted");
     expect(hint?.parentElement).toHaveTextContent(
-      `${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED} Change`,
+      `${privateNotShown()} ${privateCounted()} Change`,
     );
-    const change = screen.getByRole("button", { name: CHANGE_NAME });
+    const change = screen.getByRole("button", { name: changeName() });
     expect(change).toBeVisible();
     expect(hint).not.toContainElement(change);
   });
@@ -569,9 +569,9 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
       line({ isVerified: true, countInTotals: false }),
     );
     expect(container.querySelector("#hint")?.textContent).toBe(
-      PRIVATE_NOT_SHOWN,
+      privateNotShown(),
     );
-    expect(screen.queryByRole("button", { name: CHANGE_NAME })).toBeNull();
+    expect(screen.queryByRole("button", { name: changeName() })).toBeNull();
   });
 
   it("unconfirmed, says round 27's line instead, whatever the setting", async () => {
@@ -579,9 +579,9 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
       line({ isVerified: false, countInTotals: true }),
     );
     expect(container.querySelector("#hint")?.textContent).toBe(
-      PRIVATE_UNCONFIRMED,
+      privateUnconfirmed(),
     );
-    expect(screen.queryByRole("button", { name: CHANGE_NAME })).toBeNull();
+    expect(screen.queryByRole("button", { name: changeName() })).toBeNull();
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 
@@ -596,7 +596,7 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
         {line({ isVerified: false, countInTotals: true })}
       </UnconfirmedRefusalAnswer>,
     );
-    const confirm = screen.getByRole("button", { name: CONFIRM_LINK });
+    const confirm = screen.getByRole("button", { name: confirmLink() });
     expect(container.querySelector("#hint")).toContainElement(confirm);
     // Set as Change is: a press in running text.
     expect(confirm).toHaveClass(
@@ -618,16 +618,16 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
     const { container } = await renderWithRouter(
       line({ isVerified: false, countInTotals: true }),
     );
-    expect(screen.queryByRole("button", { name: CONFIRM_LINK })).toBeNull();
+    expect(screen.queryByRole("button", { name: confirmLink() })).toBeNull();
     expect(container.querySelector("#hint")?.textContent).toBe(
-      PRIVATE_UNCONFIRMED,
+      privateUnconfirmed(),
     );
   });
 
   it("sets Change as running text, and its sheet says the confirmed lines", async () => {
     const user = userEvent.setup();
     await renderWithRouter(line({ isVerified: true, countInTotals: true }));
-    const change = screen.getByRole("button", { name: CHANGE_NAME });
+    const change = screen.getByRole("button", { name: changeName() });
     // A 44 target that does not grow the line it sits on (D2-06).
     expect(change).toHaveClass("target", "-my-3.5", "text-small", "underline");
     await user.click(change);
@@ -635,7 +635,7 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
       within(screen.getByRole("dialog", { name: "Privacy" })).getByRole(
         "switch",
       ),
-    ).toHaveAccessibleDescription(TOTALS_ON);
+    ).toHaveAccessibleDescription(totalsOn());
   });
 
   it("opens the totals switch in a sheet that Done closes", async () => {
@@ -643,7 +643,7 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
     await renderWithRouter(line({ isVerified: true, countInTotals: true }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     const sheet = screen.getByRole("dialog", { name: "Privacy" });
     expect(
       within(sheet).getByRole("heading", { level: 2, name: "Privacy" }),
@@ -660,7 +660,7 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
     const user = userEvent.setup();
     await renderWithRouter(line({ isVerified: true, countInTotals: true }));
 
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     const dialog = screen.getByRole("dialog", { name: "Privacy" });
     expect(dialog).toBeVisible();
     // The platform's close, as Escape does it (happy-dom has no Escape
@@ -674,7 +674,7 @@ describe("PrivateRunLine (round 32, frame 2a)", () => {
 
     // The closed state is the line's, not only the dialog's, so Change
     // opens it again.
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     expect(screen.getByRole("dialog", { name: "Privacy" })).toBeVisible();
   });
 });
@@ -697,7 +697,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     await user.click(sheetSwitch());
     expect(save).toHaveBeenLastCalledWith({
       data: { countInTotals: false, seenRevision: 7 },
@@ -716,7 +716,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     await user.click(sheetSwitch());
     expect(save).toHaveBeenLastCalledWith({
       data: { countInTotals: false, seenRevision: 9 },
@@ -753,7 +753,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
       <ReadAgain next={{ countInTotals: true, revision: 12 }} />,
     );
     await user.click(screen.getByRole("button", { name: "Read again" }));
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     await user.click(sheetSwitch());
     expect(save).toHaveBeenLastCalledWith({
       data: { countInTotals: false, seenRevision: 12 },
@@ -765,7 +765,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Read again" }));
     expect(again.container.querySelector("#hint")?.textContent).toBe(
-      PRIVATE_NOT_SHOWN,
+      privateNotShown(),
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -799,20 +799,20 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
       );
     }
     const { container } = await renderWithRouter(<ReadAgain />);
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     await user.click(sheetSwitch());
     await screen.findByText("Saved");
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(container.querySelector("#hint")?.textContent).toBe(
-      PRIVATE_NOT_SHOWN,
+      privateNotShown(),
     );
 
     await user.click(screen.getByRole("button", { name: "Read again" }));
 
     expect(container.querySelector("#hint")?.textContent).toBe(
-      `${PRIVATE_NOT_SHOWN} ${PRIVATE_COUNTED}`,
+      `${privateNotShown()} ${privateCounted()}`,
     );
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     expect(sheetSwitch()).toBeChecked();
     await user.click(sheetSwitch());
     expect(save).toHaveBeenLastCalledWith({
@@ -836,7 +836,7 @@ describe("PrivateRunLine's switch, held to its revision (design 321)", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: CHANGE_NAME }));
+    await user.click(screen.getByRole("button", { name: changeName() }));
     await user.click(sheetSwitch());
 
     expect(await screen.findByText(changedMessage())).toBeVisible();

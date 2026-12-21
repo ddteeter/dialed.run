@@ -82,7 +82,7 @@ function Loop(): JSX.Element {
         className="m-0 flex list-none flex-col border-t border-ink p-0"
       >
         {STEPS.map((step, index) => (
-          <li key={step.lead} className={STEP_CLASS}>
+          <li key={step.lead} className={stepClass()}>
             <Mono step="md" className="text-muted">
               <span aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
@@ -103,8 +103,11 @@ function Loop(): JSX.Element {
   );
 }
 
-const STEP_CLASS =
-  "grid grid-cols-[36px_minmax(0,1fr)] items-baseline gap-x-3 border-b border-hairline py-3 desk:grid-cols-[56px_minmax(0,1fr)]";
+function stepClass() {
+  const classes =
+    "grid grid-cols-[36px_minmax(0,1fr)] items-baseline gap-x-3 border-b border-hairline py-3 desk:grid-cols-[56px_minmax(0,1fr)]";
+  return classes;
+}
 
 /**
  * 163b: a description list under the same rules, its terms MONO.xs
@@ -118,7 +121,7 @@ function Guides(): JSX.Element {
       className="m-0 flex flex-col border-t border-ink p-0"
     >
       {GUIDES.map((entry) => (
-        <div key={entry.term} className={GUIDE_ROW_CLASS}>
+        <div key={entry.term} className={guideRowClass()}>
           <dt>
             <Mono step="xs" className="text-ink uppercase">
               {entry.term}
@@ -133,8 +136,11 @@ function Guides(): JSX.Element {
   );
 }
 
-const GUIDE_ROW_CLASS =
-  "flex flex-col gap-1 border-b border-hairline py-3 desk:grid desk:grid-cols-[160px_minmax(0,1fr)] desk:gap-x-4";
+function guideRowClass() {
+  const classes =
+    "flex flex-col gap-1 border-b border-hairline py-3 desk:grid desk:grid-cols-[160px_minmax(0,1fr)] desk:gap-x-4";
+  return classes;
+}
 
 /**
  * 163c: each question an h3 with its answer always open, no disclosure.
@@ -162,7 +168,7 @@ function Questions(): JSX.Element {
 function ClosingAsk(): JSX.Element {
   return (
     <div data-part="closing-ask" className="mt-8 flex flex-col gap-3">
-      <Link to="/account/request-access" className={CLOSING_PILL_CLASS}>
+      <Link to="/account/request-access" className={closingPillClass()}>
         Request access
       </Link>
       <p className="m-0 text-body text-quiet wide:hidden">
@@ -179,7 +185,10 @@ function ClosingAsk(): JSX.Element {
   );
 }
 
-const CLOSING_PILL_CLASS = `target ${ACTION_PILL} self-stretch no-underline desk:self-start`;
+function closingPillClass() {
+  const classes = `target ${ACTION_PILL} self-stretch no-underline desk:self-start`;
+  return classes;
+}
 
 /**
 A run of copy: text, with its wordmarks drawn, or an underlined ink link.

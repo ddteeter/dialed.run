@@ -13,7 +13,9 @@ import { allRunsWords, countedWords } from "./words";
 /**
  * The mark between a line's parts, as the evidence table types it.
  */
-export const PART_MARK = " · ";
+export function partMark() {
+  return " · ";
+}
 
 /**
  * A shown line as B2 draws it (Round 62, 364.1): the brackets are the
@@ -21,7 +23,7 @@ export const PART_MARK = " · ";
  * so it comes back as the parts between them.
  */
 export function drawn(shown: string): readonly string[] {
-  return shown.replaceAll(/[[\]]/g, "").split(PART_MARK);
+  return shown.replaceAll(/[[\]]/g, "").split(partMark());
 }
 
 /**

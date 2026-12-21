@@ -133,7 +133,7 @@ function ReleaseLine({
       data-part="release-line"
       className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline"
     >
-      <Mono step="xs">{`${CAUSE_LABEL[burst.cause]} · ${String(burst.waiting)} waiting`}</Mono>
+      <Mono step="xs">{`${causeLabel()[burst.cause]} · ${String(burst.waiting)} waiting`}</Mono>
       <button
         type="button"
         className="target cursor-pointer border-none bg-transparent p-0 text-body font-bold text-ink underline underline-offset-4"
@@ -180,7 +180,7 @@ function ReleaseSheet({
   const { cause, waiting } = burst;
   const releasing = useRelease(burst, run);
   const { action, approved } = releasing;
-  const heading = `Approve ${String(waiting)} ${CAUSE_NOUN[cause]}?`;
+  const heading = `Approve ${String(waiting)} ${causeNoun()[cause]}?`;
   const close = (): void => {
     releasing.refresh();
     onClose();
@@ -411,14 +411,18 @@ async function didReleaseAll({
   return !hasMore;
 }
 
-const CAUSE_LABEL: Readonly<Record<HoldCause, string>> = {
-  reports: "Reports",
-  classifier: "Screener",
-  fingerprint: "Fingerprint matches",
-};
+function causeLabel(): Readonly<Record<HoldCause, string>> {
+  return {
+    reports: "Reports",
+    classifier: "Screener",
+    fingerprint: "Fingerprint matches",
+  };
+}
 
-const CAUSE_NOUN: Readonly<Record<HoldCause, string>> = {
-  reports: "reported items",
-  classifier: "screener holds",
-  fingerprint: "fingerprint holds",
-};
+function causeNoun(): Readonly<Record<HoldCause, string>> {
+  return {
+    reports: "reported items",
+    classifier: "screener holds",
+    fingerprint: "fingerprint holds",
+  };
+}

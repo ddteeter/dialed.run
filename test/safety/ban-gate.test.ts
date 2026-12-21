@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
 
@@ -334,7 +334,7 @@ describe("a banned runner signing in with Google (SAF-4)", () => {
   }
 
   let google: ReturnType<typeof buildGoogle>;
-  beforeAll(() => {
+  beforeEach(() => {
     google = buildGoogle();
   });
 

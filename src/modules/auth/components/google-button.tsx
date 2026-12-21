@@ -52,19 +52,20 @@ export interface GoogleSignIn extends ControlAction<[]> {
 /**
 Every other failure of the attempt: Au6's sentence.
 */
-const FAILED: AuthBand = {
-  kicker: AUTH_KICKER,
-  message: AUTH_COPY.google,
-};
+function failedBand(): AuthBand {
+  return {
+    kicker: AUTH_KICKER,
+    message: AUTH_COPY.google,
+  };
+}
 
 /**
  * The returned refusals whose kicker follows the page rather than the
  * refusal: NOT LOGGED IN on Au1, NOT CREATED on Au2.
  */
-const PAGE_KICKED: ReadonlySet<string | undefined> = new Set([
-  GOOGLE_NOT_LINKED,
-  SIGNUP_DISABLED,
-]);
+function pageKicked(): ReadonlySet<string | undefined> {
+  return new Set([GOOGLE_NOT_LINKED, SIGNUP_DISABLED]);
+}
 
 /**
  * The band for a failure Google's round trip brought back, rather than one
@@ -78,11 +79,11 @@ function returnedFailure(
   error: string | undefined,
   isSignUp: boolean,
 ): AuthBand {
-  const band = googleRefusals().get(error) ?? FAILED;
+  const band = googleRefusals().get(error) ?? failedBand();
   // R60·324: the password account's kicker follows the page, NOT CREATED
   // on Au2, where the press was to make an account; and so does an address
   // with no account (round 28 #9; Design 421, owner, 2026-12-09).
-  return isSignUp && PAGE_KICKED.has(error)
+  return isSignUp && pageKicked().has(error)
     ? { ...band, kicker: NOT_CREATED }
     : onThePage(band, isSignUp);
 }
@@ -181,7 +182,7 @@ export function useGoogleSignIn({
   const failed =
     control.failure === undefined
       ? undefined
-      : onThePage(refusal ?? FAILED, isSignUp);
+      : onThePage(refusal ?? failedBand(), isSignUp);
   // A closed account's return is the page's notice, not this button's band.
   const isClosed = showsReturned && returnedError === ACCOUNT_CLOSED_CODE;
   const failure =
@@ -269,8 +270,11 @@ function GoogleMark(): JSX.Element {
  * Google's colours, stroke and shape, light then dark. Held in a constant
  * so the contract the doc comment above states is one a test can read.
  */
-export const GOOGLE_BUTTON_CLASS =
-  "target flex h-12 w-full cursor-pointer items-center justify-center rounded-pill border border-[#747775] bg-[#FFFFFF] px-6 text-body font-semibold text-[#1F1F1F] dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3]";
+export function googleButtonClass() {
+  const classes =
+    "target flex h-12 w-full cursor-pointer items-center justify-center rounded-pill border border-[#747775] bg-[#FFFFFF] px-6 text-body font-semibold text-[#1F1F1F] dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3]";
+  return classes;
+}
 
 export function GoogleButton({
   google,
@@ -286,7 +290,7 @@ export function GoogleButton({
         onClick={() => {
           void google.run();
         }}
-        className={GOOGLE_BUTTON_CLASS}
+        className={googleButtonClass()}
       >
         <PendingLabel
           label={

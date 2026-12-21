@@ -48,13 +48,15 @@ import { wasHydrated } from "../../../ui/use-hydrated";
  * that has not loaded is simply "not signed in" — the frame with no bars,
  * which is the safe one to show a stranger.
  */
-const rootMatchSchema = z.object({
-  loaderData: z.object({ signedIn: z.boolean() }),
-});
+function rootMatchSchema() {
+  return z.object({
+    loaderData: z.object({ signedIn: z.boolean() }),
+  });
+}
 
 function useViewer(): { isSignedIn: boolean } {
   const [root] = useRouterState({ select: (state) => state.matches });
-  const parsed = rootMatchSchema.safeParse(root);
+  const parsed = rootMatchSchema().safeParse(root);
   return { isSignedIn: parsed.success && parsed.data.loaderData.signedIn };
 }
 
@@ -99,15 +101,17 @@ function useLoadedBell(
         // Degrade: the shell without its bell, its seat held.
       });
   }, [isSignedIn, loadBell]);
-  return bell ?? BELL_SEAT;
+  return bell ?? bellSeat();
 }
 
 /**
 The bell's place, empty: its 44 target, nothing to hear or press.
 */
-const BELL_SEAT = (
-  <span data-slot="bell-seat" aria-hidden="true" className="block size-11" />
-);
+function bellSeat() {
+  return (
+    <span data-slot="bell-seat" aria-hidden="true" className="block size-11" />
+  );
+}
 
 /**
  * The frame: the product shell signed in, a bare `<main>` signed out.
@@ -239,7 +243,7 @@ export function NotFoundState({
         <h1 className="m-0 font-display text-display uppercase">
           Nothing here
         </h1>
-        <p className="m-0 text-body">{subject?.sentence ?? NOT_FOUND_LINE}</p>
+        <p className="m-0 text-body">{subject?.sentence ?? notFoundLine()}</p>
         <WayOut signedIn={signedIn} subject={subject} />
       </section>
     </SystemFrame>
@@ -249,8 +253,9 @@ export function NotFoundState({
 /**
 X1's one sentence for anything that is not there.
 */
-const NOT_FOUND_LINE =
-  "This page doesn't exist, or it's an entry its runner has made private.";
+function notFoundLine() {
+  return "This page doesn't exist, or it's an entry its runner has made private.";
+}
 
 /**
  * X1's one way out: the subject's own, else the feed signed in and Log in
@@ -265,18 +270,18 @@ function WayOut({
 }>): JSX.Element {
   if (subject !== undefined) {
     return (
-      <Link to={subject.to} className={WAY_OUT_CLASS}>
+      <Link to={subject.to} className={wayOutClass()}>
         {subject.label}
       </Link>
     );
   }
   return signedIn ? (
-    <Link to="/feed" className={WAY_OUT_CLASS}>
+    <Link to="/feed" className={wayOutClass()}>
       Go to your feed
     </Link>
   ) : (
     <>
-      <Link to="/auth/login" className={SIGNED_OUT_WAY_OUT_CLASS}>
+      <Link to="/auth/login" className={signedOutWayOutClass()}>
         Log in
       </Link>
       {/* R55·174: at width the frame's bar already offers it. */}
@@ -298,13 +303,19 @@ function WayOut({
  * Signed out, X1's Log in is the ink pill (R55·174): the page's one way
  * on, the phone's full width and its own width at the desk.
  */
-const SIGNED_OUT_WAY_OUT_CLASS = `target ${INK_PILL} no-underline`;
+function signedOutWayOutClass() {
+  const classes = `target ${INK_PILL} no-underline`;
+  return classes;
+}
 
 /**
  * X1's way out is the hairline pill (#632 A-04): leaving a 404 is not the
  * screen's own action, so it is neither pink nor the filled ink pill.
  */
-const WAY_OUT_CLASS = `target ${SECONDARY_PILL} no-underline`;
+function wayOutClass() {
+  const classes = `target ${SECONDARY_PILL} no-underline`;
+  return classes;
+}
 
 /**
  * The router's not-found screen, framed by who is looking.
@@ -326,10 +337,12 @@ export function NotFound({
  * stands alone rather than a sentence being invented for it. *"Never a
  * stack trace, never an error code in copy."*
  */
-const STILL_FINE: ReadonlyMap<string | undefined, string> = new Map([
-  ["Feed", "Your feed is fine."],
-  ["Closet", "Your closet is fine."],
-]);
+function stillFine(): ReadonlyMap<string | undefined, string> {
+  return new Map([
+    ["Feed", "Your feed is fine."],
+    ["Closet", "Your closet is fine."],
+  ]);
+}
 
 export function loaderFailureMessage(
   error: unknown,
@@ -339,7 +352,7 @@ export function loaderFailureMessage(
   // the Form Contract's own words: neither is our end.
   const { kind, message } = classifyFailure(error);
   if (kind === "network" || kind === "load") return message;
-  const fine = STILL_FINE.get(tabLabel);
+  const fine = stillFine().get(tabLabel);
   return fine === undefined ? "Our end failed." : `Our end failed. ${fine}`;
 }
 
@@ -416,7 +429,7 @@ export function LoaderFailedState({
           <PhoneBell />
         </div>
         <FailureBand
-          kicker={LOADER_FAILED_KICKER}
+          kicker={loaderFailedKicker()}
           message={message}
           onRetry={onRetry}
           retryLabel={retryLabel}
@@ -427,14 +440,16 @@ export function LoaderFailedState({
   );
 }
 
-const LOADER_FAILED_KICKER = "Didn't load";
+function loaderFailedKicker() {
+  return "Didn't load";
+}
 
 /**
  * X2's heading: the screen's title when it has one, "Closet didn't load"
  * (#1121, owner 2026-12-03), and the kicker alone when it has none.
  */
 function loaderFailedHeading(title: string | undefined): string {
-  return title === undefined ? LOADER_FAILED_KICKER : `${title} didn't load`;
+  return title === undefined ? loaderFailedKicker() : `${title} didn't load`;
 }
 
 /**
@@ -476,9 +491,9 @@ export function RootCrashedState({
     <main>
       <Page>
         <section data-part="system-state" data-state="root-crashed">
-          <h1 className="sr-only">{LOADER_FAILED_KICKER}</h1>
+          <h1 className="sr-only">{loaderFailedKicker()}</h1>
           <FailureBand
-            kicker={LOADER_FAILED_KICKER}
+            kicker={loaderFailedKicker()}
             message={message}
             onRetry={onReload}
             retryLabel="Reload"

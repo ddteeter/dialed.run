@@ -10,7 +10,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  STALE,
+  staleNotice,
   TermsPrompt,
   returnNote,
 } from "../../src/modules/account/terms/components/TermsPrompt";
@@ -180,7 +180,7 @@ describe("TermsPrompt · never accepted (round 29 #6)", () => {
     expect(account.closest("p")).toBe(logOut.closest("p"));
 
     expect(document.querySelector("[data-part='return-note']")).toBeNull();
-    expect(screen.queryByText(STALE)).toBeNull();
+    expect(screen.queryByText(staleNotice())).toBeNull();
     // Nothing has happened, so nothing is said.
     expect(screen.getByRole("status").textContent).toBe("");
   });
@@ -275,7 +275,7 @@ describe("TermsPrompt · Accept and Log out", () => {
     expect(accept).toHaveBeenCalledWith({ data: { version: 2 } });
     expect(onStale).not.toHaveBeenCalled();
     expect(logOut).not.toHaveBeenCalled();
-    expect(screen.queryByText(STALE)).toBeNull();
+    expect(screen.queryByText(staleNotice())).toBeNull();
   });
 
   it("says NOT ACCEPTED directly above Accept when the terms changed under the page, with no Try again, and loads the new ones", async () => {
@@ -284,7 +284,7 @@ describe("TermsPrompt · Accept and Log out", () => {
     });
     await rendered;
     await user.click(acceptButton());
-    const stale = await screen.findByText(STALE);
+    const stale = await screen.findByText(staleNotice());
     // The screen's one control-failure band, under its one part name.
     const band = stale.closest("[data-part='failure-band']");
     expect(band).toHaveAttribute("data-state", "stale");
@@ -294,7 +294,7 @@ describe("TermsPrompt · Accept and Log out", () => {
     // Announced as a failed Accept is, through the one status region
     // (rule 08).
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not accepted. ${STALE}`,
+      `Not accepted. ${staleNotice()}`,
     );
     expect(band).toHaveClass("border", "border-ink");
     expect(within(band as HTMLElement).getByText("Not accepted")).toHaveClass(
@@ -302,7 +302,7 @@ describe("TermsPrompt · Accept and Log out", () => {
     );
     expect(band?.nextElementSibling).toBe(acceptRow());
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(STALE).toBe(
+    expect(staleNotice()).toBe(
       "The terms changed again while this page was open. Read them once more.",
     );
     expect(onStale).toHaveBeenCalledTimes(1);
@@ -351,10 +351,10 @@ describe("TermsPrompt · Accept and Log out", () => {
     const { rendered, user } = prompt(BUMP, { accept });
     await rendered;
     await user.click(acceptButton());
-    await screen.findByText(STALE);
+    await screen.findByText(staleNotice());
     await user.click(acceptButton());
     await screen.findByRole("button", { name: "Try again" });
-    expect(screen.queryByText(STALE)).toBeNull();
+    expect(screen.queryByText(staleNotice())).toBeNull();
     expect(
       document.querySelectorAll("[data-part='failure-band']"),
     ).toHaveLength(1);

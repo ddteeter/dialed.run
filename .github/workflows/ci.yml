@@ -74,7 +74,12 @@ jobs:
       - name: Install the browser the vitest browser project drives
         run: npx playwright install --with-deps chromium
 
+      # `eslint .` sits at Node's default heap (about 4 GB) since #2065 and
+      # dies with "heap out of memory" on these runners now and then. A
+      # stopgap until the growth is found and cut (owner, 2026-12-21).
       - name: Lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run lint
 
       - name: Typecheck

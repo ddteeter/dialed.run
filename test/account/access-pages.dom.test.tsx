@@ -30,7 +30,7 @@ import { AccessConfirm } from "../../src/modules/account/access/components/Acces
 import { DeskAccess } from "../../src/modules/account/access/components/DeskAccess";
 import {
   DeskCodes,
-  UNDO_WINDOW_MS,
+  undoWindowMs,
   codeCounts,
   madeLine,
   orderedCodes,
@@ -39,7 +39,7 @@ import {
 } from "../../src/modules/account/access/components/DeskCodes";
 import { ageLabel } from "../../src/modules/account/access/components/desk-rows";
 import {
-  NOTE_COUNTER_ID,
+  noteCounterId,
   RequestAccess,
   noteAnnouncement,
   withCounter,
@@ -162,7 +162,7 @@ describe("Au5 · Request access", () => {
     expect(note).toHaveAttribute("aria-describedby", `${note.id}-hint`);
     fireEvent.change(note, { target: { value: "n".repeat(120) } });
     const counter = (): HTMLElement => {
-      const found = document.querySelector<HTMLElement>(`#${NOTE_COUNTER_ID}`);
+      const found = document.querySelector<HTMLElement>(`#${noteCounterId()}`);
       if (found === null) throw new Error("no counter");
       return within(found).getByText(/\/ 140$/u);
     };
@@ -173,12 +173,12 @@ describe("Au5 · Request access", () => {
     // Not a region of its own: the field names it, and the form's one
     // status region says it.
     expect(near.closest("[aria-live]")).toBeNull();
-    expect(document.querySelector(`#${NOTE_COUNTER_ID}`)).toHaveClass(
+    expect(document.querySelector(`#${noteCounterId()}`)).toHaveClass(
       "self-end",
     );
     expect(note).toHaveAttribute(
       "aria-describedby",
-      `${note.id}-hint ${NOTE_COUNTER_ID}`,
+      `${note.id}-hint ${noteCounterId()}`,
     );
     fireEvent.change(note, { target: { value: "n".repeat(140) } });
     expect(counter()).toHaveTextContent(/^140 \/ 140$/u);
@@ -227,7 +227,7 @@ describe("Au5 · Request access", () => {
       expect(note).toHaveAttribute(
         "aria-describedby",
         // The message is named after the input's per-instance id (R-165).
-        `${note.id}-message ${NOTE_COUNTER_ID}`,
+        `${note.id}-message ${noteCounterId()}`,
       );
     });
     const messageId = CSS.escape(`${note.id}-message`);
@@ -261,11 +261,11 @@ describe("Au5 · Request access", () => {
     };
     expect(withCounter(field, 120)).toEqual({
       ...field,
-      "aria-describedby": `note-1-message ${NOTE_COUNTER_ID}`,
+      "aria-describedby": `note-1-message ${noteCounterId()}`,
     });
     expect(
       withCounter({ ...field, "aria-describedby": undefined }, 120),
-    ).toEqual({ ...field, "aria-describedby": NOTE_COUNTER_ID });
+    ).toEqual({ ...field, "aria-describedby": noteCounterId() });
     expect(withCounter(field, 119)).toBe(field);
   });
 
@@ -1520,7 +1520,7 @@ describe("D7 · Access", () => {
     // Nothing optimistic: the row is still held, Undo and all, and its ten
     // seconds do not take it away while the band is up.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS);
+      await vi.advanceTimersByTimeAsync(undoWindowMs());
     });
     expect(undo()).not.toBeNull();
     expect(within(rowOf("DIAL-TR8K")).getByText("Still revoked")).toBeVisible();
@@ -1579,7 +1579,7 @@ describe("D7 · Access", () => {
       await Promise.resolve();
     });
     expect(
-      setTimeoutSpy.mock.calls.filter(([, delay]) => delay === UNDO_WINDOW_MS),
+      setTimeoutSpy.mock.calls.filter(([, delay]) => delay === undoWindowMs()),
     ).toStrictEqual([]);
     setTimeoutSpy.mockRestore();
   });
@@ -1699,14 +1699,14 @@ describe("D7 · Access", () => {
         .click();
     });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS - 1);
+      await vi.advanceTimersByTimeAsync(undoWindowMs() - 1);
     });
     expect(undo()).not.toBeNull();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
     expect(undo()).toBeNull();
-    expect(UNDO_WINDOW_MS).toBe(10_000);
+    expect(undoWindowMs()).toBe(10_000);
   });
 
   it("says STILL ACTIVE on the row when a revoke fails, keeps the code live, and retries it", async () => {
@@ -1730,7 +1730,7 @@ describe("D7 · Access", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     // A failed revoke's band is not timed away with the Undo's ten seconds.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS);
+      await vi.advanceTimersByTimeAsync(undoWindowMs());
     });
     expect(within(rowOf("DIAL-TR8K")).getByText("Still active")).toBeVisible();
     await act(async () => {

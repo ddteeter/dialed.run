@@ -45,8 +45,9 @@ export interface StravaConnectProps {
  * Disconnect, before it is confirmed: a text link that opens its confirm
  * (Round 55 · 238), not a second button competing with the status line.
  */
-const DISCONNECT_LINK =
-  "target inline-flex items-center self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
+function disconnectLink() {
+  return "target inline-flex items-center self-start border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
+}
 
 /**
  * Connect and disconnect (Remaining Screens T1, T3; round 22, item 23;
@@ -167,7 +168,7 @@ export function StravaConnect({
           onClick={() => {
             setIsConfirming(true);
           }}
-          className={DISCONNECT_LINK}
+          className={disconnectLink()}
         >
           Disconnect
         </button>

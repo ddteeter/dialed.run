@@ -32,8 +32,8 @@ import {
   landingCopy,
 } from "../../src/modules/account/verification/components/LinkLanding";
 import {
-  RESEND_BAND_LINK,
-  RESEND_LINK,
+  resendBandLink,
+  resendLink,
   RESEND_PILL,
   ResendLink,
   SENT_FOR_MS,
@@ -136,7 +136,7 @@ describe("ResendLink", () => {
     render(
       <ResendLink email="maya@example.com" resend={resender()} viewer={OWED} />,
     );
-    expect(resendButton()).toHaveClass(...RESEND_LINK.split(" "));
+    expect(resendButton()).toHaveClass(...resendLink().split(" "));
     expect(resendButton()).not.toHaveClass("rounded-pill");
   });
 
@@ -149,11 +149,11 @@ describe("ResendLink", () => {
         look="band"
       />,
     );
-    expect(resendButton().className).toBe(`target ${RESEND_BAND_LINK}`);
-    expect(RESEND_BAND_LINK.split(" ")).toEqual(
+    expect(resendButton().className).toBe(`target ${resendBandLink()}`);
+    expect(resendBandLink().split(" ")).toEqual(
       expect.arrayContaining(["font-semibold", "text-cold-text", "underline"]),
     );
-    expect(RESEND_BAND_LINK).not.toContain("text-ink");
+    expect(resendBandLink()).not.toContain("text-ink");
   });
 
   it("sends to the address it was given, says Sent ✓ for a minute, then rests", async () => {
@@ -1052,7 +1052,7 @@ describe("the sheet the root opens on a refusal (design 133)", () => {
     expect(band).not.toHaveClass("border", "p-4", "flex-col");
     expect(
       within(band).getByRole("button", { name: "Resend link" }),
-    ).toHaveClass(...RESEND_BAND_LINK.split(" "));
+    ).toHaveClass(...resendBandLink().split(" "));
 
     rerender(
       <ConfirmEmailBand

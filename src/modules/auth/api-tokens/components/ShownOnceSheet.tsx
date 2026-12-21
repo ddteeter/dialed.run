@@ -109,7 +109,7 @@ function TokenShown({
 }>): JSX.Element {
   const valueRef = useRef<HTMLElement>(null);
   const [copy, setCopy] = useCopyState();
-  const said = SAID_OF[copy];
+  const said = saidOf()[copy];
   return (
     <div data-part="sheet" className="flex flex-col gap-4">
       <FormStatus>{said}</FormStatus>
@@ -148,11 +148,13 @@ function TokenShown({
 /**
 What the status region says after a copy, and nothing at rest.
 */
-const SAID_OF: Readonly<Record<CopyState, string>> = {
-  rest: "",
-  copied: SHOWN_ONCE_WORDS.copied,
-  refused: SHOWN_ONCE_WORDS.notCopied,
-};
+function saidOf(): Readonly<Record<CopyState, string>> {
+  return {
+    rest: "",
+    copied: SHOWN_ONCE_WORDS.copied,
+    refused: SHOWN_ONCE_WORDS.notCopied,
+  };
+}
 
 /**
  * Copy's word: `[ Copied ]` for the hold after a copy, "Select it and

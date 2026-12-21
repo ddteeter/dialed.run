@@ -170,12 +170,14 @@ function directionOf(outcome: ReplayOutcome): Step | undefined {
  * What a miss asks of the kit: warmer after a cold verdict, cooler after a
  * warm one. A table rather than a sign test, so every verdict is named.
  */
-const WANTED: Readonly<Record<Exclude<VerdictValue, 0>, Step>> = {
-  [-2]: -1,
-  [-1]: -1,
-  1: 1,
-  2: 1,
-};
+function wanted(): Readonly<Record<Exclude<VerdictValue, 0>, Step>> {
+  return {
+    [-2]: -1,
+    [-1]: -1,
+    1: 1,
+    2: 1,
+  };
+}
 
 /**
  * Adds one run to direction on misses. A dialed run is not judged; a run
@@ -192,7 +194,7 @@ function tallyMiss(share: DirectionShare, outcome: ReplayOutcome): void {
     return;
   }
   share.of += 1;
-  if (direction === WANTED[verdict]) share.hits += 1;
+  if (direction === wanted()[verdict]) share.hits += 1;
 }
 
 function splitOf(outcomes: readonly ReplayOutcome[]): ConfidenceSplit {

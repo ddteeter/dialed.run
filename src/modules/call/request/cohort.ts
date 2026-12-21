@@ -9,4 +9,6 @@
  */
 import type { CohortCell } from "../contract";
 
-export const NO_COHORT: readonly CohortCell[] = [];
+export function noCohort(): readonly CohortCell[] {
+  return [];
+}

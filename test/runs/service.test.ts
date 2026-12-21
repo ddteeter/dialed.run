@@ -1,6 +1,6 @@
 import { primaryCoreDb } from "../../src/env";
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
@@ -167,7 +167,7 @@ describe("createManualRun, again", () => {
     // Built when the tests run, not while the file is collected (#1844),
     // and once, so a replayed key carries the same draft.
     let draft: ReturnType<typeof aDraft>;
-    beforeAll(() => {
+    beforeEach(() => {
       draft = aDraft();
     });
 

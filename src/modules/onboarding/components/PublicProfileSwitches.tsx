@@ -21,16 +21,23 @@ import type { SwitchOutcome } from "./saved-switch";
  * the one that saved, and "Saved." said once a save lands (D-185,
  * R54·166.3).
  */
-export const PUBLIC_PROFILE_LABEL = "Public profile";
-export const SHOW_CLOSET_LABEL = "Show my closet";
-export const SHOW_CLOSET_LINE =
-  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes or flags.";
+export function publicProfileLabel() {
+  return "Public profile";
+}
+export function showClosetLabel() {
+  return "Show my closet";
+}
+export function showClosetLine() {
+  return "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes or flags.";
+}
 
 /**
  * The status after turning the profile off while PUBLIC was the default:
  * the default moved to SHARED with it (D-151).
  */
-export const DEFAULT_MOVED_LINE = "New runs now default to Shared.";
+export function defaultMovedLine() {
+  return "New runs now default to Shared.";
+}
 
 /**
  * The "Public profile" switch's sub-line, on or off, naming where the
@@ -126,7 +133,7 @@ export function PublicProfileSwitches({
         inputRef={isJustShown ? focusSwitch : undefined}
         copy={{
           name: "publicProfile",
-          label: PUBLIC_PROFILE_LABEL,
+          label: publicProfileLabel(),
           line: publicProfileLine(publicProfile, handle),
         }}
         isOn={pressed.publicProfile ?? publicProfile}
@@ -141,8 +148,8 @@ export function PublicProfileSwitches({
         <SavedSwitch
           copy={{
             name: "publicCloset",
-            label: SHOW_CLOSET_LABEL,
-            line: SHOW_CLOSET_LINE,
+            label: showClosetLabel(),
+            line: showClosetLine(),
           }}
           isOn={pressed.publicCloset ?? publicCloset}
           isPending={control.pending}

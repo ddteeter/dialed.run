@@ -14,10 +14,12 @@ import type { FieldProps } from "../../../ui";
  * pick one", and a form that spelled that differently from its own field
  * label would be pointing at a control the user cannot find.
  */
-export const UNIT_LABELS = {
-  tempUnit: "Temperature",
-  distanceUnit: "Distance",
-};
+export function unitLabels() {
+  return {
+    tempUnit: "Temperature",
+    distanceUnit: "Distance",
+  };
+}
 
 /**
  * The segments' own words: N draws `°F °C` and `MI KM`. Short because a
@@ -26,14 +28,18 @@ export const UNIT_LABELS = {
  * "Fahrenheit" or "miles", where a reader spells the symbol out (Round 71
  * · 425, `UNIT_NAMES`).
  */
-const TEMP_LABELS: Readonly<Record<TempUnit, string>> = {
-  f: "°F",
-  c: "°C",
-};
-const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
-  mi: "mi",
-  km: "km",
-};
+function tempLabels(): Readonly<Record<TempUnit, string>> {
+  return {
+    f: "°F",
+    c: "°C",
+  };
+}
+function distanceLabels(): Readonly<Record<DistanceUnit, string>> {
+  return {
+    mi: "mi",
+    km: "km",
+  };
+}
 
 /**
  * The two unit pairs, which O1 and the units sub-page ask identically.
@@ -72,7 +78,7 @@ export function UnitFields({
     <div data-part="units" className="flex flex-wrap gap-6">
       <ChoiceList
         name="tempUnit"
-        legend={UNIT_LABELS.tempUnit}
+        legend={unitLabels().tempUnit}
         // One joined track with an ink thumb, mono capitals (N; R54·166.5;
         // #703 R2-ONB-04), as the Theme row is.
         layout="segmented"
@@ -80,14 +86,14 @@ export function UnitFields({
         field={field}
         value={tempUnit}
         options={tempUnitSchema.options}
-        optionLabels={TEMP_LABELS}
+        optionLabels={tempLabels()}
         optionSaid={UNIT_NAMES.temp}
         onChange={onTempUnit}
         error={errors.tempUnit}
       />
       <ChoiceList
         name="distanceUnit"
-        legend={UNIT_LABELS.distanceUnit}
+        legend={unitLabels().distanceUnit}
         // One joined track with an ink thumb, mono capitals (N; R54·166.5;
         // #703 R2-ONB-04), as the Theme row is.
         layout="segmented"
@@ -95,7 +101,7 @@ export function UnitFields({
         field={field}
         value={distanceUnit}
         options={distanceUnitSchema.options}
-        optionLabels={DISTANCE_LABELS}
+        optionLabels={distanceLabels()}
         optionSaid={UNIT_NAMES.distance}
         onChange={onDistanceUnit}
         error={errors.distanceUnit}

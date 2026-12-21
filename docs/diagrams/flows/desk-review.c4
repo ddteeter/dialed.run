@@ -19,7 +19,7 @@ views {
         One page holds every kind of row: photos the screener or reports held, copies of removed images, flagged handles and products. This flow follows a kit photo.
       '''
     }
-    // source: src/modules/safety/review/review.ts pendingReviewQueue, waitingOnReview, ownerNotClosed, readAt, ShownRow, copiesOrUnchecked, copiesOf; src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS (48 hours); src/modules/safety/review/components/ReviewQueue.tsx COPIES_UNCHECKED
+    // source: src/modules/safety/review/review.ts pendingReviewQueue, waitingOnReview, ownerNotClosed, readAt, ShownRow, copiesOrUnchecked, copiesOf; src/modules/safety/rules/contracts.ts REMOVAL_DUE_SECONDS (48 hours); src/modules/safety/review/components/ReviewQueue.tsx copiesUnchecked
     cf.app.safety.reviewQuery -> cf.coreDb 'reads the 100 oldest open rows, every row on the removal clock, and when it read them' {
       notes '''
         A row on the 48-hour removal clock is read whatever the limit cut, so a deadline is never off the page. A row about a closed account\'s things is left out, unless it is on the clock.
@@ -60,7 +60,7 @@ views {
       '''
       navigateTo deskReviewDecision
     }
-    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome, openRow; src/modules/safety/review/components/ReviewQueue.tsx Decision, CLEAR_REFUSED_LINE; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision
+    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome, openRow; src/modules/safety/review/components/ReviewQueue.tsx Decision, clearRefusedLine; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision
     operator <- cf.app.feed.decideReview 'answers: resolved, already resolved, or not found' {
       notes '''
         **Timing boundary: the request ends here.** Review reloads and shows the row as it is now.

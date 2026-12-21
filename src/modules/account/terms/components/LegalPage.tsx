@@ -49,7 +49,7 @@ export function LegalPage({
   return (
     <ReadingShell bellState={bellState} bell={bell}>
       <ReadingFrame
-        title={LEGAL_TITLES[slug]}
+        title={legalTitles()[slug]}
         notice={
           provenance === undefined ? undefined : (
             <DraftNotice provenance={provenance} />
@@ -80,11 +80,13 @@ export function LegalPage({
  * Each page's title, the boards' short names (R55·221), rather than the
  * text's own `#` heading ("[dialed.run] copyright and DMCA notice").
  */
-export const LEGAL_TITLES: Readonly<Record<LegalSlug, string>> = {
-  privacy: "Privacy policy",
-  terms: "Terms of use",
-  copyright: "Copyright",
-};
+export function legalTitles(): Readonly<Record<LegalSlug, string>> {
+  return {
+    privacy: "Privacy policy",
+    terms: "Terms of use",
+    copyright: "Copyright",
+  };
+}
 
 /**
  * R55·223: the app's notice block under the title, above the contents:
@@ -495,13 +497,17 @@ function TextLink({
 /**
  * An `[OWNER: …]` note: what it says runs to the first closing bracket.
  */
-const OWNER_NOTE = /\[OWNER:([^\]]*)\]/u;
+function ownerNote() {
+  return /\[OWNER:([^\]]*)\]/u;
+}
 
 /**
  * What can close a sentence or a bracket after an address, and is not
  * part of it.
  */
-const TRAILING = new Set([".", ",", ";", ":", ")"]);
+function trailing() {
+  return new Set([".", ",", ";", ":", ")"]);
+}
 
 interface ProsePart {
   readonly kind: "text" | "owner" | "email";
@@ -516,7 +522,7 @@ interface ProsePart {
 function proseParts(text: string): readonly ProsePart[] {
   return joinedText(
     named(text)
-      .split(OWNER_NOTE)
+      .split(ownerNote())
       .flatMap((piece, index) =>
         index % 2 === 0
           ? addressParts(piece)
@@ -569,7 +575,7 @@ function withoutSurround(word: string): string {
 }
 
 function withoutTrailing(word: string): string {
-  return TRAILING.has(word.slice(-1))
+  return trailing().has(word.slice(-1))
     ? withoutTrailing(word.slice(0, -1))
     : word;
 }

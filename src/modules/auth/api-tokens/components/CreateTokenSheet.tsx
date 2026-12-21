@@ -53,29 +53,35 @@ export type MadeToken = Extract<
  * two limits, which Create's own hint usually keeps the runner from
  * meeting.
  */
-export const CREATE_WORDS = {
-  nameHint: "So you can tell your tokens apart.",
-  expiresHint: "Leave it empty and it never expires.",
-  expiresRefused: "Pick a day after today.",
-  passwordHint: "A token reads your runs, so we check it’s you.",
-  passwordWrong: "That password isn’t right.",
-  // The owner's words (2026-12-13): an emailed link that is spent, has
-  // run out, or is not this account's.
-  linkRunOut:
-    "That link has been used or has run out. Send another from API tokens.",
-  heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, the most there can be. Revoke one to make another.`,
-  dayLimit: `You’ve made ${String(API_TOKENS_MADE_PER_DAY)} tokens today. Make another tomorrow.`,
-} as const;
+export function createWords() {
+  return {
+    nameHint: "So you can tell your tokens apart.",
+    expiresHint: "Leave it empty and it never expires.",
+    expiresRefused: "Pick a day after today.",
+    passwordHint: "A token reads your runs, so we check it’s you.",
+    passwordWrong: "That password isn’t right.",
+    // The owner's words (2026-12-13): an emailed link that is spent, has
+    // run out, or is not this account's.
+    linkRunOut:
+      "That link has been used or has run out. Send another from API tokens.",
+    heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, the most there can be. Revoke one to make another.`,
+    dayLimit: `You’ve made ${String(API_TOKENS_MADE_PER_DAY)} tokens today. Make another tomorrow.`,
+  } as const;
+}
 
-const SCOPE_LABELS: Readonly<Record<ApiTokenScope, string>> = {
-  everything: API_TOKEN_SCOPE_WORDS.everything.label,
-  shared_and_public: API_TOKEN_SCOPE_WORDS.shared_and_public.label,
-};
+function scopeLabels(): Readonly<Record<ApiTokenScope, string>> {
+  return {
+    everything: API_TOKEN_SCOPE_WORDS.everything.label,
+    shared_and_public: API_TOKEN_SCOPE_WORDS.shared_and_public.label,
+  };
+}
 
-const SCOPE_HINTS: Readonly<Record<ApiTokenScope, string>> = {
-  everything: API_TOKEN_SCOPE_WORDS.everything.hint,
-  shared_and_public: API_TOKEN_SCOPE_WORDS.shared_and_public.hint,
-};
+function scopeHints(): Readonly<Record<ApiTokenScope, string>> {
+  return {
+    everything: API_TOKEN_SCOPE_WORDS.everything.hint,
+    shared_and_public: API_TOKEN_SCOPE_WORDS.shared_and_public.hint,
+  };
+}
 
 /**
 A refusal `useFormSubmit` lands on one field.
@@ -98,7 +104,7 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
       return result;
     }
     case "wrong-password": {
-      throw refusedOn("currentPassword", CREATE_WORDS.passwordWrong);
+      throw refusedOn("currentPassword", createWords().passwordWrong);
     }
     case "password-limited": {
       const clock = viewerClockLabel(result.until, viewer);
@@ -110,16 +116,16 @@ function madeOrRefused(result: ApiTokenCreated, viewer: ViewerZone): MadeToken {
     case "link-run-out":
     case "needs-password":
     case "reauth": {
-      throw new ControlRefusal(CREATE_WORDS.linkRunOut);
+      throw new ControlRefusal(createWords().linkRunOut);
     }
     case "expiry-not-after-today": {
-      throw refusedOn("expiresOn", CREATE_WORDS.expiresRefused);
+      throw refusedOn("expiresOn", createWords().expiresRefused);
     }
     case "held-max": {
-      throw new ControlRefusal(CREATE_WORDS.heldMax);
+      throw new ControlRefusal(createWords().heldMax);
     }
     case "day-limit": {
-      throw new ControlRefusal(CREATE_WORDS.dayLimit);
+      throw new ControlRefusal(createWords().dayLimit);
     }
   }
 }
@@ -220,15 +226,15 @@ export function CreateTokenSheet({
           onChange={setName}
           field={form.field}
           error={form.fieldErrors.name}
-          hint={CREATE_WORDS.nameHint}
+          hint={createWords().nameHint}
           autoComplete="off"
         />
         <ChoiceList
           name="scope"
           legend="What it can read"
           options={apiTokenScopes}
-          optionLabels={SCOPE_LABELS}
-          optionHints={SCOPE_HINTS}
+          optionLabels={scopeLabels()}
+          optionHints={scopeHints()}
           value={scope}
           onChange={setScope}
           field={form.field}
@@ -242,7 +248,7 @@ export function CreateTokenSheet({
           onChange={setExpiresOn}
           field={form.field}
           error={form.fieldErrors.expiresOn}
-          hint={CREATE_WORDS.expiresHint}
+          hint={createWords().expiresHint}
         />
         {link === undefined ? (
           <PasswordField
@@ -253,7 +259,7 @@ export function CreateTokenSheet({
             onChange={setCurrentPassword}
             field={form.field}
             error={form.fieldErrors.currentPassword}
-            hint={CREATE_WORDS.passwordHint}
+            hint={createWords().passwordHint}
           />
         ) : undefined}
         <FormFailureBand

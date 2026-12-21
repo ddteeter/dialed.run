@@ -34,7 +34,7 @@ import {
 import type { SharingChoice, UnitsChoice } from "../inputs";
 import type { CurrentSettings } from "../profile";
 import { SavedSwitchRow, SwitchStatus } from "./saved-switch";
-import { UNIT_LABELS, UnitFields } from "./UnitFields";
+import { unitLabels, UnitFields } from "./UnitFields";
 
 /**
  * Settings, as round 22 rules it (item 20): *"U1/N's tap-through index
@@ -546,7 +546,7 @@ export function UnitsForm({
       initial={initial}
       save={saveUnits}
       successMessage="Units saved."
-      labels={UNIT_LABELS}
+      labels={unitLabels()}
     >
       {UnitsFields}
     </SectionForm>
@@ -561,21 +561,25 @@ export function UnitsForm({
  * MONO.xs kicker (round 42 #92), so the form's legend is not printed
  * under it a second time.
  */
-export const SHARE_DEFAULT_LEGEND = "Who sees new runs";
+export function shareDefaultLegend() {
+  return "Who sees new runs";
+}
 
 /**
  * While the profile is off, NEW RUNS has no PUBLIC row (D-151: `world`
  * can be a default only once the profile is public), and this line takes
  * its place.
  */
-export const NO_PUBLIC_DEFAULT_LINE = `${PUBLIC_DEFAULT_NEEDS_PROFILE} You can still make any one run public.`;
+export function noPublicDefaultLine() {
+  return `${PUBLIC_DEFAULT_NEEDS_PROFILE} You can still make any one run public.`;
+}
 
 /**
 The rows NEW RUNS offers while the profile is off: all but PUBLIC.
 */
-const NOT_PUBLIC_AUDIENCES = PICKED_AUDIENCES.filter(
-  (audience) => audience !== "world",
-);
+function notPublicAudiences() {
+  return PICKED_AUDIENCES.filter((audience) => audience !== "world");
+}
 
 /**
  * The privacy sub-page's one field: PRIVATE / SHARED, and PUBLIC while
@@ -593,9 +597,9 @@ function SharingFields({
     <div className="flex flex-col gap-2">
       <ChoiceList
         name="defaultAudience"
-        legend={SHARE_DEFAULT_LEGEND}
+        legend={shareDefaultLegend()}
         isLegendHeading
-        options={isProfilePublic ? PICKED_AUDIENCES : NOT_PUBLIC_AUDIENCES}
+        options={isProfilePublic ? PICKED_AUDIENCES : notPublicAudiences()}
         optionLabels={AUDIENCE_LABELS}
         // Name labels are MONO.sm capitals at 400, as SYSTEM / LIGHT /
         // DARK are (R54·166.5; #703 R2-ONB-01).
@@ -608,7 +612,7 @@ function SharingFields({
         }}
       />
       {isProfilePublic ? undefined : (
-        <p className="m-0 text-small text-muted">{NO_PUBLIC_DEFAULT_LINE}</p>
+        <p className="m-0 text-small text-muted">{noPublicDefaultLine()}</p>
       )}
     </div>
   );

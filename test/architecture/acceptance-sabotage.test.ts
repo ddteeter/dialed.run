@@ -14,12 +14,23 @@ import { RefusedError, registryOf, runSpec } from "../../acceptance/dsl";
  * given. Anything else (a TypeError from a sabotage driver missing a
  * port) would pass this test for the wrong reason.
  */
-const registry = registryOf(
-  import.meta.glob("../../acceptance/specs/**/*.accept.ts", {
-    eager: true,
-    import: "default",
-  }),
-);
+const FILES = import.meta.glob("../../acceptance/specs/**/*.accept.ts", {
+  import: "default",
+});
+
+/**
+ * The registry, loaded inside a test. An eager glob would run every spec
+ * file's `spec()`, and `registryOf`, while this file is collected, when
+ * no test is running to cover them (#1844).
+ */
+async function registry(): Promise<ReturnType<typeof registryOf>> {
+  const loaded = await Promise.all(
+    Object.entries(FILES).map(
+      async ([path, load]) => [path, await load()] as const,
+    ),
+  );
+  return registryOf(Object.fromEntries(loaded));
+}
 
 function isTheSpecsOwnFailure(error: unknown): boolean {
   return (
@@ -41,21 +52,28 @@ async function failureOf(run: Promise<void>): Promise<unknown> {
 }
 
 describe("the acceptance specs can fail", () => {
-  it("finds the specs", () => {
-    expect(registry.length).toBeGreaterThanOrEqual(5);
+  it("finds the specs", async () => {
+    const specs = await registry();
+
+    expect(specs.length).toBeGreaterThanOrEqual(5);
   });
 
-  for (const [name, driver] of [
+  it.each([
     ["null", nullDriver],
     ["refusing", refusingDriver],
-  ] as const) {
-    it.each(registry.map((each) => [each.title, each] as const))(
-      `%s: fails against the ${name} driver`,
-      async (_title, each) => {
-        expect(await failureOf(runSpec(each, driver, expect))).toSatisfy(
-          isTheSpecsOwnFailure,
-        );
-      },
-    );
-  }
+  ] as const)(
+    "every spec fails against the %s driver",
+    async (_name, driver) => {
+      const specs = await registry();
+      const stillPassing: string[] = [];
+      for (const each of specs) {
+        const failure = await failureOf(runSpec(each, driver, expect));
+        if (!isTheSpecsOwnFailure(failure)) {
+          stillPassing.push(`${each.title}: ${String(failure)}`);
+        }
+      }
+
+      expect(stillPassing).toStrictEqual([]);
+    },
+  );
 });

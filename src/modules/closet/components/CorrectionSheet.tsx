@@ -69,17 +69,19 @@ export interface WaitingCorrectionRow {
 /**
  * The field choice's words, in the sheet's order (R48·129a).
  */
-export const CORRECTION_FIELD_LABELS: Readonly<
+export function correctionFieldLabels(): Readonly<
   Record<CorrectionField, string>
-> = {
-  name: "Name",
-  weight: "Weight",
-  fabric: "Fabric",
-  wind: "Wind",
-  water: "Water",
-  composition: "Composition",
-  link: "Link",
-};
+> {
+  return {
+    name: "Name",
+    weight: "Weight",
+    fabric: "Fabric",
+    wind: "Wind",
+    water: "Water",
+    composition: "Composition",
+    link: "Link",
+  };
+}
 
 /**
  * The value input's label, which quotes what the product says now
@@ -154,10 +156,12 @@ export function CorrectionSheet(
  * What the sheet goes on before it has read the product, or when the read
  * fails: no quote, no waiting line, and no kicker.
  */
-const NO_FACTS: Pick<CorrectionContextRow, "current" | "waiting"> = {
-  current: {},
-  waiting: [],
-};
+function noFacts(): Pick<CorrectionContextRow, "current" | "waiting"> {
+  return {
+    current: {},
+    waiting: [],
+  };
+}
 
 function useCorrectionContext(
   isOpen: boolean,
@@ -198,7 +202,7 @@ function CorrectionForm({
   const [note, setNote] = useState("");
   const { idempotencyKey } = useIdempotencyKey();
   const context = useCorrectionContext(open, subject.productId, loadContext);
-  const facts = context ?? NO_FACTS;
+  const facts = context ?? noFacts();
   const form = useFormSubmit({
     carry: "page",
     schema: fileCorrectionSchema,
@@ -251,7 +255,7 @@ function CorrectionForm({
         // The question it asks, not a database word (round 71 #416).
         legend="What's wrong?"
         options={correctionFieldsFor(subject.category)}
-        optionLabels={CORRECTION_FIELD_LABELS}
+        optionLabels={correctionFieldLabels()}
         value={field}
         onChange={(picked) => {
           setField(picked);
@@ -397,7 +401,7 @@ function SentLine({
   row,
 }: Readonly<{ id: string; row: WaitingCorrectionRow }>): JSX.Element {
   const words = valueWords(row.field, row.value);
-  const field = CORRECTION_FIELD_LABELS[row.field].toLowerCase();
+  const field = correctionFieldLabels()[row.field].toLowerCase();
   return (
     <p
       id={id}

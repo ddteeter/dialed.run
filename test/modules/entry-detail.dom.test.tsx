@@ -7,9 +7,9 @@ import { EntryDetail } from "../../src/modules/feed/entries/components/EntryDeta
 import { INK_HOVER_CLASS, QUIET_PILL } from "../../src/ui";
 import {
   COPY_HOLD_MS,
-  LINK_COPIED,
-  LINK_NOT_COPIED,
-  PUBLIC_KIT_LINE,
+  linkCopied,
+  linkNotCopied,
+  publicKitLine,
   publicKitUrl,
 } from "../../src/modules/feed/entries/components/OwnerAudience";
 import { NoticeBand } from "../../src/modules/safety/notices/components/NoticeBand";
@@ -1081,7 +1081,7 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
       expect(other).toHaveAttribute("aria-hidden", "true");
       expect(other?.lastElementChild).toHaveClass("text-muted", "text-mono-xs");
     }
-    expect(screen.queryByText(PUBLIC_KIT_LINE)).toBeNull();
+    expect(screen.queryByText(publicKitLine())).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
   });
 
@@ -1106,7 +1106,7 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
   it("is not on anyone else's view of the kit", async () => {
     await renderFeedScreen(detail({ overrides: { audience: "world" } }));
     expect(part("owner-meta")).toBeNull();
-    expect(screen.queryByText(PUBLIC_KIT_LINE)).toBeNull();
+    expect(screen.queryByText(publicKitLine())).toBeNull();
   });
 
   it("gives a PUBLIC kit its line, Copy link and Change, which opens A3's picker", async () => {
@@ -1141,7 +1141,7 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
       publicKitUrl("01ENTRY", globalThis.location.origin),
     );
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(LINK_COPIED);
+      expect(screen.getByRole("status")).toHaveTextContent(linkCopied());
     });
   });
 
@@ -1159,7 +1159,7 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
     try {
       await user.click(screen.getByRole("button", { name: "Copy link" }));
       await waitFor(() => {
-        expect(screen.getByRole("status")).toHaveTextContent(LINK_NOT_COPIED);
+        expect(screen.getByRole("status")).toHaveTextContent(linkNotCopied());
       });
     } finally {
       refuse.mockRestore();
@@ -1167,8 +1167,8 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
   });
 
   it("says what happened in the board's plain words: an outlined pill and a Change link", async () => {
-    expect(LINK_COPIED).toBe("Link copied.");
-    expect(LINK_NOT_COPIED).toBe("Link not copied.");
+    expect(linkCopied()).toBe("Link copied.");
+    expect(linkNotCopied()).toBe("Link not copied.");
     await renderFeedScreen(
       detail({
         overrides: { audience: "world" },
@@ -1193,7 +1193,7 @@ describe("EntryDetail: the owner meta (round 41 #86a)", () => {
       "underline",
     );
     // The sentence in body ink (round 41).
-    expect(screen.getByText(PUBLIC_KIT_LINE)).toHaveClass(
+    expect(screen.getByText(publicKitLine())).toHaveClass(
       "text-body",
       "text-ink",
     );

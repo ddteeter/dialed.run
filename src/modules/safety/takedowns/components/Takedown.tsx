@@ -24,23 +24,28 @@ type TakeDown = (input: {
   };
 }) => Promise<{ outcome: Outcome }>;
 
-const SUBJECT_LABELS: Readonly<Record<Subject, string>> = {
-  photo: "A photo",
-  entry: "A whole entry",
-};
+function subjectLabels(): Readonly<Record<Subject, string>> {
+  return {
+    photo: "A photo",
+    entry: "A whole entry",
+  };
+}
 
 /**
 What the operator is told once the Desk has answered.
 */
 export function takedownMessage(outcome: Outcome): string {
-  return MESSAGES[outcome];
+  return messages()[outcome];
 }
 
-const MESSAGES: Readonly<Record<Outcome, string>> = {
-  removed: "Taken down. The runner has been told, and the notice is on record.",
-  already_removed: "Already taken down. Nothing more was sent or recorded.",
-  not_found: "Nothing has that id. Check it against the notice.",
-};
+function messages(): Readonly<Record<Outcome, string>> {
+  return {
+    removed:
+      "Taken down. The runner has been told, and the notice is on record.",
+    already_removed: "Already taken down. Nothing more was sent or recorded.",
+    not_found: "Nothing has that id. Check it against the notice.",
+  };
+}
 
 /**
  * A copyright takedown (task 128 · SAF-6; §1.2): a named photo or entry,
@@ -108,7 +113,7 @@ export function Takedown({
           name="subjectType"
           label="What it is"
           options={["photo", "entry"]}
-          optionLabels={SUBJECT_LABELS}
+          optionLabels={subjectLabels()}
           schema={takedownInput().shape.subjectType}
           value={subjectType}
           onChange={edited(setSubjectType)}

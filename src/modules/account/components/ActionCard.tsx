@@ -24,8 +24,14 @@ import type { ControlAction, ControlFailure } from "../../../ui";
  * draws them as links (`LogInOrOpen` below), and one class list each serves
  * every control that wears it.
  */
-const PRIMARY_CLASS = `target ${INK_PILL} no-underline`;
-const SECONDARY_CLASS = `target ${SECONDARY_PILL} no-underline`;
+function primaryClass() {
+  const classes = `target ${INK_PILL} no-underline`;
+  return classes;
+}
+function secondaryClass() {
+  const classes = `target ${SECONDARY_PILL} no-underline`;
+  return classes;
+}
 
 /**
  * Log out's `ControlAction`, the same on every page that offers it beside a
@@ -132,7 +138,7 @@ export function ActionPill({
     <button
       type="button"
       {...inFlight(action.pending)}
-      className={isSecondary ? SECONDARY_CLASS : PRIMARY_CLASS}
+      className={isSecondary ? secondaryClass() : primaryClass()}
       onClick={() => {
         void action.run();
       }}
@@ -154,10 +160,10 @@ export function ActionPill({
 export function LogInOrOpen(): JSX.Element {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <Link to="/auth/login" className={PRIMARY_CLASS}>
+      <Link to="/auth/login" className={primaryClass()}>
         Log in
       </Link>
-      <Link to="/" className={SECONDARY_CLASS}>
+      <Link to="/" className={secondaryClass()}>
         Open dialed.run
       </Link>
     </div>

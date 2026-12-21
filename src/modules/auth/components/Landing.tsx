@@ -54,7 +54,7 @@ export function Landing<TBell extends object>({
           <PhoneBell />
         </div>
         <Hero>
-          <Link to="/feed" className={GO_TO_FEED_CLASS}>
+          <Link to="/feed" className={goToFeedClass()}>
             Go to your feed
           </Link>
         </Hero>
@@ -123,7 +123,10 @@ function Hero({ children }: Readonly<{ children: ReactNode }>): JSX.Element {
  * Signed in, the way on is the ink pill: the bar's pink Log a run is the
  * product's verb, and this is not a second one.
  */
-const GO_TO_FEED_CLASS = `target ${INK_PILL} no-underline`;
+function goToFeedClass() {
+  const classes = `target ${INK_PILL} no-underline`;
+  return classes;
+}
 
 /**
  * The phone's pink pill (`ACTION_PILL`, R61·334.1): below 720 the bar
@@ -131,7 +134,10 @@ const GO_TO_FEED_CLASS = `target ${INK_PILL} no-underline`;
  * once per view. As wide as the hero's column (a guess, Design 347: the
  * kind's one size is read as its height and sides).
  */
-const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} self-stretch no-underline wide:hidden`;
+function requestAccessClass() {
+  const classes = `target ${ACTION_PILL} self-stretch no-underline wide:hidden`;
+  return classes;
+}
 
 /**
  * Request access on the phone (from 720 up the bar holds it), then the
@@ -141,7 +147,7 @@ const REQUEST_ACCESS_CLASS = `target ${ACTION_PILL} self-stretch no-underline wi
 function SignedOutAsk(): JSX.Element {
   return (
     <>
-      <Link to="/account/request-access" className={REQUEST_ACCESS_CLASS}>
+      <Link to="/account/request-access" className={requestAccessClass()}>
         Request access
       </Link>
       <p data-part="cross-link" className="m-0 text-body text-quiet">

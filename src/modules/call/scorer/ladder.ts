@@ -11,11 +11,13 @@ type Runner = CallRequest["runner"];
  * then everyone. A record, so a rung added to the contract fails to
  * compile here until it is given a place.
  */
-const RUNG_ORDER: Readonly<Record<CohortRung, number>> = {
-  "zone-and-thermal": 0,
-  zone: 1,
-  everyone: 2,
-};
+function rungOrder(): Readonly<Record<CohortRung, number>> {
+  return {
+    "zone-and-thermal": 0,
+    zone: 1,
+    everyone: 2,
+  };
+}
 
 function isSameZone(cell: CohortCell, runner: Runner): boolean {
   return (
@@ -80,7 +82,7 @@ export function cohortCellFor(
       isForScope(cell, scope, group) && isRunnersCell(cell, runner);
     const isNarrower =
       narrowest === undefined ||
-      RUNG_ORDER[cell.rung] < RUNG_ORDER[narrowest.rung];
+      rungOrder()[cell.rung] < rungOrder()[narrowest.rung];
     if (isCandidate && isNarrower) narrowest = cell;
   }
   return narrowest;

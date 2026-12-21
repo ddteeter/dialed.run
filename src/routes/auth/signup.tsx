@@ -17,7 +17,7 @@ import {
   InviteCodeField,
   InviteOnlyLine,
   RequestAccessLink,
-  SIGN_UP_LABELS,
+  signUpLabels,
   SignUpClosedHere,
   useAuthForm,
 } from "../../modules/auth/components/auth-page";
@@ -110,7 +110,7 @@ function SignupForm({ crossLink }: Readonly<{ crossLink: ReactNode }>) {
     // The same words for a new address and a registered one: Au4 follows
     // either way, and so does this sentence (round 26 #11).
     successMessage: "Check your email.",
-    labels: SIGN_UP_LABELS,
+    labels: signUpLabels(),
     onSuccess: async () => {
       await navigate({ to: "/account/check-email", search: { email } });
     },

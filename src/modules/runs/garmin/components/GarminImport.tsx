@@ -48,16 +48,20 @@ export type OnGarminImport = (started: {
   resend: () => void;
 }) => void;
 
-const NOT_LOADED: ControlFailure = {
-  kicker: "Not loaded",
-  message: "Garmin didn't answer.",
-};
+function notLoadedBand(): ControlFailure {
+  return {
+    kicker: "Not loaded",
+    message: "Garmin didn't answer.",
+  };
+}
 
 // Round 41 #87, G8: the import's own failure, in the list band's slot.
-const NOT_IMPORTED: ControlFailure = {
-  kicker: "Not imported",
-  message: "Garmin didn't answer. Nothing was imported.",
-};
+function notImported(): ControlFailure {
+  return {
+    kicker: "Not imported",
+    message: "Garmin didn't answer. Nothing was imported.",
+  };
+}
 
 /**
  * A row's date, distance and time: "Sat Aug 29 · 6.2 mi · 51:38" as
@@ -153,7 +157,7 @@ function usePicker(readPicker: GarminImportActions["picker"]) {
 }
 
 function notLoaded(error: unknown): ControlFailure {
-  return { ...NOT_LOADED, message: classifyFailure(error).message };
+  return { ...notLoadedBand(), message: classifyFailure(error).message };
 }
 
 interface Tap {
@@ -191,7 +195,7 @@ function useImportTap(
         row,
         key,
         failure: {
-          ...NOT_IMPORTED,
+          ...notImported(),
           message: classifyFailure(error).message,
         },
       });
@@ -212,7 +216,7 @@ function useImportTap(
       });
       return;
     }
-    setFailed({ row, key, failure: NOT_IMPORTED });
+    setFailed({ row, key, failure: notImported() });
   }
 
   return { pendingId, failed, start };
@@ -250,7 +254,9 @@ function PickerBody({
     );
   }
   if (picker.status === "unreachable") {
-    return <ControlFailureBand failure={NOT_LOADED} onRetry={onRetryList} />;
+    return (
+      <ControlFailureBand failure={notLoadedBand()} onRetry={onRetryList} />
+    );
   }
   if (picker.rows.length === 0) {
     return <p className="m-0 text-small text-muted">No runs on Garmin yet.</p>;

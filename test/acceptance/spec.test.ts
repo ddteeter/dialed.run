@@ -12,13 +12,18 @@ import {
 
 const body = () => Promise.resolve();
 
-const onEverySurface = spec(
-  "on every surface",
-  { surfaces: ["web", "api", "ios"] },
-  body,
-);
-const onIosOnly = spec("on iOS only", { surfaces: ["ios"] }, body);
-const onWebOnly = spec("on the web only", { surfaces: ["web"] }, body);
+// Made inside each test, so the test is what covers `spec()` (#1844).
+function specsUnderTest() {
+  return {
+    onEverySurface: spec(
+      "on every surface",
+      { surfaces: ["web", "api", "ios"] },
+      body,
+    ),
+    onIosOnly: spec("on iOS only", { surfaces: ["ios"] }, body),
+    onWebOnly: spec("on the web only", { surfaces: ["web"] }, body),
+  };
+}
 
 describe("spec()", () => {
   it("states a behaviour with the surfaces it runs on", () => {
@@ -39,6 +44,7 @@ describe("spec()", () => {
 
 describe("registryOf()", () => {
   it("is every spec file's spec, in the order the files came", () => {
+    const { onEverySurface, onIosOnly } = specsUnderTest();
     expect(
       registryOf({
         "specs/z/ios.accept.ts": onIosOnly,
@@ -48,6 +54,7 @@ describe("registryOf()", () => {
   });
 
   it("refuses a file whose default is not a spec", () => {
+    const { onEverySurface } = specsUnderTest();
     expect(() =>
       registryOf({
         "specs/a/every.accept.ts": onEverySurface,
@@ -65,6 +72,7 @@ describe("registryOf()", () => {
   });
 
   it("refuses two specs with one title, naming both files", () => {
+    const { onWebOnly, onIosOnly } = specsUnderTest();
     expect(() =>
       registryOf({
         "specs/a/first.accept.ts": onWebOnly,
@@ -82,9 +90,9 @@ describe("registryOf()", () => {
 });
 
 describe("specsFor()", () => {
-  const registry = [onEverySurface, onIosOnly, onWebOnly];
-
   it("keeps the specs tagged for the surface", () => {
+    const { onEverySurface, onIosOnly, onWebOnly } = specsUnderTest();
+    const registry = [onEverySurface, onIosOnly, onWebOnly];
     expect(specsFor(registry, "ios")).toStrictEqual([
       onEverySurface,
       onIosOnly,
@@ -96,6 +104,7 @@ describe("specsFor()", () => {
   });
 
   it("is none when no spec is tagged for it", () => {
+    const { onIosOnly, onWebOnly } = specsUnderTest();
     expect(specsFor([onIosOnly, onWebOnly], "api")).toStrictEqual([]);
   });
 });

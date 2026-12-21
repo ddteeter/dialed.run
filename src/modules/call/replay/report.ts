@@ -40,17 +40,19 @@ function row(label: string, cells: readonly string[]): string {
     .trimEnd();
 }
 
-const EMPTY_SPLIT: ConfidenceSplit = {
-  dialedAgreement: { hits: 0, of: 0 },
-  direction: { hits: 0, of: 0, noCall: 0 },
-};
+function emptySplit(): ConfidenceSplit {
+  return {
+    dialedAgreement: { hits: 0, of: 0 },
+    direction: { hits: 0, of: 0, noCall: 0 },
+  };
+}
 
 function confidenceRows(
   baseline: ReplayMetrics,
   candidate: ReplayMetrics,
 ): string[] {
   const splitFor = (m: ReplayMetrics, confidence: Confidence) =>
-    m.byConfidence.find((r) => r.confidence === confidence) ?? EMPTY_SPLIT;
+    m.byConfidence.find((r) => r.confidence === confidence) ?? emptySplit();
   const used = new Set<Confidence>(
     [...baseline.byConfidence, ...candidate.byConfidence].map(
       (r) => r.confidence,
@@ -75,11 +77,13 @@ function confidenceRows(
 /**
  * The source as the report names it.
  */
-const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
-  "v1-history": "v1 history (rebuilt)",
-  "logged-calls": "logged Calls",
-  mixed: "mixed (rebuilt and logged)",
-};
+function sourceLabels(): Readonly<Record<ReplaySource, string>> {
+  return {
+    "v1-history": "v1 history (rebuilt)",
+    "logged-calls": "logged Calls",
+    mixed: "mixed (rebuilt and logged)",
+  };
+}
 
 export interface ReplayReport {
   /**
@@ -99,7 +103,7 @@ export function formatReport(
   const blocked =
     comparison.blocked === undefined ? [] : [`blocked: ${comparison.blocked}`];
   const lines = [
-    `source: ${SOURCE_LABELS[comparison.source]}`,
+    `source: ${sourceLabels()[comparison.source]}`,
     row("measure", [
       baseline.engineVersion,
       candidate.engineVersion,

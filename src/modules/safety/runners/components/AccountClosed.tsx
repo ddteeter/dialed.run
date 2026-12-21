@@ -8,8 +8,9 @@ import { NoticeBand } from "../../notices/components/NoticeBand";
  * The appeal line around its address, read from the copy rather than
  * written again.
  */
-const [BEFORE_ADDRESS, AFTER_ADDRESS] =
-  ACCOUNT_CLOSED_COPY.appeal.split(APPEAL_ADDRESS);
+function appealAroundAddress(): string[] {
+  return ACCOUNT_CLOSED_COPY.appeal.split(APPEAL_ADDRESS);
+}
 
 /**
  * Operator Screens D4, as design-deltas item 23 redrew it (round 27,
@@ -45,6 +46,7 @@ const [BEFORE_ADDRESS, AFTER_ADDRESS] =
  * `CLOSED_SAID` for exactly as long (`auth-page.tsx`, `isClosed`).
  */
 export function AccountClosed(): JSX.Element {
+  const [beforeAddress, afterAddress] = appealAroundAddress();
   return (
     <div data-part="account-closed">
       <NoticeBand
@@ -54,7 +56,7 @@ export function AccountClosed(): JSX.Element {
         detail={ACCOUNT_CLOSED_COPY.detail}
         more={
           <>
-            {BEFORE_ADDRESS}
+            {beforeAddress}
             <a
               data-target="inline"
               href={`mailto:${APPEAL_ADDRESS}`}
@@ -62,7 +64,7 @@ export function AccountClosed(): JSX.Element {
             >
               {APPEAL_ADDRESS}
             </a>
-            {AFTER_ADDRESS}
+            {afterAddress}
           </>
         }
       />

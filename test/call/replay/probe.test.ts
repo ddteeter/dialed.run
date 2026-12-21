@@ -6,7 +6,7 @@ import {
   CONDITION_READS,
   observedReads,
 } from "../../../src/modules/call/replay/probe";
-import { PROBE } from "../../../src/modules/call/replay/probe";
+import { probe } from "../../../src/modules/call/replay/probe";
 import { replayCase, request, result } from "./fixtures";
 
 function forecastCase({
@@ -97,7 +97,7 @@ describe("observedReads", () => {
   });
 
   it("finds no read where the case already sits at the probe value", () => {
-    const atProbe = forecastCase({ conditions: { tempC: PROBE.tempC } });
+    const atProbe = forecastCase({ conditions: { tempC: probe().tempC } });
     expect(observedReads(reading("tempC"), [atProbe])).toEqual([]);
   });
 
@@ -111,8 +111,8 @@ describe("observedReads", () => {
 
 describe("PROBE", () => {
   it("moves every forecast field, and only those", () => {
-    expect(Object.keys(PROBE)).toEqual([...CONDITION_READS]);
-    expect(PROBE).toEqual({
+    expect(Object.keys(probe())).toEqual([...CONDITION_READS]);
+    expect(probe()).toEqual({
       tempC: -40,
       feelsLikeC: -40,
       precipMm: 50,

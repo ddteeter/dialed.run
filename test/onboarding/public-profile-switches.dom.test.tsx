@@ -23,7 +23,7 @@ import {
 } from "../../src/modules/account/handles/components/HandleForm";
 import type { HandleClaim } from "../../src/modules/account/handles/username";
 import {
-  NO_HANDLE_LINE,
+  noHandleLine,
   type PickUsernameForm,
 } from "../../src/modules/onboarding/components/PickUsername";
 import {
@@ -1209,8 +1209,8 @@ describe("Privacy before the runner has a handle (round 42 #92)", () => {
     });
     const group = kicker.closest("section");
     expect(screen.queryByRole("switch", { name: "Public profile" })).toBeNull();
-    expect(screen.getByText(NO_HANDLE_LINE)).toHaveClass("m-0", "text-body");
-    expect(NO_HANDLE_LINE).toBe(
+    expect(screen.getByText(noHandleLine())).toHaveClass("m-0", "text-body");
+    expect(noHandleLine()).toBe(
       "A public profile lives at your username. Pick one first.",
     );
     const pick = screen.getByRole("button", { name: "Pick a username" });
@@ -1281,7 +1281,7 @@ describe("Privacy before the runner has a handle (round 42 #92)", () => {
 
     expect(sheet).not.toHaveAttribute("open");
     expect(screen.queryByRole("textbox", { name: "Username" })).toBeNull();
-    expect(screen.getByText(NO_HANDLE_LINE)).toBeVisible();
+    expect(screen.getByText(noHandleLine())).toBeVisible();
     expect(claim).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Pick a username" }));

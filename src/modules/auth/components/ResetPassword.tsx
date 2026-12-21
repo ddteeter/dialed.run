@@ -9,7 +9,10 @@ import { NewPasswordField } from "../../../ui/PasswordField";
 import { ShellForm } from "./ShellForm";
 import { ResetLinkExpired } from "../credentials";
 
-const LINK_CLASS = `target ${INK_PILL} no-underline`;
+function linkClass() {
+  const classes = `target ${INK_PILL} no-underline`;
+  return classes;
+}
 
 /**
  * Design 346's line on the done screen: a reset signs every session out
@@ -33,7 +36,7 @@ function RunOut(): JSX.Element {
         <p className="m-0 text-lead">
           Reset links work once, for 1 hour. Ask for another.
         </p>
-        <Link to="/account/forgot" className={LINK_CLASS}>
+        <Link to="/account/forgot" className={linkClass()}>
           Send another
         </Link>
       </div>
@@ -113,7 +116,7 @@ function ResetForm({
             </Link>
             .
           </p>
-          <Link to="/auth/login" className={LINK_CLASS}>
+          <Link to="/auth/login" className={linkClass()}>
             Log in
           </Link>
         </div>

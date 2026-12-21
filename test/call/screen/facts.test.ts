@@ -9,7 +9,7 @@ import { b2View } from "../../../src/modules/call/evidence";
 import {
   countedLine,
   drawn,
-  PART_MARK,
+  partMark,
   screenFacts,
   verdictsCounted,
 } from "../../../src/modules/call/screen/facts";
@@ -47,7 +47,7 @@ describe("a drawn line", () => {
   });
 
   it("splits at the mark the evidence lines are typed with", () => {
-    expect(PART_MARK).toBe(" · ");
+    expect(partMark()).toBe(" · ");
     const { view } = drawnFrom(probableCall());
 
     expect(view.pieces.map((piece) => drawn(piece.line.shown))).toStrictEqual([

@@ -10,13 +10,18 @@ import { ShellForm } from "./ShellForm";
 /**
 The Auth board's cross-link, quiet prompt and bold ink link.
 */
-const BACK_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
+function backLinkClass() {
+  const classes = "font-bold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * A request that did not go, in the band: the reset link is the thing not
  * sent, so the kicker says so rather than the contract's "Nothing saved".
  */
-const NOT_SENT = "Not sent";
+function notSent() {
+  return "Not sent";
+}
 
 /**
  * ACC-4's first step, from Au1's "Forgot it?" (undrawn: design deltas).
@@ -57,7 +62,7 @@ export function ForgotPassword({
           </p>
           <Link
             to="/auth/login"
-            className={`target inline-flex items-center self-start ${BACK_LINK_CLASS}`}
+            className={`target inline-flex items-center self-start ${backLinkClass()}`}
           >
             Back to log in
           </Link>
@@ -75,7 +80,7 @@ export function ForgotPassword({
         }}
         submitLabel="Send link"
         pendingLabel="Sending"
-        kicker={NOT_SENT}
+        kicker={notSent()}
       >
         <p className="m-0 text-body text-quiet">
           We&apos;ll email you a link to set a new one.
@@ -93,7 +98,7 @@ export function ForgotPassword({
       </ShellForm>
       <p className="m-0 text-center text-body text-quiet">
         Remembered it?{" "}
-        <Link data-target="inline" to="/auth/login" className={BACK_LINK_CLASS}>
+        <Link data-target="inline" to="/auth/login" className={backLinkClass()}>
           Log in
         </Link>
       </p>

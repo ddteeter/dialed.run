@@ -39,15 +39,17 @@ import type {
  * words, which live with closet; the Desk names the field as the queue
  * row's kicker does, and a value as the product stores it.
  */
-const FIELD_KICKER: Readonly<Record<CorrectionField, string>> = {
-  name: "Name",
-  weight: "Weight",
-  fabric: "Fabric",
-  wind: "Wind",
-  water: "Water",
-  composition: "Composition",
-  link: "Link",
-};
+function fieldKicker(): Readonly<Record<CorrectionField, string>> {
+  return {
+    name: "Name",
+    weight: "Weight",
+    fabric: "Fabric",
+    wind: "Wind",
+    water: "Water",
+    composition: "Composition",
+    link: "Link",
+  };
+}
 
 type Key = Pick<CorrectionGroup, "productId" | "field" | "value">;
 
@@ -129,7 +131,7 @@ function CorrectionRow({
         className={RECORD_PANEL}
       >
         <Mono step="xs" className="text-muted">
-          {FIELD_KICKER[group.field]} ·{" "}
+          {fieldKicker()[group.field]} ·{" "}
           {counted(group.filers.length, "runner", "runners")} · oldest{" "}
           {monthDayLabel(group.firstAt)}
         </Mono>
@@ -247,15 +249,17 @@ async function decide(
 /**
 What the row says after Apply, by its outcome: nothing when it applied.
 */
-const REFUSED_LINES: Readonly<
+function refusedLines(): Readonly<
   Record<ApplyOutcome["outcome"], string | undefined>
-> = {
-  applied: undefined,
-  name_taken:
-    "Another product of this brand already has that name. Decline it, and look in Duplicates.",
-  // The runner filed again since the page loaded (SA-L11).
-  changed: "That suggestion changed. Reload to see it.",
-};
+> {
+  return {
+    applied: undefined,
+    name_taken:
+      "Another product of this brand already has that name. Decline it, and look in Duplicates.",
+    // The runner filed again since the page loaded (SA-L11).
+    changed: "That suggestion changed. Reload to see it.",
+  };
+}
 
 /**
  * The row's decision, one form: Apply (chalk) with Decline beside it, and
@@ -285,7 +289,7 @@ function DecisionBar({
     refusal: {
       matches: (result) => result.outcome !== "applied",
       answer: (result) => {
-        setRefusedLine(REFUSED_LINES[result.outcome]);
+        setRefusedLine(refusedLines()[result.outcome]);
       },
     },
   });

@@ -7,7 +7,9 @@ import { BackToFeed } from "./BackToFeed";
  * says neither that the account was deleted, nor renamed, nor removed,
  * nor that it never existed.
  */
-export const RUNNER_GONE = "This runner isn't here.";
+export function runnerGone() {
+  return "This runner isn't here.";
+}
 
 /**
  * A handle with nobody behind it to show: the ruling's sentence, and the

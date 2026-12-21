@@ -97,7 +97,7 @@ export function UsefulButton({
                     fill, so the two are one size, on one line. */}
                 <span
                   aria-hidden="true"
-                  className={useful.reacted ? undefined : HEART_OUTLINE_CLASS}
+                  className={useful.reacted ? undefined : heartOutlineClass()}
                 >
                   ♥
                 </span>
@@ -126,8 +126,11 @@ export function UsefulButton({
   );
 }
 
-const HEART_OUTLINE_CLASS =
-  "[-webkit-text-fill-color:transparent] [-webkit-text-stroke:1px_currentColor]";
+function heartOutlineClass() {
+  const classes =
+    "[-webkit-text-fill-color:transparent] [-webkit-text-stroke:1px_currentColor]";
+  return classes;
+}
 
 /**
  * The words the button draws, heart aside — "11 Useful", and "Useful"

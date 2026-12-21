@@ -34,7 +34,9 @@ import { PushDone, PushPage, PushTitle } from "./PushPage";
  * added to it. Outer layers are part of the first answer, so they get a
  * row of their own where the closet has any.
  */
-const ROW_GROUPS: ReadonlySet<UiGroup> = new Set(["tops", "outer", "bottoms"]);
+function rowGroups(): ReadonlySet<UiGroup> {
+  return new Set(["tops", "outer", "bottoms"]);
+}
 
 type PickerItem = PickerGroup["items"][number];
 
@@ -166,11 +168,17 @@ function showingWords(count: number, total: number): string {
  * leave at least SPACE[3] above and below it, so the seam never overlaps a
  * neighbour's target.
  */
-const FILTER_ON_CLASS =
-  "target-seam flex h-8 items-center gap-1 self-start rounded-pill border border-teal bg-teal px-3 text-accent-ink";
+function filterOnClass() {
+  const classes =
+    "target-seam flex h-8 items-center gap-1 self-start rounded-pill border border-teal bg-teal px-3 text-accent-ink";
+  return classes;
+}
 
-const FILTER_OFF_CLASS =
-  "target-seam flex h-8 items-center gap-1 self-start rounded-pill border border-hairline px-3 text-quiet";
+function filterOffClass() {
+  const classes =
+    "target-seam flex h-8 items-center gap-1 self-start rounded-pill border border-hairline px-3 text-quiet";
+  return classes;
+}
 
 function FilterChip({
   isOn,
@@ -186,7 +194,7 @@ function FilterChip({
       type="button"
       aria-pressed={isOn}
       onClick={onToggle}
-      className={isOn ? FILTER_ON_CLASS : FILTER_OFF_CLASS}
+      className={isOn ? filterOnClass() : filterOffClass()}
     >
       <Mono step="xs">{children}</Mono>
       {isOn ? <Icon name="close" size={12} /> : undefined}
@@ -218,7 +226,10 @@ const TILE_WELL_CLASS = {
   },
 } as const;
 
-const TILE_PHOTO_CLASS = "absolute inset-0 size-full object-cover";
+function tilePhotoClass() {
+  const classes = "absolute inset-0 size-full object-cover";
+  return classes;
+}
 
 /**
  * One piece, as a tile: pressed when it is in the kit. The full name —
@@ -252,7 +263,7 @@ function PieceTile({
         {item.photo === undefined ? (
           item.typeWord
         ) : (
-          <img src={item.photo} alt="" className={TILE_PHOTO_CLASS} />
+          <img src={item.photo} alt="" className={tilePhotoClass()} />
         )}
       </span>
       {/* A word wider than the tile breaks inside it rather than being
@@ -320,8 +331,8 @@ export function KitList({
    */
   onStatus: (sentence: string) => void;
 }>): JSX.Element {
-  const rows = groups.filter((group) => ROW_GROUPS.has(group.group));
-  const chips = groups.filter((group) => !ROW_GROUPS.has(group.group));
+  const rows = groups.filter((group) => rowGroups().has(group.group));
+  const chips = groups.filter((group) => !rowGroups().has(group.group));
   const { matchingOrKept, keep } = useMatchingOrKept(selected);
   const shown: Shown = isFiltered ? matchingOrKept : everything;
   // What a press does at this width, said before it is pressed: a sheet
@@ -779,10 +790,13 @@ export function KitPage({
   );
 }
 
-const PICK_LIST_CLASS: Readonly<Record<PickLayout, string>> = {
-  sheet: "m-0 flex list-none flex-col gap-1 p-0",
-  push: "m-0 flex list-none flex-col gap-1 rounded-card border border-hairline bg-panel px-4 py-2",
-};
+function pickListClass() {
+  const classes: Readonly<Record<PickLayout, string>> = {
+    sheet: "m-0 flex list-none flex-col gap-1 p-0",
+    push: "m-0 flex list-none flex-col gap-1 rounded-card border border-hairline bg-panel px-4 py-2",
+  };
+  return classes;
+}
 
 /**
  * The sheet and the push are one body; what differs is the frame. In the
@@ -922,7 +936,7 @@ function PickBody({
         </FilterChip>
       )}
       <FormStatus>{showing.said}</FormStatus>
-      <ul role="list" className={PICK_LIST_CLASS[layout]}>
+      <ul role="list" className={pickListClass()[layout]}>
         {found.map((item) => (
           <PickRow
             key={item.id}

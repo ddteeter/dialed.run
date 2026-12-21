@@ -81,27 +81,33 @@ type OnFlag = (input: {
  * Each filter's word, in the order the filters show: a record, so the
  * compiler asks for every filter, and its keys keep this order.
  */
-const FILTER_LABEL: Readonly<Record<RunnersFilter["filter"], string>> = {
-  all: "All",
-  reported: "Reported",
-  closed: "Closed",
-  // R47·124: last, with its count, shown at 0 too.
-  flagged: "Flagged",
-};
+function filterLabel(): Readonly<Record<RunnersFilter["filter"], string>> {
+  return {
+    all: "All",
+    reported: "Reported",
+    closed: "Closed",
+    // R47·124: last, with its count, shown at 0 too.
+    flagged: "Flagged",
+  };
+}
 
-const FILTERS = keysOf(FILTER_LABEL).map((value) => ({
-  value,
-  label: FILTER_LABEL[value],
-}));
+function filters() {
+  return keysOf(filterLabel()).map((value) => ({
+    value,
+    label: filterLabel()[value],
+  }));
+}
 
 /**
 The longest a reason's label is: each is the reason's own word.
 */
 const RENAME_LABEL_MAX = 64;
 
-export const RENAME_LABELS: Readonly<Record<RenameReason, string>> = z
-  .record(renameReasonSchema, textUpTo(RENAME_LABEL_MAX))
-  .parse(Object.fromEntries(renameReasons.map((reason) => [reason, reason])));
+export function renameLabels(): Readonly<Record<RenameReason, string>> {
+  return z
+    .record(renameReasonSchema, textUpTo(RENAME_LABEL_MAX))
+    .parse(Object.fromEntries(renameReasons.map((reason) => [reason, reason])));
+}
 
 /**
  * What the operator is told after a Rename. A rename that lost a race
@@ -156,17 +162,23 @@ export function metaLine(
   }
   const matched = query === "" ? counts[filter.filter] : found;
   const among =
-    filter.filter === "all" ? "" : ` in ${FILTER_LABEL[filter.filter]}`;
+    filter.filter === "all" ? "" : ` in ${filterLabel()[filter.filter]}`;
   return `${String(matched)} match${among}`;
 }
 
 /**
 Round 28 #8: text links, the current one ink, semibold and underlined.
 */
-const FILTER_CLASS =
-  "target inline-flex items-center gap-1 px-2 text-body text-quiet";
-const CURRENT_FILTER_CLASS =
-  "target inline-flex items-center gap-1 px-2 text-body font-semibold text-ink underline underline-offset-4";
+function filterClass() {
+  const classes =
+    "target inline-flex items-center gap-1 px-2 text-body text-quiet";
+  return classes;
+}
+function currentFilterClass() {
+  const classes =
+    "target inline-flex items-center gap-1 px-2 text-body font-semibold text-ink underline underline-offset-4";
+  return classes;
+}
 
 function Search({
   filter,
@@ -215,7 +227,7 @@ function Search({
         />
       </label>
       <nav aria-label="Filter runners" className="-mx-2 flex flex-wrap">
-        {FILTERS.map((option) => (
+        {filters().map((option) => (
           <Link
             key={option.value}
             to="/desk/runners"
@@ -223,8 +235,8 @@ function Search({
             aria-current={option.value === filter.filter ? "page" : undefined}
             className={
               option.value === filter.filter
-                ? CURRENT_FILTER_CLASS
-                : FILTER_CLASS
+                ? currentFilterClass()
+                : filterClass()
             }
           >
             {option.label}{" "}
@@ -241,11 +253,14 @@ function Search({
  * the ordinary state, is --muted; CLOSED and PENDING DELETE keep the
  * Desk's full ink; FLAGGED is hi-viz.
  */
-const STATE_TONE_CLASS: Readonly<Record<RunnerState, string>> = {
-  ACTIVE: "text-muted",
-  "PENDING DELETE": "text-ink",
-  CLOSED: "text-ink",
-};
+function stateToneClass() {
+  const classes: Readonly<Record<RunnerState, string>> = {
+    ACTIVE: "text-muted",
+    "PENDING DELETE": "text-ink",
+    CLOSED: "text-ink",
+  };
+  return classes;
+}
 
 /**
 One state, in its tone.
@@ -254,7 +269,7 @@ function StateTag({ state }: Readonly<{ state: RunnerState }>): JSX.Element {
   return (
     <Bracketed
       step="sm"
-      className={`wide:whitespace-nowrap ${STATE_TONE_CLASS[state]}`}
+      className={`wide:whitespace-nowrap ${stateToneClass()[state]}`}
     >
       {state}
     </Bracketed>
@@ -303,15 +318,23 @@ function handleOf(runner: DeskRunner): string {
  * and Runs are left to the pane, so the columns the filters are about
  * stay on screen.
  */
-const CELL = "px-3 py-3 align-baseline";
-const NUMBER_CELL = `${CELL} text-right`;
-const WIDE_CELL = "max-wide:hidden";
+function cell() {
+  return "px-3 py-3 align-baseline";
+}
+function numberCell() {
+  return `${cell()} text-right`;
+}
+function wideCell() {
+  return "max-wide:hidden";
+}
 /**
  * Holds a cell's text to the cell's share of the table, so it truncates
  * rather than widening its column: a one-track grid whose track may shrink
  * to nothing has no minimum width of its own, and pins none (DS4).
  */
-const CUT = "grid grid-cols-[minmax(0,1fr)]";
+function cut() {
+  return "grid grid-cols-[minmax(0,1fr)]";
+}
 /**
  * The first cell's left edge, on every row the body draws (#1137 DESK-01).
  * The picked row's hi-viz bar is this border lit, and a table's borders
@@ -319,7 +342,9 @@ const CUT = "grid grid-cols-[minmax(0,1fr)]";
  * drew it on some rows and not others moved every column by half its width
  * when a filter emptied the list. "Nobody in Closed." keeps it too.
  */
-const LEAD_CELL = `${CELL} border-l-3 border-transparent`;
+function leadCell() {
+  return `${cell()} border-l-3 border-transparent`;
+}
 
 /**
  * The columns, each a fixed share of the table (R54·168d, #1137 DESK-01):
@@ -331,14 +356,16 @@ const LEAD_CELL = `${CELL} border-l-3 border-transparent`;
  * pane at 1280). Handles and emails truncate, with the whole value in the
  * pane.
  */
-const COLUMNS: readonly { heading: string; className: string }[] = [
-  { heading: "Handle", className: `${CELL} w-1/2 wide:w-1/5` },
-  { heading: "Email", className: `${CELL} ${WIDE_CELL} w-1/6` },
-  { heading: "Joined", className: `${CELL} ${WIDE_CELL} w-1/6` },
-  { heading: "Runs", className: `${NUMBER_CELL} ${WIDE_CELL} w-1/12` },
-  { heading: "Reports", className: `${NUMBER_CELL} w-1/6 wide:w-1/8` },
-  { heading: "State", className: CELL },
-];
+function columns(): readonly { heading: string; className: string }[] {
+  return [
+    { heading: "Handle", className: `${cell()} w-1/2 wide:w-1/5` },
+    { heading: "Email", className: `${cell()} ${wideCell()} w-1/6` },
+    { heading: "Joined", className: `${cell()} ${wideCell()} w-1/6` },
+    { heading: "Runs", className: `${numberCell()} ${wideCell()} w-1/12` },
+    { heading: "Reports", className: `${numberCell()} w-1/6 wide:w-1/8` },
+    { heading: "State", className: cell() },
+  ];
+}
 
 function RunnerRow({
   runner,
@@ -364,8 +391,8 @@ function RunnerRow({
       // bar at its left edge.
       className="group cursor-pointer border-b border-hairline aria-selected:bg-panel"
     >
-      <td className={`${LEAD_CELL} group-aria-selected:border-hi-viz`}>
-        <span className={CUT}>
+      <td className={`${leadCell()} group-aria-selected:border-hi-viz`}>
+        <span className={cut()}>
           <button
             ref={nameRef}
             type="button"
@@ -385,18 +412,18 @@ function RunnerRow({
           </span>
         </span>
       </td>
-      <td title={runner.email} className={`${CELL} ${WIDE_CELL}`}>
-        <span className={CUT}>
+      <td title={runner.email} className={`${cell()} ${wideCell()}`}>
+        <span className={cut()}>
           <span className="truncate">{runner.email}</span>
         </span>
       </td>
-      <td className={`${CELL} ${WIDE_CELL} whitespace-nowrap`}>
+      <td className={`${cell()} ${wideCell()} whitespace-nowrap`}>
         <Mono step="md">{joinedLabel(runner.joinedAt)}</Mono>
       </td>
-      <td className={`${NUMBER_CELL} ${WIDE_CELL}`}>
+      <td className={`${numberCell()} ${wideCell()}`}>
         <Mono step="md">{String(runner.runs)}</Mono>
       </td>
-      <td className={NUMBER_CELL}>
+      <td className={numberCell()}>
         <Mono
           step="md"
           className={runner.reports > 0 ? "text-hiviz-text" : "text-muted"}
@@ -404,7 +431,7 @@ function RunnerRow({
           {String(runner.reports)}
         </Mono>
       </td>
-      <td className={CELL}>
+      <td className={cell()}>
         <StateTags runner={runner} />
       </td>
     </tr>
@@ -423,9 +450,9 @@ function NoRunners({
   const query = filter.query ?? "";
   return (
     <tr>
-      <td colSpan={COLUMNS.length} className={LEAD_CELL}>
+      <td colSpan={columns().length} className={leadCell()}>
         {query === "" ? (
-          <p className="m-0 text-body">{`Nobody in ${FILTER_LABEL[filter.filter]}.`}</p>
+          <p className="m-0 text-body">{`Nobody in ${filterLabel()[filter.filter]}.`}</p>
         ) : (
           <NoMatch query={query} filter={filter.filter} />
         )}
@@ -455,7 +482,7 @@ function NoMatch({
   }
   return (
     <span className="flex flex-col gap-1">
-      <span className="text-body">{`No runner in ${FILTER_LABEL[filter]} matches "${query}".`}</span>
+      <span className="text-body">{`No runner in ${filterLabel()[filter]} matches "${query}".`}</span>
       <Link
         to="/desk/runners"
         search={{ query, filter: "all" }}
@@ -513,7 +540,7 @@ function RenamePanel({
         name="nameReason"
         label="Why the name has to go"
         options={renameReasons}
-        optionLabels={RENAME_LABELS}
+        optionLabels={renameLabels()}
         schema={renameReasonSchema}
         value={reason}
         onChange={setReason}
@@ -895,7 +922,7 @@ export function DeskRunners({
         <table className="w-full table-fixed text-left">
           <thead>
             <tr className="border-b border-hairline">
-              {COLUMNS.map(({ heading, className }) => (
+              {columns().map(({ heading, className }) => (
                 <th key={heading} scope="col" className={className}>
                   <Mono step="xs" className="text-muted">
                     {heading}

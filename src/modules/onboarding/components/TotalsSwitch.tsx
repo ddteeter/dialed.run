@@ -17,11 +17,15 @@ import { SavedSwitchRow } from "./saved-switch";
  *   (`feed/consensus/consensus.ts`), at once, while the block still works for them —
  *   so both lines say so. One switch, one writer (`setCountInTotals`).
  */
-export const TOTALS_LABEL = "Count my runs in anonymous totals";
-export const TOTALS_ON =
-  "Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
-export const TOTALS_OFF =
-  "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.";
+export function totalsLabel() {
+  return "Count my runs in anonymous totals";
+}
+export function totalsOn() {
+  return "Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
+}
+export function totalsOff() {
+  return "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.";
+}
 
 /**
  * An unconfirmed runner's lines (round 38 #61d). D-108 C counts confirmed
@@ -30,10 +34,12 @@ export const TOTALS_OFF =
  * so no "next rebuild" or "now". They may still turn totals off, with no
  * confirm sheet (owner, 2026-10-11).
  */
-export const TOTALS_ON_UNCONFIRMED =
-  "Once you confirm your email, your runs add their temperature, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
-export const TOTALS_OFF_UNCONFIRMED =
-  "Off. Your runs won't count, even after you confirm your email.";
+export function totalsOnUnconfirmed() {
+  return "Once you confirm your email, your runs add their temperature, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
+}
+export function totalsOffUnconfirmed() {
+  return "Off. Your runs won't count, even after you confirm your email.";
+}
 
 type TotalsSwitchProps = Readonly<{
   initial: boolean;
@@ -84,7 +90,7 @@ export function TotalsSwitch(props: TotalsSwitchProps): JSX.Element {
     <div data-part="totals-optout" className="flex flex-col gap-2">
       <SavedSwitchRow
         name="countInTotals"
-        label={TOTALS_LABEL}
+        label={totalsLabel()}
         initial={props.initial}
         initialRevision={props.initialRevision}
         describedBy={hintId}
@@ -116,6 +122,6 @@ export function TotalsSwitch(props: TotalsSwitchProps): JSX.Element {
 The sub-line for the saved state, in the confirmed or unconfirmed words.
 */
 function totalsLine(isOn: boolean, isVerified: boolean): string {
-  if (isVerified) return isOn ? TOTALS_ON : TOTALS_OFF;
-  return isOn ? TOTALS_ON_UNCONFIRMED : TOTALS_OFF_UNCONFIRMED;
+  if (isVerified) return isOn ? totalsOn() : totalsOff();
+  return isOn ? totalsOnUnconfirmed() : totalsOffUnconfirmed();
 }

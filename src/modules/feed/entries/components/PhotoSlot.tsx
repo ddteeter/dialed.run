@@ -25,10 +25,13 @@ import { Mono, Spoken } from "../../../../ui";
 export type PhotoShape = "portrait" | "square";
 
 // Whole strings, so the unknown-class lint and Tailwind both see them.
-const SHAPE_CLASS: Readonly<Record<PhotoShape, string>> = {
-  portrait: "aspect-4/5",
-  square: "aspect-square",
-};
+function shapeClass() {
+  const classes: Readonly<Record<PhotoShape, string>> = {
+    portrait: "aspect-4/5",
+    square: "aspect-square",
+  };
+  return classes;
+}
 
 export function PhotoSlot({
   src,
@@ -80,7 +83,7 @@ export function PhotoSlot({
     <span
       data-part={part}
       data-state={isFailed ? "failed" : "shown"}
-      className={`relative block overflow-hidden rounded-card ${SHAPE_CLASS[shape]} ${
+      className={`relative block overflow-hidden rounded-card ${shapeClass()[shape]} ${
         isFailed ? "photo-hatch" : "bg-photo"
       } ${className}`}
     >

@@ -45,24 +45,28 @@ import { ElsewhereHelp } from "../../components/ElsewhereHelp";
  * intimate-image reason's way out (round 37 #58k), for a runner who'd
  * rather not report from their account.
  */
-const INTIMATE_DETAIL = { intimate: <IntimateHelp /> };
+function intimateDetail() {
+  return { intimate: <IntimateHelp /> };
+}
 
-const SHEET_KIND = {
-  entry: {
-    reasons: reportReasons.map((reason): ReportReason => reason.value),
-    labels: reportReasonLabels,
-    legend: "What's wrong with it",
-    hasNote: () => true,
-  },
-  // R57 (D-188 drawn): "Report @handle", its own question, and the note
-  // only once Other is picked, under the list, as the entry sheet's.
-  profile: {
-    reasons: profileReportReasons.map((reason): ReportReason => reason.value),
-    labels: { ...reportReasonLabels, ...profileReportReasonLabels },
-    legend: "What's wrong with this profile",
-    hasNote: (reason: ReportReason | undefined) => reason === "other",
-  },
-} as const;
+function sheetKind() {
+  return {
+    entry: {
+      reasons: reportReasons.map((reason): ReportReason => reason.value),
+      labels: reportReasonLabels,
+      legend: "What's wrong with it",
+      hasNote: () => true,
+    },
+    // R57 (D-188 drawn): "Report @handle", its own question, and the note
+    // only once Other is picked, under the list, as the entry sheet's.
+    profile: {
+      reasons: profileReportReasons.map((reason): ReportReason => reason.value),
+      labels: { ...reportReasonLabels, ...profileReportReasonLabels },
+      legend: "What's wrong with this profile",
+      hasNote: (reason: ReportReason | undefined) => reason === "other",
+    },
+  } as const;
+}
 
 /**
  * W1 · REPORT AN ENTRY.
@@ -251,7 +255,7 @@ export function ReportSheet({
   // of theirs (owner, 2026-11-12, E1-12).
   const title = titleOf(subject);
   const isProfile = subject.type === "profile";
-  const kind = SHEET_KIND[isProfile ? "profile" : "entry"];
+  const kind = sheetKind()[isProfile ? "profile" : "entry"];
 
   function send(which: "report" | "block"): void {
     // The submit guards itself, but the label would still move to the
@@ -306,7 +310,7 @@ export function ReportSheet({
           optionLabels={kind.labels}
           // R55·215, R37: W1's way out sits inside the chosen row, under
           // the reason's words, once that reason is picked.
-          optionDetail={INTIMATE_DETAIL}
+          optionDetail={intimateDetail()}
           value={reason}
           onChange={setReason}
           field={form.field}
@@ -442,12 +446,14 @@ function RefusalStatus({
 }>): JSX.Element {
   return (
     <FormStatus>
-      {message === undefined ? status : `${REFUSED_KICKER}. ${message}`}
+      {message === undefined ? status : `${refusedKicker()}. ${message}`}
     </FormStatus>
   );
 }
 
-const REFUSED_KICKER = "Not sent";
+function refusedKicker() {
+  return "Not sent";
+}
 
 /**
  * The sentence a refusal leaves on the sheet, or nothing before one.
@@ -458,7 +464,7 @@ function RefusalBand({
   message,
 }: Readonly<{ message: string | undefined }>): JSX.Element | undefined {
   return message === undefined ? undefined : (
-    <FailureBand kicker={REFUSED_KICKER} message={message} />
+    <FailureBand kicker={refusedKicker()} message={message} />
   );
 }
 

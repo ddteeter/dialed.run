@@ -30,7 +30,7 @@ import { ulidSchema } from "../../src/lib/ids";
 import { DeleteAccount } from "../../src/modules/account/data/components/DeleteAccount";
 import {
   Leaving,
-  TOO_LATE,
+  tooLate,
 } from "../../src/modules/account/data/components/Leaving";
 import type {
   DeletionResult,
@@ -508,7 +508,7 @@ describe("Leaving (round 27 #14)", () => {
     ).toHaveClass("text-small", "text-muted");
     // Nothing is too late until Keep has been pressed and said so, and
     // the status region has nothing to say.
-    expect(screen.queryByText(TOO_LATE.message)).toBeNull();
+    expect(screen.queryByText(tooLate().message)).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
     // Keep is the primary answer, Log out the secondary one.
     expect(screen.getByRole("button", { name: "Keep my account" })).toHaveClass(
@@ -533,7 +533,7 @@ describe("Leaving (round 27 #14)", () => {
       data: { purgeAfter: PURGE_AFTER },
     });
     expect(logOut).not.toHaveBeenCalled();
-    expect(screen.queryByText(TOO_LATE.message)).toBeNull();
+    expect(screen.queryByText(tooLate().message)).toBeNull();
   });
 
   it("says the page changed when the runner asked again since, and reads it again (#1408)", async () => {
@@ -568,7 +568,7 @@ describe("Leaving (round 27 #14)", () => {
     expect(band).toHaveAttribute("data-state", "refused");
     expect(band).toContainElement(screen.getByText("Not kept"));
     expect(screen.getByText("Not kept")).toHaveClass("text-mono-xs");
-    expect(TOO_LATE).toEqual({
+    expect(tooLate()).toEqual({
       kicker: "Not kept",
       message: "Your account is already being deleted. It can't be kept now.",
     });
@@ -612,7 +612,7 @@ describe("Leaving (round 27 #14)", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Keep my account" }));
-    expect(await screen.findByText(TOO_LATE.message)).toBeInTheDocument();
+    expect(await screen.findByText(tooLate().message)).toBeInTheDocument();
     expect(screen.getByText("Not kept")).toBeInTheDocument();
     expect(screen.queryByText("Still scheduled")).toBeNull();
     expect(screen.queryByText("You were signed out.")).toBeNull();
@@ -622,7 +622,7 @@ describe("Leaving (round 27 #14)", () => {
     ).toBeNull();
     expect(screen.getByRole("button", { name: "Log out" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not kept. ${TOO_LATE.message}`,
+      `Not kept. ${tooLate().message}`,
     );
     expect(onKept).not.toHaveBeenCalled();
   });

@@ -30,7 +30,10 @@ import type { AccessRequestResult } from "../access";
 /**
 The board's inline link: ink, bold, underlined — never pink.
 */
-const INLINE_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
+function inlineLinkClass() {
+  const classes = "font-bold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * Au5's receipt (round 26 #20): "You're on the list", the same for a new,
@@ -63,7 +66,7 @@ export function OnTheList({
         <Link
           data-target="inline"
           to="/auth/signup"
-          className={INLINE_LINK_CLASS}
+          className={inlineLinkClass()}
         >
           Create an account
         </Link>
@@ -110,7 +113,9 @@ function BackToSignUp(): JSX.Element {
 /**
 The id the note's field points its description at.
 */
-export const NOTE_COUNTER_ID = "note-counter";
+export function noteCounterId() {
+  return "note-counter";
+}
 
 /**
 The counter's words: a count, as round 28 #9 draws it.
@@ -150,7 +155,7 @@ export function NoteCounter({
   const tone =
     length > ACCESS_NOTE_MAX ? "font-semibold text-ink" : "text-muted";
   return (
-    <span id={NOTE_COUNTER_ID} className="self-end">
+    <span id={noteCounterId()} className="self-end">
       <Mono step="xs" className={tone}>
         {counted(length)}
       </Mono>
@@ -169,8 +174,8 @@ export function withCounter(props: FieldProps, length: number): FieldProps {
     ...props,
     "aria-describedby":
       described === undefined
-        ? NOTE_COUNTER_ID
-        : `${described} ${NOTE_COUNTER_ID}`,
+        ? noteCounterId()
+        : `${described} ${noteCounterId()}`,
   };
 }
 

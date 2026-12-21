@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   AFINFO,
@@ -247,8 +247,13 @@ describe("muxArgs", () => {
     { startMs: 6050, audio: "/c/b.aiff", caption: "/r/caption-1.png" },
   ];
   const take: Take = { frame: { width: 390, height: 844 }, endMs: 9250 };
-  const args = muxArgs("/r/video.webm", take, scenes, "/r/demo.mp4");
-  const graph = (args.at(args.indexOf("-filter_complex") + 1) ?? "").split(";");
+  // Built inside each test, so the test is what covers it (#1844).
+  let args: string[];
+  let graph: string[];
+  beforeEach(() => {
+    args = muxArgs("/r/video.webm", take, scenes, "/r/demo.mp4");
+    graph = (args.at(args.indexOf("-filter_complex") + 1) ?? "").split(";");
+  });
 
   it("takes the video, then every caption, then every line", () => {
     const inputs = args.filter((_arg, index) => args[index - 1] === "-i");

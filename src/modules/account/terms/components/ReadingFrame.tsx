@@ -119,6 +119,11 @@ export function ReadingFrame({
   // (round 29 #9, round 40 #82): plain rows, the counts in a right-hand
   // column. A legal text's are underlined links (R55·220's board).
   const isTally = contents.some((entry) => entry.count !== undefined);
+  // A-02, P4-03: a contents entry is a line target (`a11y.css`), not a 44
+  // box, so a row is its line and a short label keeps its count close.
+  const linkClass =
+    "target-line inline-block text-ink underline underline-offset-4";
+  const tallyLinkClass = "target-line inline-block text-ink no-underline";
   return (
     // P4-02: the rail is a fixed 240 (R53·163), so the text starts at one
     // x on every page. No wide table breaks out any more (R57·265, as
@@ -168,7 +173,7 @@ export function ReadingFrame({
               >
                 <a
                   href={`#${entry.id}`}
-                  className={isTally ? TALLY_LINK_CLASS : LINK_CLASS}
+                  className={isTally ? tallyLinkClass : linkClass}
                 >
                   {entry.title}
                 </a>
@@ -191,23 +196,6 @@ export function ReadingFrame({
     </div>
   );
 }
-
-/**
- * A-02, P4-03: a contents entry is a line target (`a11y.css`), not a 44
- * box, so a row is its line and a short label keeps its count close.
- */
-const LINK_CLASS =
-  "target-line inline-block text-ink underline underline-offset-4";
-const TALLY_LINK_CLASS = "target-line inline-block text-ink no-underline";
-
-/**
- * R55·222: a section of a long text opens on a hairline with 48 above it
- * (the article's 16 gap and this 32). `/open-source`'s groups are rows
- * that carry their own hairlines, so its sections are not ruled.
- */
-const RULED_SECTION_CLASS =
-  "mt-8 flex flex-col gap-4 border-t border-hairline pt-4";
-const SECTION_CLASS = "flex flex-col gap-4 pt-4";
 
 /**
  * An H2 and what follows it, closed by "Back to contents" below the desk.
@@ -233,11 +221,13 @@ export function ReadingSection({
   ruled?: boolean;
   children: ReactNode;
 }>) {
+  // R55·222: a section of a long text opens on a hairline with 48 above it
+  // (the article's 16 gap and this 32). `/open-source`'s groups are rows
+  // that carry their own hairlines, so its sections are not ruled.
+  const ruledClass = "mt-8 flex flex-col gap-4 border-t border-hairline pt-4";
+  const plainClass = "flex flex-col gap-4 pt-4";
   return (
-    <section
-      aria-labelledby={id}
-      className={ruled ? RULED_SECTION_CLASS : SECTION_CLASS}
-    >
+    <section aria-labelledby={id} className={ruled ? ruledClass : plainClass}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 id={id} className="m-0 font-display text-title">
           {heading}

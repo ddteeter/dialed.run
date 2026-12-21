@@ -8,7 +8,7 @@ import { useState } from "react";
 import { signInSchema } from "../../lib/contracts";
 import {
   AuthPage,
-  CREDENTIAL_LABELS,
+  credentialLabels,
   CredentialFields,
   LoginCrossLink,
   SessionNotice,
@@ -58,7 +58,7 @@ function LoginPage() {
     schema: signInSchema(),
     action: signIn,
     successMessage: "Signed in.",
-    labels: CREDENTIAL_LABELS,
+    labels: credentialLabels(),
     onSuccess: async () => {
       // The shell reads "signed in" once, at the root; tell it.
       await router.invalidate();

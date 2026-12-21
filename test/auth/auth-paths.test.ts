@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { rateLimit } from "../../src/db/schema-auth";
 import { env } from "../../src/env";
@@ -40,7 +40,7 @@ describe("endpointPaths", () => {
 describe("authPathMatcher", () => {
   // Built when a test runs, not while the file is collected (#1844).
   let isServed: ReturnType<typeof authPathMatcher>;
-  beforeAll(() => {
+  beforeEach(() => {
     isServed = authPathMatcher(
       [
         "/sign-in/email",
@@ -111,7 +111,7 @@ describe("providerSegments", () => {
 describe("answerAuthRequest", () => {
   const handle = vi.fn(() => Promise.resolve(new Response("handled")));
   let isServed: ReturnType<typeof authPathMatcher>;
-  beforeAll(() => {
+  beforeEach(() => {
     isServed = authPathMatcher(["/ok"]);
   });
 

@@ -25,7 +25,7 @@ import {
 } from "../../ask";
 import {
   clockWords,
-  DAY_WORDS,
+  dayWords,
   effortLineWords,
   pillWords,
   SCREEN_WORDS,
@@ -35,15 +35,18 @@ import {
  * The hour sheet's other times (Design 428): every quarter hour from
  * 4:00 AM to 10:00 PM, "04:00" to "22:00".
  */
-const OTHER_TIMES: readonly string[] = Array.from(
-  { length: 73 },
-  (_, index) => {
+function otherTimes(): readonly string[] {
+  return Array.from({ length: 73 }, (_, index) => {
     const minutes = 240 + index * 15;
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-  },
-);
-const FIRST_OTHER = "04:00";
-const LAST_OTHER = "22:00";
+  });
+}
+function firstOther() {
+  return "04:00";
+}
+function lastOther() {
+  return "22:00";
+}
 
 /**
  * The header's choices are radio groups outside a form: a pick asks at
@@ -210,7 +213,7 @@ function HourSheet({
           name="call-day"
           legend={SCREEN_WORDS.day}
           options={CALL_DAYS}
-          optionLabels={DAY_WORDS}
+          optionLabels={dayWords()}
           optionStep="xs"
           layout="segmented"
           value={picked.day}
@@ -293,7 +296,7 @@ function TimeRows({
             aria-label={SCREEN_WORDS.otherTime}
             value={picked.choice === "other" ? picked.other : NO_CHOICE}
             onChange={(event) => {
-              const time = OTHER_TIMES.find(
+              const time = otherTimes().find(
                 (option) => option === event.target.value,
               );
               if (time !== undefined)
@@ -301,7 +304,7 @@ function TimeRows({
             }}
           >
             <option value={NO_CHOICE}>{SCREEN_WORDS.pick}</option>
-            {OTHER_TIMES.map((option) => (
+            {otherTimes().map((option) => (
               <option key={option} value={option}>
                 {clockWords(option, isUtc)}
               </option>
@@ -366,7 +369,7 @@ function askedTime(
 The hour on show as an other time, or nothing when the list has no such time.
 */
 function listedOther(at: string): string {
-  return OTHER_TIMES.find((option) => option === at) ?? NO_CHOICE;
+  return otherTimes().find((option) => option === at) ?? NO_CHOICE;
 }
 
 /**
@@ -376,7 +379,7 @@ function listedOther(at: string): string {
  */
 function clampedOther(at: string): string {
   return (
-    [FIRST_OTHER, at, LAST_OTHER].toSorted((a, b) => a.localeCompare(b))[1] ??
+    [firstOther(), at, lastOther()].toSorted((a, b) => a.localeCompare(b))[1] ??
     at
   );
 }

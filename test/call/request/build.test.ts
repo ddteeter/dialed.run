@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { callRequestFor } from "../../../src/modules/call/request/build";
-import { NO_COHORT } from "../../../src/modules/call/request/cohort";
+import { noCohort } from "../../../src/modules/call/request/cohort";
 import { score } from "../../../src/modules/call/scorer";
 import { coverageLadder } from "../../../src/modules/feed/consensus";
 import {
@@ -114,7 +114,7 @@ describe("callRequestFor", () => {
 
 describe("the cohort", () => {
   it("is no cells at all, until the cells table and its rollup exist (design 194)", () => {
-    expect(NO_COHORT).toStrictEqual([]);
+    expect(noCohort()).toStrictEqual([]);
   });
 
   it("is empty on a request built for a runner with runs and a closet", async () => {

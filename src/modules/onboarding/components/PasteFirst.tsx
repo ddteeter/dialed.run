@@ -7,7 +7,10 @@ import { NamePieces } from "./NamePieces";
 /**
 "Add by hand", and the step's Skip or Next: the secondary pill, at the 44px target.
 */
-const SECONDARY_CLASS = `target ${SECONDARY_PILL}`;
+function secondaryClass() {
+  const classes = `target ${SECONDARY_PILL}`;
+  return classes;
+}
 
 /**
  * P2.5, led by bulk paste (Design 390.5; Round 67's 393 and 394): the
@@ -53,7 +56,7 @@ export function PasteFirst({
     <div className="flex flex-col gap-6">
       {bulk(setDrafts)}
       {hasNaming && <ByHand naming={naming} />}
-      <button type="button" className={SECONDARY_CLASS} onClick={onDone}>
+      <button type="button" className={secondaryClass()} onClick={onDone}>
         {drafts > 0 ? "Next" : "Skip for now"}
       </button>
     </div>
@@ -72,7 +75,7 @@ function ByHand({
     return (
       <button
         type="button"
-        className={SECONDARY_CLASS}
+        className={secondaryClass()}
         onClick={() => {
           setIsOpen(true);
         }}

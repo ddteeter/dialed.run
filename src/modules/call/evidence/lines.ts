@@ -69,7 +69,7 @@ function flagLine(fact: Fact<"personal-flag">, unit: TempUnit): Line {
   };
 }
 
-const COHORT_WORDS: Readonly<
+function cohortWords(): Readonly<
   Record<
     CohortRung,
     {
@@ -77,11 +77,13 @@ const COHORT_WORDS: Readonly<
       said: "cohortClimateSaid" | "cohortEveryoneSaid";
     }
   >
-> = {
-  "zone-and-thermal": { shown: "cohortClimate", said: "cohortClimateSaid" },
-  zone: { shown: "cohortClimate", said: "cohortClimateSaid" },
-  everyone: { shown: "cohortEveryone", said: "cohortEveryoneSaid" },
-};
+> {
+  return {
+    "zone-and-thermal": { shown: "cohortClimate", said: "cohortClimateSaid" },
+    zone: { shown: "cohortClimate", said: "cohortClimateSaid" },
+    everyone: { shown: "cohortEveryone", said: "cohortEveryoneSaid" },
+  };
+}
 
 function cohortLine(
   fact: Fact<"cohort-share">,
@@ -90,7 +92,7 @@ function cohortLine(
   if (fact.bandRunners < MIN_RUNNERS) return undefined;
   const band = bandForms(fact.bandFloorC, unit);
   const percent = String(percentOf(fact.groupRunners, fact.bandRunners));
-  const keys = COHORT_WORDS[fact.rung];
+  const keys = cohortWords()[fact.rung];
   return {
     shown: fill(keys.shown, { percent, band: band.shown }),
     said: fill(keys.said, { percent, band: band.said }),
@@ -139,12 +141,14 @@ export function factLine(fact: PieceFact, unit: TempUnit): Line | undefined {
  * 2026-11-27, #1102), so a piece with no record of its own reads the
  * cohort's share.
  */
-const STRENGTH: Readonly<Record<PieceFact["kind"], number>> = {
-  "personal-piece": 0,
-  "personal-flag": 1,
-  "cohort-share": 2,
-  estimate: 3,
-};
+function strength(): Readonly<Record<PieceFact["kind"], number>> {
+  return {
+    "personal-piece": 0,
+    "personal-flag": 1,
+    "cohort-share": 2,
+    estimate: 3,
+  };
+}
 
 /**
  * Whether a fact is about this piece: one naming a piece names this one,
@@ -163,7 +167,7 @@ function isAbout(fact: PieceFact, piece: ScoredPiece): boolean {
 export function pieceEvidenceLine(piece: ScoredPiece, unit: TempUnit): Line {
   const facts = piece.evidence
     .filter((fact) => isAbout(fact, piece))
-    .toSorted((a, b) => STRENGTH[a.kind] - STRENGTH[b.kind]);
+    .toSorted((a, b) => strength()[a.kind] - strength()[b.kind]);
   for (const fact of facts) {
     const line = factLine(fact, unit);
     if (line !== undefined) return line;

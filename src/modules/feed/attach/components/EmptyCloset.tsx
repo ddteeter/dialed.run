@@ -23,7 +23,9 @@ export type RenderAddPiece = (
  * F's heading say it). The "+" before them is drawn only, as the closet's
  * tile draws its glyph: heard "Add a piece" (#1634 A37).
  */
-const ADD_A_PIECE = "Add a piece";
+function addAPiece() {
+  return "Add a piece";
+}
 
 /**
  * A2 with an empty closet (Round 22 Coverage, #1106): "A runner with an
@@ -74,7 +76,7 @@ export function EmptyCloset({
         >
           <Mono step="xs">
             <span aria-hidden="true">+ </span>
-            {ADD_A_PIECE}
+            {addAPiece()}
           </Mono>
         </button>
       </div>

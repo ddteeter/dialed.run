@@ -4,7 +4,7 @@ import type { OtherProfile as OtherProfileData } from "../profiles";
 import type { ProfileAtHandle } from "../profiles";
 import type { FollowAction } from "./Follow";
 import { OtherProfile } from "./OtherProfile";
-import { NoRunnerHere, RUNNER_GONE } from "./NoRunnerHere";
+import { NoRunnerHere, runnerGone } from "./NoRunnerHere";
 
 /**
  * H at `/feed/u/<handle>` (round 26 #7): the runner who holds the handle now, or — for
@@ -38,7 +38,7 @@ export function RunnerAtHandle({
     return <NoRunnerHere>This runner changed their name.</NoRunnerHere>;
   }
   if (found.kind === "gone") {
-    return <NoRunnerHere>{RUNNER_GONE}</NoRunnerHere>;
+    return <NoRunnerHere>{runnerGone()}</NoRunnerHere>;
   }
   return (
     <OtherProfile

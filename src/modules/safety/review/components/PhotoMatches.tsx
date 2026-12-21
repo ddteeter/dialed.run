@@ -200,9 +200,15 @@ type GarmentDeciding = ReturnType<typeof useGarmentDeciding>;
 
 // A garment tile while its bar is open: §06's focus ring, so it is clear
 // which photo the bar acts on. Written out whole, so it reads as one list.
-const OPEN_TILE_CLASS =
-  "flex min-w-0 flex-col gap-1 outline outline-2 outline-offset-2 outline-ink";
-const TILE_CLASS = "flex min-w-0 flex-col gap-1";
+function openTileClass() {
+  const classes =
+    "flex min-w-0 flex-col gap-1 outline outline-2 outline-offset-2 outline-ink";
+  return classes;
+}
+function tileClass() {
+  const classes = "flex min-w-0 flex-col gap-1";
+  return classes;
+}
 
 /**
  * The grid, or the sentence that stands in for it.
@@ -251,17 +257,17 @@ function Matches({
           key={match.photoKey}
           className={
             deciding.open?.match.photoKey === match.photoKey
-              ? OPEN_TILE_CLASS
-              : TILE_CLASS
+              ? openTileClass()
+              : tileClass()
           }
         >
           <Thumbnail match={match} />
-          <span className={CAPTION_CLASS}>
+          <span className={captionClass()}>
             <Mono step="xs">{nameOf(match)}</Mono>
           </span>
           <span
             data-part="match-distance"
-            className={`${CAPTION_CLASS} uppercase`}
+            className={`${captionClass()} uppercase`}
           >
             <Mono step="xs">{distanceLabel(match.distance)}</Mono>
             {match.isPrivate ? (
@@ -295,10 +301,10 @@ function RemovedTile({
       <span className="flex h-32 w-32 items-center justify-center border border-hairline text-quiet">
         <Mono step="xs">Removed</Mono>
       </span>
-      <span className={CAPTION_CLASS}>
+      <span className={captionClass()}>
         <Mono step="xs">{nameOf(image)}</Mono>
       </span>
-      <span className={CAPTION_CLASS}>
+      <span className={captionClass()}>
         <Mono step="xs">
           {/* The dot is drawn, a comma said (#1639). */}
           <Spoken
@@ -401,7 +407,10 @@ function distanceLabel(distance: number): string {
  * A tile's caption line: the mono step's own line-height, so the lines
  * under a tile read as one caption stack, not body paragraphs (G-19).
  */
-const CAPTION_CLASS = "min-w-0 truncate text-mono-xs text-quiet";
+function captionClass() {
+  const classes = "min-w-0 truncate text-mono-xs text-quiet";
+  return classes;
+}
 
 /**
  * Whose the photo is: their @handle, opening them in D8. A runner with no

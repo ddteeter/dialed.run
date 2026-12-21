@@ -128,7 +128,7 @@ export function OpenSourcePage({
         ) : undefined}
         {licences.map((group) => groupSection(group))}
         {shownNotices.length === 0 ? undefined : (
-          <ReadingSection id={NOTICES_ID} heading={notices.title}>
+          <ReadingSection id={noticesId()} heading={notices.title}>
             <ul role="list" className="m-0 flex list-none flex-col gap-4 p-0">
               {shownNotices.map((notice) => (
                 <NoticeRow key={notice.id} notice={notice} />
@@ -142,7 +142,9 @@ export function OpenSourcePage({
   );
 }
 
-const NOTICES_ID = "third-party-notices";
+function noticesId() {
+  return "third-party-notices";
+}
 
 /**
  * The contents, filtered with the page (R55·225): each group the search
@@ -157,7 +159,7 @@ function contentsOf(
 ): readonly ContentsEntry[] {
   return [
     ...licences.map((group) => contentsEntry(group)),
-    ...(notices.length === 0 ? [] : [{ id: NOTICES_ID, title: noticesTitle }]),
+    ...(notices.length === 0 ? [] : [{ id: noticesId(), title: noticesTitle }]),
     ...tools.map((group) => contentsEntry(group)),
   ];
 }

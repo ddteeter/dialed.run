@@ -226,7 +226,7 @@ function SaveWords({
               flag with it.{" "}
             </>
           )}
-          {piece.isRetired ? `${RETIRED_CANT_GO_BACK} ` : undefined}
+          {piece.isRetired ? `${retiredCantGoBack()} ` : undefined}
         </span>
       ))}
       {isShared
@@ -240,7 +240,9 @@ function SaveWords({
  * Said of a retired piece coming off (R66·387): Change pieces showed it
  * only because the kit held it, and once saved off it is gone from A2.
  */
-export const RETIRED_CANT_GO_BACK = "It's retired, so it can't go back on.";
+export function retiredCantGoBack() {
+  return "It's retired, so it can't go back on.";
+}
 
 /**
  * "← Back" above the title, to the entry the pieces are for — as A2's

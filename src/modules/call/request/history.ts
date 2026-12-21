@@ -38,23 +38,27 @@ import type { PersonalRun, WornPiece } from "../contract";
 
 type CoreDb = ReturnType<typeof coreDb>;
 
-const countedColumns = {
-  runId: runConditions.runId,
-  startedAt: runs.startedAt,
-  effort: runs.effort,
-  judgedFeelsLikeC: runConditions.judgedFeelsLikeC,
-  precip: runConditions.precipClass,
-  source: runConditions.source,
-  verdict: runConditions.verdict,
-};
+function countedColumns() {
+  return {
+    runId: runConditions.runId,
+    startedAt: runs.startedAt,
+    effort: runs.effort,
+    judgedFeelsLikeC: runConditions.judgedFeelsLikeC,
+    precip: runConditions.precipClass,
+    source: runConditions.source,
+    verdict: runConditions.verdict,
+  };
+}
 
-const wornColumns = {
-  runId: outfitEntries.runId,
-  pieceId: wardrobeItems.id,
-  category: wardrobeItems.category,
-  layer: wardrobeItems.layer,
-  flag: outfitEntryItems.flag,
-};
+function wornColumns() {
+  return {
+    runId: outfitEntries.runId,
+    pieceId: wardrobeItems.id,
+    category: wardrobeItems.category,
+    layer: wardrobeItems.layer,
+    flag: outfitEntryItems.flag,
+  };
+}
 
 /**
  * The runs that count, newest first: the copy holds a verdict and a judged
@@ -66,7 +70,7 @@ const wornColumns = {
  */
 export function countedRunsOf(db: CoreDb, runnerId: string) {
   return db
-    .select(countedColumns)
+    .select(countedColumns())
     .from(runConditions)
     .innerJoin(runs, eq(runs.id, runConditions.runId))
     .where(countedConditionsOf(runnerId))
@@ -107,7 +111,7 @@ export async function hasAnyVerdict(
 
 function wornJoined(db: CoreDb) {
   return db
-    .select(wornColumns)
+    .select(wornColumns())
     .from(outfitEntries)
     .innerJoin(outfitEntryItems, eq(outfitEntryItems.entryId, outfitEntries.id))
     .innerJoin(wardrobeItems, eq(wardrobeItems.id, outfitEntryItems.itemId));
@@ -123,12 +127,14 @@ type WornPieceRow = Awaited<ReturnType<typeof wornPiecesOf>>[number];
  * weather, or a verdict off the scale, is left out of the history and
  * reported, and the Call is built from the rest (owner, 2026-11-27).
  */
-const judged = z.object({
-  judgedFeelsLikeC: celsius(),
-  precip: z.enum(PRECIP_LEVELS),
-  source: z.enum(CONDITIONS_SOURCES),
-  verdict: z.literal(verdictScale.map((step) => step.value)),
-});
+function judged() {
+  return z.object({
+    judgedFeelsLikeC: celsius(),
+    precip: z.enum(PRECIP_LEVELS),
+    source: z.enum(CONDITIONS_SOURCES),
+    verdict: z.literal(verdictScale.map((step) => step.value)),
+  });
+}
 
 function wornByRun(
   pieces: readonly WornPieceRow[],
@@ -172,8 +178,11 @@ export function historyFrom(
 ): PersonalRun[] {
   const worn = wornByRun(pieces);
   const history: PersonalRun[] = [];
+  // One schema for the request, not one a row: building it costs more
+  // than parsing with it (design 373).
+  const schema = judged();
   for (const row of counted) {
-    const parsed = judged.safeParse(row);
+    const parsed = schema.safeParse(row);
     if (parsed.success) {
       history.push({
         runId: row.runId,

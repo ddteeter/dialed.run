@@ -47,39 +47,45 @@ export type DeskPage = (typeof DESK_PAGES)[number];
  * Desk is not a runner screen, so 168.1's centring does not reach it,
  * and a 620 page leaves its spare width on the right.
  */
-const COLUMN_PAGES: Readonly<Record<DeskPage, boolean>> = {
-  today: true,
-  review: false,
-  corrections: true,
-  access: true,
-  duplicates: true,
-  codes: false,
-  runners: false,
-  domains: true,
-};
+function columnPages(): Readonly<Record<DeskPage, boolean>> {
+  return {
+    today: true,
+    review: false,
+    corrections: true,
+    access: true,
+    duplicates: true,
+    codes: false,
+    runners: false,
+    domains: true,
+  };
+}
 
 /**
 The 620 column, at the rail's edge: the page's own gap, left-aligned.
 */
-const DESK_COLUMN = "flex w-full max-w-column flex-col gap-6";
+function deskColumn() {
+  return "flex w-full max-w-column flex-col gap-6";
+}
 
-const LABEL: Readonly<Record<DeskPage, string>> = {
-  today: "Today",
-  review: "Review",
-  corrections: "Corrections",
-  access: "Access",
-  duplicates: "Duplicates",
-  codes: "Codes",
-  runners: "Runners",
-  domains: "Domains",
-};
+function label(): Readonly<Record<DeskPage, string>> {
+  return {
+    today: "Today",
+    review: "Review",
+    corrections: "Corrections",
+    access: "Access",
+    duplicates: "Duplicates",
+    codes: "Codes",
+    runners: "Runners",
+    domains: "Domains",
+  };
+}
 
 /**
  * Where each destination lives. Every one is built, so the rail has no
  * placeholder entry and a new page cannot be named without a route to go
  * with it.
  */
-const HREF: Readonly<
+function href(): Readonly<
   Record<
     DeskPage,
     | "/desk"
@@ -91,16 +97,18 @@ const HREF: Readonly<
     | "/desk/duplicates"
     | "/desk/domains"
   >
-> = {
-  today: "/desk",
-  review: "/desk/review",
-  corrections: "/desk/corrections",
-  access: "/desk/access",
-  duplicates: "/desk/duplicates",
-  codes: "/desk/codes",
-  runners: "/desk/runners",
-  domains: "/desk/domains",
-};
+> {
+  return {
+    today: "/desk",
+    review: "/desk/review",
+    corrections: "/desk/corrections",
+    access: "/desk/access",
+    duplicates: "/desk/duplicates",
+    codes: "/desk/codes",
+    runners: "/desk/runners",
+    domains: "/desk/domains",
+  };
+}
 
 /**
  * A count that needs a person is hi-viz; at zero it is not shown at all.
@@ -124,10 +132,15 @@ function RailCount({ count }: Readonly<{ count: number | undefined }>) {
  * is a 2px hi-viz bar on the left with a --panel fill and bold text; on a
  * phone, where the rail is one row, it is a 2px hi-viz underline.
  */
-const RAIL_ENTRY =
-  "flex min-h-control items-center gap-2 border-b-2 px-3 text-body text-ink no-underline wide:justify-between wide:border-b-0 wide:border-l-2 wide:px-2";
-const RAIL_CURRENT = "border-hi-viz font-bold wide:bg-panel";
-const RAIL_OTHER = "border-transparent";
+function railEntry() {
+  return "flex min-h-control items-center gap-2 border-b-2 px-3 text-body text-ink no-underline wide:justify-between wide:border-b-0 wide:border-l-2 wide:px-2";
+}
+function railCurrent() {
+  return "border-hi-viz font-bold wide:bg-panel";
+}
+function railOther() {
+  return "border-transparent";
+}
 
 /**
  * The current entry, scrolled into view in the phone's sideways row (R55·
@@ -151,16 +164,16 @@ function RailEntry({
   return (
     <li>
       <Link
-        to={HREF[page]}
+        to={href()[page]}
         ref={isActive ? scrollIntoRow : undefined}
         // Exact: by default Link marks a prefix match current, so Today
         // ("/desk") read as the current page on every Desk page. The
         // Link sets aria-current itself whenever it matches.
         activeOptions={{ exact: true }}
         aria-current={isActive ? "page" : undefined}
-        className={`target ${RAIL_ENTRY} ${isActive ? RAIL_CURRENT : RAIL_OTHER}`}
+        className={`target ${railEntry()} ${isActive ? railCurrent() : railOther()}`}
       >
-        <span>{LABEL[page]}</span>
+        <span>{label()[page]}</span>
         <RailCount count={tally} />
       </Link>
     </li>
@@ -309,8 +322,8 @@ export function DeskShell({
             carries (useHydrated), which the e2e specs wait on. */}
         <main className="min-w-0 flex-1">
           <Page width="table">
-            {COLUMN_PAGES[current] ? (
-              <div data-part="desk-column" className={DESK_COLUMN}>
+            {columnPages()[current] ? (
+              <div data-part="desk-column" className={deskColumn()}>
                 {children}
               </div>
             ) : (

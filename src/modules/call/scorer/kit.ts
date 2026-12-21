@@ -6,11 +6,9 @@ import type { GroupRecord } from "./personal";
  * The groups a kit always fills when the closet has a piece for them. The
  * rest are worn only on evidence (design 279, Q7).
  */
-const STAPLE_GROUPS: ReadonlySet<UiGroup> = new Set<UiGroup>([
-  "tops",
-  "bottoms",
-  "shoes",
-]);
+function stapleGroups(): ReadonlySet<UiGroup> {
+  return new Set<UiGroup>(["tops", "bottoms", "shoes"]);
+}
 
 function isMostly(part: number, whole: number): boolean {
   return part * 2 > whole;
@@ -49,7 +47,7 @@ export function shouldWearGroup(
   record: GroupRecord,
   cell: CohortCell | undefined,
 ): boolean {
-  if (STAPLE_GROUPS.has(group)) return true;
+  if (stapleGroups().has(group)) return true;
   const isCohortHabit =
     cell !== undefined && isMostly(cell.groupRunners, cell.bandRunners);
   return ownSay(record) ?? isCohortHabit;

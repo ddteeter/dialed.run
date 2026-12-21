@@ -9,8 +9,9 @@ import { SECONDARY_PILL, Sheet } from "../../../ui";
  * The line says so, and "Pick a username" opens the username form in a
  * sheet; once it saves, the group becomes round 41 #86b's switch.
  */
-export const NO_HANDLE_LINE =
-  "A public profile lives at your username. Pick one first.";
+export function noHandleLine() {
+  return "A public profile lives at your username. Pick one first.";
+}
 
 /**
  * The username form the sheet holds — `account`'s, with Settings ›
@@ -39,7 +40,7 @@ export function NoHandleYet({
   };
   return (
     <div data-part="no-handle" className="flex flex-col gap-3">
-      <p className="m-0 text-body">{NO_HANDLE_LINE}</p>
+      <p className="m-0 text-body">{noHandleLine()}</p>
       <button
         type="button"
         aria-haspopup="dialog"

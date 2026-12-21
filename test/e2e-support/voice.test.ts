@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   DIRECTIONS,
@@ -114,7 +114,11 @@ describe("HOSTED_TAIL_MS", () => {
 });
 
 describe("speechRequest · OpenAI", () => {
-  const request = speechRequest(openai, "The Desk", "walkthrough", "k-1");
+  // Built inside each test, so the test is what covers it (#1844).
+  let request: ReturnType<typeof speechRequest>;
+  beforeEach(() => {
+    request = speechRequest(openai, "The Desk", "walkthrough", "k-1");
+  });
 
   it("posts to the speech endpoint with the key as a bearer token", () => {
     expect(request.url).toBe("https://api.openai.com/v1/audio/speech");
@@ -148,7 +152,10 @@ describe("speechRequest · OpenAI", () => {
 });
 
 describe("speechRequest · ElevenLabs", () => {
-  const request = speechRequest(eleven, "The Desk", "walkthrough", "k-2");
+  let request: ReturnType<typeof speechRequest>;
+  beforeEach(() => {
+    request = speechRequest(eleven, "The Desk", "walkthrough", "k-2");
+  });
 
   it("posts to the voice's convert endpoint for MP3, the key in its header", () => {
     expect(request.url).toBe(
@@ -185,7 +192,10 @@ describe("the directions", () => {
 });
 
 describe("hostedFileName", () => {
-  const name = hostedFileName(openai, "The Desk", "walkthrough", "wav");
+  let name: string;
+  beforeEach(() => {
+    name = hostedFileName(openai, "The Desk", "walkthrough", "wav");
+  });
 
   it("names the engine and the format around a 16-digit key", () => {
     expect(name).toMatch(/^openai-[\da-f]{16}\.wav$/u);

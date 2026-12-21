@@ -24,10 +24,12 @@ import { manualRunInput } from "../inputs";
 
 type Effort = z.infer<typeof effortSchema>;
 
-const EFFORTS: readonly Effort[] = ["easy", "steady", "workout", "race"];
+function efforts(): readonly Effort[] {
+  return ["easy", "steady", "workout", "race"];
+}
 
 function isEffort(value: string): value is Effort {
-  return isOneOf(EFFORTS, value);
+  return isOneOf(efforts(), value);
 }
 
 /**
@@ -59,10 +61,12 @@ function toEpochSeconds(localDateTime: string): number {
  * phrased in the input's units** — `durationS` says "How many minutes did
  * it take?" — because the schema's message is what the user reads.
  */
-const DISTANCE_LABELS: Readonly<Record<DistanceUnit, string>> = {
-  km: "Distance (km)",
-  mi: "Distance (mi)",
-};
+function distanceLabels(): Readonly<Record<DistanceUnit, string>> {
+  return {
+    km: "Distance (km)",
+    mi: "Distance (mi)",
+  };
+}
 
 /**
  * The distance box's label, drawn with its unit's mark and said with the
@@ -76,7 +80,7 @@ function labelsFor(unit: DistanceUnit) {
     startedAt: "Started",
     durationS: "Minutes",
     distanceM: {
-      shown: DISTANCE_LABELS[unit],
+      shown: distanceLabels()[unit],
       said: `Distance in ${UNIT_NAMES.distance[unit]}`,
     },
   };
@@ -292,7 +296,7 @@ export function ManualRunForm({
             }}
           >
             <option value="">Not set</option>
-            {EFFORTS.map((value) => (
+            {efforts().map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>

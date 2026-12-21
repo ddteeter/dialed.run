@@ -1,37 +1,40 @@
 /**
- * A test file calls no production code while it is collected (#1844).
+ * A test file calls no production code outside a test (#1844, #2021).
  *
- * Vitest collects a file by running its module scope, its `describe`
- * bodies and its `it.each` tables. A production function called there
- * runs before any test, so Stryker cannot tell which test covers its
- * mutants: they are static, and each one re-runs every related test
- * (design 363). One that hangs costs a shard about 34 worker-minutes
- * (#1702), and one that throws breaks collection, so the mutant is
- * recorded RuntimeError and never scored (#1703).
+ * Stryker credits a mutant to the test that is running when its code
+ * runs, and a test runs from its first `beforeEach` to its last
+ * `afterEach`. Vitest collects a file before any of that, by running its
+ * module scope, its `describe` bodies and its `it.each` tables, and it
+ * runs `beforeAll` and `afterAll` around the tests, not inside one. A
+ * production function called in any of those places belongs to no test,
+ * so its mutants are static, and each one re-runs every related test
+ * (designs 363 and 373). One that hangs costs a shard about 34
+ * worker-minutes (#1702), and one that throws breaks collection, so the
+ * mutant is recorded RuntimeError and never scored (#1703).
  *
  * The scan reads `test/` through the TypeScript compiler, because only
  * the type checker knows where a name was declared. It fails a call or a
- * `new` whose callee is declared in a `src/` file a Mutation shard
- * mutates (`scripts/mutation-shards/select.ts`, so the two cannot
- * disagree), and that runs at collection:
+ * `new` whose callee is declared in a file a Mutation shard mutates
+ * (`scripts/mutation-shards/select.ts`, so the two cannot disagree),
+ * and that runs outside a test:
  *
  * - at a file's top level, or inside a function that runs at once: a
- *   `describe` body, `vi.hoisted` and `vi.mock` factories, an iterator's
- *   callback (`rows.map(…)`), an IIFE;
+ *   `describe` body, a `beforeAll` or an `afterAll`, `vi.hoisted` and
+ *   `vi.mock` factories, an iterator's callback (`rows.map(…)`), an
+ *   IIFE;
  * - inside a function the test file (or a helper under `test/`) declares,
- *   when that function is itself called at collection. A declared
- *   function is otherwise exempt: it runs when a test calls it.
+ *   when that function is itself called there. A declared function is
+ *   otherwise exempt: it runs when a test calls it.
  *
- * Bodies of `it`, `test`, `before*`, `after*` and acceptance `spec`s run
- * later and are exempt, and so is every callback the scan cannot place
- * (`vi.fn(() => …)`, `waitFor`). A callee no shard mutates (`src/env`'s
- * handles, a `functions.ts`) holds no mutants, so it is not counted.
- * `acceptance/` is not read: Stryker does not run it.
+ * Bodies of `it`, `test`, `beforeEach`, `afterEach` and acceptance
+ * `spec`s run inside a test and are exempt, and so is every callback the
+ * scan cannot place (`vi.fn(() => …)`, `waitFor`). A callee no shard
+ * mutates (`src/env`'s handles, a `functions.ts`) holds no mutants, so
+ * it is not counted. `acceptance/` is not read: Stryker does not run it.
  *
- * The fix is the one design 363 used for schemas: build it on call. Move
- * the call into the `it` (or a `beforeAll`), or behind a function the
- * tests call, and give an `it.each` table the inputs rather than the
- * outputs.
+ * The fix is to build it on call. Move the call into the `it` (or a
+ * `beforeEach`), or behind a function the tests call, and give an
+ * `it.each` table the inputs rather than the outputs.
  *
  * In the `node` project because it builds a TypeScript program from disk.
  */
@@ -65,22 +68,15 @@ const TESTS = (CONFIG?.fileNames ?? []).filter((name) =>
 const SHARDS = shardsOf(strykerConfig.mutate);
 
 /**
-Registrations whose callback runs when the test does.
+Registrations whose callback runs inside a test.
 */
-const RUNS_LATER = new Set([
-  "it",
-  "test",
-  "beforeEach",
-  "afterEach",
-  "beforeAll",
-  "afterAll",
-  "spec",
-]);
+const RUNS_LATER = new Set(["it", "test", "beforeEach", "afterEach", "spec"]);
 
 /**
-Registrations whose callback runs while the file is collected.
-*/
-const RUNS_NOW = new Set(["describe", "suite"]);
+ * Registrations whose callback runs outside every test: while the file
+ * is collected, or around its tests.
+ */
+const RUNS_NOW = new Set(["describe", "suite", "beforeAll", "afterAll"]);
 const RUNS_NOW_ON_VI = new Set(["hoisted", "mock", "doMock"]);
 
 /**
@@ -169,10 +165,7 @@ function declarationOf(
 
 function isMutated(file: string): boolean {
   const path = file.slice(ROOT.length);
-  return (
-    file.startsWith(`${ROOT}src/`) &&
-    SHARDS.some((shard) => isInScope(shard, path))
-  );
+  return SHARDS.some((shard) => isInScope(shard, path));
 }
 
 /**
@@ -270,13 +263,13 @@ function probe(code: string, helper = "export {};"): string[] {
 }
 
 const IMPORTS = `
-  import { describe, it, test, beforeAll, afterEach, vi } from "vitest";
+  import { describe, it, test, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
   import { shortId } from "../../src/ui/short-id";
   import { coreDb } from "../../src/env";
   import type { counted } from "../../src/lib/counted";
 `;
 
-describe("#1844 · a test file calls no production code while it is collected", () => {
+describe("#1844 · a test file calls no production code outside a test", () => {
   it("reads the suite, so the cases below are not vacuous", () => {
     expect(TESTS.length).toBeGreaterThan(500);
   });
@@ -288,7 +281,7 @@ describe("#1844 · a test file calls no production code while it is collected", 
   const WHOLE_SUITE_MS = 120_000;
 
   it(
-    "finds no production call made while the suite is collected",
+    "finds no production call the suite makes outside a test",
     () => {
       expect(
         collectionCalls(ts.createProgram(TESTS, OPTIONS), TESTS),
@@ -337,6 +330,26 @@ describe("#1844 · a test file calls no production code while it is collected", 
     ]);
   });
 
+  it("fails one in a beforeAll or an afterAll, which run around the tests", () => {
+    expect(
+      probe(`${IMPORTS}
+        describe("a block", () => {
+          beforeAll(() => { shortId("a"); });
+          afterAll(async () => { await Promise.resolve(shortId("b")); });
+        });
+      `),
+    ).toStrictEqual(["probe.test.ts:8 shortId", "probe.test.ts:9 shortId"]);
+  });
+
+  it("fails a callee in any mutated file, not only one under src/", () => {
+    expect(
+      probe(`${IMPORTS}
+        import { refused } from "../../acceptance/dsl/result";
+        const refusal = refused("not-found");
+      `),
+    ).toStrictEqual(["probe.test.ts:8 refused"]);
+  });
+
   it("lets through what runs when a test does, and what holds no mutants", () => {
     expect(
       probe(`${IMPORTS}
@@ -345,7 +358,7 @@ describe("#1844 · a test file calls no production code while it is collected", 
         const handler = vi.fn(() => shortId("b"));
         let label: ReturnType<typeof counted> | undefined;
         describe("a block", () => {
-          beforeAll(() => { shortId("c"); });
+          beforeEach(() => { shortId("c"); });
           afterEach(() => { shortId("d"); });
           it("calls", () => { later(); shortId("e"); });
           test("calls", () => { [1].map(() => shortId("f")); });

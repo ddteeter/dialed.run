@@ -41,17 +41,12 @@ export function pickNodes<T>(
 }
 
 /**
-Whether a statement carries a modifier: `export`, `default`.
+Whether a node carries a modifier: `export`, `default`, `static`.
 */
-export function hasModifier(
-  statement: ts.Statement,
-  kind: ts.SyntaxKind,
-): boolean {
+export function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
   return (
-    ts.canHaveModifiers(statement) &&
-    (ts.getModifiers(statement) ?? []).some(
-      (modifier) => modifier.kind === kind,
-    )
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
   );
 }
 

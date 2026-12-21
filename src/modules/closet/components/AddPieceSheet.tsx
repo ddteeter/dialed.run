@@ -8,7 +8,9 @@ import { AddPiece, type AddPieceProps } from "./AddPiece";
 /**
  * F's heading (Design 390.1), here the sheet's title.
  */
-const HEADING = "Add a piece";
+function heading() {
+  return "Add a piece";
+}
 
 export interface AddPieceSheetState {
   readonly open: boolean;
@@ -48,7 +50,7 @@ export function AddPieceInSheet({
   tempUnit: TempUnit;
 }>): JSX.Element {
   return (
-    <Sheet open={sheet.open} onClose={sheet.onClose} label={HEADING}>
+    <Sheet open={sheet.open} onClose={sheet.onClose} label={heading()}>
       {/* Mounted only while open, so each add starts at the paste. */}
       {sheet.open ? (
         <AddPiece
@@ -56,7 +58,7 @@ export function AddPieceInSheet({
           poll={actions.poll}
           zone={zone}
           form={{
-            heading: HEADING,
+            heading: heading(),
             isInSheet: true,
             tempUnit,
             save: actions.save,

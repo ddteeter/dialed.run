@@ -116,14 +116,20 @@ export function useFeedPages({
  * round-65.md, wave 22 docs pass): after the posts' last 8px tint band,
  * 24 above and 40 below, inside the 20 gutters a post keeps.
  */
-const FOOT_CLASS = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
+function footClass() {
+  const classes = "flex flex-col gap-3 px-5 pt-6 pb-10 wide:px-0";
+  return classes;
+}
 
 /**
  * The end of the feed takes the pill's place once Show more has reached
  * the last page (R65·384, the owner's words, 2026-11-30): MONO.xs in the
  * quiet ink, centred, so the feed ends rather than stops.
  */
-const END_CLASS = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
+function endClass() {
+  const classes = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
+  return classes;
+}
 
 /**
  * The pill: SECONDARY_PILL, full width on a phone as R65·384 draws it,
@@ -133,7 +139,10 @@ const END_CLASS = `m-0 text-center text-quiet ${MONO_CLASS.xs}`;
  * it keeps the column's whole width, which centres it under the pill
  * too, as it is under every control (D-216).
  */
-const PILL_CLASS = `target ${SECONDARY_PILL} wide:self-center`;
+function pillClass() {
+  const classes = `target ${SECONDARY_PILL} wide:self-center`;
+  return classes;
+}
 
 /**
  * Focus stays where the runner pressed (R65·384). The press that reaches
@@ -153,7 +162,7 @@ function keepDroppedFocus(end: HTMLParagraphElement | null): void {
  * verb in -ing).
  *
  * The pill is full width on a phone, and hugs its label, centred, at 720
- * and wider (`PILL_CLASS`, R66·391). A failure is the band every control
+ * and wider (`pillClass()`, R66·391). A failure is the band every control
  * uses (D-216, the owner's later call on #1355), not the single line the
  * board draws.
  */
@@ -162,22 +171,22 @@ export function ShowMore({ pages }: Readonly<{ pages: FeedPages }>) {
   if (cursor === undefined) {
     if (!isPaged) return;
     return (
-      <div data-part="feed-end" className={FOOT_CLASS}>
-        <p ref={keepDroppedFocus} tabIndex={-1} className={END_CLASS}>
+      <div data-part="feed-end" className={footClass()}>
+        <p ref={keepDroppedFocus} tabIndex={-1} className={endClass()}>
           That's everyone you follow
         </p>
       </div>
     );
   }
   return (
-    <div data-part="show-more" className={FOOT_CLASS}>
+    <div data-part="show-more" className={footClass()}>
       <button
         type="button"
         {...inFlight(control.pending)}
         onClick={() => {
           void control.run(cursor);
         }}
-        className={PILL_CLASS}
+        className={pillClass()}
       >
         <PendingLabel
           label="Show more"

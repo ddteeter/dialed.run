@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { confirmTokenHash } from "../../src/lib/confirm-token";
 import {
@@ -16,7 +16,7 @@ describe("a read token's text", () => {
   // Thirty-two, so every base64url character turns up in some token. Minted
   // when the tests run, not while the file is collected (#1844).
   let minted: Awaited<ReturnType<typeof mintApiToken>>[] = [];
-  beforeAll(async () => {
+  beforeEach(async () => {
     minted = await Promise.all(
       Array.from({ length: 32 }, () => mintApiToken(SECRET)),
     );

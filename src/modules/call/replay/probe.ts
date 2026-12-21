@@ -10,7 +10,7 @@ import type { ConditionRead, ReplayCase } from "./case";
 
 /**
  * Every forecast field, in the order a report names them. Pinned to
- * `PROBE`'s keys by a test.
+ * `probe()`'s keys by a test.
  */
 export const CONDITION_READS = [
   "tempC",
@@ -24,12 +24,14 @@ export const CONDITION_READS = [
  * that reads the field answers differently. A record, so the compiler
  * fails here if the forecast gains or loses a field.
  */
-export const PROBE: Readonly<Record<ConditionRead, number>> = {
-  tempC: -40,
-  feelsLikeC: -40,
-  precipMm: 50,
-  windKph: 120,
-};
+export function probe(): Readonly<Record<ConditionRead, number>> {
+  return {
+    tempC: -40,
+    feelsLikeC: -40,
+    precipMm: 50,
+    windKph: 120,
+  };
+}
 
 function doesProbeChange(
   scorer: Scorer,
@@ -41,7 +43,7 @@ function doesProbeChange(
   if (conditions.kind === "none") return false;
   const probed = scorer({
     ...request,
-    conditions: { ...conditions, [read]: PROBE[read] },
+    conditions: { ...conditions, [read]: probe()[read] },
   });
   return JSON.stringify(probed) !== JSON.stringify(scorer(request));
 }

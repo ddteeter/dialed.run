@@ -88,40 +88,17 @@ function isRotationShown(
   );
 }
 
-// Written out whole, so each can be read as one class list.
-const KIT_LIST_CLASS =
-  "m-0 flex list-none flex-col p-0 desk:grid desk:grid-cols-3 desk:gap-3";
-// One grid, two arrangements (Round 41's boards, #633 A-15): on the phone
-// the tile, the two lines, and the chip at the row's end; at the desk the
-// tile across the top, the conditions with the chip at their right, then
-// the day and distance under both.
-const KIT_ROW_CLASS =
-  "target grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-hairline py-2 text-ink no-underline desk:grid-cols-[minmax(0,1fr)_auto] desk:border-b-0";
-// A flex box, so the --tint tile (a span) is a sized item, not an inline
-// child whose size does not apply (R2-FEED-01).
-const KIT_TILE_PLACE_CLASS = "flex row-span-2 desk:col-span-2 desk:row-span-1";
-const CONDITIONS_PLACE_CLASS =
-  "col-start-2 row-start-1 text-body font-semibold desk:col-start-1 desk:row-start-2";
-const DAY_PLACE_CLASS =
-  "col-start-2 row-start-2 desk:col-span-2 desk:col-start-1 desk:row-start-3";
-// A flex box too (FEED-03): the pill inline would overflow its line by
-// its own py-1 and touch the tile above at the desk.
-const CHIP_PLACE_CLASS =
-  "flex col-start-3 row-span-2 row-start-1 desk:col-start-2 desk:row-span-1 desk:row-start-2";
-const MORE_CLASS =
-  "target inline-flex items-center self-start text-small text-ink underline underline-offset-4";
-const KIT_TILE_CLASS =
-  "size-16 shrink-0 rounded-tile bg-tint desk:aspect-square desk:size-auto desk:w-full";
-// The tile's box and corner, the photo cropped to it as D's pager crops.
-const KIT_PHOTO_CLASS =
-  "size-16 shrink-0 rounded-tile bg-tint object-cover desk:aspect-square desk:size-auto desk:w-full";
-
 /**
  * Kits {N}: the first three (or all of them, under "Show {N} more"), a
  * link and no script, so each list is its own cached URL. The credit
  * follows when any row shows Visual Crossing's reading (D-144).
  */
 function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
+  // Written out whole, so each can be read as one class list.
+  const listClass =
+    "m-0 flex list-none flex-col p-0 desk:grid desk:grid-cols-3 desk:gap-3";
+  const moreClass =
+    "target inline-flex items-center self-start text-small text-ink underline underline-offset-4";
   const more = moreKits(profile);
   const isCredited = profile.kits.some(
     (row) => row.conditions?.isProviders === true,
@@ -138,7 +115,7 @@ function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
       {profile.kits.length === 0 ? (
         <p className="m-0 text-body text-quiet">No public kits yet.</p>
       ) : (
-        <ul role="list" className={KIT_LIST_CLASS}>
+        <ul role="list" className={listClass}>
           {profile.kits.map((row) => (
             <KitRow key={row.entryId} row={row} />
           ))}
@@ -150,7 +127,7 @@ function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
           params={{ handle: profile.handle }}
           search={{ all: true }}
           reloadDocument
-          className={MORE_CLASS}
+          className={moreClass}
         >
           {`Show ${String(more)} more`}
         </Link>
@@ -166,19 +143,34 @@ function Kits({ profile }: Readonly<{ profile: PublicProfile }>) {
  * chip in its hue.
  */
 function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
+  // One grid, two arrangements (Round 41's boards, #633 A-15): on the phone
+  // the tile, the two lines, and the chip at the row's end; at the desk the
+  // tile across the top, the conditions with the chip at their right, then
+  // the day and distance under both.
+  const rowClass =
+    "target grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-hairline py-2 text-ink no-underline desk:grid-cols-[minmax(0,1fr)_auto] desk:border-b-0";
+  // A flex box, so the --tint tile (a span) is a sized item, not an inline
+  // child whose size does not apply (R2-FEED-01).
+  const tilePlaceClass = "flex row-span-2 desk:col-span-2 desk:row-span-1";
+  const dayPlaceClass =
+    "col-start-2 row-start-2 desk:col-span-2 desk:col-start-1 desk:row-start-3";
+  // A flex box too (FEED-03): the pill inline would overflow its line by
+  // its own py-1 and touch the tile above at the desk.
+  const chipPlaceClass =
+    "flex col-start-3 row-span-2 row-start-1 desk:col-start-2 desk:row-span-1 desk:row-start-2";
   return (
     <li>
       <Link
         to="/kit/$entryId"
         params={{ entryId: row.entryId }}
         reloadDocument
-        className={KIT_ROW_CLASS}
+        className={rowClass}
       >
-        <span className={KIT_TILE_PLACE_CLASS}>
+        <span className={tilePlaceClass}>
           <KitTile photo={row.photo} />
         </span>
         <RowConditions row={row} />
-        <span className={DAY_PLACE_CLASS}>
+        <span className={dayPlaceClass}>
           <Mono step="xs" className="text-muted">
             {/* "6.2 miles" said, not "6.2 m i" (#1581), and the dot a
                 comma (owner, 2026-12-10, #1639). */}
@@ -188,7 +180,7 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
             />
           </Mono>
         </span>
-        <span className={CHIP_PLACE_CLASS}>
+        <span className={chipPlaceClass}>
           <VerdictChip verdict={row.verdict} />
         </span>
       </Link>
@@ -202,9 +194,11 @@ function KitRow({ row }: Readonly<{ row: PublicKitRow }>) {
  * says it (Round 62 · 361.4); otherwise nothing.
  */
 function RowConditions({ row }: Readonly<{ row: PublicKitRow }>) {
+  const placeClass =
+    "col-start-2 row-start-1 text-body font-semibold desk:col-start-1 desk:row-start-2";
   if (row.conditions !== undefined) {
     return (
-      <span className={CONDITIONS_PLACE_CLASS}>
+      <span className={placeClass}>
         <span aria-hidden="true">
           {row.conditions.feelsLike}{" "}
           <span className="text-dialed-text">{row.conditions.sky}</span>
@@ -214,7 +208,7 @@ function RowConditions({ row }: Readonly<{ row: PublicKitRow }>) {
     );
   }
   return row.indoor === true ? (
-    <span className={CONDITIONS_PLACE_CLASS}>
+    <span className={placeClass}>
       <span className="text-muted">Indoor</span>
     </span>
   ) : undefined;
@@ -226,10 +220,15 @@ function RowConditions({ row }: Readonly<{ row: PublicKitRow }>) {
  * it has none. Decorative either way: the row's own words name the kit.
  */
 function KitTile({ photo }: Readonly<{ photo: string | undefined }>) {
+  const tileClass =
+    "size-16 shrink-0 rounded-tile bg-tint desk:aspect-square desk:size-auto desk:w-full";
+  // The tile's box and corner, the photo cropped to it as D's pager crops.
+  const photoClass =
+    "size-16 shrink-0 rounded-tile bg-tint object-cover desk:aspect-square desk:size-auto desk:w-full";
   return photo === undefined ? (
-    <span aria-hidden="true" data-part="kit-tile" className={KIT_TILE_CLASS} />
+    <span aria-hidden="true" data-part="kit-tile" className={tileClass} />
   ) : (
-    <img src={photo} alt="" data-part="kit-tile" className={KIT_PHOTO_CLASS} />
+    <img src={photo} alt="" data-part="kit-tile" className={photoClass} />
   );
 }
 
@@ -253,13 +252,19 @@ function Rotation({
 }
 
 // R55·218d: 44-tall ruled rows, the name truncating before the type word.
-const PIECE_CLASS =
-  "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-ink";
+function pieceClass() {
+  const classes =
+    "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-ink";
+  return classes;
+}
 // Retired: --quiet, and the name struck through, as D7 marks a revoked
 // code. Only the name: the board leaves the mileage and the type clean,
 // and a line through "50 MI" says the mileage is void (N2-19).
-const RETIRED_PIECE_CLASS =
-  "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
+function retiredPieceClass() {
+  const classes =
+    "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
+  return classes;
+}
 
 /**
 A piece's type in closet words, or a pair's mileage drawn and said.
@@ -288,7 +293,7 @@ function RotationGroup({
       title={title}
       level={3}
       pieces={pieces}
-      itemClassName={isRetired ? RETIRED_PIECE_CLASS : PIECE_CLASS}
+      itemClassName={isRetired ? retiredPieceClass() : pieceClass()}
       // R55·218d: five a group, then "+ N more"; Retired folds to a line.
       fold={isRetired ? "all" : "after-five"}
       row={(piece) => (

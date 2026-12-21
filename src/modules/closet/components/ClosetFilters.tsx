@@ -41,11 +41,13 @@ import { WorksAt, worksAtLabel } from "./WorksAt";
 /**
 The screen's word for each level. The ladder's "unknown" is a garment's "untested".
 */
-export const coverageWords: Readonly<Record<VerdictCoverage, string>> = {
-  covered: "Covered",
-  partial: "Partial",
-  unknown: "Untested",
-};
+export function coverageWords(): Readonly<Record<VerdictCoverage, string>> {
+  return {
+    covered: "Covered",
+    partial: "Partial",
+    unknown: "Untested",
+  };
+}
 
 export type FiltersVariant = "rail" | "chips";
 
@@ -83,13 +85,17 @@ export interface ClosetFiltersProps {
  * What the two share is its own constant, `target` in it, so a reader —
  * and the 44px check, which resolves string constants only — sees it.
  */
-const CHOICE_BASE =
-  "group target flex items-center gap-2 text-ink no-underline";
+function choiceBase() {
+  return "group target flex items-center gap-2 text-ink no-underline";
+}
 
-const CHOICE_CLASS: Readonly<Record<FiltersVariant, string>> = {
-  rail: "w-full justify-between text-body [&[aria-current]]:font-bold aria-pressed:font-bold",
-  chips: `rounded-pill border border-hairline px-3 py-1 text-small [&[aria-current]]:border-ink [&[aria-current]]:bg-ink [&[aria-current]]:text-ground [&[aria-current]]:hover:bg-ink-hover [&[aria-current]]:active:bg-ink-hover aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground ${PRESSED_INK_HOVER_CLASS}`,
-};
+function choiceClass() {
+  const classes: Readonly<Record<FiltersVariant, string>> = {
+    rail: "w-full justify-between text-body [&[aria-current]]:font-bold aria-pressed:font-bold",
+    chips: `rounded-pill border border-hairline px-3 py-1 text-small [&[aria-current]]:border-ink [&[aria-current]]:bg-ink [&[aria-current]]:text-ground [&[aria-current]]:hover:bg-ink-hover [&[aria-current]]:active:bg-ink-hover aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground ${PRESSED_INK_HOVER_CLASS}`,
+  };
+  return classes;
+}
 
 /**
  * A choice's count. On a chosen chip it takes the chip's ground-coloured
@@ -97,11 +103,14 @@ const CHOICE_CLASS: Readonly<Record<FiltersVariant, string>> = {
  * 3.0:1 in dark for 10px mono (R2-CLOSET-08). A chosen rail row only goes
  * bold, so its count stays `--label`.
  */
-const COUNT_CLASS: Readonly<Record<FiltersVariant, string>> = {
-  rail: "text-label",
-  chips:
-    "text-label group-aria-pressed:text-ground group-[[aria-current]]:text-ground",
-};
+function countClass() {
+  const classes: Readonly<Record<FiltersVariant, string>> = {
+    rail: "text-label",
+    chips:
+      "text-label group-aria-pressed:text-ground group-[[aria-current]]:text-ground",
+  };
+  return classes;
+}
 
 /**
  * A rail label's two copies, the seen one and the unseen bold one that
@@ -110,15 +119,23 @@ const COUNT_CLASS: Readonly<Record<FiltersVariant, string>> = {
  * not centred in the bold width and pressing a row moves nothing
  * (R2-CLOSET-04).
  */
-const LABEL_COPY_CLASS =
-  "col-start-1 row-start-1 inline-flex items-center gap-2";
-const LABEL_HOLD_CLASS =
-  "invisible col-start-1 row-start-1 inline-flex items-center gap-2 font-bold";
+function labelCopyClass() {
+  const classes = "col-start-1 row-start-1 inline-flex items-center gap-2";
+  return classes;
+}
+function labelHoldClass() {
+  const classes =
+    "invisible col-start-1 row-start-1 inline-flex items-center gap-2 font-bold";
+  return classes;
+}
 
-const GROUP_CLASS: Readonly<Record<FiltersVariant, string>> = {
-  rail: "m-0 flex list-none flex-col gap-2 p-0",
-  chips: "m-0 flex list-none flex-wrap gap-2 p-0",
-};
+function groupClass() {
+  const classes: Readonly<Record<FiltersVariant, string>> = {
+    rail: "m-0 flex list-none flex-col gap-2 p-0",
+    chips: "m-0 flex list-none flex-wrap gap-2 p-0",
+  };
+  return classes;
+}
 
 /**
 One choice in a group: what it reads, its count, and where it leads.
@@ -157,15 +174,15 @@ function OptionBody({
           data-part="option-label"
           className="inline-grid justify-items-start text-left"
         >
-          <span className={LABEL_COPY_CLASS}>{option.label}</span>
-          <span aria-hidden="true" className={LABEL_HOLD_CLASS}>
+          <span className={labelCopyClass()}>{option.label}</span>
+          <span aria-hidden="true" className={labelHoldClass()}>
             {option.label}
           </span>
         </span>
       ) : (
         option.label
       )}{" "}
-      <Mono step="xs" className={COUNT_CLASS[variant]}>
+      <Mono step="xs" className={countClass()[variant]}>
         {option.count}
       </Mono>
     </>
@@ -192,7 +209,7 @@ function FilterGroup({
   return (
     <section className="flex flex-col gap-2">
       <GroupHeading>{title}</GroupHeading>
-      <ul role="list" className={GROUP_CLASS[variant]}>
+      <ul role="list" className={groupClass()[variant]}>
         {/* A group's options are a fixed list in a fixed order, so where
             one sits is what it is. */}
         {options.map((option, index) => (
@@ -205,7 +222,7 @@ function FilterGroup({
                 // All while Tops is set — would be called current too.
                 activeOptions={{ exact: true }}
                 aria-current={option.isCurrent ? "true" : undefined}
-                className={`${CHOICE_BASE} ${CHOICE_CLASS[variant]}`}
+                className={`${choiceBase()} ${choiceClass()[variant]}`}
               >
                 <OptionBody option={option} variant={variant} />
               </Link>
@@ -216,7 +233,7 @@ function FilterGroup({
                 onClick={() => {
                   onPick(option.search);
                 }}
-                className={`${CHOICE_BASE} ${CHOICE_CLASS[variant]}`}
+                className={`${choiceBase()} ${choiceClass()[variant]}`}
               >
                 <OptionBody option={option} variant={variant} />
               </button>
@@ -339,7 +356,7 @@ function coverageOptions(
     label: (
       <>
         <CoverageMark level={level} />
-        {coverageWords[level]}
+        {coverageWords()[level]}
       </>
     ),
     count: counts.coverage.get(level) ?? 0,
@@ -404,18 +421,22 @@ export function chipValues(
     group: groupWords(search),
     worksAt: worksAtLabel(search, tempUnit) ?? word("Any"),
     coverage: word(
-      search.coverage === undefined ? "All" : coverageWords[search.coverage],
+      search.coverage === undefined ? "All" : coverageWords()[search.coverage],
     ),
   };
 }
 
-const CHIP_TITLES: Readonly<Record<GroupKey, string>> = {
-  group: "Group",
-  worksAt: "Works at",
-  coverage: "Coverage",
-};
+function chipTitles(): Readonly<Record<GroupKey, string>> {
+  return {
+    group: "Group",
+    worksAt: "Works at",
+    coverage: "Coverage",
+  };
+}
 
-const CHIP_ORDER: readonly GroupKey[] = ["group", "worksAt", "coverage"];
+function chipOrder(): readonly GroupKey[] {
+  return ["group", "worksAt", "coverage"];
+}
 
 /**
  * Below 1040 (#109b): one chip per group, always shown, in the rail's
@@ -449,7 +470,7 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
           role="list"
           className="relative m-0 flex min-w-0 flex-1 list-none gap-2 overflow-x-auto p-0 wide:flex-wrap wide:overflow-visible"
         >
-          {CHIP_ORDER.map((key) => (
+          {chipOrder().map((key) => (
             <li key={key}>
               <button
                 type="button"
@@ -464,8 +485,8 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
                   {/* The dot drawn, a comma said (owner, 2026-12-10,
                       #1639). */}
                   <Spoken
-                    shown={`${CHIP_TITLES[key]} · ${values[key].shown}`}
-                    said={`${CHIP_TITLES[key]}, ${values[key].said}`}
+                    shown={`${chipTitles()[key]} · ${values[key].shown}`}
+                    said={`${chipTitles()[key]}, ${values[key].said}`}
                   />
                 </Mono>
               </button>
@@ -474,7 +495,7 @@ function ChipRow(props: Readonly<ClosetFiltersProps>): JSX.Element {
         </ul>
         {props.chipRowEnd}
       </div>
-      {CHIP_ORDER.map((key) => (
+      {chipOrder().map((key) => (
         <div key={key} id={`${id}-${key}`} hidden={!isShown(key)}>
           {controls[key]}
         </div>

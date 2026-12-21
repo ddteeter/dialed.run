@@ -4,10 +4,6 @@
  * hands it to `call/scorer`.
  */
 export { callRequestFrom, runnerHalfOf } from "./build";
-export {
-  conditionsAtHome,
-  type ForecastFetch,
-  NO_FORECAST,
-} from "./conditions";
+export { conditionsAtHome, type ForecastFetch, noForecast } from "./conditions";
 export { placeFrom } from "./runner";
 export { hasAnyVerdict } from "./history";

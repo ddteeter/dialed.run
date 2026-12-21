@@ -28,7 +28,9 @@ export interface ForecastDeps {
   report: (error: unknown) => void;
 }
 
-export const NO_FORECAST: CallConditions = { kind: "none" };
+export function noForecast(): CallConditions {
+  return { kind: "none" };
+}
 
 /**
 The fields of a forecast a Call is asked about.
@@ -69,12 +71,12 @@ export async function conditionsAtHome(
   hourStart: number,
   forecast: ForecastDeps,
 ): Promise<CallConditions> {
-  if (home === undefined) return NO_FORECAST;
+  if (home === undefined) return noForecast();
   try {
     const at = new Date(hourStart * 1000);
     return conditionsFrom(await forecast.fetch(home.lat, home.lng, at));
   } catch (error) {
     forecast.report(error);
-    return NO_FORECAST;
+    return noForecast();
   }
 }

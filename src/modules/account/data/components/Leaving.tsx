@@ -120,7 +120,7 @@ function KeepOrLeave({
       primaryLabel="Keep my account"
       primaryPendingLabel="Keeping"
       logOut={leaving}
-      refusal={isTooLate ? TOO_LATE : undefined}
+      refusal={isTooLate ? tooLate() : undefined}
     >
       <p className="m-0 text-lead">
         It&apos;s set to be deleted on {day}, with everything in it. Keep it and
@@ -128,7 +128,7 @@ function KeepOrLeave({
       </p>
       {/* Round 28 #12: TYPE.small, muted, under a body that no longer
           promises Strava back. */}
-      <p className="m-0 text-small text-muted">{STRAVA_STAYS_DISCONNECTED}</p>
+      <p className="m-0 text-small text-muted">{stravaStaysDisconnected()}</p>
     </ActionCard>
   );
 }
@@ -156,15 +156,18 @@ async function keepAnswer(
  * Keep pressed after the purge has begun: nothing can stop it now, so
  * round 40 C1's band takes Keep's place — kicker NOT KEPT, as O0's.
  */
-export const TOO_LATE: ControlFailure = {
-  kicker: "Not kept",
-  message: "Your account is already being deleted. It can't be kept now.",
-};
+export function tooLate(): ControlFailure {
+  return {
+    kicker: "Not kept",
+    message: "Your account is already being deleted. It can't be kept now.",
+  };
+}
 
 /**
  * What Keep does not bring back: the request revoked the Strava grant
  * (ACC-9, seam 5), and a kept account connects again itself. Built from
  * the Strava email's "Strava is disconnected"; round 28 #12 confirms it.
  */
-const STRAVA_STAYS_DISCONNECTED =
-  "Strava is disconnected, and stays that way until you connect it again.";
+function stravaStaysDisconnected() {
+  return "Strava is disconnected, and stays that way until you connect it again.";
+}

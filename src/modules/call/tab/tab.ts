@@ -27,7 +27,7 @@ import {
   conditionsAtHome,
   type ForecastFetch,
   hasAnyVerdict,
-  NO_FORECAST,
+  noForecast,
   placeFrom,
   runnerHalfOf,
 } from "../request";
@@ -117,7 +117,7 @@ export async function callTab(
   // Scored once with no forecast first: below the threshold the scorer
   // answers the count whatever the hour, so no forecast is spent on it.
   const bare = score(
-    callRequestFrom(half, { hourStart: deps.now, conditions: NO_FORECAST }),
+    callRequestFrom(half, { hourStart: deps.now, conditions: noForecast() }),
   );
   if (bare.confidence === "below-threshold") {
     const view = b2View(bare, options);

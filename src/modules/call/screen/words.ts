@@ -4,7 +4,7 @@ import {
   type TempUnit,
 } from "../../../lib/contracts";
 import { differenceForms } from "../../../lib/contracts/measures";
-import { EFFORT_WARMTH_C } from "../scorer";
+import { effortWarmthC } from "../scorer";
 import type { WindowDays } from "../../feed/consensus";
 import type { CallDay } from "../ask";
 import type { RunnersMatched } from "./view";
@@ -62,10 +62,12 @@ export const SCREEN_WORDS = {
 /**
 366.4: the hour sheet's two days.
 */
-export const DAY_WORDS: Readonly<Record<CallDay, string>> = {
-  today: "Today",
-  tomorrow: "Tomorrow",
-};
+export function dayWords(): Readonly<Record<CallDay, string>> {
+  return {
+    today: "Today",
+    tomorrow: "Tomorrow",
+  };
+}
 
 /**
  * A quarter hour on the runner's clock as the boards draw it: "06:15" is
@@ -92,8 +94,8 @@ export function pillWords(
 ): { shown: string; said: string } {
   const clock = clockWords(at, isUtc);
   return {
-    shown: `${DAY_WORDS[day]} · ${clock}`,
-    said: `${DAY_WORDS[day]}, ${clock}`,
+    shown: `${dayWords()[day]} · ${clock}`,
+    said: `${dayWords()[day]}, ${clock}`,
   };
 }
 
@@ -126,7 +128,7 @@ export function effortLineWords(unit: TempUnit): {
   shown: string;
   said: string;
 } {
-  const step = differenceForms(EFFORT_WARMTH_C.workout, unit);
+  const step = differenceForms(effortWarmthC().workout, unit);
   return { shown: effortLine(step.shown), said: effortLine(step.said) };
 }
 
@@ -175,10 +177,12 @@ export function countedWords(counted: number, threshold: number): string {
  * The window a match widened to, as 367.4's line names it: the first
  * look, or the one widening.
  */
-const WINDOW_WORDS: Readonly<Record<WindowDays, string>> = {
-  3: "Last 3 days",
-  14: "Last 2 weeks",
-};
+function windowWords(): Readonly<Record<WindowDays, string>> {
+  return {
+    3: "Last 3 days",
+    14: "Last 2 weeks",
+  };
+}
 
 /**
  * 367.4's line: "4 OF 7 DIALED · LAST 3 DAYS", said with a comma.
@@ -188,7 +192,7 @@ export function runnersWords(runners: RunnersMatched): {
   said: string;
 } {
   const dialed = `${String(runners.dialed)} of ${String(runners.runners)} dialed`;
-  const window = WINDOW_WORDS[runners.windowDays];
+  const window = windowWords()[runners.windowDays];
   return {
     shown: `${dialed} · ${window}`,
     said: `${dialed}, ${window.toLowerCase()}`,

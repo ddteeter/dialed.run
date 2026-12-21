@@ -78,7 +78,10 @@ export function PushBack({
 /**
 The pushed page's title: the page's heading, at the title step.
 */
-const PUSH_TITLE_CLASS = "m-0 font-display text-title";
+function pushTitleClass() {
+  const classes = "m-0 font-display text-title";
+  return classes;
+}
 
 /**
  * The pushed page's heading. It is the screen's one h1 while the page is
@@ -90,7 +93,7 @@ const PUSH_TITLE_CLASS = "m-0 font-display text-title";
 export function PushTitle({
   children,
 }: Readonly<{ children: ReactNode }>): JSX.Element {
-  return <h1 className={PUSH_TITLE_CLASS}>{children}</h1>;
+  return <h1 className={pushTitleClass()}>{children}</h1>;
 }
 
 /**

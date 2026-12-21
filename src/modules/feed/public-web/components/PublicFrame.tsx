@@ -63,18 +63,33 @@ export function useSignedInAfterLoad(ask: AskSignedIn): {
 // it collapses onto the ink pill, 48 at TYPE.body, as the other
 // hand-typed pills did (a guess, Design 347: R61·334 ended the file's
 // exemption and names no kind for it).
-const INTO_APP_CLASS = `target ${INK_PILL_INLINE} no-underline`;
-const FOOT_LINK_CLASS =
-  "target inline-flex items-center text-muted underline underline-offset-4";
+function intoAppClass() {
+  const classes = `target ${INK_PILL_INLINE} no-underline`;
+  return classes;
+}
+function footLinkClass() {
+  const classes =
+    "target inline-flex items-center text-muted underline underline-offset-4";
+  return classes;
+}
 // The invite card's pill: `ACTION_PILL` (R61·334.1), 44 where it was 48,
 // at the card's full width (R41, R55·219; a guess, Design 347: the kind's
 // one size is read as its height and sides).
-const INVITE_PILL_CLASS = `target ${ACTION_PILL} w-full no-underline`;
+function invitePillClass() {
+  const classes = `target ${ACTION_PILL} w-full no-underline`;
+  return classes;
+}
 // The not-public page's way to the site: pink at 600 (R41 #86f, R55·219).
-const WHAT_IS_CLASS =
-  "target inline-flex items-center self-start font-semibold text-cold-text underline underline-offset-4";
+function whatIsClass() {
+  const classes =
+    "target inline-flex items-center self-start font-semibold text-cold-text underline underline-offset-4";
+  return classes;
+}
 // A quiet line with a bold ink underlined link (R55·176's cross-links).
-const CROSS_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
+function crossLinkClass() {
+  const classes = "font-bold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * Where "Open in the app" (or "Look in the app") goes: the app's own page
@@ -97,7 +112,7 @@ function IntoApp({
       params={{ entryId: page.entryId }}
       reloadDocument
       data-part="bar-actions"
-      className={INTO_APP_CLASS}
+      className={intoAppClass()}
     >
       {label}
     </Link>
@@ -107,7 +122,7 @@ function IntoApp({
       params={{ handle: page.handle }}
       reloadDocument
       data-part="bar-actions"
-      className={INTO_APP_CLASS}
+      className={intoAppClass()}
     >
       {label}
     </Link>
@@ -133,7 +148,9 @@ const MEASURE = {
  * split's own 24 is the page's gutter, so the rail ends on the same edge
  * the list starts on the other side of, not 24 past it.
  */
-const PART_GUTTER = "px-5 wide:px-0";
+function partGutter() {
+  return "px-5 wide:px-0";
+}
 
 /**
  * A public page's own address and what its foot's Report link says, from
@@ -230,26 +247,26 @@ export function PublicFrame(props: PublicFrameProps): JSX.Element {
         {rail === undefined ? undefined : (
           <div
             data-part="rail"
-            className={`flex flex-col gap-6 ${PART_GUTTER} pb-8 desk:row-span-2 desk:py-8`}
+            className={`flex flex-col gap-6 ${partGutter()} pb-8 desk:row-span-2 desk:py-8`}
           >
             {rail}
           </div>
         )}
         {closing === undefined ? undefined : (
-          <div className={`${PART_GUTTER} pb-8 desk:col-start-1`}>
+          <div className={`${partGutter()} pb-8 desk:col-start-1`}>
             {closing}
           </div>
         )}
         {report === undefined ? undefined : (
           <p
             data-part="public-foot"
-            className={`m-0 ${PART_GUTTER} pb-8 text-small desk:col-start-1`}
+            className={`m-0 ${partGutter()} pb-8 text-small desk:col-start-1`}
           >
             <Link
               to="/takedown"
               search={{ location: report.location }}
               reloadDocument
-              className={FOOT_LINK_CLASS}
+              className={footLinkClass()}
             >
               {report.label}
             </Link>
@@ -368,9 +385,9 @@ export function PieceSection<Piece extends { readonly name: string }>({
   if (fold === "all") {
     return (
       <details data-part="piece-fold" className="group">
-        <summary className={FOLD_SUMMARY_CLASS}>
+        <summary className={foldSummaryClass()}>
           {heading}
-          <Icon name="forward" size={16} className={FOLD_CHEVRON_CLASS} />
+          <Icon name="forward" size={16} className={foldChevronClass()} />
         </summary>
         {list(pieces)}
       </details>
@@ -384,7 +401,7 @@ export function PieceSection<Piece extends { readonly name: string }>({
       {list(first)}
       {isFolded ? (
         <details data-part="piece-more">
-          <summary className={MORE_SUMMARY_CLASS}>
+          <summary className={moreSummaryClass()}>
             {`+ ${String(pieces.length - FOLD_AFTER)} more`}
           </summary>
           {list(pieces.slice(FOLD_AFTER))}
@@ -399,11 +416,20 @@ export function PieceSection<Piece extends { readonly name: string }>({
  */
 const FOLD_AFTER = 5;
 
-const FOLD_SUMMARY_CLASS =
-  "target flex cursor-pointer list-none items-center justify-between border-y border-hairline [&::-webkit-details-marker]:hidden";
-const FOLD_CHEVRON_CLASS = "text-muted group-open:rotate-90";
-const MORE_SUMMARY_CLASS =
-  "target inline-flex cursor-pointer list-none items-center pt-2 text-body font-bold text-cold-text [&::-webkit-details-marker]:hidden";
+function foldSummaryClass() {
+  const classes =
+    "target flex cursor-pointer list-none items-center justify-between border-y border-hairline [&::-webkit-details-marker]:hidden";
+  return classes;
+}
+function foldChevronClass() {
+  const classes = "text-muted group-open:rotate-90";
+  return classes;
+}
+function moreSummaryClass() {
+  const classes =
+    "target inline-flex cursor-pointer list-none items-center pt-2 text-body font-bold text-cold-text [&::-webkit-details-marker]:hidden";
+  return classes;
+}
 
 /**
  * The ruled rows: a hairline above the first, and each row's own below.
@@ -453,7 +479,7 @@ export function Invite() {
         dialed.run keeps what you wore on each run and how it felt, then tells
         you what to wear when that weather comes round again.
       </p>
-      <a href={MARKETING_INVITE_URL} className={INVITE_PILL_CLASS}>
+      <a href={MARKETING_INVITE_URL} className={invitePillClass()}>
         Request access
       </a>
       <p data-part="cross-link" className="m-0 text-small">
@@ -462,7 +488,7 @@ export function Invite() {
           data-target="inline"
           to="/join"
           reloadDocument
-          className={CROSS_LINK_CLASS}
+          className={crossLinkClass()}
         >
           Create an account
         </Link>
@@ -509,7 +535,7 @@ export function NotPublicPage({
           className="flex flex-col items-start gap-3"
         >
           <p className="m-0 text-body">{line}</p>
-          <a href={MARKETING_ORIGIN} className={WHAT_IS_CLASS}>
+          <a href={MARKETING_ORIGIN} className={whatIsClass()}>
             What is dialed.run?
           </a>
         </section>

@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "premutate": "rm -rf .stryker-tmp reports/mutation",
     "modules:pin": "tsx scripts/module-shape.ts",
+    "build-on-call": "tsx scripts/build-on-call.ts",
     "mutate": "node -e \"const {execFileSync} = require('node:child_process');for (const scope of require('./stryker.conf.json').mutate) {console.log('=== ' + scope);execFileSync('npx', ['stryker', 'run', '--mutate', scope], {stdio: 'inherit'});}\"",
     "postmutate": "rm -rf .stryker-tmp",
     "e2e": "playwright test --project=e2e",

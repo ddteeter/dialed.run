@@ -117,7 +117,7 @@ function AcceptOrLeave({
       setIsStale(result === "stale");
       await (result === "accepted" ? actions.onAccepted() : actions.onStale());
     },
-    kicker: NOT_ACCEPTED,
+    kicker: notAccepted(),
   });
   const leaving = useLogOutAction(actions.logOut);
   const copy = PROMPT_COPY[view.isFirst ? "first" : "update"];
@@ -125,13 +125,13 @@ function AcceptOrLeave({
   // recorded." — the shared cause line, then what was not recorded.
   const acceptFailure = accepting.failure && {
     kicker: accepting.failure.kicker,
-    message: `${accepting.failure.message} ${NOTHING_RECORDED}`,
+    message: `${accepting.failure.message} ${nothingRecorded()}`,
   };
   const acceptStatus =
-    accepting.status && `${accepting.status} ${NOTHING_RECORDED}`;
+    accepting.status && `${accepting.status} ${nothingRecorded()}`;
   // A stale Accept is announced like a failed one (rule 08): the band's
   // words, through the screen's one status region.
-  const staleStatus = isStale ? `${NOT_ACCEPTED}. ${STALE}` : "";
+  const staleStatus = isStale ? `${notAccepted()}. ${staleNotice()}` : "";
 
   return (
     <div data-part="landing" data-state="ask" className="flex flex-col gap-6">
@@ -150,7 +150,11 @@ function AcceptOrLeave({
         </p>
       )}
       {isStale ? (
-        <FailureBand state="stale" kicker={NOT_ACCEPTED} message={STALE} />
+        <FailureBand
+          state="stale"
+          kicker={notAccepted()}
+          message={staleNotice()}
+        />
       ) : undefined}
       <div data-part="accept" className="flex">
         <ActionPill
@@ -174,7 +178,7 @@ function AcceptOrLeave({
           onClick={() => {
             void leaving.run();
           }}
-          className={INLINE_BUTTON}
+          className={inlineButton()}
         >
           <PendingLabel
             label="Log out"
@@ -187,7 +191,7 @@ function AcceptOrLeave({
           data-target="inline"
           to="/account/$section"
           params={{ section: "sign-in" }}
-          className={INLINE_LINK}
+          className={inlineLink()}
         >
           your account
         </Link>{" "}
@@ -240,12 +244,16 @@ function WhatChanged({
  * version, and the next Accept records that — in the same band, and under
  * the same part name, as the screen's other control failures.
  */
-const NOT_ACCEPTED = "Not accepted";
+function notAccepted() {
+  return "Not accepted";
+}
 
 /**
  * What a failed Accept adds to the cause line, as round 29 #6 draws it.
  */
-const NOTHING_RECORDED = "Nothing was recorded.";
+function nothingRecorded() {
+  return "Nothing was recorded.";
+}
 
 /**
  * D-102: where Accept goes back to, and that what was typed is gone —
@@ -260,19 +268,23 @@ export function returnNote(page: string): string {
  * prompt is the same kind of page, but only this one links out of its
  * copy.
  */
-const INLINE_LINK = "text-ink underline underline-offset-4";
+function inlineLink() {
+  return "text-ink underline underline-offset-4";
+}
 
 /**
  * Log out, set in the escape line's sentence (round 30 #4: the line
  * "carries both exits", and round 29's Log out pill is gone). A button is
  * never an inline target (rule 03), so it keeps its 44px hit area.
  */
-const INLINE_BUTTON =
-  "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
+function inlineButton() {
+  return "target inline-flex cursor-pointer items-center border-none bg-transparent p-0 text-body text-ink underline underline-offset-4";
+}
 
 /**
  * Accept pressed after the terms changed again under the page: nothing was
  * recorded, and the page now shows the newer version.
  */
-export const STALE =
-  "The terms changed again while this page was open. Read them once more.";
+export function staleNotice() {
+  return "The terms changed again while this page was open. Read them once more.";
+}
