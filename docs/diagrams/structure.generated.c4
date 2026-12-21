@@ -20,7 +20,7 @@ model {
       description 'A point per product link opened through /out: the garment and its product'
     }
     mediaBucket = bucket 'R2: dialed-media' {
-      description 'Garment and kit photos, and product page snapshots'
+      description 'Garment and kit photos, the copies a quarantine keeps, and product page snapshots'
     }
     importsBucket = bucket 'R2: dialed-imports' {
       description 'Uploaded run files, and data exports'
