@@ -1,11 +1,15 @@
 // Prints one of Apple's guideline pages as plain text.
 //   node page.mjs <slug>          a Human Interface Guidelines page, e.g. sheets
+//   node page.mjs <slug> --all    the same, with other platforms and links kept
+//   node page.mjs list <word>     the pages whose name or title holds the word
 //   node page.mjs review <n>      an App Review Guidelines section, e.g. 1.2
 // The site's pages are rendered in the browser; this reads the JSON behind them.
 
 const HIG = "https://developer.apple.com/design/human-interface-guidelines/";
 const HIG_DATA =
   "https://developer.apple.com/tutorials/data/design/human-interface-guidelines/";
+const HIG_INDEX =
+  "https://developer.apple.com/tutorials/data/index/design--human-interface-guidelines";
 const REVIEW = "https://developer.apple.com/app-store/review/guidelines/";
 
 const [page, section] = process.argv.slice(2);
@@ -34,7 +38,8 @@ function blocks(node, references, out) {
   if (Array.isArray(node)) {
     for (const child of node) blocks(child, references, out);
   } else if (node && typeof node === "object") {
-    if (node.type === "heading") out.push(`\n## ${node.text}`);
+    if (node.type === "heading")
+      out.push(`\n${"#".repeat(node.level)} ${node.text}`);
     else if (node.type === "paragraph")
       out.push(inline(node.inlineContent, references));
     else if (node.type === "table") {
@@ -52,12 +57,52 @@ function blocks(node, references, out) {
   return out;
 }
 
-async function hig(slug) {
+const PLATFORM = /^(?:iOS|iPadOS|macOS|tvOS|visionOS|watchOS)$/;
+
+// A section to leave out: links and history, or one for other platforms only.
+function skipped(title) {
+  if (title === "Resources" || title === "Change log") return true;
+  const names = title.split(/, | and /);
+  return names.every((n) => PLATFORM.test(n)) && !names.includes("iOS");
+}
+
+function forIphone(lines) {
+  let hiddenBelow = Infinity;
+  return lines.filter((line) => {
+    const heading = /^\n(#+) (.*)$/.exec(line);
+    if (heading && heading[1].length <= hiddenBelow)
+      hiddenBelow = skipped(heading[2]) ? heading[1].length : Infinity;
+    return hiddenBelow === Infinity;
+  });
+}
+
+async function hig(slug, all) {
   const response = await get(`${HIG_DATA}${slug}.json`);
   const data = await response.json();
-  const out = blocks(data.primaryContentSections ?? [], data.references, []);
-  if (out.length === 0) fail(`no text found on ${HIG}${slug}`);
-  console.log(`# ${data.metadata.title}\n${HIG}${slug}\n${out.join("\n")}`);
+  const { references } = data;
+  const text = blocks(data.primaryContentSections ?? [], references, []);
+  if (text.length === 0) fail(`no text found on ${HIG}${slug}`);
+  const summary = inline(data.abstract ?? [], references);
+  const body = all ? text : forIphone(text);
+  console.log(
+    `# ${data.metadata.title}\n${HIG}${slug}\n${summary}\n${body.join("\n")}`,
+  );
+}
+
+async function list(word) {
+  const data = await (await get(HIG_INDEX)).json();
+  const found = new Set();
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      const slug = node.path?.split("/").pop();
+      if (slug && `${slug} ${node.title}`.toLowerCase().includes(word))
+        found.add(`${slug}  ${node.title}`);
+      walk(node.children ?? []);
+    }
+  };
+  walk(Object.values(data.interfaceLanguages).flat());
+  if (found.size === 0) fail(`no page name holds "${word}"`);
+  console.log([...found].join("\n"));
 }
 
 const ENTITIES = { "&amp;": "&", "&nbsp;": " ", "&lt;": "<", "&gt;": ">" };
@@ -84,5 +129,9 @@ async function review(number) {
 }
 
 if (page === "review") await review(section);
-else if (/^[a-z0-9-]+$/.test(page ?? "")) await hig(page);
-else fail("usage: node page.mjs <slug> | node page.mjs review <number>");
+else if (page === "list") await list((section ?? "").toLowerCase());
+else if (/^[a-z0-9-]+$/.test(page ?? "")) await hig(page, section === "--all");
+else
+  fail(
+    "usage: node page.mjs <slug> | node page.mjs list <word> | node page.mjs review <number>",
+  );
