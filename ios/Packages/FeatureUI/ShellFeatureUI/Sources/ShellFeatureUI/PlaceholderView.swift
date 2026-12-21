@@ -1,6 +1,6 @@
-import DialedDesignSystem
 public import Shell
 public import SwiftUI
+import DialedDesignSystem
 
 /// The example screen's view (docs/ios/workplan/05-testing.md, section 3):
 /// it binds `PlaceholderModel`, lays out primitives and calls its intents,

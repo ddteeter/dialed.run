@@ -1,0 +1,27 @@
+# Adapters are glue over Apple frameworks and sit outside the mutation bar,
+# so they compute nothing (docs/ios/workplan/04-swift-gates.md, "What the
+# mutation bar exempts"). Rounding, thresholds, sizes, date maths and mapping
+# decisions belong in a logic package, where tests observe them. Equality
+# and nil checks stay allowed.
+id: adapter-no-logic
+language: swift
+severity: error
+message: An adapter computes nothing; move this arithmetic or comparison to a logic package.
+files:
+  - Packages/DialedAdapters/**/*.swift
+# Swift's grammar gives `+ - * / %` and `< >` their own kinds, parses
+# `<=`, `>=` and the overflow operators as an infix expression, and `+=` and
+# its kin as an assignment.
+rule:
+  any:
+    - kind: additive_expression
+    - kind: multiplicative_expression
+    - kind: comparison_expression
+    - kind: infix_expression
+      has:
+        field: op
+        regex: ^(<=|>=|&[-+*])$
+    - kind: assignment
+      has:
+        field: operator
+        regex: ^[-+*/%]=$

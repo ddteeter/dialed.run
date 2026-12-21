@@ -8,14 +8,14 @@ import Testing
 struct PlaceholderModelTests {
   let start = Date(timeIntervalSince1970: 1_766_275_200)
 
-  @Test func itShowsThePlaceholderScreenAndTitle() {
+  @Test func `it shows the placeholder screen and title`() {
     let model = PlaceholderModel(clock: FixedClock(start))
     #expect(model.screen == .placeholder)
     #expect(model.title == .placeholderTitle)
     #expect(model.firstShown == nil)
   }
 
-  @Test func itKeepsTheFirstAppearanceOnly() {
+  @Test func `it keeps the first appearance only`() {
     let model = PlaceholderModel(clock: TickingClock(from: start, step: 60))
     model.appeared()
     model.appeared()

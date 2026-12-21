@@ -6,9 +6,9 @@ public protocol Clock: Sendable {
   func now() -> Date
 }
 
-extension Clock {
+public extension Clock {
   /// Seconds from `start` to now; negative when `start` is in the future.
-  public func elapsed(since start: Date) -> TimeInterval {
+  func elapsed(since start: Date) -> TimeInterval {
     now().timeIntervalSince(start)
   }
 }

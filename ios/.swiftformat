@@ -1,0 +1,7 @@
+# SwiftFormat for ios/ (GR-13). The gate runs `swiftformat --lint` on changed
+# files at Stop, and PostToolUse formats each edited file. No trailing
+# commas: SwiftLint's default `trailing_comma` rule forbids them in
+# collection literals, and SwiftFormat's default adds them.
+--swiftversion 6.2
+--indent 2
+--trailing-commas never

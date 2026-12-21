@@ -5,7 +5,7 @@ public import Observation
 
 /// The example screen model (docs/ios/workplan/05-testing.md, section 3):
 /// main-actor, observable, every dependency a protocol taken through `init`,
-/// no SwiftUI type. Its view in FeatureUI/ShellUI binds it and calls intents.
+/// no SwiftUI type. Its view in FeatureUI/ShellFeatureUI binds it and calls intents.
 @MainActor
 @Observable
 public final class PlaceholderModel {

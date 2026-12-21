@@ -1,0 +1,9 @@
+# Seeded once by `guardrails init`; yours to edit from here.
+# Every finding is an error: the gate blocks on SwiftLint’s exit.
+strict: true
+opt_in_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - fatal_error_message
+  - discouraged_optional_boolean
+  - unowned_variable_capture

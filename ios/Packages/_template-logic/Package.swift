@@ -2,7 +2,9 @@
 // A logic package (docs/ios/workplan/05-testing.md, section 2): it builds
 // for macOS and iOS, imports no UI or Apple service framework, and is held
 // to the bar (D-258).
-// A template: copy this folder to start a logic package (docs/ios/workplan/05-testing.md, section 2), then rename the package, its target and its test target.
+// A template: copy this folder to start a logic package
+// (docs/ios/workplan/05-testing.md, section 2), then rename the package, its
+// target and its test target.
 import PackageDescription
 
 let strict: [SwiftSetting] = [
@@ -13,7 +15,7 @@ let strict: [SwiftSetting] = [
   .enableUpcomingFeature("InternalImportsByDefault"),
   .enableUpcomingFeature("MemberImportVisibility"),
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-  .enableUpcomingFeature("InferIsolatedConformances"),
+  .enableUpcomingFeature("InferIsolatedConformances")
 ]
 
 let package = Package(
@@ -32,6 +34,6 @@ let package = Package(
       name: "TemplateLogicTests",
       dependencies: ["TemplateLogic"],
       swiftSettings: strict
-    ),
+    )
   ]
 )

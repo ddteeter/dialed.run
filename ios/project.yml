@@ -1,0 +1,137 @@
+# The Xcode project's spec (D-257; PLAT-01 and TEST-02, design 375).
+# `xcodegen generate` writes Dialed.xcodeproj, which is gitignored: change
+# the project here. Entitlements and Info.plist are written from the
+# `properties:` below on every generate (TEST-01's scan holds that).
+name: Dialed
+options:
+  bundleIdPrefix: run.dialed
+  createIntermediateGroups: true
+  developmentLanguage: en
+  # iPhone only, iOS 26 and later, portrait only (S-17), set here once.
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_STRICT_MEMORY_SAFETY: YES
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY: YES
+    SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+    SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+# Every local package the app reaches, transitive ones included: Xcode
+# builds a package it only reaches through another with -suppress-warnings,
+# which the packages' treatAllWarnings(as: .error) refuses.
+packages:
+  DialedPlatform:
+    path: Packages/DialedPlatform
+  DialedDesignSystem:
+    path: Packages/DialedDesignSystem
+  Shell:
+    path: Packages/Features/Shell
+  ShellFeatureUI:
+    path: Packages/FeatureUI/ShellFeatureUI
+  DialedAdapters:
+    path: Packages/DialedAdapters
+  DialedDebugHooks:
+    path: Packages/DialedDebugHooks
+  DialedDomain:
+    path: Packages/DialedDomain
+targets:
+  Dialed:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Config/Personal.xcconfig
+      Release: Config/Personal.xcconfig
+    sources:
+      - path: App
+        excludes:
+          - Entitlements
+    dependencies:
+      - package: Shell
+      - package: ShellFeatureUI
+      - package: DialedAdapters
+      - package: DialedDebugHooks
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: dialed.run
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
+        UIBackgroundModes: [fetch, processing]
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    entitlements:
+      path: App/Entitlements/Base.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [group.run.dialed.app]
+        keychain-access-groups: [$(AppIdentifierPrefix)run.dialed.app]
+    settings:
+      base:
+        # The Debug-only Info.plist step below edits the built Info.plist in
+        # place, which a sandboxed script cannot: Xcode refuses an output that
+        # is also an input. Off for this target only.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    postBuildScripts:
+      # Debug only: merge Config/Debug-Info.plist (local networking, for the
+      # lane's Worker) into the built Info.plist. Release never gets it.
+      - name: Debug-only Info.plist keys
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(SRCROOT)/Config/Debug-Info.plist
+        script: |
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Merge $SRCROOT/Config/Debug-Info.plist" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          fi
+  DialedAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: Dialed
+      - package: DialedDebugHooks
+      - package: DialedDomain
+      - package: Shell
+  DialedUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      base:
+        # XCTestCase's initialisers are nonisolated, so a main-actor default
+        # cannot override them. Each UI test marks itself @MainActor.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+    sources:
+      - path: UITests
+        excludes:
+          - TestPlans
+    dependencies:
+      - target: Dialed
+schemes:
+  Dialed:
+    build:
+      targets:
+        Dialed: all
+    test:
+      testPlans:
+        - path: UITests/TestPlans/Hosted.xctestplan
+          defaultPlan: true
+        - path: UITests/TestPlans/Screens.xctestplan
+        - path: UITests/TestPlans/Journeys.xctestplan
+        - path: UITests/TestPlans/Nightly.xctestplan

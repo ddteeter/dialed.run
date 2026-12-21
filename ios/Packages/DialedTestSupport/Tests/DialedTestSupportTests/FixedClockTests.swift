@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct FixedClockTests {
-  @Test func itAlwaysReadsTheInstantItWasGiven() {
+  @Test func `it always reads the instant it was given`() {
     let instant = Date(timeIntervalSince1970: 1_766_275_200)
     let clock = FixedClock(instant)
     #expect(clock.now() == instant)
@@ -12,7 +12,7 @@ struct FixedClockTests {
 }
 
 struct TickingClockTests {
-  @Test func eachReadIsOneStepLaterThanTheLast() {
+  @Test func `each read is one step later than the last`() {
     let start = Date(timeIntervalSince1970: 1_766_275_200)
     let clock = TickingClock(from: start, step: 60)
     #expect(clock.now() == start)

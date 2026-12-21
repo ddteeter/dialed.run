@@ -13,7 +13,7 @@ let strict: [SwiftSetting] = [
   .enableUpcomingFeature("InternalImportsByDefault"),
   .enableUpcomingFeature("MemberImportVisibility"),
   .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-  .enableUpcomingFeature("InferIsolatedConformances"),
+  .enableUpcomingFeature("InferIsolatedConformances")
 ]
 
 let package = Package(
@@ -21,7 +21,7 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "DialedTestSupport", targets: ["DialedTestSupport"])],
   dependencies: [
-    .package(path: "../DialedPlatform"),
+    .package(path: "../DialedPlatform")
   ],
   targets: [
     .target(
@@ -33,6 +33,6 @@ let package = Package(
       name: "DialedTestSupportTests",
       dependencies: ["DialedTestSupport"],
       swiftSettings: strict
-    ),
+    )
   ]
 )

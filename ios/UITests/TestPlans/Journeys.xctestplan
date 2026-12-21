@@ -1,0 +1,29 @@
+{
+  "configurations": [
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:Dialed.xcodeproj",
+      "identifier": "C0D24899470B4F44A5662DE0",
+      "name": "Dialed"
+    }
+  },
+  "testTargets": [
+    {
+      "skippedTests": [
+        "PlaceholderScreenTests"
+      ],
+      "target": {
+        "containerPath": "container:Dialed.xcodeproj",
+        "identifier": "0602E0E8D06806E618933EA2",
+        "name": "DialedUITests"
+      }
+    }
+  ],
+  "version": 1
+}

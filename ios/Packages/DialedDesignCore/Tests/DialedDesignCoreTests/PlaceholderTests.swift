@@ -2,7 +2,7 @@ import DialedDesignCore
 import Testing
 
 struct PlaceholderTests {
-  @Test func theModuleNamesItself() {
+  @Test func `the module names itself`() {
     #expect(DialedDesignCore.module == "DialedDesignCore")
   }
 }
