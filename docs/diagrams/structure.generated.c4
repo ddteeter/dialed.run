@@ -396,6 +396,7 @@ model {
   cf.app.feed.following -[imports]-> cf.app.feed.entries
   cf.app.feed.following -[imports]-> cf.app.notifications
   cf.app.feed.following -[imports]-> cf.app.ops.sentry
+  cf.app.feed.following -[imports]-> cf.app.safety.reports
   cf.app.feed.following -[imports]-> cf.app.safety.rules
   cf.app.feed.moderation -[imports]-> cf.app.closet
   cf.app.feed.moderation -[imports]-> cf.app.email
