@@ -108,6 +108,7 @@ export const ICONS = {
   close: { group: 'action', keywords: 'dismiss cancel x exit', d: 'M5 5l14 14M19 5L5 19' },
   back: { group: 'action', keywords: 'previous chevron left return', d: 'M15 5l-7 7 7 7' },
   forward: { group: 'action', keywords: 'next chevron right continue', d: 'M9 5l7 7-7 7' },
+  openWeb: { group: 'action', keywords: 'external arrow website browser leave app', d: 'M6 18L18 6M8 6h10v10' },
   check: { group: 'action', keywords: 'done confirm selected tick', d: 'M4 13l5 5L20 6' },
   drag: { group: 'action', keywords: 'reorder handle move grip', d: 'M8 8h8M8 12h8M8 16h8' },
   undo: { group: 'action', keywords: 'revert back out mistake', d: 'M4 9h11a5 5 0 010 10h-6M4 9l4-4M4 9l4 4' },

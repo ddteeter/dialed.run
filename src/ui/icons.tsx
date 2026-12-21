@@ -189,6 +189,7 @@ export const ICONS = {
   close: { group: "action", d: "M5 5l14 14M19 5L5 19" },
   back: { group: "action", d: "M15 5l-7 7 7 7" },
   forward: { group: "action", d: "M9 5l7 7-7 7" },
+  openWeb: { group: "action", d: "M6 18L18 6M8 6h10v10" },
   check: { group: "action", d: "M4 13l5 5L20 6" },
   drag: { group: "action", d: "M8 8h8M8 12h8M8 16h8" },
   undo: { group: "action", d: "M4 9h11a5 5 0 010 10h-6M4 9l4-4M4 9l4 4" },
