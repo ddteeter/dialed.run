@@ -11,7 +11,7 @@ import type { z } from "zod";
 
 import { coreDb } from "../../env";
 import type { closetSchemas } from "../../lib/contracts/api-v1/closet";
-import { apiInstant } from "../../lib/contracts/api-v1/reads";
+import { apiInstant, apiInstantIfAny } from "../../lib/contracts/api-v1/reads";
 import { unlessNotFound } from "../../lib/errors";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { garmentVersionId, type PhotoSize } from "../../lib/garment-photo-key";
@@ -125,10 +125,7 @@ function recordOf(performance: View["performance"]): WirePiece["record"] {
     dialedCount: summary.dialedCount,
     warmCount: summary.warmCount,
     coldCount: summary.coldCount,
-    lastWornAt:
-      summary.lastWornAt === undefined
-        ? undefined
-        : apiInstant(summary.lastWornAt),
+    lastWornAt: apiInstantIfAny(summary.lastWornAt),
     mileageM: summary.mileageM,
     buckets,
     pairsWith: pairsWith.map(({ itemId, count }) => ({

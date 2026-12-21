@@ -95,6 +95,15 @@ export function apiInstant(seconds: number): string {
 }
 
 /**
+An instant that may not be there: the API's instant, or nothing.
+*/
+export function apiInstantIfAny(
+  seconds: number | undefined,
+): string | undefined {
+  return seconds === undefined ? undefined : apiInstant(seconds);
+}
+
+/**
  * JSON's `null`, for a member that has no value. Parsed, never written:
  * the lint keeps the literal out of the app.
  */

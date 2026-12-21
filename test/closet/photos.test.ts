@@ -28,7 +28,11 @@ import {
   PHOTOS_STILL_HELD,
   maxPhotoBytes,
 } from "../../src/lib/photo-constraints";
-import { photoSizes } from "../../src/lib/garment-photo-key";
+import {
+  garmentSizeKey,
+  photoKeyFor,
+  photoSizes,
+} from "../../src/lib/garment-photo-key";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import {
@@ -43,7 +47,6 @@ import {
   validatePhoto,
 } from "../../src/modules/closet/photos";
 import { getItemPhotoObject } from "../../src/modules/closet/ops/photo";
-import { photoKeyFor } from "../../src/lib/garment-photo-key";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
@@ -536,6 +539,16 @@ describe("keys are built from real values, never from a null", () => {
 
     expect(
       await getItemPhotoObject(client, userId, item.id, "original"),
+    ).toBeUndefined();
+  });
+
+  it("serves nothing for a size whose bytes are gone from storage", async () => {
+    // The row still names the photo, but the object was removed, as a
+    // cleanup between two deploys can leave it.
+    const { client, userId, itemId, photoKey } = await itemWithPhoto();
+    await env.MEDIA.delete(garmentSizeKey(photoKey, "card"));
+    expect(
+      await getItemPhotoObject(client, userId, itemId, "card"),
     ).toBeUndefined();
   });
 
