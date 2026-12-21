@@ -9,20 +9,27 @@
  */
 import type { z } from "zod";
 
-import { coreDb } from "../../env";
-import type { closetSchemas } from "../../lib/contracts/api-v1/closet";
+import { coreDb, primaryCoreDb } from "../../env";
+import type {
+  addedPieceSchema,
+  closetPieceBandsSchema,
+  closetSchemas,
+  newPieceBodySchema,
+} from "../../lib/contracts/api-v1/closet";
 import { apiInstant, apiInstantIfAny } from "../../lib/contracts/api-v1/reads";
 import { unlessNotFound } from "../../lib/errors";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { garmentVersionId, type PhotoSize } from "../../lib/garment-photo-key";
-import { Served } from "./answers";
+import { Created, Served } from "./answers";
 import type { ClosetItemView, WardrobeItemRow } from "../closet";
 import {
+  createItemWithProduct,
   getItemDetailWithPairs,
   isPhotoBeingChecked,
   itemPhotoResponse,
   listItems,
 } from "../closet/ops";
+import { garmentBandCountOrNone } from "../feed/ops";
 
 type Schemas = ReturnType<typeof closetSchemas>;
 type WireList = z.input<Schemas["list"]>;
@@ -297,4 +304,45 @@ export async function closetPhoto({
   // the other.
   response.headers.set("vary", "Authorization");
   return new Served(response);
+}
+
+/**
+ * `POST /v1/closet/pieces`: the piece saved as the web's Add saves it,
+ * once per key. A repeat answers the piece the first made, and is refused
+ * (`CONFLICT`) once that piece is deleted.
+ */
+export async function addPiece({
+  session,
+  body,
+  idempotencyKey,
+}: InSession & {
+  readonly body: z.output<ReturnType<typeof newPieceBodySchema>>;
+  readonly idempotencyKey: string;
+}): Promise<Created> {
+  const { id } = await createItemWithProduct(
+    primaryCoreDb(),
+    session.userId,
+    body.garment,
+    idempotencyKey,
+  );
+  const added: z.input<ReturnType<typeof addedPieceSchema>> = { data: { id } };
+  return new Created(added, `/v1/closet/pieces/${id}`);
+}
+
+/**
+ * `GET /v1/closet/pieces/{pieceId}/bands`: the bands the runner's piece
+ * has a record in. An id that is not theirs has a record in none.
+ */
+export async function closetPieceBands({
+  session,
+  params,
+}: InSession & { readonly params: { readonly pieceId: string } }): Promise<
+  z.input<ReturnType<typeof closetPieceBandsSchema>>
+> {
+  const bandCount = await garmentBandCountOrNone(
+    coreDb(),
+    session.userId,
+    params.pieceId,
+  );
+  return { data: { bandCount } };
 }

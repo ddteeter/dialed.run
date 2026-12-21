@@ -18,6 +18,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { API_ORIGIN } from "../../src/lib/api-origin";
+import { apiMeta } from "../../src/modules/api/meta";
 import { test } from "../support/csp-violations";
 import { smokeTarget } from "./target";
 
@@ -88,7 +89,7 @@ test("the read API's host answers /v1/meta from the same Worker (design 346)", a
   // version; /v1/meta needs no token and writes nothing.
   const response = await request.get(`${API_ORIGIN}/v1/meta`);
   expect(response.status()).toBe(200);
-  expect(await response.json()).toStrictEqual({ apiVersion: 1 });
+  expect(await response.json()).toStrictEqual(apiMeta());
 });
 
 test("the signed-out landing renders and hydrates", async ({ page }) => {

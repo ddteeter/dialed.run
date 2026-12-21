@@ -20,11 +20,11 @@ import {
   keepPlaceholder,
   lookUpHandle,
   RENAME_WINDOW_S,
-  handleGate,
   renameNoticeOf,
   usernameOf,
 } from "../../src/modules/account/handles/username";
 import type { ScreenHandle } from "../../src/modules/account/handles/handle-screen";
+import { handleGate } from "../../src/modules/account/ops";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
 import { purgePublicPages } from "../operator-purge";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";

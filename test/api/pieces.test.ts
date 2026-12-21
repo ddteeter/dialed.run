@@ -317,6 +317,7 @@ describe("/v1/pieces/{pieceId}", () => {
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,
+            idempotencyKey: undefined,
             params: { pieceId: itemId },
             query: {},
             holder,

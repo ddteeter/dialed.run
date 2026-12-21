@@ -17,19 +17,58 @@ export type ForwardRefusal = Extract<
 >;
 
 /**
+ * The refusals a row can come back with from what it called: a forwarded
+ * sign-in's, or a module's, thrown (`./thrown`) or returned as a value.
+ */
+export type RowRefusal =
+  ForwardRefusal | Extract<ApiProblemCode, "CONFLICT" | "LINK_DENIED">;
+
+/**
  * What a row's `run` answers for a refusal it was handed by what it
- * forwarded to: the catalog's code, never the far side's words.
+ * called: the catalog's code, never the far side's words.
  */
 export class Refused {
-  readonly code: ForwardRefusal;
+  readonly code: RowRefusal;
   /**
   How many seconds until a limit lets the caller try again, when it said.
   */
   readonly retryAfterS: number | undefined;
 
-  constructor(code: ForwardRefusal, retryAfterS?: number) {
+  constructor(code: RowRefusal, retryAfterS?: number) {
     this.code = code;
     this.retryAfterS = retryAfterS;
+  }
+}
+
+/**
+ * An answer that carries one value, which its class tells the reader how
+ * to send.
+ */
+class Holds<Value> {
+  readonly value: Value;
+
+  constructor(value: Value) {
+    this.value = value;
+  }
+}
+
+/**
+ * What a row's `run` answers for a member of the body that its module,
+ * not its schema, could not read: a 400 naming the member.
+ */
+export class Unreadable extends Holds<string> {}
+
+/**
+ * What a row that creates answers: the body, parsed by the row's schema
+ * as any other, and the path of what was made, sent as `Location`.
+ */
+export class Created {
+  readonly body: unknown;
+  readonly location: string;
+
+  constructor(body: unknown, location: string) {
+    this.body = body;
+    this.location = location;
   }
 }
 
@@ -38,13 +77,7 @@ export class Refused {
  * closet photo, design 374): bytes and headers the web serves the same
  * way, sent as they are and never parsed as JSON.
  */
-export class Served {
-  readonly response: Response;
-
-  constructor(response: Response) {
-    this.response = response;
-  }
-}
+export class Served extends Holds<Response> {}
 
 /**
  * What a row's `run` answers for a session it made: the body, parsed by

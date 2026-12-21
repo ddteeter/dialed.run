@@ -337,6 +337,7 @@ describe("the closet's rows, from a table of their own", () => {
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,
+            idempotencyKey: undefined,
             params,
             query: {},
             session: { userId, sessionId: newUlid() },

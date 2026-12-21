@@ -119,6 +119,10 @@ function responseOf(result: OperationResult): Response {
       }
       return sent;
     }
+    case "created": {
+      const { body, location } = result;
+      return jsonResponse(body, { status: 201, headers: { location } });
+    }
     case "refused": {
       // Sign-in's refusals refused no bearer, so its 401's challenge is a
       // bare one. Only a 401 carries a challenge: the 403 none.
@@ -275,6 +279,7 @@ export async function serveApi(
           bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
           ifNoneMatch: request.headers.get("if-none-match") ?? undefined,
+          idempotencyKey: request.headers.get("idempotency-key") ?? undefined,
         },
         request.headers,
         deps,

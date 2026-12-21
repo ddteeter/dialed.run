@@ -37,7 +37,7 @@ export interface AccountView extends AddressView {
   readonly hasPassword: boolean;
 }
 
-async function addressView(
+export async function addressView(
   db: Db,
   userId: string,
 ): Promise<AddressView | undefined> {
@@ -89,7 +89,7 @@ export async function hasPasswordCredential(
  * cascade with the user row — so this is the compiler's case, and it
  * fails loudly rather than drawing an empty page.
  */
-function signedIn<T>(view: T | undefined): T {
+export function signedInView<T>(view: T | undefined): T {
   if (view === undefined)
     throw new Error("signed in to an account that is gone");
   return view;
@@ -102,19 +102,7 @@ export async function ownAccountView(
   db: Db,
   userId: string,
 ): Promise<AccountView> {
-  return signedIn(await accountView(db, userId));
-}
-
-/**
- * The signed-in runner's address alone, for the screens that only need
- * to know whether it is confirmed — no read of the `account` table they
- * would throw away.
- */
-export async function ownAddressView(
-  db: Db,
-  userId: string,
-): Promise<AddressView> {
-  return signedIn(await addressView(db, userId));
+  return signedInView(await accountView(db, userId));
 }
 
 /**

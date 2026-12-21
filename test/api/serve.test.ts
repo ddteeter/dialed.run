@@ -25,6 +25,7 @@ import {
   type Operation,
   type TokenOperation,
 } from "../../src/modules/api/operations";
+import { apiMeta } from "../../src/modules/api/meta";
 import { ANY_BODY, ANY_SCOPED, apiGet, liveToken } from "./helpers";
 import { serveApi, type ApiDeps } from "../../src/modules/api/serve";
 import { UpstreamUnavailable } from "../../src/modules/api/unavailable";
@@ -290,7 +291,7 @@ describe("serveApi", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/json");
     expect(response.headers.get("cache-control")).toBe(NEVER_STORED);
-    await expect(response.json()).resolves.toStrictEqual({ apiVersion: 1 });
+    await expect(response.json()).resolves.toStrictEqual(apiMeta());
   });
 
   it("refuses any method but GET with Allow: GET, before reading its body", async () => {

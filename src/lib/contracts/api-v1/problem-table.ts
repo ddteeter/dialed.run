@@ -24,7 +24,9 @@ export const apiProblemCodes = [
   "FORBIDDEN",
   "NOT_FOUND",
   "METHOD_NOT_ALLOWED",
+  "CONFLICT",
   "PAYLOAD_TOO_LARGE",
+  "LINK_DENIED",
   "RATE_LIMITED",
   "INTERNAL",
   "UPSTREAM_UNAVAILABLE",
@@ -65,8 +67,10 @@ export const API_PROBLEMS = {
   FORBIDDEN: { status: 403, title: "This account can’t do that." },
   NOT_FOUND: { status: 404, title: "Nothing here." },
   METHOD_NOT_ALLOWED: { status: 405, title: "This API only reads." },
-  // A placeholder too (design 370, #1879).
+  // Placeholders too (designs 370 and 378, #1879), these three.
+  CONFLICT: { status: 409, title: "This changed since you loaded it." },
   PAYLOAD_TOO_LARGE: { status: 413, title: "That request is too large." },
+  LINK_DENIED: { status: 422, title: "That link isn’t allowed here." },
   RATE_LIMITED: {
     status: 429,
     title: "Too many requests. Try again in a minute.",

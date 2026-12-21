@@ -34,6 +34,8 @@
  *   whose `If-None-Match` names it (`./etag`, R2's own). Bytes are of the
  *   media type their schema says (`contentMediaType`), and never a
  *   component.
+ * - A row that creates (`repeats: "header-key"`) takes an
+ *   `Idempotency-Key` and answers 201 with `Location` in place of 200.
  * - A row that answers a session's bearer says so in its 200's
  *   `set-auth-token` header.
  * - What the API answers is written open, for a client built today to
@@ -53,6 +55,7 @@ import {
   apiTokenScopes,
   type ApiTokenScope,
 } from "../../lib/contracts/api-tokens";
+import { ulidSchema } from "../../lib/ids";
 import { API_VERSION } from "../../lib/contracts/api-v1/meta";
 import {
   API_PROBLEMS,
@@ -93,6 +96,10 @@ interface Documented {
   readonly body?: z.ZodType | undefined;
   readonly problems: readonly ApiProblemCode[];
   readonly answersBearer?: boolean;
+  /**
+  `header-key` for a row that creates, which takes a key and answers 201.
+  */
+  readonly repeats?: string | undefined;
 }
 
 /**
@@ -180,6 +187,37 @@ const RETRY_AFTER_HEADERS = {
     schema: { type: "integer", minimum: 1 },
   },
 };
+
+/**
+What a row that creates answers beside its body: the path of what it made.
+*/
+const LOCATION_HEADERS = {
+  Location: {
+    description: "The path of what was created.",
+    required: true,
+    schema: { type: "string" },
+  },
+};
+
+/**
+ * The key a row that creates takes: one ULID per press, sent again on
+ * every retry of it, so a repeat makes nothing.
+ */
+function idempotencyKey(): Parameter {
+  return {
+    name: "Idempotency-Key",
+    in: "header",
+    required: true,
+    schema: bare(z.toJSONSchema(ulidSchema)),
+  };
+}
+
+/**
+Whether a row creates: it takes a key and answers 201.
+*/
+function isCreating(row: DocumentedRow): boolean {
+  return row.repeats === "header-key";
+}
 
 const JSON_TYPE = "application/json";
 
@@ -612,10 +650,11 @@ function responsesOf(
   const headers = {
     ...tagged,
     ...(row.answersBearer === true && BEARER_HEADERS),
+    ...(isCreating(row) && LOCATION_HEADERS),
   };
   return {
-    "200": {
-      description: "OK",
+    [isCreating(row) ? "201" : "200"]: {
+      description: isCreating(row) ? "Created" : "OK",
       ...(Object.keys(headers).length > 0 && { headers }),
       content: { [answer.mediaType]: { schema: answer.schema } },
     },
@@ -660,6 +699,7 @@ function operationOf(row: DocumentedRow, into: Into): unknown {
       ...parametersOf(row, "path"),
       ...parametersOf(row, "query"),
       ...conditionalOf(isTagged(row, answer)).parameters,
+      ...(isCreating(row) ? [idempotencyKey()] : []),
     ],
     ...requestBodyOf(row),
     security: securityOf(row.scheme),

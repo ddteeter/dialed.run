@@ -81,6 +81,7 @@ export const BARE = {
   bodyType: undefined,
   connectingIp: undefined,
   ifNoneMatch: undefined,
+  idempotencyKey: undefined,
 };
 
 /**

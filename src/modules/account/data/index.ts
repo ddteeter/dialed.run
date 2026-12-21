@@ -19,5 +19,10 @@ export {
   reopenHeldBy,
   sendDeletionLink,
 } from "./deletion-link";
-export { hasPasswordCredential } from "./account-view";
+export {
+  addressView,
+  hasPasswordCredential,
+  signedInView,
+  type AddressView,
+} from "./account-view";
 export { provedPress, type ProofAsked, type ProofRefusal } from "./proof";

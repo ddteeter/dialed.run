@@ -39,10 +39,13 @@ import {
   updateItemInput,
 } from "./inputs";
 import { closetNearby } from "./nearby";
-import { getItemDetailWithPairs, listItems } from "./ops";
-import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
 import {
   createItemWithProduct,
+  getItemDetailWithPairs,
+  listItems,
+} from "./ops";
+import { removeItemPhoto, uploadPhotoFromForm } from "./photos";
+import {
   deleteItem,
   retireItem,
   unretireItem,

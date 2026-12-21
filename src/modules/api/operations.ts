@@ -43,12 +43,23 @@ import { z } from "zod";
 
 import { env } from "../../env";
 import {
+  apiAccountGateSchema,
+  apiAccountSchema,
+  apiOnboardingSchema,
+  apiPreferencesSchema,
+} from "../../lib/contracts/api-v1/account";
+import {
   apiSessionViewSchema,
   apiSignedInSchema,
   apiSignedOutSchema,
   apiSignInBodySchema,
 } from "../../lib/contracts/api-v1/auth";
 import { apiBands, bandsSchemas } from "../../lib/contracts/api-v1/bands";
+import { apiCallSchema, callQueryShape } from "../../lib/contracts/api-v1/call";
+import {
+  apiLinkReadSchema,
+  linkReadBodySchema,
+} from "../../lib/contracts/api-v1/links";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import type {
   ApiProblem,
@@ -59,8 +70,11 @@ import type {
   SessionGateName,
 } from "../../lib/contracts/api-v1/sessions";
 import {
+  addedPieceSchema,
+  closetPieceBandsSchema,
   closetQueryShape,
   closetSchemas,
+  newPieceBodySchema,
   photoBytesSchema,
   photoSizeSchema,
 } from "../../lib/contracts/api-v1/closet";
@@ -80,12 +94,35 @@ import {
   runsQueryShape,
 } from "../../lib/contracts/api-v1/runs";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
+import { ulidSchema } from "../../lib/ids";
 import { apiAuth, endApiSessionOf } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
-import { Refused, Served, WithBearer, type ForwardRefusal } from "./answers";
+import {
+  Created,
+  Refused,
+  Served,
+  Unreadable,
+  WithBearer,
+  type RowRefusal,
+} from "./answers";
+import { refusalOf } from "./thrown";
+import {
+  accountAnswer,
+  accountGate,
+  accountPreferences,
+  onboardingAnswer,
+} from "./account";
+import { callAnswer } from "./call";
+import { linkRead, startLinkRead } from "./links";
 import { apiMeta } from "./meta";
 import { forwardSignIn } from "./auth-forward";
-import { closetPhoto, closetPiece, closetPieces } from "./closet";
+import {
+  addPiece,
+  closetPhoto,
+  closetPiece,
+  closetPieceBands,
+  closetPieces,
+} from "./closet";
 import { onePiece, piecesPage } from "./pieces";
 import { pieceRunsPage, runDeps, runsPage } from "./runs";
 import { sessionView, signOut } from "./session-view";
@@ -99,6 +136,18 @@ export type RawQuery = Readonly<Record<string, string | readonly string[]>>;
 The methods a row may answer.
 */
 export type Method = "GET" | "POST";
+
+/**
+ * What makes a repeat of a `POST` safe (law 8b), which every one says:
+ *
+ * - `header-key`: it creates a row, once per runner and `Idempotency-Key`.
+ *   Its `run` is handed the key, and it answers 201 with `Location`, a
+ *   repeat as the first did;
+ * - `natural-key`: what it makes is one per value its body names, so a
+ *   repeat finds it;
+ * - `creates-nothing`: a repeat makes nothing a runner would see twice.
+ */
+export type Repeats = "header-key" | "natural-key" | "creates-nothing";
 
 /**
  * The request's body, read under the API's ceiling when a row asks for
@@ -123,6 +172,10 @@ export interface OperationInput {
   The request's `If-None-Match`, for a row that serves a stored object.
   */
   readonly ifNoneMatch: string | undefined;
+  /**
+  The request's `Idempotency-Key` as sent, for a row that creates.
+  */
+  readonly idempotencyKey: string | undefined;
 }
 
 /**
@@ -157,9 +210,10 @@ export const ISSUES_MAX = 10;
  * sign-in to send as `set-auth-token`; the issues its query or body
  * failed on; `not-found`, for path parameters its row refuses or a thing
  * the holder cannot read, which name nothing the API will show;
- * `too-large`, for a body past the ceiling; `refused`, a forwarded
- * sign-in's refusal by its code; or `served`, a response a module made
- * whole (the closet photo, design 374).
+ * `too-large`, for a body past the ceiling; `refused`, the refusal of
+ * what it called by its code; `created`, a new row's body and its path;
+ * or `served`, a response a module made whole (the closet photo, design
+ * 374).
  */
 export type OperationResult =
   | {
@@ -171,8 +225,13 @@ export type OperationResult =
   | { readonly answer: "not-found" }
   | { readonly answer: "too-large" }
   | {
+      readonly answer: "created";
+      readonly body: unknown;
+      readonly location: string;
+    }
+  | {
       readonly answer: "refused";
-      readonly code: ForwardRefusal;
+      readonly code: RowRefusal;
       readonly retryAfterS: number | undefined;
     }
   | { readonly answer: "served"; readonly response: Response };
@@ -184,12 +243,11 @@ export const NOT_FOUND = { answer: "not-found" } as const;
 
 /**
  * The codes a row may name as its own, which a handler can answer and
- * its frame cannot: the two a read answers, and a forwarded sign-in's
- * refusals.
+ * its frame cannot: the two a read answers, and the refusals of what a
+ * row calls.
  */
 export type RowProblem =
-  | Extract<ApiProblemCode, "NOT_FOUND" | "UPSTREAM_UNAVAILABLE">
-  | ForwardRefusal;
+  Extract<ApiProblemCode, "NOT_FOUND" | "UPSTREAM_UNAVAILABLE"> | RowRefusal;
 
 interface Row {
   readonly id: string;
@@ -204,6 +262,10 @@ interface Row {
   Whether the row answers a session's bearer, as `set-auth-token`.
   */
   readonly answersBearer: boolean;
+  /**
+  What makes a repeat safe; none for a row that only reads.
+  */
+  readonly repeats: Repeats | undefined;
 }
 
 /**
@@ -293,6 +355,10 @@ interface RowSpec<
   The row answers a session's bearer (`WithBearer`); none when left out.
   */
   readonly answersBearer?: true;
+  /**
+  What makes a repeat safe, which a `POST` must say.
+  */
+  readonly repeats?: Repeats;
 }
 
 /**
@@ -323,6 +389,7 @@ interface Named {
   readonly id: string;
   readonly problems?: readonly RowProblem[];
   readonly answersBearer?: true;
+  readonly repeats?: Repeats;
 }
 
 /**
@@ -342,7 +409,15 @@ type Takes<
   Query extends z.core.$ZodLooseShape,
   Body extends z.core.$ZodLooseShape,
   Given,
-> = TakesNone<Params, Query, Given> | TakesBody<Params, Query, Body, Given>;
+> =
+  | TakesNone<Params, Query, Given>
+  | TakesBody<Params, Query, Body, Given>
+  | TakesKeyed<Params, Query, Body, Given>;
+
+/**
+How a row that is handed no key may say a repeat is safe.
+*/
+type Unkeyed = Exclude<Repeats, "header-key">;
 
 /**
 A row that takes no body: its `run` is handed none.
@@ -353,6 +428,7 @@ interface TakesNone<
   Given,
 > {
   readonly body?: undefined;
+  readonly repeats?: Unkeyed;
   readonly run: (input: Parsed<Params, Query> & Given) => unknown;
 }
 
@@ -366,8 +442,32 @@ interface TakesBody<
   Given,
 > {
   readonly body: StrictObject<Body>;
+  readonly repeats?: Unkeyed;
   readonly run: (
     input: Parsed<Params, Query> & Given & WithBody<Body>,
+  ) => unknown;
+}
+
+/**
+What a row that creates is handed besides: the press's key.
+*/
+interface WithKey {
+  readonly idempotencyKey: string;
+}
+
+/**
+A row that creates from a body: its `run` is handed both, parsed.
+*/
+interface TakesKeyed<
+  Params extends z.core.$ZodLooseShape,
+  Query extends z.core.$ZodLooseShape,
+  Body extends z.core.$ZodLooseShape,
+  Given,
+> {
+  readonly body: StrictObject<Body>;
+  readonly repeats: "header-key";
+  readonly run: (
+    input: Parsed<Params, Query> & Given & WithBody<Body> & WithKey,
   ) => unknown;
 }
 
@@ -474,6 +574,49 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 }
 
 /**
+The header a creating row's key comes in, as a 400 names it.
+*/
+const KEY_HEADER = "Idempotency-Key";
+
+/**
+ * The press's key, then the body: a key that is missing or no ULID is
+ * `invalid` before the body is read.
+ */
+function keyedStep<Body extends z.core.$ZodLooseShape>(
+  schema: StrictObject<Body>,
+): Step<WithBody<Body> & WithKey> {
+  const bodyOf = bodyStep(schema);
+  return async (input) => {
+    const key = ulidSchema.safeParse(input.idempotencyKey);
+    if (!key.success) {
+      const issues = key.error.issues.map((issue) => ({
+        ...issue,
+        path: [KEY_HEADER],
+      }));
+      return { ok: false, result: invalid(issues) };
+    }
+    const read = await bodyOf(input);
+    return read.ok
+      ? { ok: true, value: { body: read.value, idempotencyKey: key.data } }
+      : read;
+  };
+}
+
+/**
+ * What `run` answers, a refusal it throws that the row names answered as
+ * one (`./thrown`). Anything else it throws is still thrown.
+ */
+async function ranOrRefused(spec: Named, run: () => unknown): Promise<unknown> {
+  try {
+    return await run();
+  } catch (error) {
+    const code = refusalOf(error);
+    if (code === undefined || !problemsOf(spec).includes(code)) throw error;
+    return new Refused(code);
+  }
+}
+
+/**
  * A row's input through its schemas, then `run`: parameters its row
  * refuses are `not-found` before the query is read, and the body is read
  * last, only by a row that takes one.
@@ -495,14 +638,16 @@ async function answer<
   if (!parsed.success) return invalid(parsed.error.issues);
   const asked = await step(input);
   if (!asked.ok) return asked.result;
-  const body = await run(
-    {
-      params: named.data,
-      query: parsed.data,
-      connectingIp: input.connectingIp,
-      ifNoneMatch: input.ifNoneMatch,
-    },
-    asked.value,
+  const body = await ranOrRefused(spec, () =>
+    run(
+      {
+        params: named.data,
+        query: parsed.data,
+        connectingIp: input.connectingIp,
+        ifNoneMatch: input.ifNoneMatch,
+      },
+      asked.value,
+    ),
   );
   return resultOf(spec, body, response);
 }
@@ -537,8 +682,25 @@ function resultOf(
     const { code, retryAfterS } = body;
     return namedBy(spec, code, { answer: "refused", code, retryAfterS });
   }
+  if (body instanceof Unreadable) {
+    return {
+      answer: "invalid",
+      issues: [{ path: [body.value], code: "invalid_format" }],
+    };
+  }
+  const isCreation = body instanceof Created;
+  if (isCreation !== (spec.repeats === "header-key")) {
+    throw new Error(`${spec.id} creates, or answers a creation, but not both`);
+  }
+  if (isCreation) {
+    return {
+      answer: "created",
+      body: response.parse(body.body),
+      location: body.location,
+    };
+  }
   if (body instanceof Served) {
-    return { answer: "served", response: body.response };
+    return { answer: "served", response: body.value };
   }
   if (body instanceof WithBearer) {
     if (spec.answersBearer !== true) {
@@ -568,6 +730,13 @@ function handlerOf<
   takes: Takes<Params, Query, Body, Given>,
   response: (given: Given) => z.ZodType,
 ): (input: OperationInput, given: Given) => Promise<OperationResult> {
+  if (takes.repeats === "header-key") {
+    const { body, run } = takes;
+    return (input, given) =>
+      answer(spec, input, keyedStep(body), response(given), (parsed, value) =>
+        run({ ...parsed, ...given, ...value }),
+      );
+  }
   if (takes.body === undefined) {
     const { run } = takes;
     return (input, given) =>
@@ -597,6 +766,7 @@ function rowOf<
     query: spec.query,
     problems: problemsOf(spec),
     answersBearer: spec.answersBearer === true,
+    repeats: spec.repeats,
   };
 }
 
@@ -613,7 +783,12 @@ interface Builder<Spec, Given, Built> {
     Query extends z.core.$ZodLooseShape,
     Body extends z.core.$ZodLooseShape,
   >(
-    row: RowSpec<Params, Query> & Spec & TakesBody<Params, Query, Body, Given>,
+    row: RowSpec<Params, Query> &
+      Spec &
+      (
+        | TakesBody<Params, Query, Body, Given>
+        | TakesKeyed<Params, Query, Body, Given>
+      ),
   ): Built;
 }
 
@@ -728,6 +903,18 @@ function noInput() {
 }
 
 /**
+ * What a read of the runner's own account takes: a GET with no input,
+ * behind the signed-in gate.
+ */
+function ownRead() {
+  return {
+    method: "GET",
+    gate: "requireUserId",
+    ...noInput(),
+  } as const;
+}
+
+/**
  * Every row the API answers, built afresh on each call: `operations()`
  * keeps the first, and a test that reads a row builds its own. `names`
  * is where the schemas two answers hold are named (each scope's piece
@@ -809,6 +996,7 @@ export function operationRows(
     openOperation({
       id: "sign-in",
       method: "POST",
+      repeats: "creates-nothing",
       path: "/v1/auth/sign-in/email",
       ...noInput(),
       body: apiSignInBodySchema(),
@@ -822,6 +1010,7 @@ export function operationRows(
     sessionOperation({
       id: "sign-out",
       method: "POST",
+      repeats: "creates-nothing",
       path: "/v1/auth/sign-out",
       gate: "requireUserIdWhileLeaving",
       ...noInput(),
@@ -838,6 +1027,95 @@ export function operationRows(
       ...noInput(),
       response: apiSessionViewSchema(),
       run: sessionView,
+    }),
+    // What the app asks at launch (design 378). The gate answers every
+    // runner a purge has not reached: "leaving" and "needs-terms" are
+    // answers here, not refusals, so one read says which it is.
+    sessionOperation({
+      id: "account",
+      path: "/v1/account",
+      ...ownRead(),
+      response: apiAccountSchema(),
+      run: accountAnswer,
+    }),
+    sessionOperation({
+      id: "accountGate",
+      method: "GET",
+      path: "/v1/account/gate",
+      gate: "requireUserIdWhileLeaving",
+      ...noInput(),
+      response: apiAccountGateSchema(),
+      run: accountGate,
+    }),
+    sessionOperation({
+      id: "accountOnboarding",
+      path: "/v1/account/onboarding",
+      ...ownRead(),
+      response: apiOnboardingSchema(),
+      run: onboardingAnswer,
+    }),
+    sessionOperation({
+      id: "accountPreferences",
+      path: "/v1/account/preferences",
+      ...ownRead(),
+      response: apiPreferencesSchema(),
+      run: accountPreferences,
+    }),
+    // Add by link (design 378 §B): the read a pasted link starts, its
+    // poll, and the save.
+    sessionOperation({
+      id: "startLinkRead",
+      method: "POST",
+      path: "/v1/link-reads",
+      gate: "requireUserId",
+      repeats: "natural-key",
+      ...noInput(),
+      body: linkReadBodySchema(),
+      response: apiLinkReadSchema(),
+      problems: ["LINK_DENIED", "RATE_LIMITED"],
+      run: startLinkRead,
+    }),
+    sessionOperation({
+      id: "linkRead",
+      method: "GET",
+      path: "/v1/link-reads/:readId",
+      gate: "requireUserId",
+      params: z.strictObject({ readId: apiIdSchema() }),
+      query: z.strictObject({}),
+      response: apiLinkReadSchema(),
+      run: linkRead,
+    }),
+    sessionOperation({
+      id: "addClosetPiece",
+      method: "POST",
+      path: "/v1/closet/pieces",
+      gate: "requireUserId",
+      repeats: "header-key",
+      ...noInput(),
+      body: newPieceBodySchema(),
+      response: addedPieceSchema(),
+      problems: ["CONFLICT", "LINK_DENIED"],
+      run: addPiece,
+    }),
+    sessionOperation({
+      id: "closetPieceBands",
+      method: "GET",
+      path: "/v1/closet/pieces/:pieceId/bands",
+      gate: "requireUserId",
+      params: z.strictObject({ pieceId: apiIdSchema() }),
+      query: z.strictObject({}),
+      response: closetPieceBandsSchema(),
+      run: closetPieceBands,
+    }),
+    sessionOperation({
+      id: "call",
+      method: "GET",
+      path: "/v1/call",
+      gate: "requireUserId",
+      params: z.strictObject({}),
+      query: z.strictObject(callQueryShape()),
+      response: apiCallSchema(),
+      run: callAnswer,
     }),
     // The app's closet (design 374): the web's closet, through the same
     // `closet/ops` reads, for a runner on the terms as the web asks.

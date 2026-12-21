@@ -3,8 +3,11 @@ import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
-import { Refused, WithBearer } from "../../src/modules/api/answers";
+import { ControlRefusal } from "../../src/lib/control-refusal";
+import { newUlid } from "../../src/lib/ids";
+import { Created, Refused, WithBearer } from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
+import { apiMeta } from "../../src/modules/api/meta";
 import {
   NOT_FOUND,
   openOperation,
@@ -20,11 +23,24 @@ import { ANY_BODY, ANY_SCOPED, BARE, UNREAD } from "./helpers";
  * and how a request's path and query reach a row.
  */
 describe("the operation table", () => {
-  it("has one row per id and per path", () => {
+  it("has one row per id, and per method and path", () => {
     const ids = operations().map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
-    const paths = operations().map(({ path }) => path);
+    const paths = operations().map(({ method, path }) => `${method} ${path}`);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("says for every POST what makes its repeat safe, and for no other row", () => {
+    expect(
+      operationRows().flatMap(({ id, method, repeats }) =>
+        method === "POST" || repeats !== undefined ? [[id, repeats]] : [],
+      ),
+    ).toStrictEqual([
+      ["sign-in", "creates-nothing"],
+      ["sign-out", "creates-nothing"],
+      ["startLinkRead", "natural-key"],
+      ["addClosetPiece", "header-key"],
+    ]);
   });
 
   it("takes a token for the reads, a session for the app's rows, and nothing for meta and sign-in", () => {
@@ -40,6 +56,15 @@ describe("the operation table", () => {
       ["sign-in", "/v1/auth/sign-in/email", "none"],
       ["sign-out", "/v1/auth/sign-out", "session"],
       ["session", "/v1/session", "session"],
+      ["account", "/v1/account", "session"],
+      ["accountGate", "/v1/account/gate", "session"],
+      ["accountOnboarding", "/v1/account/onboarding", "session"],
+      ["accountPreferences", "/v1/account/preferences", "session"],
+      ["startLinkRead", "/v1/link-reads", "session"],
+      ["linkRead", "/v1/link-reads/:readId", "session"],
+      ["addClosetPiece", "/v1/closet/pieces", "session"],
+      ["closetPieceBands", "/v1/closet/pieces/:pieceId/bands", "session"],
+      ["call", "/v1/call", "session"],
       ["closet", "/v1/closet/pieces", "session"],
       ["closetPiece", "/v1/closet/pieces/:pieceId", "session"],
       ["closetPhoto", "/v1/closet/pieces/:pieceId/photos/:size", "session"],
@@ -62,13 +87,25 @@ describe("the operation table", () => {
       ],
       ["sign-out", []],
       ["session", []],
+      ["account", []],
+      ["accountGate", []],
+      ["accountOnboarding", []],
+      ["accountPreferences", []],
+      ["startLinkRead", ["LINK_DENIED", "RATE_LIMITED"]],
+      ["linkRead", []],
+      ["addClosetPiece", ["CONFLICT", "LINK_DENIED"]],
+      ["closetPieceBands", []],
+      ["call", []],
       ["closet", []],
       ["closetPiece", ["NOT_FOUND"]],
       ["closetPhoto", ["NOT_FOUND"]],
     ]);
+    // The two that name a thing and never say it is missing: a poll of no
+    // read is a miss, and a piece not the runner's has a record in none.
+    const answersAnyId = new Set(["linkRead", "closetPieceBands"]);
     for (const row of operationRows()) {
       expect(row.problems.includes("NOT_FOUND"), row.id).toBe(
-        row.path.includes(":"),
+        row.path.includes(":") && !answersAnyId.has(row.id),
       );
     }
   });
@@ -151,19 +188,20 @@ describe("the operation table", () => {
             bodyType: undefined,
             connectingIp: undefined,
             ifNoneMatch: undefined,
+            idempotencyKey: undefined,
             params: {},
             query: {},
           })
         : undefined;
-    expect(result).toStrictEqual({ answer: "body", body: { apiVersion: 1 } });
+    expect(result).toStrictEqual({ answer: "body", body: apiMeta() });
     expect(
       result?.answer === "body" && apiMetaSchema.parse(result.body),
-    ).toStrictEqual({ apiVersion: 1 });
+    ).toStrictEqual(apiMeta());
   });
 
   it("reads a later meta with a member it does not name, but no other version", () => {
     expect(
-      apiMetaSchema.parse({ apiVersion: 1, minimumAppVersion: "2.0.0" }),
+      apiMetaSchema.parse({ apiVersion: 1, laterMember: "2.0.0" }),
     ).toStrictEqual({ apiVersion: 1 });
     expect(apiMetaSchema.safeParse({ apiVersion: 2 }).success).toBe(false);
   });
@@ -184,6 +222,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: { n: "2", extra: "x" },
       }),
@@ -200,6 +239,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: { n: "1" },
       }),
@@ -223,6 +263,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: { n: ["1", "2"] },
       }),
@@ -250,6 +291,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: { a: "x%20y%2F" },
         query: {},
       }),
@@ -269,6 +311,7 @@ describe("the operation table", () => {
           bodyType: undefined,
           connectingIp: undefined,
           ifNoneMatch: undefined,
+          idempotencyKey: undefined,
           params: { a },
           query: {},
         }),
@@ -291,6 +334,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: {},
       }),
@@ -301,6 +345,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: { a: "%zz" },
         query: {},
       }),
@@ -312,6 +357,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: { a: "x", b: "y" },
         query: {},
       }),
@@ -331,6 +377,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: { n: "1" },
       }),
@@ -342,6 +389,7 @@ describe("the operation table", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: { a: "2" },
         query: { n: "2" },
       }),
@@ -371,6 +419,7 @@ describe("a row's answer", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: {},
       }),
@@ -395,6 +444,7 @@ describe("a row's answer", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: {},
         ...holder("everything"),
@@ -406,6 +456,7 @@ describe("a row's answer", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: {},
         ...holder("shared_and_public"),
@@ -433,6 +484,7 @@ describe("a row's answer", () => {
         bodyType: undefined,
         connectingIp: undefined,
         ifNoneMatch: undefined,
+        idempotencyKey: undefined,
         params: {},
         query: {},
         ...holder("everything"),
@@ -618,5 +670,59 @@ describe("rawQueryOf", () => {
       ["__proto__", ["2", "3"]],
       ["toString", "4"],
     ]);
+  });
+});
+
+describe("what a row's run may answer beside a body", () => {
+  const spec = {
+    id: "row",
+    method: "POST",
+    path: "/v1/row",
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    body: z.strictObject({}),
+    response: ANY_BODY,
+  } as const;
+  const input = {
+    ...BARE,
+    readBody: () => Promise.resolve(new TextEncoder().encode("{}")),
+    bodyType: "application/json",
+    params: {},
+    query: {},
+  };
+  const both = new Error("row creates, or answers a creation, but not both");
+
+  it("is what it made only on a row that creates, and always there", async () => {
+    const made = new Created({ id: "a" }, "/v1/row/a");
+    const key = newUlid();
+    const run = vi.fn((given: { idempotencyKey: string }): unknown =>
+      given.idempotencyKey === key ? made : undefined,
+    );
+    const creating = openOperation({ ...spec, repeats: "header-key", run });
+    await expect(
+      creating.handle({ ...input, idempotencyKey: key }),
+    ).resolves.toStrictEqual({
+      answer: "created",
+      body: { id: "a" },
+      location: "/v1/row/a",
+    });
+    await expect(
+      creating.handle({ ...input, idempotencyKey: newUlid() }),
+    ).rejects.toThrow(both);
+    const reading = openOperation({ ...spec, run: () => made });
+    await expect(reading.handle(input)).rejects.toThrow(both);
+  });
+
+  it("is a thrown refusal only on a row that names its code", async () => {
+    const refusal = new ControlRefusal("moved on");
+    const run = () => Promise.reject(refusal);
+    const naming = openOperation({ ...spec, problems: ["CONFLICT"], run });
+    await expect(naming.handle(input)).resolves.toStrictEqual({
+      answer: "refused",
+      code: "CONFLICT",
+      retryAfterS: undefined,
+    });
+    const silent = openOperation({ ...spec, run });
+    await expect(silent.handle(input)).rejects.toBe(refusal);
   });
 });

@@ -63,7 +63,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts confirmEmailFn": { webOnly: EMAIL_LINK },
   "account/functions.ts createInviteCodeFn": "desk",
   "account/functions.ts declineRequestFn": "desk",
-  "account/functions.ts handleGateQuery": "pending",
   "account/functions.ts howItWorksPageQuery": { webOnly: FIXED_PAGE },
   "account/functions.ts inviteFromRequestFn": "desk",
   "account/functions.ts keepAccountFn": "pending",
@@ -71,7 +70,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "account/functions.ts leavingQuery": "pending",
   "account/functions.ts legalPageQuery": { webOnly: FIXED_PAGE },
   "account/functions.ts openSourcePageQuery": { webOnly: FIXED_PAGE },
-  "account/functions.ts ownAccountQuery": "pending",
   "account/functions.ts ownThemeQuery": "pending",
   "account/functions.ts readDeletionLinkFn": { webOnly: EMAIL_LINK },
   "account/functions.ts readEmailLinkFn": { webOnly: EMAIL_LINK },
@@ -96,13 +94,11 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "auth/functions.ts sendTokenLinkFn": { webOnly: TOKENS },
   "auth/functions.ts tokenLinkQuery": { webOnly: TOKENS },
   // ---- call
-  "call/functions.ts callTabQuery": "pending",
   // ---- closet
   "closet/functions.ts addDraftFn": "pending",
   "closet/functions.ts addFilledDraftsFn": "pending",
   "closet/functions.ts addFromTapListFn": "pending",
   "closet/functions.ts closetNearbyFn": "pending",
-  "closet/functions.ts createItemFn": "pending",
   "closet/functions.ts deleteItemFn": "pending",
   "closet/functions.ts getDraftFn": "pending",
   "closet/functions.ts listDraftsFn": "pending",
@@ -121,8 +117,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "email/functions.ts unsubscribeFn": { webOnly: EMAIL_LINK },
   "email/functions.ts unsubscribeLinkQuery": { webOnly: EMAIL_LINK },
   // ---- enrichment
-  "enrichment/functions.ts linkReadQuery": "pending",
-  "enrichment/functions.ts readProductLinkFn": "pending",
   // ---- feed
   "feed/functions.ts attachContextQuery": "pending",
   "feed/functions.ts attachKitAction": "pending",
@@ -139,7 +133,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts feedConditionsQuery": "pending",
   "feed/functions.ts followAction": "pending",
   "feed/functions.ts followingFeedQuery": "pending",
-  "feed/functions.ts garmentBandCountQuery": "pending",
   "feed/functions.ts itemBandWearStatQuery": "pending",
   "feed/functions.ts judgeBacklogKitAction": "pending",
   "feed/functions.ts ownProfileQuery": "pending",
@@ -162,13 +155,11 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts uploadPhotoAction": "pending",
   "feed/functions.ts verdictBacklogQuery": "pending",
   "feed/functions.ts verdictBandCountsQuery": "pending",
-  "feed/functions.ts viewerUnitsQuery": "pending",
   "feed/functions.ts yourConditionsQuery": "pending",
   // ---- notifications
   "notifications/functions.ts bellStateFn": "pending",
   "notifications/functions.ts listNotificationsFn": "pending",
   "notifications/functions.ts markAllNotificationsReadFn": "pending",
-  "notifications/functions.ts viewerZoneFn": "pending",
   // ---- onboarding
   "onboarding/functions.ts completeOnboardingFn": "pending",
   "onboarding/functions.ts countInTotalsQuery": "pending",
@@ -179,7 +170,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "onboarding/functions.ts nameGarmentFn": "pending",
   "onboarding/functions.ts namingOfferQuery": "pending",
   "onboarding/functions.ts namingSuggestionsQuery": "pending",
-  "onboarding/functions.ts requiresOnboardingQuery": "pending",
   "onboarding/functions.ts saveCalibrationFn": "pending",
   "onboarding/functions.ts saveConditionsCityAction": "pending",
   "onboarding/functions.ts saveSharingFn": "pending",
@@ -315,6 +305,24 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  // What the app asks at launch (design 378).
+  account: { mirrors: ["account/functions.ts ownAccountQuery"] },
+  accountGate: { mirrors: ["account/functions.ts handleGateQuery"] },
+  accountOnboarding: {
+    mirrors: ["onboarding/functions.ts requiresOnboardingQuery"],
+  },
+  accountPreferences: {
+    mirrors: [
+      "feed/functions.ts viewerUnitsQuery",
+      "notifications/functions.ts viewerZoneFn",
+    ],
+  },
+  // Add by link, and the Call (design 378).
+  startLinkRead: { mirrors: ["enrichment/functions.ts readProductLinkFn"] },
+  linkRead: { mirrors: ["enrichment/functions.ts linkReadQuery"] },
+  addClosetPiece: { mirrors: ["closet/functions.ts createItemFn"] },
+  closetPieceBands: { mirrors: ["feed/functions.ts garmentBandCountQuery"] },
+  call: { mirrors: ["call/functions.ts callTabQuery"] },
   // The app's closet (design 374), through `closet/ops`.
   closet: { mirrors: ["closet/functions.ts listItemsFn"] },
   closetPiece: { mirrors: ["closet/functions.ts getItemFn"] },
