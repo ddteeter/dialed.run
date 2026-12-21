@@ -20,3 +20,21 @@ work order in `docs/ios/workplan/07-design.md` §DES-03.
   `LOOP.breathe`, in `design/motion.js`, by the owner's exception to the
   archive rule. It is not in `DURATION`, which holds one-time moves capped at
   320 ms. Nothing on the web changes.
+- **iOS-1 item 3 · ruled (owner, 2026-12-21).** Each step scales with an
+  Apple text style (`DYNAMIC_TYPE` in `design/ios.js`). Reading text grows
+  to AX5. Display, title and `MONO.lg` stop at AX2, not at the work order's
+  xxxLarge: there a title at AX5 is 30.5 pt over 49 pt body text. From AX1
+  up the verdict scale is five full-width rows, the closet is one column,
+  rows stack, chips wrap and buttons go full width.
+- **iOS-1 item 4 · ruled (owner, 2026-12-21).** The smallest mono size is
+  11 pt on iPhone, Apple's minimum (`MONO_FLOOR`). The web keeps 10 px.
+- **iOS-1 item 5 · ruled (owner, 2026-12-21).** `TYPE.field` stays 16.
+
+**Navigation**
+
+- **iOS-1 item 6 · ruled (owner, 2026-12-21).** Log a run and Add a piece
+  open full screen and close only by Cancel or by finishing; their steps are
+  pushes inside. Web pushes are pushes, web panels are sheets, tabs cut,
+  signing in or out swaps the root, and a deep link or notification tap cuts
+  to its screen with the tab's root behind it (`NAVIGATION`). Confirms are
+  item 7's.
