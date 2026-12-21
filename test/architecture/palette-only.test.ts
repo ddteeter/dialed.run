@@ -59,9 +59,11 @@ const STYLE_COLOUR = /#[\dA-Fa-f]{3,8}\b|\b(?:oklch|oklab|rgba?|hsla?)\(/u;
 const TOKEN_BREAK = /[\s"'`]+/u;
 
 /**
- * The one sanctioned place: the Google button's class constant.
+ * The one sanctioned place: the Google button's class string, as the
+ * function that builds it holds it (design 373).
  */
-const GOOGLE_BUTTON = /export const GOOGLE_BUTTON_CLASS =\s*"[^"]*";/u;
+const GOOGLE_BUTTON =
+  /export function googleButtonClass\(\) \{\s*const classes =\s*"[^"]*";/u;
 
 const files = Object.entries(sources)
   .map(([globPath, source]) => [repoPath(globPath), source] as const)

@@ -138,6 +138,13 @@ It takes the rule's findings as its work list.
   variable. A function's `return "…"` is in neither's sight, so a
   class-named site (137 of them) becomes `const classes = "…"; return
 classes;` inside its function. No lint config changes.
+  `test/architecture/targets-and-focus.test.ts` read a control's class
+  list through `const NAME = "…"` by text, so it now also reads the
+  function form and a component's local named `…Class`, with probes for
+  each; without that, 55 controls fail it once their constants are
+  functions. A run of four or more class-string functions reads as
+  copied code to the clone check, so where one function uses the strings
+  they become its locals, by hand, before the codemod runs.
 - **Refuses, and prints for a hand edit:** a new name that collides in
   any scope that uses it; destructuring; an annotated arrow; a component
   or context used as a JSX tag; a factory's result that is itself called
@@ -166,8 +173,37 @@ The estimate is the group's non-static worker-minutes on main (192, 84,
 workers, plus the 26-minute gate and a quarter for files another group's
 references touch. PR A's gate calibrates the rest. Each PR's body gives
 the gate's wall time, the mutants, the static count for each file before
-and after, and each pin it empties. PR A also carries the codemod, both
-checks and the garment table.
+and after, and each pin it empties. PR A also carries the codemod and
+both checks.
+
+The garment table lands in PR D, not PR A as first planned: the push gate
+mutates a changed file whole, so editing `garments.ts` while it still
+holds static mutants would put them, and every test related to it, in
+PR A's gate. It converts with `lib`.
+
+Each PR is four commits, so a rebase re-runs the script instead of
+resolving conflicts: the hand edits for the sites the codemod refuses
+(they come first, and rebase like any commit), the codemod's output
+untouched, and the checks. PR A has the codemod's own commit before
+them. A trial of PR A's output changed 130 production files, all in its
+own four shards, and 23 files no shard mutates.
+
+Each later PR's run names the shards already converted as well as its
+own. A converted value's use is rewritten wherever it is, so an alias in
+a file converted earlier (`const RESEND_PILL = INK_PILL`) becomes a call
+at module scope, a new site there, unless that file is a target of the
+same run. A trial that converted `src/ui/form.tsx` alone left 12 such
+constants in 8 files, and they kept 42 of its 45 static mutants static.
+
+The order stays leaves first (owner, 2026-12-19). A dry run with `lib`
+and `ui` first changed 315 mutated files, 193 of them in shards not yet
+converted. A gate mutates a changed file whole, statics included, so that
+first gate came to the size of the whole sweep's, and 65 of the 408
+values it converted were still called while an unconverted module loads.
+
+PR D deletes the codemod once the last shard is converted (owner,
+2026-12-15: a one-time script does not stay in the repo). The rule,
+`scripts/build-on-call/scope.ts`, stays, because the check reads it.
 
 ## Contract touches
 
@@ -188,6 +224,8 @@ checks and the garment table.
 - node: `test/scripts/build-on-call.node.test.ts`: the codemod on
   in-memory fixtures, one for each rewrite and each refusal, and a second
   run that changes nothing.
+- worker: `targets-and-focus.test.ts`: probes for each spelling it reads,
+  for two hops, and for a name with two texts.
 - worker/ui: the existing suite passes unchanged in what it asserts.
   Copy and data modules (`legal-markdown.ts`, the email copy,
   `how-it-works-copy.ts`, `brand-domains.ts`) get snapshot tests where a
