@@ -310,6 +310,7 @@ describe("neverListHits", () => {
     ["private key", key],
     ["JWT", jwt],
     ["TestFlight link", testflight],
+    ["TestFlight link", `join at ${testflight.toUpperCase()}`],
     ["device identifier", `phone ${device}`],
   ])("catches a %s", (kind, text) => {
     expect(neverListHits(text)).toEqual([{ kind, line: 1 }]);
