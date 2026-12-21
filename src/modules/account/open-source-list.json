@@ -242,42 +242,42 @@
     },
     {
       "name": "@tanstack/query-core",
-      "version": "5.108.4",
+      "version": "5.108.7",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/query"
     },
     {
       "name": "@tanstack/react-query",
-      "version": "5.108.4",
+      "version": "5.108.7",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/query"
     },
     {
       "name": "@tanstack/react-router",
-      "version": "1.170.46",
+      "version": "1.171.0",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/router"
     },
     {
       "name": "@tanstack/react-start",
-      "version": "1.170.0",
+      "version": "1.170.1",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
     },
     {
       "name": "@tanstack/react-start-client",
-      "version": "1.168.45",
+      "version": "1.168.46",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
     },
     {
       "name": "@tanstack/react-start-server",
-      "version": "1.167.52",
+      "version": "1.167.53",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
@@ -291,28 +291,28 @@
     },
     {
       "name": "@tanstack/router-core",
-      "version": "1.171.39",
+      "version": "1.172.0",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/router"
     },
     {
       "name": "@tanstack/start-client-core",
-      "version": "1.170.39",
+      "version": "1.170.40",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
     },
     {
       "name": "@tanstack/start-server-core",
-      "version": "1.169.45",
+      "version": "1.169.46",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
     },
     {
       "name": "@tanstack/start-storage-context",
-      "version": "1.167.41",
+      "version": "1.167.42",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/start"
@@ -1022,13 +1022,13 @@
     },
     {
       "name": "@tanstack/react-router-devtools",
-      "version": "1.167.4",
+      "version": "1.167.5",
       "licence": "MIT",
       "project": "https://tanstack.com/router"
     },
     {
       "name": "@tanstack/router-cli",
-      "version": "1.168.1",
+      "version": "1.168.2",
       "licence": "MIT",
       "project": "https://tanstack.com/router"
     },
