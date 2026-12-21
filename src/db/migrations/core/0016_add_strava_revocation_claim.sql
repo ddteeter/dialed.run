@@ -1,0 +1,1 @@
+ALTER TABLE `strava_revocations` ADD `claimed_at` integer;

@@ -36,7 +36,8 @@ import { newUlid } from "../../../lib/ids";
 import { stravaOriginSchema } from "../../../lib/strava-origin";
 import type { StravaOrigin } from "../../../lib/strava-origin";
 import { firstRowWhere, hasRowWhere } from "../../../lib/sql/keyed-read";
-import { runGuarded } from "../../../lib/sql/batch-guard";
+import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { rowWhere } from "../../../lib/sql/row-where";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
 import { StravaApiError } from "./api";
 import type { ExchangeReceipt, StravaApi, StravaConfig } from "./api";
@@ -283,12 +284,24 @@ export interface ConnectionShown {
 }
 
 /**
+ * How long a revoke job's mark on its row holds off a reconnect (#1834):
+ * past the ten seconds its call to Strava may take, so a mark older than
+ * this is a job that stopped, and its row is only owed.
+ */
+export const REVOKE_LEASE_SECONDS = 60;
+
+/**
 Exchanges the OAuth `code` and upserts the connection. Re-running
 with a fresh code (the runner reconnects) replaces the row outright; a
 reconnect to a different Strava athlete owes Strava a revoke of the grant
 it replaces, in the same batch (SA-L17, law 8c), which the daily digest
 drains. The same athlete owes none: revoking its old token could take the
 new grant with it.
+
+It connects nothing while a revoke job may be calling Strava with
+the token this exchange was handed (#1834). That call would take the new
+grant with it, so nothing is written, and the runner can try again once it
+has landed.
 */
 export async function completeStravaConnect(
   db: CoreDb,
@@ -296,7 +309,7 @@ export async function completeStravaConnect(
   api: StravaApi,
   userId: string,
   code: string,
-): Promise<void> {
+): Promise<"connected" | "revoke-on-its-way"> {
   const tokens = await api.exchangeCode(receipt, code);
   const connection = {
     athleteId: tokens.athleteId,
@@ -307,15 +320,19 @@ export async function completeStravaConnect(
   // overwrites, read when the batch runs, before it: another athlete's
   // owes a revoke, the same athlete's none.
   const anotherAthletes = sql`${stravaConnections.userId} = ${userId} and ${stravaConnections.athleteId} <> ${tokens.athleteId}`;
-  await db.batch([
+  const leaseStart = connection.connectedAt - REVOKE_LEASE_SECONDS;
+  const noRevokeOnItsWay = sql`not exists (select 1 from ${stravaRevocations} where ${stravaRevocations.refreshToken} = ${tokens.refreshToken} and ${stravaRevocations.claimedAt} > ${leaseStart})`;
+  const row = { userId, ...connection };
+  const connect = db
+    .insert(stravaConnections)
+    .select(rowWhere(stravaConnections, row, noRevokeOnItsWay))
+    .onConflictDoUpdate({
+      target: stravaConnections.userId,
+      set: connection,
+    });
+  const made = await runGuarded(db, [
     revocationOf(db, newUlid(), connection.connectedAt, anotherAthletes),
-    db
-      .insert(stravaConnections)
-      .values({ userId, ...connection })
-      .onConflictDoUpdate({
-        target: stravaConnections.userId,
-        set: connection,
-      }),
+    ...guarded(db, connect, "revoke-on-its-way"),
     // A reconnect cancels a revocation still owed for the same grant, in
     // the same batch: Strava may hand back the refresh token it issued
     // before, and a stale `strava_revocations` row would then revoke the
@@ -326,6 +343,7 @@ export async function completeStravaConnect(
       .delete(stravaRevocations)
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
   ]);
+  return made.ok ? "connected" : "revoke-on-its-way";
 }
 
 /**
@@ -377,8 +395,14 @@ export async function connectFromCallback(
   const receipt = await countExchange(db, userId);
   if (receipt === undefined) return NOT_CONNECTED;
   try {
-    await completeStravaConnect(db, receipt, api, userId, outcome.code);
-    return { ok: true };
+    const connecting = await completeStravaConnect(
+      db,
+      receipt,
+      api,
+      userId,
+      outcome.code,
+    );
+    return connecting === "connected" ? { ok: true } : NOT_CONNECTED;
   } catch (error) {
     if (isCapacityRefusal(error)) {
       return { ok: false, reason: "Strava is full for now.", full: true };

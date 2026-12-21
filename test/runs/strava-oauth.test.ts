@@ -23,6 +23,7 @@ import {
   isCapacityRefusal,
   isStravaConnected,
   readStateCookie,
+  REVOKE_LEASE_SECONDS,
   STRAVA_EXCHANGES_PER_HOUR,
   STRAVA_STATE_COOKIE,
   STRAVA_STATE_COOKIE_CLEAR,
@@ -128,6 +129,12 @@ async function owedFor(token: string): Promise<number[]> {
     .from(stravaRevocations)
     .where(eq(stravaRevocations.refreshToken, token));
   return rows.map((row) => row.createdAt);
+}
+
+async function owedRevoke(token: string, claimedAt?: number): Promise<void> {
+  await coreDb()
+    .insert(stravaRevocations)
+    .values({ id: newUlid(), createdAt: 1, refreshToken: token, claimedAt });
 }
 
 function exchanging(athleteId: string, refreshToken: string): StravaApi {
@@ -724,6 +731,98 @@ describe("connectFromCallback (the callback, as one decision)", () => {
       captureExceptionSpy().captureException,
     );
     expect(result).toStrictEqual({ ok: true });
+  });
+
+  it("doesn't connect while a revoke of the same grant is on its way (#1834)", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    await owedRevoke(token, nowSeconds() - REVOKE_LEASE_SECONDS + 5);
+    const spy = captureExceptionSpy();
+
+    const result = await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      spy.captureException,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: "Strava didn't connect.",
+      full: false,
+    });
+    expect(await getStravaConnection(db, userId)).toBeUndefined();
+    expect(await owedFor(token)).toHaveLength(1);
+    expect(spy.reports).toStrictEqual([]);
+  });
+
+  it("leaves the connection it would have replaced when a revoke is on its way", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const [held, token] = [`refresh-held-${userId}`, `refresh-new-${userId}`];
+    await completeStravaConnect(
+      db,
+      uncounted(),
+      exchanging(newUlid(), held),
+      userId,
+      "c1",
+    );
+    await owedRevoke(token, nowSeconds());
+
+    await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    const connection = await getStravaConnection(db, userId);
+    expect(connection?.refreshToken).toBe(held);
+    expect(await owedFor(held)).toStrictEqual([]);
+  });
+
+  it.each([
+    { which: "no job has taken", unmarked: true },
+    { which: "a job took a whole lease ago", unmarked: false },
+  ])("connects and cancels a revoke $which", async ({ unmarked }) => {
+    const db = coreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    const aLeaseAgo = nowSeconds() - REVOKE_LEASE_SECONDS;
+    await (unmarked ? owedRevoke(token) : owedRevoke(token, aLeaseAgo));
+
+    const result = await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(await owedFor(token)).toStrictEqual([]);
+  });
+
+  it("connects while another grant's revoke is on its way", async () => {
+    const userId = newUlid();
+    await owedRevoke(`refresh-other-${userId}`, nowSeconds());
+
+    const result = await connectFromCallback(
+      coreDb(),
+      exchanging(newUlid(), `refresh-${userId}`),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toStrictEqual({ ok: true });
+  });
+
+  it("gives a revoke a minute, well past the ten seconds its call may take", () => {
+    expect(REVOKE_LEASE_SECONDS).toBe(60);
   });
 
   it("is five an hour", () => {

@@ -78,11 +78,13 @@ views {
       '''
     }
     // source: src/modules/runs/consumer.ts processRevokeJob, handleImportsDlqBatch; wrangler.jsonc queues.consumers, max_retries (3)
-    cf.importsQueue -[async]-> cf.app.runs.consumer 'revokes the grant at Strava, then deletes the revocation row' {
+    cf.importsQueue -[async]-> cf.app.runs.consumer 'marks the revocation row, revokes the grant at Strava, then deletes the row' {
       notes '''
         **Timing boundary: off the queue,** seconds later.
 
         **Guard: the row.** The message only points at it, so a repeat finds no row and stops. The row is deleted only once Strava confirms.
+
+        **Guard: the mark.** It is written before the call, so a reconnect that is handed the same token while the call may be on its way (60 seconds) connects nothing, and the runner tries again. The mark stops no other delivery: revoking twice is the same as once.
 
         **If it fails:** the queue retries 3 times, then the dead-letter queue lets the message go. The row stays, and the daily check sends it again.
       '''

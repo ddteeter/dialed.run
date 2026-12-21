@@ -499,7 +499,9 @@ strava_connections:  user_id PK, athlete_id, refresh_token,
                      -- webhook reminder flow ONLY; no other module may import it
 processed_webhook_events: UNIQUE(object_id, aspect_type, event_time),
                 INDEX(event_time) -- pruned after 7 days (127, STR-10)
-strava_revocations: id, refresh_token, created_at
+strava_revocations: id, refresh_token, created_at,
+                claimed_at NULLABLE -- when a revoke job last set out with it
+                -- (#1834); holds off a reconnect with the token for 60 s
                 -- the revoke outbox (law 8c); drained with the refresh token
 cron_checkpoints: cron_name PK, last_run_at
 imports:        id, user_id, r2_key,

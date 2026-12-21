@@ -1188,6 +1188,51 @@ describe("the Strava revoke job (the outbox's other half)", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("marks the row before it calls Strava, so a reconnect can tell (#1834)", async () => {
+    const before = nowSeconds();
+    const revocationId = await seedRevocation();
+    const markOf = async () => {
+      const [row] = await coreDb()
+        .select({ claimedAt: stravaRevocations.claimedAt })
+        .from(stravaRevocations)
+        .where(eq(stravaRevocations.id, revocationId));
+      return row?.claimedAt;
+    };
+    expect(await markOf()).toBeNull();
+    let markAtTheCall: number | null | undefined;
+    const deps = makeDeps({
+      stravaApi: {
+        revoke: async () => {
+          markAtTheCall = await markOf();
+        },
+      },
+    });
+
+    await handleImportsBatch(
+      fakeBatch([{ body: { type: "strava_revoke", revocationId } }]).batch,
+      deps,
+    );
+
+    expect(markAtTheCall).toBeGreaterThanOrEqual(before);
+    expect(markAtTheCall).toBeLessThanOrEqual(nowSeconds());
+  });
+
+  it("revokes a row an earlier delivery marked and never finished", async () => {
+    const revocationId = await seedRevocation("half-done");
+    await coreDb()
+      .update(stravaRevocations)
+      .set({ claimedAt: nowSeconds() })
+      .where(eq(stravaRevocations.id, revocationId));
+    const { revoked, stravaApi } = recordingRevoke();
+
+    await handleImportsBatch(
+      fakeBatch([{ body: { type: "strava_revoke", revocationId } }]).batch,
+      makeDeps({ stravaApi }),
+    );
+
+    expect(revoked).toStrictEqual(["half-done"]);
+  });
+
   it("stops quietly when the row has already gone", async () => {
     // A duplicate delivery. The work is done; there is nothing to revoke.
     let called = 0;

@@ -1800,6 +1800,11 @@ export const stravaRevocations = /*#__PURE__*/ sqliteTable(
     // refresh token does not expire until it is rotated — which nothing
     // does once the connection row is gone.
     refreshToken: text("refresh_token").notNull(),
+    // When a revoke job last set out to call Strava with this row (#1834,
+    // design 380), so a reconnect handed the same token knows one may be on
+    // its way. Never cleared: it ages out (`REVOKE_LEASE_SECONDS`), and it
+    // stops no other delivery. NULL until a job takes the row.
+    claimedAt: integer("claimed_at"),
   },
 );
 
