@@ -144,7 +144,7 @@ the app is telling you something; pink is brand and approval. Ink type on
 accents, never chalk on pink/yellow at body sizes. Accents step back wherever
 a user photo appears.
 
-**Type**: Archivo Black for display (uppercase, ≤5 words); Archivo 400/600/800
+**Type**: Archivo Black for display (uppercase, ≤5 words); Archivo 400/600/700
 for interface; IBM Plex Mono for every measured value (pace, distance,
 weather, timestamps, wear counts) — mono is the tell that a number came from
 a sensor, not a person.
