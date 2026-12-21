@@ -1,0 +1,91 @@
+# Design: 380 late duplicates and safety emails
+
+> Wave 33, lane 33b. PR 1: #1831, #1832, #1833, #1834. PR 2, stacked:
+> #1835, #1836, #1812, #1813.
+
+## Problem
+
+Three presses and one queue job still trust that a request arrives once and
+in order. A late copy of an Unfollow deletes a newer follow, a late copy of
+a time correction undoes a later one, and a late copy of an export press can
+build a second export. A Strava reconnect can be ended by a revoke already
+on its way. Four smaller faults sit beside them: operators are emailed about
+removals already decided or already alerted, one dead letter that throws
+strands the rest of its delivery, and a run with no place loses the band its
+runner set.
+
+## Approach (PR 1)
+
+- **#1831, Unfollow.** Held to the follow the page showed, by
+  `follows.created_at`, as Unblock is (`heldDelete`). A follow already gone
+  is done; one made since is refused with `changedSinceLoaded()`. H and
+  runner search read `followedAt` in place of a boolean, and `follow`
+  answers the time, so the pill holds it for the next press. A follow that
+  is silently ignored (a runner the follower may not see) answers a time
+  too, so the answer still says nothing about who is there.
+- **#1832, retime.** The press carries `shownStartedAt`, the start the card
+  showed. The run moves only from that start, in the UPDATE's own WHERE. A
+  run already at the asked start is the first call having landed, as today.
+  Anything else is `refused`, which the card already draws.
+- **#1833, export.** The key goes in `idempotency_keys` (kind `export`, a
+  TS enum value: no migration), written first in the insert's batch. A
+  repeat whose export was swept answers what the row shows now and builds
+  nothing. A key with no row of its own still answers from `data_exports`.
+- **#1834, revoke.** The job marks the revocation row before it calls
+  Strava. A reconnect cancels only an unmarked row, or one whose mark is
+  past its lease; if a marked row holds the same token, the reconnect's
+  batch writes nothing and the runner sees "Strava didn't connect." with
+  Try again. The mark is not exclusive: revoking twice is the same as once,
+  so a redelivery marks again and calls again. Needs a column (below).
+
+**Left as is.** Both holds are to a time in whole seconds. A follow, an
+Unfollow and a second follow inside one second share a value, and so does a
+start moved away and back to exactly where it was. Only a counter column
+would close those; neither is worth one.
+
+## Approach (PR 2)
+
+- **#1835.** `fileReport` passes the subject's first at-once time, and owes
+  no alert when the subject's removal is already queued and undecided.
+- **#1836.** `removal_due` and `removal_requested` carry the `removal`
+  reference `removal_reminder` does, and take its `isRemovalOwed` check. A
+  row owed before the deploy has none and goes as owed (law 9).
+- **#1812.** `deadLetterEach` catches per message, reports and retries that
+  one, and goes on, as `consumeEach` does.
+- **#1813.** `conditionsForRuns` applies a band to every run in the batch,
+  then reads the cache for the runs with a place.
+
+## Contract touches
+
+- Schema: **`strava_revocations.claimed_at`, a nullable integer (#1834).
+  STOP: asked of the owner before it is built.** Migration
+  `add_strava_revocation_claim`, numbered with the coordinator.
+- Routes, bindings, queues, crons: **none**. Screens: none redrawn.
+- An open tab across the deploy sends no shown state: its Unfollow or
+  retime is refused at the parse, and a reload fixes it (as design 325).
+
+## Test plan
+
+All vitest, `worker` unless marked. Each fix starts with its replay failing.
+
+- `test/feed/social.test.ts`: a late Unfollow leaves a follow made since; a
+  repeat of one that landed is done; an ignored follow still answers a time.
+- `test/modules/feed-profiles.dom.test.tsx` (`ui`): the pill sends the time
+  the page read, then the time its own Follow was answered with.
+- `test/runs/service.test.ts`: a late retime leaves a later one, with and
+  without a place; one that loses a race at the write is refused.
+- `test/account/data-exports.test.ts`: a late press after the sweep builds
+  nothing; so does one that lost to an export in flight.
+- `test/runs/consumer.test.ts`, `strava-oauth.test.ts`: a reconnect during
+  the revoke is refused; one after the lease cancels it.
+- `verification-class.test.ts`: both `idempotent` rows become `seen`.
+
+## Issues
+
+- Closes: #1831, #1832, #1833, #1834 (PR 1); #1835, #1836, #1812, #1813
+  (PR 2).
+- Opens: none yet.
+
+## Open questions
+
+- #1834's column, above.
