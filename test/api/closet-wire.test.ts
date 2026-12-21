@@ -76,7 +76,7 @@ async function detailOf(id: string, bearer: string) {
 
 /**
  * A run `userId` wore `itemIds` on, with `verdict`, `distanceM` long and
- * logged `createdAt`.
+ * started and logged `createdAt`, or logged later at `loggedAt`.
  */
 async function logEntry(
   userId: string,
@@ -85,6 +85,7 @@ async function logEntry(
     verdict: number | undefined;
     distanceM: number;
     createdAt: number;
+    loggedAt?: number;
   }>,
 ) {
   const runId = newUlid();
@@ -104,7 +105,7 @@ async function logEntry(
     userId,
     verdict: run.verdict,
     audience: "runners",
-    createdAt: run.createdAt,
+    createdAt: run.loggedAt ?? run.createdAt,
   });
   for (const itemId of itemIds) {
     await db.insert(outfitEntryItems).values({ entryId, itemId });
@@ -158,6 +159,24 @@ async function outcomeOf(id: string, bearer: string) {
 }
 
 describe("a piece's record", () => {
+  it("was last worn when its run was, not when its kit was logged (#2071)", async () => {
+    const runner = await signedIn();
+    const shirt = await createItem(db, runner.userId, {
+      category: "top",
+      name: "Shirt",
+    });
+    const aYearAgo = nowSeconds() - 365 * 24 * 3600;
+    await logEntry(runner.userId, [shirt.id], {
+      verdict: 0,
+      distanceM: 5000,
+      createdAt: aYearAgo,
+      loggedAt: nowSeconds(),
+    });
+    const { record } = await detailOf(shirt.id, runner.bearer);
+    expect(record?.lastWornAt).toBe(apiInstant(aYearAgo));
+    expect(record?.buckets).toContain("retire_candidate");
+  });
+
   it("counts its runs, verdicts each way, mileage and buckets, and names what it is dialed with", async () => {
     const runner = await signedIn();
     const shirt = await createItem(db, runner.userId, {
@@ -442,6 +461,7 @@ describe("the pieces a piece pairs with", () => {
           brand: "Acme",
           category: "bottom",
           type: stored.type,
+          retired: false,
           retiredAt: stored.retiredAt,
           addedAt: apiInstant(stored.createdAt),
           photo: {

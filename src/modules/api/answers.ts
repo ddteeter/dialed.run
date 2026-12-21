@@ -22,9 +22,14 @@ export type ForwardRefusal = Extract<
  */
 export class Refused {
   readonly code: ForwardRefusal;
+  /**
+  How many seconds until a limit lets the caller try again, when it said.
+  */
+  readonly retryAfterS: number | undefined;
 
-  constructor(code: ForwardRefusal) {
+  constructor(code: ForwardRefusal, retryAfterS?: number) {
     this.code = code;
+    this.retryAfterS = retryAfterS;
   }
 }
 

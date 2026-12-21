@@ -255,6 +255,9 @@ export function pieceCoreShape() {
     brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
     category: z.enum(garmentCategories),
     type: z.string().max(TYPE_MAX).nullable(),
+    // Retired, whether or not it says when: a piece retired before
+    // `retiredAt` was kept has none.
+    retired: z.boolean(),
     retiredAt: instantSchema().nullable(),
     addedAt: instantSchema(),
   };

@@ -80,13 +80,21 @@ function asFlag(condition: SQL) {
  * and from the page outside it.
  */
 type PieceColumn =
-  "id" | "name" | "brand" | "category" | "type" | "retiredAt" | "createdAt";
+  | "id"
+  | "name"
+  | "brand"
+  | "category"
+  | "type"
+  | "retired"
+  | "retiredAt"
+  | "createdAt";
 
 function pieceColumns<Source extends Readonly<Record<PieceColumn, unknown>>>(
   source: Source,
 ): Pick<Source, PieceColumn> {
-  const { id, name, brand, category, type, retiredAt, createdAt } = source;
-  return { id, name, brand, category, type, retiredAt, createdAt };
+  const { id, name, brand, category, type, retired, retiredAt, createdAt } =
+    source;
+  return { id, name, brand, category, type, retired, retiredAt, createdAt };
 }
 
 /**

@@ -28,7 +28,7 @@
  * - A row documents the problems its scheme's frame can answer (for a
  *   session's row, those its gate can: `sessionGateRefusals()`), a body's
  *   ceiling when it takes one, and those it names as its own (its
- *   `problems`), by status, each a `Problem`.
+ *   `problems`), by status, each a `Problem`. A 429 carries `Retry-After`.
  * - A token's row, and a row that answers bytes (a stored photo), answer
  *   their 200 with an `ETag`, and a 304 with none of the body to a request
  *   whose `If-None-Match` names it (`./etag`, R2's own). Bytes are of the
@@ -167,6 +167,17 @@ const BEARER_HEADERS = {
       "The session's bearer, sent back as `Authorization: Bearer` on a session's rows.",
     required: true,
     schema: { type: "string" },
+  },
+};
+
+/**
+What every 429 says beside its problem (D-252).
+*/
+const RETRY_AFTER_HEADERS = {
+  "Retry-After": {
+    description: "How many seconds to wait before trying again.",
+    required: true,
+    schema: { type: "integer", minimum: 1 },
   },
 };
 
@@ -614,6 +625,9 @@ function responsesOf(
         status,
         {
           description: ofStatus.join(", "),
+          ...(ofStatus.includes("RATE_LIMITED") && {
+            headers: RETRY_AFTER_HEADERS,
+          }),
           content: {
             "application/problem+json": {
               schema: { $ref: "#/components/schemas/Problem" },

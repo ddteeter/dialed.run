@@ -122,6 +122,14 @@ export async function endApiSession(sessionId: string): Promise<void> {
 }
 
 /**
+ * Ends the app session whose raw token is `token`: one sign-in made and
+ * could not hand on (#2035), known by its token alone.
+ */
+export async function endApiSessionOf(token: string): Promise<void> {
+  await primaryCoreDb().delete(sessions).where(eq(sessions.token, token));
+}
+
+/**
 The API's sessions, each read once per request and held to the year's cap.
 */
 export const apiSessions = /*#__PURE__*/ cappedSessions(

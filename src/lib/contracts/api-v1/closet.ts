@@ -158,9 +158,6 @@ function closetPieceShape<Photo extends z.ZodType>(photo: Photo) {
   const label = z.string().max(LABEL_MAX).nullable();
   return {
     ...pieceCoreShape(),
-    // Retired, whether or not it says when: a piece retired before
-    // `retiredAt` was kept has none.
-    retired: z.boolean(),
     group: z.enum(uiGroups),
     generic: z.boolean(),
     layer: z.enum(garmentLayers).nullable(),

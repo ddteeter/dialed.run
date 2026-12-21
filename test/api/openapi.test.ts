@@ -378,6 +378,14 @@ describe("a token's row", () => {
       ["500", "INTERNAL"],
     ]);
     expect(responses?.["401"]?.content).toStrictEqual(PROBLEM);
+    expect(responses?.["429"]?.headers).toStrictEqual({
+      "Retry-After": {
+        description: "How many seconds to wait before trying again.",
+        required: true,
+        schema: { type: "integer", minimum: 1 },
+      },
+    });
+    expect(responses?.["401"]).not.toHaveProperty("headers");
   });
 
   it("tags its 200, and answers a 304 with the tag and no body", () => {

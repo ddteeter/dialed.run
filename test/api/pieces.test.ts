@@ -126,6 +126,7 @@ describe("/v1/pieces", () => {
           model: "Harrier Half-Zip",
           category: "top",
           type: NULL,
+          retired: true,
           retiredAt: new Date((NOW + 60) * 1000).toISOString(),
           addedAt: new Date(NOW * 1000).toISOString(),
           onSharedRun: false,
@@ -137,10 +138,23 @@ describe("/v1/pieces", () => {
           brand: NULL,
           model: NULL,
           type: "tee",
+          retired: false,
           retiredAt: NULL,
         }),
       ],
       scope: "everything",
+    });
+  });
+
+  it("says a piece is retired when it has no date for it (#2072)", async () => {
+    const { userId, token } = await runnerWithToken("everything");
+    const { itemId } = await wornOn(userId, "private");
+    await db
+      .update(wardrobeItems)
+      .set({ retired: true })
+      .where(eq(wardrobeItems.id, itemId));
+    expect(await bodyOf(await readApi("/v1/pieces", token))).toMatchObject({
+      data: [{ id: itemId, retired: true, retiredAt: NULL }],
     });
   });
 

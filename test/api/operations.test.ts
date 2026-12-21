@@ -499,7 +499,11 @@ describe("a row's answer", () => {
     ).rejects.toThrow("door answered a RATE_LIMITED it does not name");
     await expect(
       openOperation({ ...spec, problems: ["RATE_LIMITED"] }).handle(input),
-    ).resolves.toStrictEqual({ answer: "refused", code: "RATE_LIMITED" });
+    ).resolves.toStrictEqual({
+      answer: "refused",
+      code: "RATE_LIMITED",
+      retryAfterS: undefined,
+    });
   });
 
   it("throws for a bearer its row does not name, and answers one it does", async () => {

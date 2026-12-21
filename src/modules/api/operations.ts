@@ -80,7 +80,7 @@ import {
   runsQueryShape,
 } from "../../lib/contracts/api-v1/runs";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
-import { apiAuth } from "../auth/api-sessions";
+import { apiAuth, endApiSessionOf } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
 import { Refused, Served, WithBearer, type ForwardRefusal } from "./answers";
 import { apiMeta } from "./meta";
@@ -170,7 +170,11 @@ export type OperationResult =
   | { readonly answer: "invalid"; readonly issues: QueryIssues }
   | { readonly answer: "not-found" }
   | { readonly answer: "too-large" }
-  | { readonly answer: "refused"; readonly code: ForwardRefusal }
+  | {
+      readonly answer: "refused";
+      readonly code: ForwardRefusal;
+      readonly retryAfterS: number | undefined;
+    }
   | { readonly answer: "served"; readonly response: Response };
 
 /**
@@ -530,7 +534,8 @@ function resultOf(
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
-    return namedBy(spec, body.code, { answer: "refused", code: body.code });
+    const { code, retryAfterS } = body;
+    return namedBy(spec, code, { answer: "refused", code, retryAfterS });
   }
   if (body instanceof Served) {
     return { answer: "served", response: body.response };
@@ -811,7 +816,7 @@ export function operationRows(
       problems: ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       response: apiSignedInSchema(),
       run: ({ body, connectingIp }) =>
-        forwardSignIn(apiAuth(), body, connectingIp),
+        forwardSignIn(apiAuth(), body, connectingIp, endApiSessionOf),
     }),
     // Any session a purge has not reached may end, as on the web.
     sessionOperation({

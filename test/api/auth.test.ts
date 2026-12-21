@@ -12,6 +12,7 @@ import {
   forwardedRequest,
   forwardSignIn,
   refusalOf,
+  retryAfterOf,
   type ForwardTarget,
 } from "../../src/modules/api/auth-forward";
 import { Refused, WithBearer } from "../../src/modules/api/answers";
@@ -23,6 +24,13 @@ import {
 import type { ApiDeps } from "../../src/modules/api/serve";
 import { sessionView } from "../../src/modules/api/session-view";
 import { apiSignedOutSchema } from "../../src/lib/contracts/api-v1/auth";
+import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
+import { endApiSessionOf } from "../../src/modules/auth/api-sessions";
+import {
+  SIGN_IN_TRIES,
+  SIGN_IN_WINDOW_S,
+} from "../../src/lib/contracts/access";
 import { CLOSED_AUTH_PATHS } from "../../src/modules/auth/closed-paths";
 import { account, PASSWORD, rowOf, signedIn } from "../auth/app-sessions";
 import { z } from "zod";
@@ -283,6 +291,45 @@ describe("POST /v1/auth/sign-in/email", () => {
     }
     expect(last.status).toBe(429);
     await expect(last.json()).resolves.toMatchObject({ code: "RATE_LIMITED" });
+    // Better Auth's window on sign-in is ten seconds, not the minute.
+    const wait = Number(last.headers.get("retry-after"));
+    expect(wait).toBeGreaterThanOrEqual(1);
+    expect(wait).toBeLessThanOrEqual(10);
+  });
+
+  it("answers a limit that says no wait with the token limiter's minute", async () => {
+    const row = openOperation({
+      id: "sign-in",
+      method: "GET",
+      path: "/v1/limited",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      problems: ["RATE_LIMITED"],
+      response: z.unknown(),
+      run: () => new Refused("RATE_LIMITED"),
+    });
+    const answered = await serveApi(new Request(`${API_ORIGIN}/v1/limited`), {
+      ...deps(),
+      operations: [row],
+    });
+    expect(answered.status).toBe(429);
+    expect(answered.headers.get("retry-after")).toBe("60");
+  });
+
+  it("answers the account's own limit with the rest of its window (#2034)", async () => {
+    const email = `nobody-${newUlid().toLowerCase()}@example.test`;
+    let last = new Response();
+    // An address of its own each time, so only the account's count fills.
+    for (let attempt = 0; attempt <= SIGN_IN_TRIES; attempt += 1) {
+      last = await serveApi(
+        signInRequest({ email, password: PASSWORD }),
+        deps(),
+      );
+    }
+    expect(last.status).toBe(429);
+    const wait = Number(last.headers.get("retry-after"));
+    expect(wait).toBeGreaterThan(60);
+    expect(wait).toBeLessThanOrEqual(SIGN_IN_WINDOW_S);
   });
 });
 
@@ -387,6 +434,11 @@ function answering(body: string, status: number): ForwardTarget {
 }
 
 /**
+Ends no session: for an answer that made none, or none a test asks about.
+*/
+const ended = () => Promise.resolve();
+
+/**
 Signs in through an instance that answers `id` and `email` as its user.
 */
 function signInAs(id: string, email: string) {
@@ -403,7 +455,15 @@ function signInAs(id: string, email: string) {
     },
     { email: "runner@example.test", password: PASSWORD },
     undefined,
+    ended,
   );
+}
+
+/**
+The session rows `userId` has.
+*/
+async function sessionsOf(userId: string) {
+  return db.select().from(session).where(eq(session.userId, userId));
 }
 
 describe("the forwarder", () => {
@@ -469,6 +529,7 @@ describe("the forwarder", () => {
       { ...target, handler: () => Promise.resolve(answer) },
       credentials,
       undefined,
+      ended,
     );
     expect(answered).toStrictEqual(
       new WithBearer(
@@ -501,6 +562,7 @@ describe("the forwarder", () => {
         { ...target, handler: () => Promise.resolve(answer) },
         credentials,
         undefined,
+        ended,
       ),
     ).rejects.toThrow("sign-in answered no bearer");
   });
@@ -514,6 +576,7 @@ describe("the forwarder", () => {
       { ...target, handler: () => Promise.resolve(answer) },
       credentials,
       undefined,
+      ended,
     );
     await expect(thrown).rejects.toThrow("sign-in answered 400");
     await expect(thrown).rejects.not.toThrow(PASSWORD);
@@ -521,11 +584,94 @@ describe("the forwarder", () => {
 
   it("reads a refusal whose body is not JSON by its status alone", async () => {
     await expect(
-      forwardSignIn(answering("busy", 429), credentials, undefined),
+      forwardSignIn(answering("busy", 429), credentials, undefined, ended),
     ).resolves.toStrictEqual(new Refused("RATE_LIMITED"));
     await expect(
-      forwardSignIn(answering("<html>", 401), credentials, undefined),
+      forwardSignIn(answering("<html>", 401), credentials, undefined, ended),
     ).rejects.toThrow("sign-in answered 401");
+  });
+
+  it.each([
+    {
+      what: "no bearer, by the token its body names",
+      body: {
+        token: "raw-token",
+        user: { id: "u1", email: "a@example.test", emailVerified: true },
+      },
+      headers: {},
+      thrown: "sign-in answered no bearer",
+    },
+    {
+      what: "a body that is no user, by its bearer's token",
+      body: { token: "another" },
+      headers: { "set-auth-token": "raw-token.sig" },
+      thrown: "user",
+    },
+  ])("ends the session of $what, then throws", async (answer) => {
+    const endSession = vi.fn<(token: string) => Promise<void>>(ended);
+    await expect(
+      forwardSignIn(
+        {
+          ...target,
+          handler: () =>
+            Promise.resolve(
+              Response.json(answer.body, { headers: answer.headers }),
+            ),
+        },
+        credentials,
+        undefined,
+        endSession,
+      ),
+    ).rejects.toThrow(answer.thrown);
+    expect(endSession.mock.calls).toStrictEqual([["raw-token"]]);
+  });
+
+  it("ends nothing when the answer names no session", async () => {
+    const endSession = vi.fn<(token: string) => Promise<void>>(ended);
+    await expect(
+      forwardSignIn(answering("{}", 200), credentials, undefined, endSession),
+    ).rejects.toBeInstanceOf(z.ZodError);
+    expect(endSession).not.toHaveBeenCalled();
+  });
+
+  it("leaves no row of a session it could not hand on, and no other's gone (#2035)", async () => {
+    const runner = await signedIn();
+    const other = await signedIn();
+    await expect(
+      forwardSignIn(
+        {
+          ...target,
+          handler: () =>
+            Promise.resolve(
+              Response.json(
+                {},
+                { headers: { "set-auth-token": runner.bearer } },
+              ),
+            ),
+        },
+        credentials,
+        undefined,
+        endApiSessionOf,
+      ),
+    ).rejects.toBeInstanceOf(z.ZodError);
+    expect(await sessionsOf(runner.userId)).toStrictEqual([]);
+    expect(await sessionsOf(other.userId)).toHaveLength(1);
+  });
+
+  it("says when a limit lets a try through, as the limit that refused says", () => {
+    const said = (wait: string) => new Headers({ "x-retry-after": wait });
+    expect(retryAfterOf(said("7"), {})).toBe(7);
+    expect(retryAfterOf(said("0"), {})).toBe(1);
+    expect(retryAfterOf(said("999999"), {})).toBe(999_999);
+    expect(retryAfterOf(said("1000000"), {})).toBeUndefined();
+    expect(retryAfterOf(said("7s"), {})).toBeUndefined();
+    expect(retryAfterOf(said("s7"), {})).toBeUndefined();
+    expect(retryAfterOf(new Headers(), undefined)).toBeUndefined();
+    const until = nowSeconds() + 600;
+    const wait = retryAfterOf(new Headers(), { until });
+    expect(wait).toBeGreaterThan(590);
+    expect(wait).toBeLessThanOrEqual(600);
+    expect(retryAfterOf(new Headers(), { until: 1 })).toBe(1);
   });
 
   it("maps each refusal by status and code", () => {
@@ -566,6 +712,7 @@ describe("what a 500 off a token's row reports", () => {
           },
           body,
           connectingIp,
+          ended,
         ),
     });
     const watched = { ...deps(), operations: [row] };

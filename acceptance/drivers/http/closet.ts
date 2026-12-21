@@ -49,7 +49,7 @@ export function httpCloset(read: Read, inProcess: ClosetPort): ClosetPort {
         pieceId: piece.id,
         name: piece.name,
         category: piece.category,
-        retired: piece.retiredAt !== null,
+        retired: piece.retired,
         runCount: counted.get(piece.id)?.runCount ?? 0,
         distanceKm: counted.get(piece.id)?.distanceKm ?? 0,
       }));

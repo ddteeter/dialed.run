@@ -84,9 +84,19 @@ export interface ApiDeps {
 }
 
 /**
-`Retry-After` on a 429: the limiter's window is a minute.
+`Retry-After` on a token's 429: the limiter's window is a minute.
 */
-const RETRY_AFTER_S = "60";
+const RETRY_AFTER_S = 60;
+
+/**
+ * A 429, with when to try again: every one says so (D-252). A refusal
+ * that did not say waits the token limiter's minute.
+ */
+function limited(retryAfterS = RETRY_AFTER_S): Response {
+  return problemResponse("RATE_LIMITED", {
+    headers: { "retry-after": String(retryAfterS) },
+  });
+}
 
 /**
  * Round 70 #10's sentence for the first parameter that failed. A path's
@@ -111,8 +121,10 @@ function responseOf(result: OperationResult): Response {
     }
     case "refused": {
       // Sign-in's refusals refused no bearer, so its 401's challenge is a
-      // bare one. Only a 401 carries a challenge: the 403 and 429 none.
-      return problemResponse(result.code, { hasCredentials: false });
+      // bare one. Only a 401 carries a challenge: the 403 none.
+      return result.code === "RATE_LIMITED"
+        ? limited(result.retryAfterS)
+        : problemResponse(result.code, { hasCredentials: false });
     }
     case "invalid": {
       return problemResponse("INVALID_REQUEST", {
@@ -209,15 +221,12 @@ async function answered(
       context.userId = holder.userId;
       context.tokenId = holder.tokenId;
       try {
-        if (!(await deps.withinLimit(holder.tokenId))) {
-          return problemResponse("RATE_LIMITED", {
-            headers: { "retry-after": RETRY_AFTER_S },
-          });
-        }
-        return await conditional(
-          responseOf(await operation.handle({ ...input, holder })),
-          headers.get("if-none-match"),
-        );
+        return (await deps.withinLimit(holder.tokenId))
+          ? await conditional(
+              responseOf(await operation.handle({ ...input, holder })),
+              headers.get("if-none-match"),
+            )
+          : limited();
       } finally {
         deps.keepAlive(touched(holder, deps));
       }

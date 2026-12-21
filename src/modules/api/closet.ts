@@ -85,6 +85,7 @@ function coreOf(item: WardrobeItemRow) {
     brand: item.brand,
     category: item.category,
     type: item.type,
+    retired: item.retired,
     // The column's own NULL while the piece is in use.
     retiredAt:
       item.retiredAt === null ? item.retiredAt : apiInstant(item.retiredAt),
@@ -142,7 +143,6 @@ function pieceOf(view: View): Omit<WirePiece, "reading"> {
   const { item, tempRange } = view;
   return {
     ...coreOf(item),
-    retired: item.retired,
     group: view.uiGroup,
     generic: view.isGeneric,
     layer: item.layer,
