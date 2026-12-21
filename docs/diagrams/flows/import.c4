@@ -7,12 +7,12 @@ views {
         description 'The imports row is the durable marker'
       }
 
-    // source: src/modules/runs/functions.ts startFileImport; src/modules/runs/imports/imports.ts startFileUpload, repeatOf, insertedImport; src/modules/runs/imports/components/UploadForm.tsx freshAttempt
+    // source: src/modules/runs/functions.ts startFileImport; src/modules/runs/imports/imports.ts startFileUpload, startImport, repeatOf, insertedImport; src/modules/runs/imports/components/UploadForm.tsx freshAttempt
     runner -> cf.app.runs.upload 'uploads a run file, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** The form mints a key for each file the runner picks, and resends it on every retry of that file.
 
-        A repeat (double click, replayed POST, flaky connection) that arrives after the first import\'s row finds it by that key and returns it: nothing is counted, uploaded or parsed twice. A repeat that overlaps the first passes that look-up, so it is counted and stores its file; then the key\'s own row refuses it as the import row is inserted, and it takes its file back and answers the first import.
+        A repeat (double click, replayed POST, flaky connection) that arrives after the first import\'s row finds it by that key and returns it: nothing is counted, uploaded or parsed twice. A repeat that overlaps the first passes that look-up, so it is counted. The key is looked for once more just before the file is stored. A repeat that passes that look too stores its file; then the key\'s own row refuses it as the import row is inserted, and it takes its file back and answers the first import.
 
         The request also counts the upload against the runner\'s day and checks the file before it stores anything. The upload\'s own view walks those guards.
       '''
@@ -78,10 +78,12 @@ views {
         Work that throws outside the parse (the read of the stored file, a database write) puts the row back to `pending` itself, and the message is retried. A parse that throws fails the import: the next step. A redelivery of an import that is already `done`, `failed` or `duplicate` claims nothing and stops here.
       '''
     }
-    // source: src/modules/runs/consumer.ts parseAndSave, failImportWrites, importFailureReason, FAILED_IMPORT_FILE_DAYS; src/modules/runs/inputs.ts MAX_START_AHEAD_SECONDS; src/modules/notifications/service.ts notificationRaise
+    // source: src/modules/runs/consumer.ts parseAndSave, failImportWrites, importFailureReason, FAILED_IMPORT_FILE_DAYS; src/modules/runs/parsers/xml-events.ts readXml, MAX_XML_NODES, MAX_XML_DEPTH; src/modules/runs/inputs.ts MAX_START_AHEAD_SECONDS; src/modules/notifications/service.ts notificationRaise
     cf.app.runs.consumer -> cf.importsBucket 'reads the file back and parses it' {
       notes '''
         **If the file cannot be parsed:** one batch marks the import `failed` with a reason the runner reads, writes them an import-failed notification, and owes the file\'s deletion in 30 days. A stored file that is missing fails the same way, and so does a run that starts more than a day past the clock. An import that fails again after a Desk Retry raises its notification again, unread, with the new reason.
+
+        **Bounded.** A GPX or TCX with more than two million tags and attributes, or nested more than 64 deep, is refused partway through, as a file that cannot be parsed.
 
         An error that is not the parser\'s own gets a generic sentence, and is reported. A terminal failure is never silent.
       '''
@@ -124,14 +126,14 @@ views {
   dynamic view importUpload {
     title 'Before a run file is stored'
 
-    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts MULTIPART_BODY_LIMIT, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId
+    // source: src/modules/runs/imports/components/UploadForm.tsx freshAttempt, checkUpload; src/server.ts boundedRequest; src/modules/ops/edge/body-cap.ts MULTIPART_BODY_LIMIT, MEGABYTE, boundedRequest; src/lib/photo-constraints.ts maxPhotoBytes; src/start.ts createCsrfMiddleware; src/modules/runs/inputs.ts importUploadFrom, importUploadFields; src/modules/runs/upload-limits.ts MAX_IMPORT_BYTES; src/modules/runs/functions.ts startFileImport, requireUserId; src/modules/auth/terms-gate.ts agreedUserId
     runner -> cf.app.runs.upload 'sends the file and its key' {
       notes '''
         **Guard: the idempotency key.** Minted for each file the runner picks, and resent on every retry of that file.
 
         **Bounded.** The form checks the file by the server\'s own rule and refuses a bad one before sending it. The Worker reads at most 26 MB of a multipart body, the largest file any upload takes and 1 MB for its form, and answers a larger one with a 413 before the app reads it. Then a request with no file in it, with one over 25 MB, the largest format\'s cap, or with no key or one that is not a ULID, is refused before anything is counted or stored. A tab open from before keys were required sends none, and a reload mints one.
 
-        Like every server function, the request must come from the app\'s own pages, and the runner must be signed in, before the next step looks for a repeat.
+        Like every server function, the request must come from the app\'s own pages, and the runner must be signed in, not leaving, and on the current terms, before the next step looks for a repeat.
       '''
     }
     // source: src/modules/runs/imports/imports.ts startFileUpload, repeatOf; src/modules/ops/create-keys/answered.ts keyedRow, answeredRow
@@ -139,7 +141,7 @@ views {
       notes '''
         **Guard: the idempotency key.** A repeat returns the first import here. It is not counted again, and nothing is stored or enqueued.
 
-        This is a read, and nothing is held: a repeat that overlaps the first gets past it too, and is stopped by the key\'s own row when its import row is inserted (the story\'s third step).
+        This is a read, and nothing is held: a repeat that overlaps the first can get past it too. It is stopped by a second look just before the file is stored, or else by the key\'s own row when its import row is inserted (the story\'s third step).
 
         The key outlives its import: once the run it made is deleted, a late copy is refused, and nothing is stored.
       '''
@@ -152,12 +154,14 @@ views {
         A file the next step refuses has already used one of the 30.
       '''
     }
-    // source: src/modules/runs/imports/imports.ts startImport, ImportUploadError; src/modules/runs/upload-limits.ts checkUpload, IMPORT_EXTENSIONS, IMPORT_BYTE_CAPS, UPLOAD_REFUSALS; src/modules/runs/imports/components/UploadForm.tsx checkUpload, refuse; src/ui/use-form-submit.ts classifyFailure
+    // source: src/modules/runs/imports/imports.ts startImport, repeatOf, ImportUploadError; src/modules/runs/upload-limits.ts checkUpload, IMPORT_EXTENSIONS, IMPORT_BYTE_CAPS, UPLOAD_REFUSALS; src/modules/runs/imports/components/UploadForm.tsx checkUpload, refuse; src/ui/use-form-submit.ts classifyFailure
     cf.app.runs.upload -> cf.importsBucket 'checks the file, then stores it' {
       notes '''
         **Guard: the file check.** A file that is not GPX, TCX or FIT, is empty, or is over its format\'s cap is refused before anything is stored. The cap is 10 MB for a FIT file and 25 MB for a GPX or a TCX.
 
         The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "Our end failed. Nothing changed."
+
+        **Guard: the idempotency key, once more.** The key is looked for again just before the file is stored, so a repeat whose first import has landed by then stores nothing and answers that import.
 
         A Garmin import enters here, without the count: each activity imports once.
       '''
@@ -242,10 +246,10 @@ views {
       }
     }
     opt 'an operator presses Retry on the import in Gave up' {
-      // source: src/modules/ops/desk/gave-up.ts retryGaveUp, retryImport, changedSinceLoaded
+      // source: src/modules/ops/functions.ts retryGaveUpAction; src/modules/ops/desk/gave-up.ts retryGaveUp, retryImport, changedSinceLoaded
       operator -> cf.app.ops.deskRetry 'Retry on an import in Gave up' {
         notes '''
-          **Guard: held to the failure the Desk showed.** A press that read fewer tries than the row now has is refused, and the page reads the row again.
+          **Guard: an operator only, held to the failure the Desk showed.** A press that read fewer tries than the row now has is refused, and the page reads the row again.
         '''
       }
       // source: src/modules/runs/writes/writes.ts retryFailedImport, stillFailed, owedExpiry; src/modules/ops/desk/gave-up.ts retryImport, clearAsRead, importFileExists; src/modules/runs/queue-messages.ts importJob
@@ -284,14 +288,14 @@ views {
         A band settles the run as `manual`, and nothing is fetched over it.
       '''
     }
-    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS
+    // source: src/modules/weather/attach.ts resolveAndAttach, sampleRunHours, settlesAt, SETTLE_MARGIN_SECONDS; src/modules/weather/budget.ts runnerWeatherBudget, WEATHER_CALLS_PER_DAY; src/modules/weather/store.ts MAX_SAMPLED_HOURS; src/modules/weather/provider/visual-crossing.ts TIMEOUT_MS, ANSWER_MAX_BYTES
     cf.app.weather -> provider 'asks for the finished hours' {
       notes '''
         **Timing boundary: an hour is asked for once, two hours after it ends.** The cache is shared and never refreshed, so only settled hours are fetched.
 
         **Each uncached hour spends one of the runner\'s 60 calls a day.** Past them the hour is not asked for, as if the provider were down, and the run stays pending.
 
-        **Bounded.** At most six hours of a run are sampled, and each call times out after 10 seconds.
+        **Bounded.** At most six hours of a run are sampled, and each call times out after 10 seconds and reads at most 1 MB of its answer. A larger answer is a failed call.
 
         **If a call fails:** the hours already cached stay, and the run stays `pending`.
       '''
@@ -323,12 +327,14 @@ views {
       cf.app.weather -> provider 'asks for the hours settled since'
       // source: src/modules/weather/attach.ts resolveAndAttach, setStatus
       cf.app.weather -> cf.coreDb 'the run is settled'
-      // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert; src/modules/weather/backlog/backlog.ts checkWeatherBacklog; src/modules/dispatch/scheduled.ts runDailyDigest (weather-backlog)
+      // source: src/modules/weather/attach.ts retryPendingWeather, attachEach, windowOpensAt, giveUpFact, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert; src/modules/weather/backlog/backlog.ts checkWeatherBacklog; src/modules/dispatch/scheduled.ts runDailyDigest (weather-backlog)
       cf.app.weather -[recovery]-> cf.coreDb 'gives up on a run after five hours of tries' {
         notes '''
           The five hours count from the later of two moments: when the run entered (its import\'s creation, or else its start), and when its last sampled hour settles. The give-up comes on the first hourly pass after them.
 
           One batch, and only for a run still `pending`: the run is marked `failed` and listed on the Desk\'s Gave up. A run whose last try was held only by its runner\'s spent day of calls is marked `failed` and not listed: the runner\'s own run shows it has no conditions. Each listing is written only while its run is still there, since a run deleted after the pass read it took its row with it in the batch that deleted it.
+
+          The listing counts 5 tries, or 1 for a run failed six hours or more after its window opened: one put back after a give-up, or logged late. A run still listed adds them to the count it has.
 
           The daily digest counts the runs that are `failed`, or still `pending` a day after they started, and reports the count. It is the only report of a run failed by its runner\'s spent day of calls.
 
@@ -344,7 +350,7 @@ views {
 
     include
       cf.coreDb with {
-        description 'The run\'s weather_status, and the Desk\'s Gave up row'
+        description 'The run\'s weather_status and its copy of its conditions, and the Desk\'s Gave up row'
       }
     include
       cf.weatherDb with {
@@ -358,7 +364,7 @@ views {
     // source: src/modules/runs/functions.ts didRetryRunWeatherFn; src/modules/runs/service.ts didRetryRunWeather, didWriteEligibleRun; src/modules/runs/run-conditions.ts canRetryWeather, canSetConditions
     runner -> cf.app.runs 'Try again: asks for the run\'s weather once more' {
       notes '''
-        **Guard: only a run whose weather gave up, with a place to ask about.** Otherwise nothing is written.
+        **Guard: only the runner\'s own run, whose weather gave up, with a place to ask about.** Otherwise nothing is written.
       '''
     }
     // source: src/modules/runs/service.ts didRetryRunWeather, spendManualRun, refetchWeather, MANUAL_RUNS_PER_DAY, MANUAL_RUN_REFUSALS; src/modules/ops/limits/rate-limit.ts isWithinRateLimit
@@ -371,17 +377,23 @@ views {
         **Not atomic.** The count and the status are two writes. `pending` is the hourly cron\'s own marker, so a request that dies after the status write leaves the run for the cron.
       '''
     }
-    // source: src/modules/runs/service.ts refetchWeather; src/modules/weather/attach.ts attachObservation, FAIL_AFTER_SECONDS
+    // source: src/modules/runs/service.ts didRetryRunWeather, refetchWeather; src/modules/runs/components/SetConditionsSheet.tsx useControlAction, STILL_TRUE; src/modules/weather/attach.ts attachObservation, retryPendingWeather, giveUpFact, FAIL_AFTER_SECONDS; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert
     cf.app.runs -> cf.app.weather 'makes one attach' {
       notes '''
-        **If it does not settle the run:** the hourly cron has it, and fails it again once its window is closed.
+        **In the request: one attempt, and the runner waits.**
+
+        **If it does not settle the run:** the hourly cron has it, and fails it again once its window is closed. A run still listed on the Desk keeps its row, with one more try counted.
+
+        A provider failure or a spent day of calls is not an error to the runner: the sheet closes, and the run is waiting on its weather again. A database error here shows them the failure band, with the run already `pending`.
       '''
       navigateTo weatherStory
     }
-    // source: src/modules/runs/functions.ts didSetRunConditionsFn; src/modules/runs/service.ts didSetRunConditions, didWriteEligibleRun; src/modules/runs/run-conditions.ts canSetConditions
+    // source: src/modules/runs/functions.ts didSetRunConditionsFn; src/modules/runs/service.ts didSetRunConditions, didWriteEligibleRun; src/modules/runs/run-conditions.ts canSetConditions; src/modules/runs/components/SetConditionsSheet.tsx SetConditionsForm; src/ui/use-form-submit.ts successMessage, onSuccess
     runner -> cf.app.runs 'Set conditions: picks a band' {
       notes '''
-        **Guard: only a run whose weather gave up,** with a place or without one. A run whose weather has since arrived is refused.
+        **Guard: only the runner\'s own run, whose weather gave up,** with a place or without one.
+
+        A run whose weather has since arrived is refused: nothing is written, and the runner is not told so. The sheet closes as if it had saved, and the page reloads with what the run has.
       '''
     }
     // source: src/modules/runs/service.ts didSetRunConditions; src/modules/weather/attach.ts recordManualObservation, findObservationRow
@@ -398,16 +410,20 @@ views {
         **If the status write fails:** the runner sees the error, the run is still the `failed` one they may set, and saving again lands the same band and then the status. Any re-drive of the run reads the band first and settles it as `manual` too.
       '''
     }
-    // source: src/modules/weather/attach.ts recordManualObservation, setStatus
-    cf.app.weather -> cf.coreDb 'marks the run manual, and clears its Gave up row, in one batch'
-    // source: src/modules/ops/desk/gave-up.ts retryWeather; src/modules/runs/writes/writes.ts retryFailedWeather
-    operator -> cf.app.ops.deskRetry 'Retry on a run in Gave up'
+    // source: src/modules/weather/attach.ts recordManualObservation, setStatus; src/modules/weather/run-conditions-copy.ts weatherHalfStatements
+    cf.app.weather -> cf.coreDb 'marks the run manual, clears its Gave up row and writes its run_conditions copy, in one batch'
+    // source: src/modules/ops/functions.ts retryGaveUpAction; src/modules/ops/desk/gave-up.ts retryGaveUp, changedSinceLoaded, retryWeather; src/modules/runs/writes/writes.ts retryFailedWeather
+    operator -> cf.app.ops.deskRetry 'Retry on a run in Gave up' {
+      notes '''
+        **Guard: an operator only, held to the failure the Desk showed.** A press that read fewer tries than the row now has is refused, and the page reads the row again.
+      '''
+    }
     // source: src/modules/runs/writes/writes.ts retryFailedWeather (stillFailed); src/modules/ops/desk/gave-up.ts retryWeather, clearAsRead; src/modules/weather/attach.ts giveUpFact, WEATHER_LATE_TRY_REASON; src/modules/ops/gave-up/gave-up.ts gaveUpUpsert
     cf.app.ops.deskRetry -> cf.coreDb 'sets the run back to pending and settles the row, in one batch' {
       notes '''
         **Guard: held to `failed`.** A run no longer failed is not touched. No message is sent: `pending` is the hourly cron\'s marker.
 
-        The next hourly pass makes one try. If it fails, the run is listed again, with one more try counted.
+        The next hourly pass makes one try. If it fails, the run is listed again as a new row, with 1 try: this batch took the old row and its count.
       '''
     }
   }
