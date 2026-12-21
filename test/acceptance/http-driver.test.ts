@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { signUp } from "../../acceptance/drivers/api/account";
+import { closetPort } from "../../acceptance/drivers/api/closet";
+import { httpCloset } from "../../acceptance/drivers/http/closet";
+import { readToken } from "../../acceptance/drivers/http/token";
+import {
+  inProcess,
+  ProblemAnswered,
+  reader,
+  type Read,
+  type Transport,
+} from "../../acceptance/drivers/http/transport";
+import type { ClosetPort, PieceView } from "../../acceptance/dsl";
+
+/**
+ * The HTTP driver (design 371, B3): its transport is the Worker's own
+ * `serveApi`, its token is made as Settings makes one, and it reads the
+ * closet over `/v1`, every page, with a piece's runs and miles from the
+ * in-process port until `/v1` answers them.
+ */
+
+const AN_ID = "01J0ABCDEFGHJKMNPQRSTVWXYZ";
+
+/**
+ * A JSON body's null, parsed rather than written, as
+ * `test/api/pieces.test.ts` does: `unicorn/no-null` forbids the literal.
+ */
+const NULL = z.null().parse(JSON.parse("null"));
+const ANOTHER_ID = "01J0ABCDEFGHJKMNPQRSTVWXZ0";
+
+/**
+A piece as `/v1/pieces` lists it under `everything`.
+*/
+function listedPiece(id: string, name: string, retiredAt?: string) {
+  return {
+    id,
+    name,
+    brand: NULL,
+    model: NULL,
+    category: "shoes",
+    type: NULL,
+    retiredAt: retiredAt ?? NULL,
+    addedAt: "2026-11-01T07:00:00.000Z",
+    onSharedRun: false,
+    onPublicRun: false,
+    closetPublic: false,
+  };
+}
+
+/**
+An in-process closet that holds `pieces`, and the writes it was asked for.
+*/
+function holding(pieces: readonly PieceView[]) {
+  const addPiece = vi.fn<ClosetPort["addPiece"]>();
+  const retirePiece = vi.fn<ClosetPort["retirePiece"]>();
+  const port: ClosetPort = {
+    addPiece,
+    retirePiece,
+    pieces: () => Promise.resolve(pieces),
+  };
+  return { port, addPiece, retirePiece };
+}
+
+describe("the HTTP driver's closet", () => {
+  it("reads a runner's pieces over /v1 with the token it made", async () => {
+    const { userId } = await signUp();
+    const port = closetPort(userId);
+    const added = await port.addPiece({ name: "Wind shell", category: "top" });
+    if (!added.ok) throw new Error(added.reason);
+    const transport = vi.fn<Transport>(inProcess);
+
+    const read = reader(transport, await readToken(userId));
+    const pieces = await httpCloset(read, port).pieces();
+
+    expect(pieces).toStrictEqual([
+      {
+        pieceId: added.value.pieceId,
+        name: "Wind shell",
+        category: "top",
+        retired: false,
+        runCount: 0,
+        distanceKm: 0,
+      },
+    ]);
+    const asked = transport.mock.calls.map(
+      ([request]) => new URL(request.url).pathname,
+    );
+    expect(asked).toStrictEqual(["/v1/pieces"]);
+  });
+
+  it("reads every page, and each piece's runs and miles by its id", async () => {
+    const read = vi.fn<Read>();
+    read
+      .mockResolvedValueOnce({
+        data: [listedPiece(AN_ID, "Trainers")],
+        next: "MDFKMEFCQ0RFRkdISktNTlBRUlNUVldYWVo",
+        scope: "everything",
+      })
+      .mockResolvedValueOnce({
+        data: [listedPiece(ANOTHER_ID, "Racers", "2026-11-20T07:00:00.000Z")],
+        scope: "everything",
+      });
+    const { port: counted } = holding([
+      {
+        pieceId: ANOTHER_ID,
+        name: "Racers",
+        category: "shoes",
+        retired: true,
+        runCount: 3,
+        distanceKm: 31.5,
+      },
+    ]);
+
+    const pieces = await httpCloset(read, counted).pieces();
+
+    expect(read.mock.calls).toStrictEqual([
+      ["/v1/pieces?limit=200"],
+      ["/v1/pieces?limit=200&cursor=MDFKMEFCQ0RFRkdISktNTlBRUlNUVldYWVo"],
+    ]);
+    expect(pieces).toStrictEqual([
+      {
+        pieceId: AN_ID,
+        name: "Trainers",
+        category: "shoes",
+        retired: false,
+        runCount: 0,
+        distanceKm: 0,
+      },
+      {
+        pieceId: ANOTHER_ID,
+        name: "Racers",
+        category: "shoes",
+        retired: true,
+        runCount: 3,
+        distanceKm: 31.5,
+      },
+    ]);
+  });
+
+  it("leaves a write to the in-process closet", async () => {
+    const { port, addPiece, retirePiece } = holding([]);
+    const closet = httpCloset(vi.fn<Read>(), port);
+
+    await closet.addPiece({ name: "Cap", category: "headwear" });
+    await closet.retirePiece(AN_ID);
+
+    expect(addPiece).toHaveBeenCalledWith({
+      name: "Cap",
+      category: "headwear",
+    });
+    expect(retirePiece).toHaveBeenCalledWith(AN_ID);
+  });
+});
+
+describe("the HTTP driver's reading of a refused answer", () => {
+  it("is the problem the API answered", async () => {
+    const read = reader(inProcess, "not-a-token");
+
+    const refused = read("/v1/pieces");
+
+    await expect(refused).rejects.toThrow(
+      new ProblemAnswered(401, "INVALID_TOKEN"),
+    );
+    await expect(refused).rejects.toMatchObject({
+      status: 401,
+      code: "INVALID_TOKEN",
+    });
+  });
+});

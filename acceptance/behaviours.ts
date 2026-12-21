@@ -1,3 +1,5 @@
+import type { Runner } from "./dsl";
+
 /**
  * The behaviour catalog (#1039 §6): each id names one thing a runner sees,
  * in one line drawn from the logging loop (`docs/product.md` §The v1
@@ -44,3 +46,36 @@ export const notYetBound = {
   "call.cohort-five-runners":
     "the cohort cells table and their nightly rollup, design 194's hard stops",
 } as const satisfies Partial<Record<keyof typeof behaviours, string>>;
+
+/**
+The ports a runner acts through, without its handle.
+*/
+type Ports = Omit<Runner, "handle">;
+
+/**
+A port's method, as `closet.pieces`.
+*/
+type PortMethod = {
+  [Port in keyof Ports]: `${Port}.${keyof Ports[Port] & string}`;
+}[keyof Ports];
+
+/**
+ * What the HTTP driver (design 371, B3) does not do over `/v1` yet, and
+ * what it waits for: each is the in-process driver's, composed in
+ * `acceptance/drivers/http/`. `/v1` only reads, so a write stays here
+ * until the API takes one. A key names a port method, or the compiler
+ * refuses it.
+ */
+export const notYetOnHttp = {
+  "closet.addPiece": "a write: /v1 only reads",
+  "closet.retirePiece": "a write: /v1 only reads",
+  "closet.pieces":
+    "a piece's runs and miles: /v1's run reads (design 346, PR 5)",
+  "runs.logRun": "a write: /v1 only reads",
+  "runs.wear": "a write: /v1 only reads",
+  "runs.giveVerdict": "a write: /v1 only reads",
+  "runs.history": "/v1's run reads (design 346, PR 5)",
+  "feed.follow": "a write: /v1 only reads",
+  "feed.following": "a /v1 read of the following feed",
+  "call.forHour": "a /v1 read of the Call",
+} as const satisfies Partial<Record<PortMethod, string>>;

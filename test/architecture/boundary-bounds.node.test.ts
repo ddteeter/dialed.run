@@ -109,6 +109,7 @@ const HOLDS_OTHERS = new Set([
 const NOT_A_SCHEMA = new Set([
   "config",
   "flattenError",
+  "globalRegistry.get",
   "prettifyError",
   "registry",
   "toJSONSchema",
@@ -1038,6 +1039,7 @@ describe("the checker", () => {
           "const x = z.toJSONSchema(a);",
           "z.config({ jitless: true });",
           "const names = z.registry<{ id: string }>();",
+          "const words = z.globalRegistry.get(a);",
           "const y = [z.prettifyError(e), z.treeifyError(e), z.flattenError(e)];",
         ].join("\n"),
       ),

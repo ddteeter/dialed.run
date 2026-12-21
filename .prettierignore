@@ -17,3 +17,6 @@ src/db/migrations/
 public/mediapipe/wasm/
 # A full copy of the project per stryker run.
 .stryker-tmp/
+# The /v1 contract, written by `npm run openapi` (design 371): the drift
+# test holds it byte for byte, so it stays as the assembler writes it.
+openapi/
