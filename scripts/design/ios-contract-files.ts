@@ -3,7 +3,7 @@
  * written to (DES-05, #1945; design 382).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -17,9 +17,6 @@ const TOKENS = "design/tokens.js";
 const MOTION = "design/motion.js";
 const ICONS = "design/icons.js";
 const THEME = "design/Theme.dc.html";
-/**
- * Design's file for iOS-only values, once round iOS-1 is imported.
- */
 const IOS = "design/ios.js";
 
 export function readJson(file: string): unknown {
@@ -44,13 +41,9 @@ async function exportsOf(root: string, file: string): Promise<unknown> {
 export async function readContract(
   root: string,
 ): Promise<Record<string, object | string>> {
-  if (existsSync(path.join(root, IOS)))
-    throw new Error(
-      `${IOS} is here: read its values in scripts/design/ios-contract.ts, and take what it rules out of ${PROVISIONAL}`,
-    );
   const text = (file: string): string =>
     readFileSync(path.join(root, file), "utf8");
-  const inputs = [TOKENS, MOTION, ICONS, THEME, PROVISIONAL];
+  const inputs = [TOKENS, MOTION, ICONS, IOS, THEME, PROVISIONAL];
   return {
     generated: "Written by ios/scripts/design-gen. Do not edit.",
     inputs: Object.fromEntries(
@@ -63,6 +56,7 @@ export async function readContract(
       tokens: await exportsOf(root, TOKENS),
       motion: await exportsOf(root, MOTION),
       icons: await exportsOf(root, ICONS),
+      ios: await exportsOf(root, IOS),
       t1: parseT1(text(THEME)),
       provisional: readJson(path.join(root, PROVISIONAL)),
     }),

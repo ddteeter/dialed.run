@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   buildContract,
@@ -22,6 +23,11 @@ import {
   readContract,
   readJson,
 } from "../../scripts/design/ios-contract-files";
+import { GOLDEN_FOLDER } from "../../scripts/ios/golden-vectors";
+
+const hues = z.object({ fill: z.string(), onFill: z.string(), text: z.string() });
+const verdictsSchema = z.object({ verdictScale: z.array(hues) });
+const paletteSchema = z.object({ palette: z.record(z.string(), z.unknown()) });
 
 /**
  * A repo with only the generator's inputs, its `design/tokens.js` edited.
@@ -33,6 +39,7 @@ function copyWithTokens(edit: (text: string) => string): string {
     "design/tokens.js",
     "design/motion.js",
     "design/icons.js",
+    "design/ios.js",
     "design/Theme.dc.html",
     PROVISIONAL,
   ])
@@ -45,13 +52,13 @@ function copyWithTokens(edit: (text: string) => string): string {
   return root;
 }
 
-const guess = (value: unknown) => ({ item: "iOS-1", value });
+const BREATHE = { duration: 900, from: 1, to: 0.35, easing: "linear" };
 
 /**
  * The smallest sources the generator reads, each part replaceable.
  */
 function sources(
-  change: Partial<Record<"tokens" | "motion" | "provisional", object>> & {
+  change: Partial<Record<"tokens" | "motion" | "ios" | "provisional", object>> & {
     t1?: ContractSources["t1"];
   } = {},
 ): ContractSources {
@@ -82,29 +89,32 @@ function sources(
       EASING: { snap: "cubic-bezier(0.2, 0, 0, 1)" },
       TRAVEL: { frame: 8 },
       STAGGER: { step: 30 },
+      LOOP: { breathe: BREATHE },
       ...change.motion,
     },
     icons: {
       ICONS: { feed: { group: "nav", keywords: "home", d: "M3 5h18" } },
       FOREIGN_MARK_PARTS: ["google-button"],
     },
+    ios: {
+      BOLD_TEXT: { text: { 400: 600 } },
+      DYNAMIC_TYPE: {
+        body: { relativeTo: "subheadline", largest: "accessibility5" },
+        "mono-xs": { relativeTo: "caption2", largest: "accessibility5" },
+      },
+      ACCESSIBILITY_LAYOUT: ["Chips wrap."],
+      MONO_FLOOR: 11,
+      NAVIGATION: { push: "push" },
+      NAVIGATION_NOTES: [{ edge: "Signed in", type: "cut", note: "Swaps." }],
+      HAPTICS: { verdictLock: "success" },
+      ...change.ios,
+    },
     t1: change.t1 ?? [
       { role: "--ink", light: "#0b0b0e", dark: "#f4f3ef" },
       { role: "--dialed-text", light: "#00776a", dark: "#00e0c6" },
       { role: "--hiviz-text", light: "#f5ff3d", dark: "#f5ff3d" },
     ],
-    provisional: {
-      boldText: guess({ regular: 600 }),
-      breathe: guess({ ms: 900, from: 1, to: 0.35, easing: "linear" }),
-      dynamicType: guess({
-        body: { relativeTo: "subheadline", largest: "accessibility5" },
-        "mono-xs": { relativeTo: "caption2", largest: "accessibility5" },
-      }),
-      monoFloor: guess(11),
-      navigation: guess({ push: "push" }),
-      haptics: guess({ verdictLock: "success" }),
-      ...change.provisional,
-    },
+    provisional: { ...change.provisional },
   };
 }
 
@@ -133,12 +143,6 @@ describe("the committed contract", () => {
     expect(differences).toHaveLength(2);
   });
 
-  it("stops when design/ios.js arrives, rather than leave it unread", async () => {
-    const root = copyWithTokens((text) => `${text}\n`);
-    writeFileSync(path.join(root, "design/ios.js"), "export const IOS = {};");
-    await expect(readContract(root)).rejects.toThrow(/design\/ios\.js is here/u);
-  });
-
   it("agrees with what the Theme board says in words", () => {
     // The two roles T1 has no row for, and the cell its own note overrules.
     const theme = readFileSync("design/Theme.dc.html", "utf8");
@@ -151,6 +155,24 @@ describe("the committed contract", () => {
         "hiviz-text": { light: "#0b0b0e", dark: "#f5ff3d" },
       },
     });
+  });
+});
+
+describe("the verdict's hues", () => {
+  it("are roles the contract has", () => {
+    // The Swift for a verdict names its roles as text, so nothing there
+    // would notice a role that is not in the palette (design 381).
+    const { verdictScale } = verdictsSchema.parse(
+      readJson(path.join(GOLDEN_FOLDER, "verdicts.json")),
+    );
+    const { palette } = paletteSchema.parse(readJson(CONTRACT));
+    const named = verdictScale.flatMap(({ fill, onFill, text }) => [
+      fill,
+      onFill,
+      text,
+    ]);
+    expect(Object.keys(palette)).toEqual(expect.arrayContaining(named));
+    expect(named).toHaveLength(15);
   });
 });
 
@@ -175,7 +197,7 @@ describe("buildContract", () => {
           uppercase: true,
         },
       },
-      weight: { regular: { weight: 400, boldText: 600 } },
+      weight: { resting: { regular: 400 }, boldText: { text: { 400: 600 } } },
       dynamicType: {
         body: { relativeTo: "subheadline", largest: "accessibility5" },
         "mono-xs": { relativeTo: "caption2", largest: "accessibility5" },
@@ -199,7 +221,7 @@ describe("buildContract", () => {
         easing: { snap: [0.2, 0, 0, 1] },
         travel: { frame: 8 },
         stagger: { step: 30 },
-        breathe: { ms: 900, from: 1, to: 0.35, easing: "linear" },
+        breathe: BREATHE,
       },
       icons: { feed: { group: "nav", d: "M3 5h18" } },
       foreignMarks: ["google-button"],
@@ -213,17 +235,27 @@ describe("buildContract", () => {
     {
       what: "a weight with no Bold Text cut",
       change: { tokens: { WEIGHT: { regular: 400, bold: 700 } } },
-      error: "boldText: missing [bold]",
+      error: "BOLD_TEXT has no cut for weight 700",
     },
     {
-      what: "a guess for a step the contract dropped",
+      what: "a text size for a step the contract dropped",
       change: { tokens: { MONO: {} } },
-      error: "dynamicType: missing [], not in the contract [mono-xs]",
+      error: "DYNAMIC_TYPE: missing [], not in the contract [mono-xs]",
     },
     {
-      what: "a breathe token beside its guess",
-      change: { motion: { DURATION: { breathe: 900 } } },
-      error: "take breathe out of provisional.json",
+      what: "a Bold Text map from a weight that does not exist",
+      change: { ios: { BOLD_TEXT: { text: { 400: 600, 500: 600 } } } },
+      error: "BOLD_TEXT.text starts from 500, which WEIGHT does not have",
+    },
+    {
+      what: "an iOS ruling it does not read yet",
+      change: { ios: { DETENTS: { panel: "large" } } },
+      error: "DETENTS",
+    },
+    {
+      what: "a motion contract with no breathe loop",
+      change: { motion: { LOOP: {} } },
+      error: "breathe",
     },
     {
       what: "a curve that is not a cubic-bezier",
@@ -253,9 +285,9 @@ describe("buildContract", () => {
       error: "T1 has no --ink row",
     },
     {
-      what: "a missing breathe guess",
-      change: { provisional: { breathe: undefined } },
-      error: "breathe",
+      what: "a guess it does not read",
+      change: { provisional: { detents: { item: "iOS-2", value: "large" } } },
+      error: "detents",
     },
   ])("stops on $what", ({ change, error }) => {
     expect(() => buildContract(sources(change))).toThrow(error);
@@ -279,8 +311,11 @@ describe("contractDifferences", () => {
 
 describe("provisionalReport", () => {
   it("lists every guess with the item that asks for it", () => {
-    const report = provisionalReport(readJson(PROVISIONAL));
-    expect(report).toContain("monoFloor (iOS-1 item 4, smallest mono size): 11");
-    expect(report).toHaveLength(6);
+    expect(
+      provisionalReport({
+        haptics: { item: "item 7", value: { runLogged: "success" } },
+      }),
+    ).toStrictEqual(['haptics (item 7): {"runLogged":"success"}']);
+    expect(provisionalReport(readJson(PROVISIONAL))).toStrictEqual([]);
   });
 });

@@ -45,6 +45,17 @@ const tokensSchema = z.object({
   ELEVATION: z.object({ lift }),
 });
 
+const opacity = z.number().min(0).max(1);
+/**
+ * One loop, there and back: `duration` is the whole cycle.
+ */
+const breathe = z.object({
+  duration: positive,
+  from: opacity,
+  to: opacity,
+  easing: z.literal("linear"),
+});
+
 /**
  * `design/motion.js`. `NAV` and `SURFACES` are the web's tables.
  */
@@ -53,6 +64,7 @@ const motionSchema = z.object({
   EASING: words,
   TRAVEL: numbers,
   STAGGER: numbers,
+  LOOP: z.object({ breathe }),
 });
 
 const glyph = z.object({ group: z.string(), d: z.string() });
@@ -82,16 +94,9 @@ const textStyles = z.enum([
   "caption2",
 ]);
 
-const opacity = z.number().min(0).max(1);
-const breathe = z.strictObject({
-  ms: positive,
-  from: opacity,
-  to: opacity,
-  easing: z.literal("linear"),
-});
 const scaling = z.strictObject({
   relativeTo: textStyles,
-  largest: z.enum(["xxxLarge", "accessibility5"]),
+  largest: z.enum(["accessibility2", "accessibility5"]),
 });
 const presentation = z.enum(["push", "fullScreenCover", "sheet", "cut"]);
 const feedback = z.enum(["selection", "success", "none"]);
@@ -99,23 +104,43 @@ const scalings = z.record(z.string(), scaling);
 const presentations = z.record(z.string(), presentation);
 const feedbacks = z.record(z.string(), feedback);
 
-/**
- * `ios/DesignContract/provisional.json`: the guesses, until `design/ios.js`
- * or a corrected contract rules them.
- */
-const provisionalSchema = z.strictObject({
-  boldText: guess(numbers),
-  breathe: guess(breathe),
-  dynamicType: guess(scalings),
-  monoFloor: guess(positive),
-  navigation: guess(presentations),
-  haptics: guess(feedbacks),
+const boldText = z.record(z.string(), numbers);
+const note = z.strictObject({
+  edge: z.string(),
+  type: z.string(),
+  note: z.string(),
 });
+
+/**
+ * `design/ios.js`: the values Design has ruled for iOS alone. Strict, so a
+ * ruling this does not read yet stops the generator instead of going unused.
+ *
+ * `ACCESSIBILITY_LAYOUT` and `NAVIGATION_NOTES` are rules in words for
+ * whoever builds a view. They are read in that file and not copied out.
+ */
+const iosSchema = z.strictObject({
+  BOLD_TEXT: boldText,
+  DYNAMIC_TYPE: scalings,
+  ACCESSIBILITY_LAYOUT: z.array(z.string()),
+  MONO_FLOOR: positive,
+  NAVIGATION: presentations,
+  NAVIGATION_NOTES: z.array(note),
+  HAPTICS: feedbacks,
+});
+
+/**
+ * `ios/DesignContract/provisional.json`: the guesses, each until
+ * `design/ios.js` rules it. There are none now, so any in the file stops the
+ * generator until it is read here.
+ */
+const provisionalSchema = z.strictObject({});
+const guessesSchema = z.record(z.string(), guess(z.json()));
 
 export interface ContractSources {
   readonly tokens: unknown;
   readonly motion: unknown;
   readonly icons: unknown;
+  readonly ios: unknown;
   readonly t1: readonly T1Row[];
   readonly provisional: unknown;
 }
@@ -206,19 +231,31 @@ function assertCovers(
   const extra = given.filter((name) => !needed.includes(name));
   if (missing.length > 0 || extra.length > 0)
     throw new Error(
-      `provisional ${table}: missing [${missing.join(", ")}], not in the contract [${extra.join(", ")}]`,
+      `${table}: missing [${missing.join(", ")}], not in the contract [${extra.join(", ")}]`,
     );
 }
 
 /**
- * The breathing loop is a guess until the motion contract has it as a
- * token. Both at once is an error, so a ruling retires its guess.
+ * Each weight a family is drawn in, with the weight it becomes under Bold
+ * Text. A family's resting weights are the ones its map starts from.
  */
-function assertBreatheIsAGuess(duration: Readonly<Record<string, number>>): void {
-  if (duration.breathe !== undefined)
-    throw new Error(
-      "design/motion.js has DURATION.breathe now: read it here and take breathe out of provisional.json",
-    );
+function weightsOf(
+  weight: Readonly<Record<string, number>>,
+  bold: z.infer<typeof boldText>,
+): Record<string, object> {
+  const resting = new Set(Object.values(weight));
+  for (const [family, map] of Object.entries(bold)) {
+    const unknown = Object.keys(map).filter((from) => !resting.has(Number(from)));
+    if (unknown.length > 0)
+      throw new Error(
+        `BOLD_TEXT.${family} starts from ${unknown.join(", ")}, which WEIGHT does not have`,
+      );
+  }
+  const covered = new Set(Object.values(bold).flatMap((map) => Object.keys(map)));
+  const missing = [...resting].filter((value) => !covered.has(String(value)));
+  if (missing.length > 0)
+    throw new Error(`BOLD_TEXT has no cut for weight ${missing.join(", ")}`);
+  return { resting: weight, boldText: bold };
 }
 
 /**
@@ -229,12 +266,10 @@ export function buildContract(sources: ContractSources): Record<string, object> 
   const tokens = tokensSchema.parse(sources.tokens);
   const motion = motionSchema.parse(sources.motion);
   const icons = iconsSchema.parse(sources.icons);
-  const provisional = provisionalSchema.parse(sources.provisional);
-  assertBreatheIsAGuess(motion.DURATION);
+  provisionalSchema.parse(sources.provisional);
+  const ios = iosSchema.parse(sources.ios);
 
-  const boldText = provisional.boldText.value;
-  assertCovers("boldText", Object.keys(boldText), Object.keys(tokens.WEIGHT));
-  assertCovers("dynamicType", Object.keys(provisional.dynamicType.value), [
+  assertCovers("DYNAMIC_TYPE", Object.keys(ios.DYNAMIC_TYPE), [
     ...Object.keys(tokens.TYPE),
     ...Object.keys(tokens.MONO).map((name) => `mono-${name}`),
   ]);
@@ -242,14 +277,9 @@ export function buildContract(sources: ContractSources): Record<string, object> 
   return {
     type: stepsOf(tokens.TYPE),
     mono: stepsOf(tokens.MONO),
-    weight: Object.fromEntries(
-      Object.entries(tokens.WEIGHT).map(([name, weight]) => [
-        name,
-        { weight, boldText: boldText[name] },
-      ]),
-    ),
-    dynamicType: provisional.dynamicType.value,
-    monoFloor: { size: provisional.monoFloor.value },
+    weight: weightsOf(tokens.WEIGHT, ios.BOLD_TEXT),
+    dynamicType: ios.DYNAMIC_TYPE,
+    monoFloor: { size: ios.MONO_FLOOR },
     space: tokens.SPACE,
     height: tokens.HEIGHT,
     // Not `sheet`: the system draws a sheet's own corners.
@@ -268,7 +298,7 @@ export function buildContract(sources: ContractSources): Record<string, object> 
       ),
       travel: motion.TRAVEL,
       stagger: motion.STAGGER,
-      breathe: provisional.breathe.value,
+      breathe: motion.LOOP.breathe,
     },
     icons: Object.fromEntries(
       Object.entries(icons.ICONS).map(([name, { group, d }]) => [
@@ -277,8 +307,8 @@ export function buildContract(sources: ContractSources): Record<string, object> 
       ]),
     ),
     foreignMarks: icons.FOREIGN_MARK_PARTS,
-    navigation: provisional.navigation.value,
-    haptics: provisional.haptics.value,
+    navigation: ios.NAVIGATION,
+    haptics: ios.HAPTICS,
     iPadOnly: { breakpoint: tokens.BREAKPOINT, measure: tokens.MEASURE },
   };
 }
@@ -287,7 +317,7 @@ export function buildContract(sources: ContractSources): Record<string, object> 
  * Each guess still in force, for `--report-provisional`.
  */
 export function provisionalReport(provisional: unknown): readonly string[] {
-  return Object.entries(provisionalSchema.parse(provisional)).map(
+  return Object.entries(guessesSchema.parse(provisional)).map(
     ([name, { item, value }]) => `${name} (${item}): ${JSON.stringify(value)}`,
   );
 }

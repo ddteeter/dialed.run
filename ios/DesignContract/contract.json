@@ -2,10 +2,11 @@
   "generated": "Written by ios/scripts/design-gen. Do not edit.",
   "inputs": {
     "design/tokens.js": "ee2b958a4a9ee2b13165e1cced832cb94daccb3e44a1c43ec576a720dcd97046",
-    "design/motion.js": "09dd532e2821b3706265ca83ef5f972d4f2a6afa068a7fd367d8420a83e6eedc",
+    "design/motion.js": "8d3f44ffd3e53cf3242ce029619ba825e4c3147a521a0271a1d97dbebab6ae35",
     "design/icons.js": "6ad7d8fe549076c5807bd1d8b809c9d14163608f1a7e57d17ccf4f2bb16d4f96",
+    "design/ios.js": "e169ca994ba0ca6c288a0ad2d1834d10b6e7d920e3255d7e0e2e7a9b1d612609",
     "design/Theme.dc.html": "ed5bfbce8e75e32727f9c1acfbe4e140c49ebe35c72c072a34a958313c5cec65",
-    "ios/DesignContract/provisional.json": "d95d2f8c6989149ab7b8bd4112d995bae45bfa4aa0741850f6a4528c4586bc96"
+    "ios/DesignContract/provisional.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
   },
   "type": {
     "display": {
@@ -96,31 +97,34 @@
     }
   },
   "weight": {
-    "regular": {
-      "weight": 400,
-      "boldText": 600
+    "resting": {
+      "regular": 400,
+      "semibold": 600,
+      "bold": 700,
+      "black": 400
     },
-    "semibold": {
-      "weight": 600,
-      "boldText": 700
-    },
-    "bold": {
-      "weight": 700,
-      "boldText": 800
-    },
-    "black": {
-      "weight": 400,
-      "boldText": 400
+    "boldText": {
+      "display": {
+        "400": 400
+      },
+      "text": {
+        "400": 600,
+        "600": 700,
+        "700": 800
+      },
+      "mono": {
+        "400": 500
+      }
     }
   },
   "dynamicType": {
     "display": {
       "relativeTo": "largeTitle",
-      "largest": "xxxLarge"
+      "largest": "accessibility2"
     },
     "title": {
       "relativeTo": "title2",
-      "largest": "xxxLarge"
+      "largest": "accessibility2"
     },
     "heading": {
       "relativeTo": "title3",
@@ -160,7 +164,7 @@
     },
     "mono-lg": {
       "relativeTo": "title2",
-      "largest": "xxxLarge"
+      "largest": "accessibility2"
     }
   },
   "monoFloor": {
@@ -325,7 +329,7 @@
       "maxItems": 4
     },
     "breathe": {
-      "ms": 900,
+      "duration": 900,
       "from": 1,
       "to": 0.35,
       "easing": "linear"

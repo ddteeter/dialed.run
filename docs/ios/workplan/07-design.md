@@ -134,10 +134,9 @@ ios/App/Resources/Fonts/  Colors.xcassets/  Icons.xcassets/
 
 - **Inputs:** `design/tokens.js`, `design/motion.js`, `design/icons.js`, `design/ios.js`
   when present, and `parseT1` over `design/Theme.dc.html`.
-- **Provisional values.** Until `design/ios.js` exists, iOS-only values (Dynamic Type map
-  and caps, mono floor, navigation table, sheet detents, haptic events) come from
-  `provisional.json`, which holds exactly the guesses in the iOS-1 work order. Each is
-  flagged in the output; `--report-provisional` lists them.
+- **Provisional values.** An iOS-only value Design has not ruled comes from
+  `provisional.json`, with the item that asks for it; `--report-provisional` lists them.
+  Round iOS-1's are ruled and in `design/ios.js`, so the list is empty (design 382).
 - **Hard failures, no fallback:** the breathe token missing from `design/motion.js`, or a
   `WEIGHT` with no font file.
 - **Headers.** Every output starts "generated, do not edit" with the SHA-256 of each input.
@@ -376,7 +375,7 @@ DialedDesignCoreTests` passes on macOS.
 - **Goal:** the `Motion` API is the only way to animate brand content; Reduce Motion collapses
   it; `.breathe()`, `RollingDigits` support and `Haptics` exist.
 - **Paths (new):** `DialedDesignSystem/Motion.swift`, `Breathe.swift`, `Haptics.swift`, tests.
-- **Depends on:** DES-05. Haptic events stay provisional until iOS-1 rules them.
+- **Depends on:** DES-05.
 - **Steps:**
   1. `Motion` builds `Animation.timingCurve` from the generated durations and control points;
      no system default animation (it is not one of the brand's curves).

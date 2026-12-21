@@ -31,14 +31,19 @@ here (D-258).
   accent have no row, and `--hiviz-text`'s light cell is overruled by its own
   note. The generator derives all three from other cells, as
   `src/ui/tokens.css` does, and a test holds the notes to the Theme board.
-- **Guesses are marked, not blocking.** `provisional.json` holds round
-  iOS-1's guesses, each with its item, until its ruling lands in
-  `design/ios.js`. That file is read strictly: a ruling the generator does
-  not know yet stops it, so none goes unused beside its guess.
-- **Ruled already** (owner, 2026-12-21, round 72): the weights are
-  400/600/700 with `BOLD_TEXT`'s map a family, and the breathe loop is
-  `LOOP.breathe` in `design/motion.js`. 900 ms is the whole cycle, so a
-  SwiftUI animation that autoreverses runs 450 ms each way.
+- **Guesses are marked, not blocking.** `provisional.json` holds a guess,
+  with its item, until its ruling lands in `design/ios.js`. It is empty now:
+  round iOS-1 ruled them all. It stays for the values later rounds ask for. `design/ios.js` is read strictly: a ruling the generator does
+  not know yet stops it, so none goes unused.
+- **Ruled already** (owner, 2026-12-21, round 72): items 1 to 7. The weights
+  and their Bold Text map, the Dynamic Type map (display, title and `mono-lg`
+  stop at AX2), the 11 pt mono floor, the navigation table and the haptics are in
+  `design/ios.js`; the breathe loop is `LOOP.breathe` in `design/motion.js`.
+  Its 900 ms is the whole cycle, so a SwiftUI animation that autoreverses
+  runs 450 ms each way. One action gives one tap: verdict lock and
+  run logged together are felt once.
+- **Rules in words stay in `design/ios.js`.** The generator reads
+  `ACCESSIBILITY_LAYOUT` and `NAVIGATION_NOTES` and copies neither.
 - **Left out on purpose:** `MARKETING` (never in-app), `RADIUS.sheet` (the
   system draws a sheet's corners), and the web's `NAV` and `SURFACES`.
   Breakpoints and measures sit under `iPadOnly`.
@@ -62,11 +67,10 @@ here (D-258).
 ## Issues
 
 - Closes: #1945 with the Swift PR; #1946 to #1949 after it.
-- Waits on round iOS-1 (#1943): items 3, 4, 6 and 7.
 
-## Open questions (proceeding on the marked guesses)
+## Open questions
 
-- Design: the rest of `--report-provisional`.
+None.
 
 ## The Swift, for when it may be written
 
