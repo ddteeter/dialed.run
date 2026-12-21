@@ -24,7 +24,9 @@ export const SENT_FOR_MS = 60_000;
 /**
  * The kicker every failed resend wears: the link is the thing not sent.
  */
-const NOT_SENT = "Not sent";
+function notSent() {
+  return "Not sent";
+}
 
 /**
  * Round 26 #11's rate-limit band, naming when the next link can go on the
@@ -95,7 +97,7 @@ export function ResendLink({
    * Which of the three looks: the check-email page's ink link, the
    * confirm band's `--cold-text` link (R55·211, R29), or the sheet's pill.
    */
-  look?: keyof typeof RESEND_LOOK | undefined;
+  look?: keyof ReturnType<typeof resendLook> | undefined;
 }>): JSX.Element {
   const [isSent, setIsSent] = useState(false);
   const [refusal, setRefusal] = useState<
@@ -109,7 +111,7 @@ export function ResendLink({
       if (result.status === "sent") setIsSent(true);
       else setRefusal(result);
     },
-    kicker: NOT_SENT,
+    kicker: notSent(),
   });
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function ResendLink({
         onClick={() => {
           void control.run();
         }}
-        className={`target ${RESEND_LOOK[look]}`}
+        className={`target ${resendLook()[look]}`}
       >
         <PendingLabel
           label="Resend link"
@@ -145,13 +147,13 @@ export function ResendLink({
       </button>
       {isSent ? (
         <p data-state="sent" className="m-0 text-body">
-          <span className="font-semibold">Sent ✓</span> {SENT_SENTENCE}
+          <span className="font-semibold">Sent ✓</span> {sentSentence()}
         </p>
       ) : undefined}
       {/* No Try again: pressing again inside the limit is refused again
       (R60·60a). The sentence names when the next link can go. */}
       {limited === undefined ? undefined : (
-        <FailureBand kicker={NOT_SENT} message={limited} />
+        <FailureBand kicker={notSent()} message={limited} />
       )}
       <ControlFailureBand
         failure={control.failure}
@@ -168,21 +170,25 @@ export function ResendLink({
  * sheet's primary, over Not now's hairline pill, as every sheet's pair is
  * (R58·270, D-186), each the sheet's width.
  */
-export const RESEND_LINK =
-  "cursor-pointer border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
+export function resendLink() {
+  return "cursor-pointer border-none bg-transparent p-0 text-body font-semibold text-ink underline underline-offset-4";
+}
 export const RESEND_PILL = INK_PILL;
 /**
  * The confirm band's link: R29 draws it 600 in the cold pink, underlined,
  * on the sentence's line (R55·211).
  */
-export const RESEND_BAND_LINK =
-  "cursor-pointer border-none bg-transparent p-0 font-semibold text-cold-text underline underline-offset-4";
+export function resendBandLink() {
+  return "cursor-pointer border-none bg-transparent p-0 font-semibold text-cold-text underline underline-offset-4";
+}
 
-const RESEND_LOOK = {
-  link: RESEND_LINK,
-  band: RESEND_BAND_LINK,
-  pill: RESEND_PILL,
-} as const;
+function resendLook() {
+  return {
+    link: resendLink(),
+    band: resendBandLink(),
+    pill: RESEND_PILL,
+  } as const;
+}
 
 /**
  * The sheet's other answer, Not now: the hairline pill under Resend's ink
@@ -210,7 +216,9 @@ export function PillButton({
   );
 }
 
-const SENT_SENTENCE = "A new link is on its way. The old one no longer works.";
+function sentSentence() {
+  return "A new link is on its way. The old one no longer works.";
+}
 
 /**
  * The screen's one announcement: the band's words when the hour's links
@@ -221,7 +229,7 @@ function statusOf(
   isSent: boolean,
   limited: string | undefined,
 ): string {
-  if (limited !== undefined) return `${NOT_SENT}. ${limited}`;
-  if (isSent) return `Sent. ${SENT_SENTENCE}`;
+  if (limited !== undefined) return `${notSent()}. ${limited}`;
+  if (isSent) return `Sent. ${sentSentence()}`;
   return failed;
 }

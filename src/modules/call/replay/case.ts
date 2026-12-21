@@ -65,11 +65,13 @@ const HOUR_S = 3600;
  * carries a millimetre figure inside that class (`precipClassOf` reads each
  * back as its own class; a test pins it).
  */
-export const PRECIP_MM: Readonly<Record<PrecipClass, number>> = {
-  dry: 0,
-  damp: 1,
-  wet: 5,
-};
+export function precipMm(): Readonly<Record<PrecipClass, number>> {
+  return {
+    dry: 0,
+    damp: 1,
+    wet: 5,
+  };
+}
 
 /**
  * Which runs become cases. A manual-weather run's feel was typed by its
@@ -86,7 +88,7 @@ function forecastFor(run: PersonalRun): CallConditions {
     kind: "forecast",
     tempC: run.judgedFeelsLikeC,
     feelsLikeC: run.judgedFeelsLikeC,
-    precipMm: PRECIP_MM[run.precip],
+    precipMm: precipMm()[run.precip],
     windKph: 0,
   };
 }

@@ -6,12 +6,18 @@ import { whileFresh } from "../../../../lib/seen-revision";
 import { FailureBand, useControlAction } from "../../../../ui";
 
 const MINUTE_S = 60;
-const HOUR_S = 60 * MINUTE_S;
-const DAY_S = 24 * HOUR_S;
+function hourS() {
+  return 60 * MINUTE_S;
+}
+function dayS() {
+  return 24 * hourS();
+}
 /**
 From here an age is a date (round 28 #9: "From 30 days on they show a date").
 */
-const DATED_FROM_S = 30 * DAY_S;
+function datedFromS() {
+  return 30 * dayS();
+}
 
 /**
  * An age as round 28 #9 draws it, in MONO.sm capitals: `NOW` under a
@@ -22,9 +28,9 @@ const DATED_FROM_S = 30 * DAY_S;
 export function ageLabel(createdAt: number, asOf: number): string {
   const seconds = Math.max(0, asOf - createdAt);
   if (seconds < MINUTE_S) return "now";
-  if (seconds < HOUR_S) return `${String(Math.floor(seconds / MINUTE_S))}m`;
-  if (seconds < DAY_S) return `${String(Math.floor(seconds / HOUR_S))}h`;
-  if (seconds < DATED_FROM_S) return `${String(Math.floor(seconds / DAY_S))}d`;
+  if (seconds < hourS()) return `${String(Math.floor(seconds / MINUTE_S))}m`;
+  if (seconds < dayS()) return `${String(Math.floor(seconds / hourS()))}h`;
+  if (seconds < datedFromS()) return `${String(Math.floor(seconds / dayS()))}d`;
   return monthDayLabel(createdAt);
 }
 

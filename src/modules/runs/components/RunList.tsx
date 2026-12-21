@@ -205,16 +205,20 @@ function ListEnd({
  * the ruled ones. The marks keep their place at the top right. A row
  * with no badge stays 64, its lines centred in it.
  */
-const ROW =
-  "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-hairline";
-const BADGED_ROW =
-  "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-hairline py-3";
+function row() {
+  return "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-hairline";
+}
+function badgedRow() {
+  return "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-b border-hairline py-3";
+}
 
 /**
  * The badge's line: 16 under the mono line, the column's 4 and this 12
  * (R61·336: 14 was a slip, not an exception to the 4 step).
  */
-const BADGE_LINE = "mt-3 flex";
+function badgeLine() {
+  return "mt-3 flex";
+}
 
 function RunRow({
   run,
@@ -232,7 +236,7 @@ function RunRow({
     <li
       data-slot="run-row"
       data-badged={badge === undefined ? undefined : "true"}
-      className={badge === undefined ? ROW : BADGED_ROW}
+      className={badge === undefined ? row() : badgedRow()}
     >
       <div className="flex min-w-0 flex-col gap-1">
         <RunLink id={linkId} run={run} units={units} />
@@ -253,7 +257,7 @@ function RunRow({
           )}
         </div>
         {badge === undefined ? undefined : (
-          <div data-part="run-badge" className={BADGE_LINE}>
+          <div data-part="run-badge" className={badgeLine()}>
             {badge.conditions === undefined ? (
               <SetConditionsBadge runLinkId={linkId} onSet={onSet} />
             ) : (
@@ -272,8 +276,9 @@ function RunRow({
  * as the board draws it, its 44 hit area proud of the line rather than
  * growing it.
  */
-const ROW_LINK =
-  "target-line inline-block self-start text-body font-semibold text-ink underline underline-offset-4";
+function rowLink() {
+  return "target-line inline-block self-start text-body font-semibold text-ink underline underline-offset-4";
+}
 
 function RunLink({
   id,
@@ -295,7 +300,7 @@ function RunLink({
         id={id}
         to="/runs/$runId"
         params={{ runId: run.id }}
-        className={ROW_LINK}
+        className={rowLink()}
       >
         {name}
       </Link>
@@ -306,7 +311,7 @@ function RunLink({
       id={id}
       to="/feed/entry/$entryId"
       params={{ entryId }}
-      className={ROW_LINK}
+      className={rowLink()}
     >
       {name}
     </Link>
@@ -315,7 +320,7 @@ function RunLink({
       id={id}
       to="/feed/verdict/$entryId"
       params={{ entryId }}
-      className={ROW_LINK}
+      className={rowLink()}
     >
       {name}
     </Link>
@@ -398,9 +403,15 @@ function MetaLine({
  * Every badge on the list is one pill, 22 tall (Round 55 · 235b): MONO.xs
  * on SPACE[1] above and below, inside a hairline.
  */
-const BADGE = "inline-flex shrink-0 items-center rounded-pill border px-2 py-1";
-const FACT_BADGE = `${BADGE} border-hairline text-label`;
-const CONTROL_BADGE = `${BADGE} border-ink text-ink`;
+function badge() {
+  return "inline-flex shrink-0 items-center rounded-pill border px-2 py-1";
+}
+function factBadge() {
+  return `${badge()} border-hairline text-label`;
+}
+function controlBadge() {
+  return `${badge()} border-ink text-ink`;
+}
 
 /**
  * Which badge a row draws, if any: a band the runner set, or the one
@@ -430,7 +441,7 @@ function SetBadge({
   units: Units;
 }>): JSX.Element {
   return (
-    <Mono step="xs" className={FACT_BADGE}>
+    <Mono step="xs" className={factBadge()}>
       <Spoken
         {...setConditionsForms(conditions.tempC, conditions.sky, units.temp)}
       />
@@ -459,7 +470,7 @@ function SetConditionsBadge({
       className="target-line inline-flex shrink-0 items-center border-none bg-transparent p-0"
     >
       {/* The › is drawn, not said: it reads as "right angle bracket". */}
-      <Mono step="xs" className={CONTROL_BADGE}>
+      <Mono step="xs" className={controlBadge()}>
         Set conditions <span aria-hidden="true">&rsaquo;</span>
       </Mono>
     </button>

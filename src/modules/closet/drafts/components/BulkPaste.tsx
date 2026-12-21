@@ -44,7 +44,10 @@ import { PasteBox } from "./PasteBox";
 /**
 "Add N filled pieces", and "Read N links" under the drafts: the ink pill, at the 44px target.
 */
-const INK_PILL_CLASS = `target ${INK_PILL}`;
+function inkPillClass() {
+  const classes = `target ${INK_PILL}`;
+  return classes;
+}
 
 /**
  * The tags that are words on the page: teal done, pink to act, each in
@@ -269,7 +272,7 @@ function AddFilled({
       {filled > 0 && (
         <button
           type="button"
-          className={INK_PILL_CLASS}
+          className={inkPillClass()}
           {...inFlight(adding.pending)}
           onClick={() => {
             void adding.run();
@@ -328,7 +331,7 @@ function WaitingReads({
       />
       <button
         type="button"
-        className={INK_PILL_CLASS}
+        className={inkPillClass()}
         {...inFlight(reading.pending)}
         onClick={() => {
           void reading.run();

@@ -92,7 +92,7 @@ export function NotificationList({
           <ul
             role="list"
             data-part="notification-list"
-            className={`flex list-none flex-col divide-y divide-hairline p-0 ${PANEL_CLASS}`}
+            className={`flex list-none flex-col divide-y divide-hairline p-0 ${panelClass()}`}
           >
             {notifications.map((notification) => (
               <NotificationItem
@@ -113,10 +113,16 @@ export function NotificationList({
  * below, edge to edge across the phone's 20 gutter; at desk a hairline
  * edge all round and RADIUS.card.
  */
-const PANEL_CLASS =
-  "m-0 -mx-5 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
+function panelClass() {
+  const classes =
+    "m-0 -mx-5 border-y border-hairline bg-panel desk:mx-0 desk:overflow-hidden desk:rounded-card desk:border-x";
+  return classes;
+}
 
-const COUNT_CLASS = `${MONO_CLASS.xs} text-muted`;
+function countClass() {
+  const classes = `${MONO_CLASS.xs} text-muted`;
+  return classes;
+}
 
 /**
  * 184a's row: the count at the left, Mark all read at the right while it
@@ -176,7 +182,7 @@ function MarkAllRow({
           ref={focusOnceMarked}
           tabIndex={-1}
           data-part="unread-count"
-          className={COUNT_CLASS}
+          className={countClass()}
         >
           {unread === 0 ? "All read" : `${String(unread)} unread`}
         </span>
@@ -220,7 +226,7 @@ function Quiet(): JSX.Element {
     <div
       data-part="notification-list"
       data-state="empty"
-      className={`flex flex-col items-center gap-2 px-8 py-12 text-center ${PANEL_CLASS}`}
+      className={`flex flex-col items-center gap-2 px-8 py-12 text-center ${panelClass()}`}
     >
       {/* A heading, as every other title-size line in the app is: a
           paragraph drawn as one is axe's `p-as-heading` (#566). */}

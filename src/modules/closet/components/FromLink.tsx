@@ -29,7 +29,7 @@ export function FromLink({
     <div
       data-part="link-field"
       data-state={isTagged ? "from-link" : undefined}
-      className={isTagged ? TAGGED_CLASS : UNTAGGED_CLASS}
+      className={isTagged ? taggedClass() : untaggedClass()}
     >
       {isTagged ? (
         <Mono step="xs" className="absolute top-0 right-0 text-dialed-text">
@@ -41,9 +41,15 @@ export function FromLink({
   );
 }
 
-const UNTAGGED_CLASS = "relative flex flex-col";
-const TAGGED_CLASS =
-  "relative flex flex-col [&_.field-box:not([data-invalid])]:border-dialed-text";
+function untaggedClass() {
+  const classes = "relative flex flex-col";
+  return classes;
+}
+function taggedClass() {
+  const classes =
+    "relative flex flex-col [&_.field-box:not([data-invalid])]:border-dialed-text";
+  return classes;
+}
 
 /**
  * The link row's [READING] while the page is read (390.2): the pending

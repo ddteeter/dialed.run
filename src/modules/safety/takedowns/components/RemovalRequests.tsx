@@ -82,19 +82,23 @@ function decidedSaid(
 ): (result: Awaited<ReturnType<Decide>>) => string {
   return ({ outcome }) => {
     if (outcome === "decided") return done;
-    return outcome === "already_decided" ? ALREADY_DECIDED : NO_LONGER_OPEN;
+    return outcome === "already_decided" ? alreadyDecided() : noLongerOpen();
   };
 }
 
 /**
 What the page says of a request no longer pending, or gone.
 */
-const NO_LONGER_OPEN = "That request is no longer open.";
+function noLongerOpen() {
+  return "That request is no longer open.";
+}
 
 /**
 What the page says of a request someone decided before this press landed.
 */
-const ALREADY_DECIDED = "Someone already decided this request.";
+function alreadyDecided() {
+  return "Someone already decided this request.";
+}
 
 /**
  * One request's decision: which request, what sends it, and what follows.
@@ -119,8 +123,8 @@ type Block = (input: {
  * declined, from the server's count.
  */
 function blockedSaid(result: BlockResult): string {
-  if (result.status === "not_found") return NO_LONGER_OPEN;
-  if (result.status === "decided") return ALREADY_DECIDED;
+  if (result.status === "not_found") return noLongerOpen();
+  if (result.status === "decided") return alreadyDecided();
   const { declined } = result;
   return `Blocked. ${String(declined)} ${declined === 1 ? "request" : "requests"} declined.`;
 }
@@ -137,23 +141,27 @@ function goneAfter(result: BlockResult, requestId: string): readonly string[] {
  * What filing decided, as Review says it (design 137). Placeholder words
  * (design deltas).
  */
-const HOLD_WORDS: Readonly<Record<HoldState, string>> = {
-  held: "hidden",
-  confirm: "unconfirmed",
-  valve: "valve shut",
-  blocked: "blocked",
-};
+function holdWords(): Readonly<Record<HoldState, string>> {
+  return {
+    held: "hidden",
+    confirm: "unconfirmed",
+    valve: "valve shut",
+    blocked: "blocked",
+  };
+}
 
 /**
  * Each hold as a heard head says it: a phrase of its own, after the
  * source's (#1128).
  */
-const SAID_HOLDS: Readonly<Record<HoldState, string>> = {
-  held: "Hidden.",
-  confirm: "Unconfirmed.",
-  valve: "Valve shut.",
-  blocked: "Blocked.",
-};
+function saidHolds(): Readonly<Record<HoldState, string>> {
+  return {
+    held: "Hidden.",
+    confirm: "Unconfirmed.",
+    valve: "Valve shut.",
+    blocked: "Blocked.",
+  };
+}
 
 /**
 A request needs no state to be returned to: focus is all it takes.
@@ -380,7 +388,7 @@ function RequestHead({
           <>
             {" "}
             <span data-part="hold-state">
-              <Bracketed>{HOLD_WORDS[holdState]}</Bracketed>
+              <Bracketed>{holdWords()[holdState]}</Bracketed>
             </span>
           </>
         )}
@@ -417,7 +425,7 @@ function requestHeard({
       ? ["An outside link"]
       : [subject.subjectType, shortId(subject.subjectId)];
   const whose = owner === undefined ? [] : [`@${owner}`];
-  const hold = holdState === undefined ? "" : ` ${SAID_HOLDS[holdState]}`;
+  const hold = holdState === undefined ? "" : ` ${saidHolds()[holdState]}`;
   // #1128 (owner, 2026-12-03): the source is a phrase of its own.
   return `${dotted(...named, ...whose).said}. From the takedown form.${hold}`;
 }

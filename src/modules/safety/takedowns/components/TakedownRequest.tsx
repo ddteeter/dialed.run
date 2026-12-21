@@ -24,8 +24,9 @@ import { ElsewhereHelp } from "../../components/ElsewhereHelp";
  * The statement the requester confirms: the Act's good-faith statement,
  * in the first person, in round 35 #58e's words (design 136).
  */
-export const ATTESTATION =
-  "I believe in good faith this image was shared without consent, and I'm the person in it or acting for them.";
+export function attestation() {
+  return "I believe in good faith this image was shared without consent, and I'm the person in it or acting for them.";
+}
 
 const LABELS = {
   email: "Email",
@@ -45,13 +46,15 @@ interface Draft {
   isAttested: boolean;
 }
 
-const BLANK: Omit<Draft, "location"> = {
-  email: "",
-  signature: "",
-  posterUsername: "",
-  description: "",
-  isAttested: false,
-};
+function blank(): Omit<Draft, "location"> {
+  return {
+    email: "",
+    signature: "",
+    posterUsername: "",
+    description: "",
+    isAttested: false,
+  };
+}
 
 type Request = (input: {
   data: {
@@ -86,7 +89,7 @@ export function TakedownRequest({
   */
   location?: string | undefined;
 }>): JSX.Element {
-  const [draft, setDraft] = useState({ ...BLANK, location });
+  const [draft, setDraft] = useState({ ...blank(), location });
   const { email, signature, posterUsername, isAttested } = draft;
   const edit =
     <Key extends keyof Draft>(key: Key) =>
@@ -169,7 +172,7 @@ export function TakedownRequest({
         <div className="flex flex-col gap-2">
           <ToggleField
             name="isAttested"
-            label={ATTESTATION}
+            label={attestation()}
             field={form.field}
             isOn={isAttested}
             onChange={edit("isAttested")}

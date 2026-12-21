@@ -18,7 +18,7 @@ import { callTab } from "./tab";
  * C0b below the threshold, else the Call.
  */
 export const callTabQuery = createServerFn({ method: "GET" })
-  .validator((input: unknown) => callAskSchema.parse(input))
+  .validator((input: unknown) => callAskSchema().parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
     return callTab(userId, data, {

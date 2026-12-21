@@ -23,7 +23,7 @@ import type { ApiTokenCreated } from "../create";
 import type { RevokeResult } from "../held";
 import type { TokenLinkSent, TokenLinkState } from "../link";
 import type { ApiTokenView } from "../view";
-import { CREATE_WORDS, CreateTokenSheet } from "./CreateTokenSheet";
+import { createWords, CreateTokenSheet } from "./CreateTokenSheet";
 import type { ApiTokenCreateData, MadeToken } from "./CreateTokenSheet";
 import { ShownOnceSheet } from "./ShownOnceSheet";
 import { TokenLinkAsk } from "./TokenLinkAsk";
@@ -368,7 +368,7 @@ function CreateEntry({
     );
   }
   if (held >= API_TOKENS_HELD_MAX) {
-    return <p className="m-0 text-small text-muted">{CREATE_WORDS.heldMax}</p>;
+    return <p className="m-0 text-small text-muted">{createWords().heldMax}</p>;
   }
   return (
     ask ?? (

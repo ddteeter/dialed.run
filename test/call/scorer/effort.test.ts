@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  EFFORT_WARMTH_C,
+  effortWarmthC,
   feelAtEffortC,
 } from "../../../src/modules/call/scorer/effort";
 
 describe("how much warmer an hour feels at an effort (owner, 2026-11-26)", () => {
   it("starts from this table, so a tuning is one visible change", () => {
-    expect(EFFORT_WARMTH_C).toStrictEqual({
+    expect(effortWarmthC()).toStrictEqual({
       easy: 0,
       steady: 2,
       workout: 5,

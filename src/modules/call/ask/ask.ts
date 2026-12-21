@@ -23,17 +23,21 @@ const CLOCK_LENGTH = 5;
 /**
  * A quarter hour on the runner's clock, "06:15", or "now".
  */
-const callTimeSchema = z.union([
-  z.literal("now"),
-  // No anchors: the pattern is CLOCK_LENGTH characters, all the text may
-  // hold.
-  textUpTo(CLOCK_LENGTH).regex(/(?:[01]\d|2[0-3]):(?:00|15|30|45)/u),
-]);
-export type CallTime = z.infer<typeof callTimeSchema>;
+function callTimeSchema() {
+  return z.union([
+    z.literal("now"),
+    // No anchors: the pattern is CLOCK_LENGTH characters, all the text may
+    // hold.
+    textUpTo(CLOCK_LENGTH).regex(/(?:[01]\d|2[0-3]):(?:00|15|30|45)/u),
+  ]);
+}
+export type CallTime = z.infer<ReturnType<typeof callTimeSchema>>;
 
-export const callAskSchema = z.object({
-  day: z.enum(CALL_DAYS).optional().catch(undefined),
-  at: callTimeSchema.optional().catch(undefined),
-  effort: effortSchema.optional().catch(undefined),
-});
-export type CallTabAsk = z.infer<typeof callAskSchema>;
+export function callAskSchema() {
+  return z.object({
+    day: z.enum(CALL_DAYS).optional().catch(undefined),
+    at: callTimeSchema().optional().catch(undefined),
+    effort: effortSchema.optional().catch(undefined),
+  });
+}
+export type CallTabAsk = z.infer<ReturnType<typeof callAskSchema>>;

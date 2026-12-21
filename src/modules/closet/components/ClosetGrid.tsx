@@ -50,7 +50,9 @@ function itemLabel(view: ClosetItemView): string {
   });
 }
 
-const itemKey = (view: ClosetItemView): string => view.item.id;
+function itemKey(view: ClosetItemView): string {
+  return view.item.id;
+}
 
 /**
  * The flat grid's order: every active piece, then every retired one —
@@ -108,8 +110,11 @@ function piecesHeading(count: number): string {
  * dashed row across the grid, "+ Add a piece", and an empty closet ends
  * the same way.
  */
-const ADD_CELL_CLASS =
-  "target flex h-full items-center justify-center gap-2 rounded-tile border border-dashed border-hairline-2 p-3 text-body font-bold text-ink no-underline";
+function addCellClass() {
+  const classes =
+    "target flex h-full items-center justify-center gap-2 rounded-tile border border-dashed border-hairline-2 p-3 text-body font-bold text-ink no-underline";
+  return classes;
+}
 
 /**
  * The Add cell's class: a row of its own when the last row is full, and
@@ -136,7 +141,7 @@ function AddTile({
     <li data-part="add" className={addClass(isRow, isEmptying)}>
       <Link
         to="/closet/new"
-        className={isRow ? `${ADD_CELL_CLASS} min-h-14` : ADD_CELL_CLASS}
+        className={isRow ? `${addCellClass()} min-h-14` : addCellClass()}
       >
         <Icon name="add" />
         Add a piece
@@ -152,8 +157,9 @@ function AddTile({
  * are hidden from assistive tech and this sentence is said instead, as
  * `[UNDER REVIEW]` does. The garment's own page says who can't see it.
  */
-export const CHECKING_NAME =
-  "Being checked, other runners can't see this photo";
+export function checkingName() {
+  return "Being checked, other runners can't see this photo";
+}
 
 /**
 The word in a photo-less tile: the piece's type, or else its category.
@@ -252,7 +258,7 @@ function TileTags({
           <span aria-hidden="true">
             <Bracketed step="xs">Checking</Bracketed>
           </span>
-          <span className="sr-only">{CHECKING_NAME}</span>
+          <span className="sr-only">{checkingName()}</span>
         </TilePill>
       ) : undefined}
     </span>
@@ -623,7 +629,7 @@ function FilteredLine({
         </Mono>
       )}
       {coverage === undefined ? undefined : (
-        <Mono step="xs">{coverageWords[coverage]}</Mono>
+        <Mono step="xs">{coverageWords()[coverage]}</Mono>
       )}
     </p>
   );
@@ -679,8 +685,9 @@ function useFocusAfterClear(search: ClosetSearch) {
 /**
 The switch's name at every width (round 71 #423, amending R54·166.3).
 */
-const showRetired = (count: number): string =>
-  `Show retired (${String(count)})`;
+function showRetired(count: number): string {
+  return `Show retired (${String(count)})`;
+}
 
 /**
  * Where the Retired switch sits: in the heading row from 720 up, and
@@ -688,18 +695,20 @@ const showRetired = (count: number): string =>
  * one. Two copies, each `hidden` on the other side of 720, as the bar's
  * Request access is: only one is ever drawn or heard.
  */
-const RETIRED_SWITCH_SPOT = {
-  heading: {
-    className:
-      "hidden cursor-pointer items-center gap-2 text-body font-semibold wide:flex",
-    label: showRetired,
-  },
-  chips: {
-    className:
-      "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-body font-semibold wide:hidden",
-    label: (count: number) => `Retired (${String(count)})`,
-  },
-} as const;
+function retiredSwitchSpot() {
+  return {
+    heading: {
+      className:
+        "hidden cursor-pointer items-center gap-2 text-body font-semibold wide:flex",
+      label: showRetired,
+    },
+    chips: {
+      className:
+        "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-body font-semibold wide:hidden",
+      label: (count: number) => `Retired (${String(count)})`,
+    },
+  } as const;
+}
 
 function RetiredSwitch({
   spot,
@@ -707,12 +716,12 @@ function RetiredSwitch({
   isOn,
   onToggle,
 }: Readonly<{
-  spot: keyof typeof RETIRED_SWITCH_SPOT;
+  spot: keyof ReturnType<typeof retiredSwitchSpot>;
   count: number;
   isOn: boolean;
   onToggle: (isOn: boolean) => void;
 }>) {
-  const { className, label } = RETIRED_SWITCH_SPOT[spot];
+  const { className, label } = retiredSwitchSpot()[spot];
   return (
     <label data-part="retired-switch" className={`target ${className}`}>
       {label(count)}
@@ -758,8 +767,11 @@ function GenericNudge({
 /**
 The closet's page: MEASURE.page, centred, in the 16 phone gutter.
 */
-const PAGE_CLASS =
-  "mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-6 wide:px-6";
+function pageClass() {
+  const classes =
+    "mx-auto flex w-full max-w-page flex-col gap-6 px-4 py-6 wide:px-6";
+  return classes;
+}
 
 /**
  * The sentence a delete leaves, written after mount rather than rendered
@@ -815,7 +827,7 @@ export function ClosetGrid({
   const isEmpty = listing.totalCount === 0;
   // Only when there is something to show: a switch that changes nothing
   // is a dead control.
-  const retiredSwitch = (spot: keyof typeof RETIRED_SWITCH_SPOT) =>
+  const retiredSwitch = (spot: keyof ReturnType<typeof retiredSwitchSpot>) =>
     screen.retiredCount > 0 ? (
       <RetiredSwitch
         spot={spot}
@@ -841,8 +853,8 @@ export function ClosetGrid({
     <div
       className={
         isEmpty
-          ? PAGE_CLASS
-          : `${PAGE_CLASS} desk:grid desk:grid-cols-[max-content_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-8`
+          ? pageClass()
+          : `${pageClass()} desk:grid desk:grid-cols-[max-content_minmax(0,1fr)] desk:grid-rows-[auto_1fr] desk:items-start desk:gap-x-8`
       }
     >
       {/* The heading first in the DOM, the rail after it (#1127, the

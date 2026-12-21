@@ -14,10 +14,12 @@ export type ConfirmKind = "retire" | "delete";
  * The verb on the primary repeats the verb that opened it, and it is the
  * in-flight label too: "[ Retiring ]".
  */
-const VERBS: Record<ConfirmKind, { verb: string; pending: string }> = {
-  retire: { verb: "Retire", pending: "Retiring" },
-  delete: { verb: "Delete", pending: "Deleting" },
-};
+function verbs(): Record<ConfirmKind, { verb: string; pending: string }> {
+  return {
+    retire: { verb: "Retire", pending: "Retiring" },
+    delete: { verb: "Delete", pending: "Deleting" },
+  };
+}
 
 /**
  * What retiring keeps, with the space that joins it to the sentence before.
@@ -81,10 +83,10 @@ export function GarmentConfirm({
     <ConfirmSheet
       open={kind !== undefined}
       state={`confirm-${shown}`}
-      heading={`${VERBS[shown].verb} the ${name}?`}
+      heading={`${verbs()[shown].verb} the ${name}?`}
       body={body(shown, runCount)}
-      verb={VERBS[shown].verb}
-      pendingVerb={VERBS[shown].pending}
+      verb={verbs()[shown].verb}
+      pendingVerb={verbs()[shown].pending}
       action={action}
       onClose={onClose}
     />

@@ -17,7 +17,9 @@ import type { ShownName } from "../../../lib/contracts";
 import type { NameIdentity } from "../inputs";
 import type { NamedResult } from "../naming";
 
-const LABELS = { brand: "Brand", model: "Model" };
+function labels() {
+  return { brand: "Brand", model: "Model" };
+}
 
 export type NameRowFormProps = Readonly<{
   itemId: string;
@@ -105,7 +107,7 @@ export function NameRowForm({
       ),
     onSuccess: onNamed,
     successMessage: `${label} named.`,
-    labels: LABELS,
+    labels: labels(),
   });
 
   const isNoteShown = form.fieldErrors.brand === undefined;
@@ -125,7 +127,7 @@ export function NameRowForm({
 
       <TextField
         name="brand"
-        label={LABELS.brand}
+        label={labels().brand}
         value={brand}
         onChange={(value) => {
           setBrand(value);
@@ -149,7 +151,7 @@ export function NameRowForm({
 
       <TextField
         name="model"
-        label={LABELS.model}
+        label={labels().model}
         value={model}
         onChange={setModel}
         // The note after Save says Model is optional; read with the field

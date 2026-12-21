@@ -33,7 +33,9 @@ export function sourceOf(metrics: ReplayMetrics): ReplaySource {
  * Reads a rebuilt case cannot serve: it carries the judged feel as its
  * temperature and no wind.
  */
-const NOT_REBUILT: readonly ConditionRead[] = ["tempC", "windKph"];
+function notRebuilt(): readonly ConditionRead[] {
+  return ["tempC", "windKph"];
+}
 
 export interface ReleaseOptions {
   /**
@@ -78,11 +80,9 @@ export interface Comparison {
   pass: boolean;
 }
 
-const PASSING: ReadonlySet<MetricVerdict> = new Set<MetricVerdict>([
-  "better",
-  "equal",
-  "within-tolerance",
-]);
+function passing(): ReadonlySet<MetricVerdict> {
+  return new Set<MetricVerdict>(["better", "equal", "within-tolerance"]);
+}
 
 /**
  * The tolerance check counts in trillionths. A rate is a ratio of counts,
@@ -122,7 +122,7 @@ function blockedBy(
   if (undeclared.length > 0) {
     return `the candidate reads fields it does not declare: ${undeclared.join(", ")}`;
   }
-  const unserved = NOT_REBUILT.filter((read) => reads.includes(read));
+  const unserved = notRebuilt().filter((read) => reads.includes(read));
   return source !== "v1-history" || unserved.length === 0
     ? undefined
     : `the candidate reads ${unserved.join(" and ")}, which cases rebuilt from v1 history do not carry; replay it over logged Calls`;
@@ -171,6 +171,6 @@ export function noWorse(
     blocked,
     pass:
       blocked === undefined &&
-      RELEASE_METRICS.every((m) => PASSING.has(metrics[m].verdict)),
+      RELEASE_METRICS.every((m) => passing().has(metrics[m].verdict)),
   };
 }

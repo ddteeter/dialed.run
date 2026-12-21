@@ -25,7 +25,9 @@ import { ageLabel, useRowAction, type RowAction } from "./desk-rows";
  * How long a revoked row keeps its Undo (round 26 #20, `REVOKE_UNDO_S`;
  * round 28 #9: on the row, with no countdown).
  */
-export const UNDO_WINDOW_MS = REVOKE_UNDO_S * 1000;
+export function undoWindowMs() {
+  return REVOKE_UNDO_S * 1000;
+}
 
 /**
 Whether a code was revoked: it carries when.
@@ -133,7 +135,7 @@ function useReleaseHold(
     if (holding === undefined || isFailed) return;
     const timer = setTimeout(() => {
       setHolding(undefined);
-    }, UNDO_WINDOW_MS);
+    }, undoWindowMs());
     return () => {
       clearTimeout(timer);
     };
@@ -299,12 +301,15 @@ interface CodeRowState {
  * included, so nothing runs off the screen (G-09, N3-06; not drawn, a
  * guess).
  */
-const CODE_LIST =
-  "m-0 flex list-none flex-col p-0 wide:grid wide:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] wide:gap-x-4";
-const CODE_ROW =
-  "flex flex-col gap-3 border-b border-hairline py-4 wide:col-span-full wide:grid wide:grid-cols-subgrid";
-const CODE_CELLS =
-  "flex flex-wrap items-baseline gap-x-4 gap-y-2 wide:col-span-full wide:grid wide:grid-cols-subgrid";
+function codeList() {
+  return "m-0 flex list-none flex-col p-0 wide:grid wide:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] wide:gap-x-4";
+}
+function codeRow() {
+  return "flex flex-col gap-3 border-b border-hairline py-4 wide:col-span-full wide:grid wide:grid-cols-subgrid";
+}
+function codeCells() {
+  return "flex flex-wrap items-baseline gap-x-4 gap-y-2 wide:col-span-full wide:grid wide:grid-cols-subgrid";
+}
 
 function CodeRow({
   code,
@@ -335,8 +340,8 @@ function CodeRow({
   // the foot — the strike carries the meaning without colour.
   const codeTone = isStruck ? "text-quiet line-through" : tone;
   return (
-    <li data-state={isActive(code) ? undefined : "spent"} className={CODE_ROW}>
-      <span className={isStruck ? `${CODE_CELLS} text-quiet` : CODE_CELLS}>
+    <li data-state={isActive(code) ? undefined : "spent"} className={codeRow()}>
+      <span className={isStruck ? `${codeCells()} text-quiet` : codeCells()}>
         <span className="flex items-baseline gap-2 whitespace-nowrap">
           <Mono step="sm" className={codeTone}>
             {code.code}
@@ -746,7 +751,7 @@ function CodesSection({
               }
         }
       >
-        <ul role="list" className={CODE_LIST}>
+        <ul role="list" className={codeList()}>
           <CodesHeader />
           {orderedCodes(codes, holding).map((code) => (
             <CodeRow

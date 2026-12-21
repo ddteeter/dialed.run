@@ -12,7 +12,7 @@ import { Page } from "../../ui";
 The Call tab (design 361): C0b below the threshold, else C0 and the Call.
 */
 export const Route = createFileRoute("/call/")({
-  validateSearch: (search) => callAskSchema.parse(search),
+  validateSearch: (search) => callAskSchema().parse(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ location, deps }) => {
     await requireSession(location);

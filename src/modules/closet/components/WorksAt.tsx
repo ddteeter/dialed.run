@@ -140,8 +140,11 @@ function WorksAtForm({
  * its own name. Only the thumbs take the pointer, or the upper input
  * would swallow every press meant for the lower thumb.
  */
-const THUMB_CLASS =
-  "pointer-events-none absolute inset-0 m-0 h-full w-full appearance-none bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-pill [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-ink [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-pill [&::-webkit-slider-thumb]:bg-ink";
+function thumbClass() {
+  const classes =
+    "pointer-events-none absolute inset-0 m-0 h-full w-full appearance-none bg-transparent [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-pill [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-ink [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-pill [&::-webkit-slider-thumb]:bg-ink";
+  return classes;
+}
 
 /**
 Where a value sits along the track, as a percentage.
@@ -203,7 +206,7 @@ function Thumb({
       }}
       onPointerUp={onCommit}
       onKeyUp={onCommit}
-      className={THUMB_CLASS}
+      className={thumbClass()}
       style={{ transform: shift }}
     />
   );
@@ -309,10 +312,10 @@ function ValueRoom({
           key={shown}
           data-part="value-room"
           aria-hidden="true"
-          className={VALUE_ROOM_CLASS}
+          className={valueRoomClass()}
         >
           <Mono step="sm">{shown}</Mono>
-          <span className={CLEAR_CLASS}>Clear</span>
+          <span className={clearClass()}>Clear</span>
         </span>
       ))}
     </>
@@ -323,10 +326,15 @@ function ValueRoom({
  * The header's right side: what is shown, and the unseen room, stacked in
  * one grid cell and set to its right edge.
  */
-const VALUE_CELL_CLASS =
-  "col-start-1 row-start-1 flex items-center justify-end gap-3";
-const VALUE_ROOM_CLASS =
-  "invisible col-start-1 row-start-1 flex items-center justify-end gap-3";
+function valueCellClass() {
+  const classes = "col-start-1 row-start-1 flex items-center justify-end gap-3";
+  return classes;
+}
+function valueRoomClass() {
+  const classes =
+    "invisible col-start-1 row-start-1 flex items-center justify-end gap-3";
+  return classes;
+}
 
 /**
 The closet's span in the runner's unit, the bar's two bounds.
@@ -391,7 +399,9 @@ function useAskedEnds(
 /**
  * The filter's name: its heading's words, and the thumbs' group's (#1124).
  */
-const WORKS_AT = "Works at";
+function worksAt() {
+  return "Works at";
+}
 
 /**
  * #109h with script: the bar is the control. Its value sits in the header
@@ -441,7 +451,7 @@ function SpanBar({
   return (
     <>
       <WorksAtHeading
-        label={WORKS_AT}
+        label={worksAt()}
         labelRef={labelRef}
         room={<ValueRoom bounds={bounds} tempUnit={tempUnit} />}
       >
@@ -466,7 +476,7 @@ function SpanBar({
       <div
         data-part="span-bar"
         role="group"
-        aria-label={WORKS_AT}
+        aria-label={worksAt()}
         className="relative h-11"
       >
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-pill bg-hairline">
@@ -533,7 +543,7 @@ function ClearControl({
         to="/closet"
         search={cleared}
         activeOptions={{ exact: true }}
-        className={CLEAR_CLASS}
+        className={clearClass()}
       >
         Clear
       </Link>
@@ -542,7 +552,7 @@ function ClearControl({
   return (
     <button
       type="button"
-      className={CLEAR_CLASS}
+      className={clearClass()}
       onClick={() => {
         onClear(cleared);
       }}
@@ -557,8 +567,11 @@ function ClearControl({
  * a full target whose row is already 44 high. Its word sits at the
  * target's right, so it ends where the track and ANY end (CLOSET-05).
  */
-const CLEAR_CLASS =
-  "target inline-flex items-center justify-end text-small font-bold text-ink underline";
+function clearClass() {
+  const classes =
+    "target inline-flex items-center justify-end text-small font-bold text-ink underline";
+  return classes;
+}
 
 /**
  * WORKS AT's header row: the label at the left, the value and Clear at
@@ -590,7 +603,7 @@ function WorksAtHeading({
         </Mono>
       </h2>
       <span data-part="works-at-room" className="grid">
-        <span className={VALUE_CELL_CLASS}>{children}</span>
+        <span className={valueCellClass()}>{children}</span>
         {room}
       </span>
     </div>
@@ -655,11 +668,11 @@ export function WorksAt({
         // the dot a comma and the lone mark its word (#1639's glyph check).
         label={
           span === undefined ? (
-            WORKS_AT
+            worksAt()
           ) : (
             <Spoken
-              shown={dotted(WORKS_AT, tempUnitMark(tempUnit)).shown}
-              said={dotted(WORKS_AT, UNIT_NAMES.temp[tempUnit]).said}
+              shown={dotted(worksAt(), tempUnitMark(tempUnit)).shown}
+              said={dotted(worksAt(), UNIT_NAMES.temp[tempUnit]).said}
             />
           )
         }

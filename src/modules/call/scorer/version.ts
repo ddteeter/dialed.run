@@ -4,4 +4,6 @@
  * a version has served a Call, any change to this sub-module that can
  * change a result takes a new one. `scorer-1` is the first to ship.
  */
-export const ENGINE_VERSION = "scorer-1";
+export function engineVersion() {
+  return "scorer-1";
+}

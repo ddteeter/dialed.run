@@ -47,7 +47,9 @@ export interface ConditionsActions {
  * The state a failed pick or retry leaves true: the run still has no
  * conditions. The word is R's own row ("NO CONDITIONS").
  */
-const STILL_TRUE = "No conditions";
+function stillTrue() {
+  return "No conditions";
+}
 
 interface SetConditionsSheetProps {
   readonly runId: string;
@@ -86,7 +88,7 @@ export function SetConditionsSheet(
   const { runId, hasPlace, units, open, onClose, onDone, actions } = props;
   const [isPicking, setIsPicking] = useState(!hasPlace);
   const retry = useControlAction({
-    kicker: STILL_TRUE,
+    kicker: stillTrue(),
     action: async () => actions.retryWeather({ data: { runId } }),
     onSuccess: onDone,
   });

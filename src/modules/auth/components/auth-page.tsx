@@ -127,7 +127,7 @@ export function AuthPage(
   const isClosed = google.closed || isAccountClosed(form.failure, cause);
   const isRetry = band !== undefined && band.retry !== false;
   const said = isClosed
-    ? CLOSED_SAID
+    ? closedSaid()
     : authStatus({
         status: form.status,
         band,
@@ -178,7 +178,7 @@ export function AuthPage(
               kicker={band.kicker}
               message={band.message}
               isHeard={said === bandSaid(band)}
-              messageId={BAND_MESSAGE_ID}
+              messageId={bandMessageId()}
             />
           )}
           {props.turnstile}
@@ -190,7 +190,7 @@ export function AuthPage(
             ref={isRetry ? form.retryRef : undefined}
             // Au4's retry is read with what failed, which the band hides
             // while the status region says it (#1639 A12).
-            describedBy={isRetry ? BAND_MESSAGE_ID : undefined}
+            describedBy={isRetry ? bandMessageId() : undefined}
           />
         </form>
         <OrDivider />
@@ -206,7 +206,9 @@ export function AuthPage(
 /**
 The form band's message, which Au4's Try again is described by.
 */
-const BAND_MESSAGE_ID = "auth-band-message";
+function bandMessageId() {
+  return "auth-band-message";
+}
 
 /**
  * Round 55 · 177: one band at a time. The newest failure replaces the
@@ -247,7 +249,9 @@ function useOneBand(
  * Au2's kicker on load in a closed state (round 39 #69): the state that is
  * true, as the refusal's NOT CREATED is the thing that did not happen.
  */
-export const SIGN_UP_CLOSED_HERE = "Sign-up closed here";
+export function signUpClosedHere() {
+  return "Sign-up closed here";
+}
 
 /**
  * Au2 when the request is placed in a state sign-up is closed in (D-141,
@@ -283,7 +287,7 @@ export function SignUpClosedHere({
     <SignedOutPanel heading={heading}>
       <div data-part="region-closed" className="flex flex-col gap-4">
         <FailureBand
-          kicker={SIGN_UP_CLOSED_HERE}
+          kicker={signUpClosedHere()}
           message={regionBlockedCopy()}
           state="region-closed"
         />
@@ -306,7 +310,9 @@ export function SignUpClosedHere({
  * again had them heard twice. The band draws its kicker for the eye only
  * (`AccountClosed`, #1547), so the kicker is heard once too, from here.
  */
-const CLOSED_SAID = `${ACCOUNT_CLOSED_COPY.kicker}.`;
+function closedSaid() {
+  return `${ACCOUNT_CLOSED_COPY.kicker}.`;
+}
 
 /**
  * Which of the board's form states this is, by its own `data-state`
@@ -417,28 +423,31 @@ export function AuthLegal(): JSX.Element {
     <div className="flex flex-col gap-1 text-micro text-muted">
       <p className="m-0">
         By creating an account you agree to the{" "}
-        <Link data-target="inline" to="/terms" className={INLINE_LINK}>
+        <Link data-target="inline" to="/terms" className={inlineLink()}>
           Terms
         </Link>{" "}
         and have read the{" "}
-        <Link data-target="inline" to="/privacy" className={INLINE_LINK}>
+        <Link data-target="inline" to="/privacy" className={inlineLink()}>
           Privacy policy
         </Link>
-        . {TOTALS_LINE}
+        . {totalsLine()}
       </p>
       <p className="m-0">{AGE_LINE}</p>
     </div>
   );
 }
 
-const INLINE_LINK = "text-ink underline underline-offset-4";
+function inlineLink() {
+  return "text-ink underline underline-offset-4";
+}
 
 /**
  * Au2's anonymous-totals sentence (D-108 E): round 32's, as Round 71 · 422
  * reworded it for a visitor who has not met "the guides" yet.
  */
-export const TOTALS_LINE =
-  "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.";
+export function totalsLine() {
+  return "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.";
+}
 
 /**
  * Where Au7's notice says Log in returns: the carried form by its own noun,
@@ -498,16 +507,20 @@ export function SessionNotice({
 /**
  * The two fields both forms ask for, by the names the error summary uses.
  */
-export const CREDENTIAL_LABELS = { email: "Email", password: "Password" };
+export function credentialLabels() {
+  return { email: "Email", password: "Password" };
+}
 
 /**
 Au2's, with the invite code first (ACC-5).
 */
-export const SIGN_UP_LABELS = {
-  inviteCode: "Invite code",
-  birthDate: "Date of birth",
-  ...CREDENTIAL_LABELS,
-};
+export function signUpLabels() {
+  return {
+    inviteCode: "Invite code",
+    birthDate: "Date of birth",
+    ...credentialLabels(),
+  };
+}
 
 /**
  * Design 134's question, asked of everyone whatever the invite flag says:
@@ -527,7 +540,7 @@ export function BirthDateField({
   return (
     <TextField
       name="birthDate"
-      label={SIGN_UP_LABELS.birthDate}
+      label={signUpLabels().birthDate}
       type="date"
       autoComplete="bday"
       value={value}
@@ -559,7 +572,7 @@ export function InviteCodeField({
   return (
     <TextField
       name="inviteCode"
-      label={SIGN_UP_LABELS.inviteCode}
+      label={signUpLabels().inviteCode}
       autoComplete="off"
       value={value}
       onChange={onChange}
@@ -651,7 +664,7 @@ export function CredentialFields({
     <>
       <TextField
         name="email"
-        label={CREDENTIAL_LABELS.email}
+        label={credentialLabels().email}
         type="email"
         autoComplete="email"
         value={email}
@@ -660,7 +673,7 @@ export function CredentialFields({
         error={form.fieldErrors.email}
       />
       <PasswordField
-        label={CREDENTIAL_LABELS.password}
+        label={credentialLabels().password}
         autoComplete={passwordAutoComplete}
         value={password}
         onChange={onPassword}

@@ -61,20 +61,24 @@ import { actionForKey, rowAfterMove, verdictKeys } from "../backlog-keys";
  * step with `uppercase`, and the accessible name stays in normal case). Its *colour* is not DS2's to choose — see `ui/verdictHue`, which A3
  * reads too, so the two mirrored surfaces cannot drift apart (round 19).
  */
-const SLOT_BASE = `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
-const SLOT_RESTING = `${SLOT_BASE} border-hairline-2 font-normal text-quiet`;
+function slotBase() {
+  return `inline-flex flex-col items-center justify-center rounded-none border px-0.5 text-center ${MONO_CLASS.xs} desk:min-w-min desk:px-2`;
+}
+function slotResting() {
+  return `${slotBase()} border-hairline-2 font-normal text-quiet`;
+}
 
 /**
  * A chosen slot, wearing its verdict's T2 hue.
  *
- * A resting slot (`SLOT_RESTING`) is `--quiet` rather than `--muted`, which
+ * A resting slot (`slotResting()`) is `--quiet` rather than `--muted`, which
  * is the board's own off state. The hue is read from the value's sign by
  * `verdictHue`, so
  * both cold steps are pink and both warm steps grey — round 16: *"hue
  * follows T2 and **position carries the degree**, as AB1 says it must."*
  */
 function slotChosen(value: VerdictValue): string {
-  return `${SLOT_BASE} font-bold ${verdictHue(value)}`;
+  return `${slotBase()} font-bold ${verdictHue(value)}`;
 }
 
 /**
@@ -307,12 +311,12 @@ function VerdictSlotButton({
       // who cannot see the legend is noise.
       aria-describedby={dayId}
       onClick={onChoose}
-      // `target` at the site rather than inside `SLOT_BASE`: the 44px hit
+      // `target` at the site rather than inside `slotBase()`: the 44px hit
       // area is the button's and belongs where a reviewer — and
       // `targets-and-focus`, which reads one level of constant and not a
       // function call — can see it. The treatment is `slotChosen`'s or
-      // `SLOT_RESTING`.
-      className={`target ${isChosen ? slotChosen(slot.value) : SLOT_RESTING}`}
+      // `slotResting()`.
+      className={`target ${isChosen ? slotChosen(slot.value) : slotResting()}`}
     >
       {/* At the desk every segment holds the longest word unseen, so the
           five are one width, as 236a draws them (R2-RUNS-05): the table
@@ -326,7 +330,7 @@ function VerdictSlotButton({
           aria-hidden="true"
           className="invisible col-start-1 row-start-1 hidden desk:block"
         >
-          {WIDEST_VERDICT}
+          {widestVerdict()}
         </span>
       </span>
     </button>
@@ -336,9 +340,11 @@ function VerdictSlotButton({
 /**
 The longest single word of any verdict: mono, so the most letters is the widest.
 */
-const WIDEST_VERDICT = verdictKeys
-  .flatMap((slot) => slot.label.split(" "))
-  .toSorted((a, b) => b.length - a.length)[0];
+function widestVerdict() {
+  return verdictKeys
+    .flatMap((slot) => slot.label.split(" "))
+    .toSorted((a, b) => b.length - a.length)[0];
+}
 
 /**
  * A row's save (design 321): with no kit yet, the create, with the row's
@@ -663,7 +669,7 @@ interface BacklogSelection {
  * The five verdict segments: five on a card's row, and equal columns at
  * the desk too, as 236a draws them (R2-RUNS-05). At the desk the tracks
  * are `1fr`, whose floor is each button's `min-width`: `min-w-min`
- * (`SLOT_BASE`), its least width, since `target`'s 44px min-width would
+ * (`slotBase()`), its least width, since `target`'s 44px min-width would
  * otherwise replace the grid's own min-content floor. A button there
  * holds the longest single word unseen, so all five floor at that word
  * and their labels wrap onto two lines: the table gives this column its
@@ -673,29 +679,35 @@ interface BacklogSelection {
  * let the table squeeze them under the target, and each word's own floor
  * left them unequal.
  */
-const VERDICT_SEGMENTS_CLASS =
-  "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
+function verdictSegmentsClass() {
+  const classes = "grid grid-cols-5 gap-1 desk:grid-cols-[repeat(5,1fr)]";
+  return classes;
+}
 
 /**
  * A cell of words that wrap: the verdict segments (A BIT / COLD) and the
  * outfit (#1135 RUNS-01). The date inside the outfit's suggestion holds
  * its own line.
  */
-const WORDS_CELL =
-  "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle";
+function wordsCell() {
+  return "block basis-full desk:table-cell desk:px-2 desk:py-1 desk:align-middle";
+}
 
 /**
  * Any other cell: a block on a card, a table cell at the desk, where it
  * holds one line — dates and numbers never break (Round 55 · 236).
  */
-const CELL = `${WORDS_CELL} desk:whitespace-nowrap`;
+function cell() {
+  return `${wordsCell()} desk:whitespace-nowrap`;
+}
 
 /**
  * The conditions' own cell: the desk's column. On a card the run cell
- * draws them instead (`RUN_LINE`), so one copy is ever in the tree.
+ * draws them instead (`runLine()`), so one copy is ever in the tree.
  */
-const CONDITIONS_CELL =
-  "hidden desk:table-cell desk:px-2 desk:py-1 desk:align-middle desk:whitespace-nowrap";
+function conditionsCell() {
+  return "hidden desk:table-cell desk:px-2 desk:py-1 desk:align-middle desk:whitespace-nowrap";
+}
 
 /**
  * The run and its conditions on a card: one teal mono line at the card's
@@ -704,23 +716,30 @@ const CONDITIONS_CELL =
  * drops (R59·320): the break is the separator.
  *
  * CSS cannot see a wrap, so the line clips the dot instead. The run ends
- * in an unseen " · " (`RUN_SPACER`) and the conditions carry the seen one
- * just left of themselves (`RUN_DOT`), over that spacer. Wrapped, the
+ * in an unseen " · " (`runSpacer()`) and the conditions carry the seen one
+ * just left of themselves (`runDot()`), over that spacer. Wrapped, the
  * conditions start the line and their dot falls outside it, where the
  * line's `overflow-hidden` cuts it; the spacer left at line one's end
  * shows nothing. From the desk up the line is the run alone.
  */
-const RUN_LINE =
-  "flex flex-wrap gap-y-2 overflow-hidden desk:block desk:overflow-visible";
-const RUN_SPACER = "invisible whitespace-pre desk:hidden";
-const RUN_DOT = "absolute right-full whitespace-pre text-dialed-text";
+function runLine() {
+  return "flex flex-wrap gap-y-2 overflow-hidden desk:block desk:overflow-visible";
+}
+function runSpacer() {
+  return "invisible whitespace-pre desk:hidden";
+}
+function runDot() {
+  return "absolute right-full whitespace-pre text-dialed-text";
+}
 
 /**
  * The outfit cell takes what the others leave and wraps in it: at the
  * desk a zero max width with the full width is what lets a table cell
  * shrink below its content.
  */
-const OUTFIT_CELL = `${WORDS_CELL} desk:w-full desk:max-w-0`;
+function outfitCell() {
+  return `${wordsCell()} desk:w-full desk:max-w-0`;
+}
 
 /**
  * The table, its keys, and the count beneath it — everything DS2 draws
@@ -796,16 +815,16 @@ function BacklogTable({
                     onKeyDown={onKeyDown}
                     className={rowClass(isHere, failure !== undefined)}
                   >
-                    <td className={CELL}>
+                    <td className={cell()}>
                       <span
                         id={dayId}
-                        className={isHere ? DAY_PICKED_CLASS : DAY_CLASS}
+                        className={isHere ? dayPickedClass() : dayClass()}
                       >
                         {day}
                       </span>
                     </td>
-                    <td className={CELL}>
-                      <span data-part="run-line" className={RUN_LINE}>
+                    <td className={cell()}>
+                      <span data-part="run-line" className={runLine()}>
                         {/* At the desk `--quiet`, like the conditions
                           beside it: the picked row is tinted, and
                           `--muted` is 4.0:1 on the tint. On a card, teal,
@@ -834,24 +853,24 @@ function BacklogTable({
                               units,
                             )}
                           />
-                          <span aria-hidden="true" className={RUN_SPACER}>
+                          <span aria-hidden="true" className={runSpacer()}>
                             {" · "}
                           </span>
                         </Mono>
                         <span className="relative flex min-w-0 desk:hidden">
                           {/* The board's dot, unheard, as a measured
                             line's own separators are. */}
-                          <Mono step="sm" className={RUN_DOT}>
+                          <Mono step="sm" className={runDot()}>
                             <span aria-hidden="true">{" · "}</span>
                           </Mono>
                           <RowConditions row={row} units={units} />
                         </span>
                       </span>
                     </td>
-                    <td className={CONDITIONS_CELL}>
+                    <td className={conditionsCell()}>
                       <RowConditions row={row} units={units} />
                     </td>
-                    <td className={OUTFIT_CELL}>
+                    <td className={outfitCell()}>
                       <OutfitCell
                         runId={row.runId}
                         dayId={dayId}
@@ -862,7 +881,7 @@ function BacklogTable({
                         }}
                       />
                     </td>
-                    <td className={WORDS_CELL}>
+                    <td className={wordsCell()}>
                       {/* `aria-pressed`, not a `radiogroup`, and for a
                         sharper reason than A3's: the arrow keys here move
                         between *rows*, so a group promising arrow-key
@@ -872,7 +891,7 @@ function BacklogTable({
                         control" is the point. */}
                       <div
                         data-part="verdict-segments"
-                        className={VERDICT_SEGMENTS_CLASS}
+                        className={verdictSegmentsClass()}
                       >
                         {verdictKeys.map((slot) => (
                           <VerdictSlotButton
@@ -933,7 +952,7 @@ function BacklogTable({
           <Mono step="xs" className="text-muted">
             Keys
           </Mono>
-          {LEGEND.map(({ keys, does, said }) => (
+          {legend().map(({ keys, does, said }) => (
             <span key={does} className="flex items-center gap-2 text-small">
               {/* The glyphs are read as "up arrow down arrow" or not at
                   all, so each entry is said as a sentence instead. */}
@@ -1004,10 +1023,16 @@ function ShowMore({
  * A row's day: a body line on a card, the mono date column at the desk,
  * where the picked row's is set at 600 (Round 62 · 353.1).
  */
-const DAY_CLASS =
-  "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-normal desk:uppercase";
-const DAY_PICKED_CLASS =
-  "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-semibold desk:uppercase";
+function dayClass() {
+  const classes =
+    "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-normal desk:uppercase";
+  return classes;
+}
+function dayPickedClass() {
+  const classes =
+    "text-body font-semibold desk:font-mono desk:text-mono-sm desk:font-semibold desk:uppercase";
+  return classes;
+}
 
 /**
  * A run below the desk is a card, as S1 draws a prompt; from the desk up
@@ -1052,33 +1077,35 @@ function without<TValue>(
  * 16). It is also where skip lives: skip is a key, not a slot, so there
  * is no sixth button offering to do nothing.
  */
-const LEGEND: readonly {
+function legend(): readonly {
   keys: string;
   does: string;
   /**
   Nothing for an entry another one already says: ↓ is one of the arrows.
   */
   said: string | undefined;
-}[] = [
-  // The owner's words (#1128, 2026-12-03).
-  {
-    keys: "↑↓",
-    does: "row",
-    said: "Up and down arrows: move between rows. A run you move past waits for later.",
-  },
-  {
-    keys: "1–5",
-    does: "way cold → way warm",
-    said: "1 to 5: way cold to way warm.",
-  },
-  { keys: "↵", does: "save & next", said: "Enter: save and go to the next." },
-  { keys: "↓", does: "skip", said: undefined },
-  {
-    keys: "Tab",
-    does: "outfit",
-    said: "Tab: to the row's outfit, Use and Pick.",
-  },
-];
+}[] {
+  return [
+    // The owner's words (#1128, 2026-12-03).
+    {
+      keys: "↑↓",
+      does: "row",
+      said: "Up and down arrows: move between rows. A run you move past waits for later.",
+    },
+    {
+      keys: "1–5",
+      does: "way cold → way warm",
+      said: "1 to 5: way cold to way warm.",
+    },
+    { keys: "↵", does: "save & next", said: "Enter: save and go to the next." },
+    { keys: "↓", does: "skip", said: undefined },
+    {
+      keys: "Tab",
+      does: "outfit",
+      said: "Tab: to the row's outfit, Use and Pick.",
+    },
+  ];
+}
 
 /**
  * Round 55 · 237: nothing waits. The count line is `[ALL LOGGED]` in the

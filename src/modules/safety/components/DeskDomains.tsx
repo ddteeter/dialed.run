@@ -27,10 +27,12 @@ import type { DeniedDomain } from "../rules";
  * The form's labels, which the error summary names each field by. The
  * reason's dot is drawn and said as a comma (#1639 A9).
  */
-const LABELS = {
-  domain: "Domain",
-  reason: dotted("Why", "for you only"),
-} as const;
+function labels() {
+  return {
+    domain: "Domain",
+    reason: dotted("Why", "for you only"),
+  } as const;
+}
 
 type Deny = (input: {
   data: { domain: string; reason: string; idempotencyKey: string };
@@ -95,7 +97,7 @@ function DenyDomainForm({
       return typedSite(values.domain);
     },
     successMessage: (site) => `${site} denied.`,
-    labels: LABELS,
+    labels: labels(),
     onSuccess: async (site) => {
       setDomain("");
       setReason("");
@@ -145,7 +147,7 @@ function DenyDomainForm({
     >
       <TextField
         name="domain"
-        label={LABELS.domain}
+        label={labels().domain}
         value={domain}
         onChange={(value) => {
           setDomain(value);
@@ -159,7 +161,7 @@ function DenyDomainForm({
       />
       <TextField
         name="reason"
-        label={<Spoken {...LABELS.reason} />}
+        label={<Spoken {...labels().reason} />}
         value={reason}
         onChange={(value) => {
           setReason(value);

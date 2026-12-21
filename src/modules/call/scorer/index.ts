@@ -5,4 +5,4 @@
  */
 export { SCORER_READS } from "./reads";
 export { score } from "./score";
-export { EFFORT_WARMTH_C } from "./effort";
+export { effortWarmthC } from "./effort";

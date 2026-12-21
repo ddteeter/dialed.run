@@ -95,12 +95,18 @@ export function landingCopy(
   }
 }
 
-const TONE_CLASS: Readonly<Record<LandingCopy["tone"], string>> = {
-  done: "text-dialed-text",
-  expired: "text-cold-text",
-};
+function toneClass() {
+  const classes: Readonly<Record<LandingCopy["tone"], string>> = {
+    done: "text-dialed-text",
+    expired: "text-cold-text",
+  };
+  return classes;
+}
 
-const ACTION_CLASS = `target ${INK_PILL} no-underline`;
+function actionClass() {
+  const classes = `target ${INK_PILL} no-underline`;
+  return classes;
+}
 
 function LandingAction({
   action,
@@ -112,14 +118,14 @@ function LandingAction({
   switch (action) {
     case "feed": {
       return (
-        <Link to="/feed" className={ACTION_CLASS}>
+        <Link to="/feed" className={actionClass()}>
           Open the feed
         </Link>
       );
     }
     case "home": {
       return (
-        <Link to="/" className={ACTION_CLASS}>
+        <Link to="/" className={actionClass()}>
           Open dialed.run
         </Link>
       );
@@ -130,7 +136,7 @@ function LandingAction({
         <Link
           to="/auth/login"
           search={{ redirect: "/account/check-email" }}
-          className={ACTION_CLASS}
+          className={actionClass()}
         >
           Log in to resend
         </Link>
@@ -144,7 +150,7 @@ function LandingAction({
         <Link
           to="/auth/login"
           search={{ redirect: "/feed", prefill: true }}
-          className={ACTION_CLASS}
+          className={actionClass()}
           onClick={() => {
             writeCarriedEmail(fill);
           }}
@@ -313,7 +319,7 @@ function EndPanel({
   return (
     <LandingEnd
       kicker={copy.kicker}
-      toneClass={TONE_CLASS[copy.tone]}
+      toneClass={toneClass()[copy.tone]}
       heading={copy.heading}
       body={copy.body}
       state={landing.state}

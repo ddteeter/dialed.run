@@ -77,11 +77,7 @@ import type { StoredPhoto } from "../photo-url";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
 import { GARMENT_PHOTO_COPY } from "./photo-pick";
-import {
-  PHOTO_NOT_SAVED,
-  PhotoRefused,
-  type PhotoRefusal,
-} from "./PhotoRefused";
+import { photoNotSaved, PhotoRefused, type PhotoRefusal } from "./PhotoRefused";
 import { ShadeSheet } from "./ShadeSheet";
 import {
   FromLink,
@@ -107,48 +103,54 @@ type Category = (typeof garmentCategories)[number];
  * hand-written `<option value="…">` list is a second statement of a set
  * zod already holds (CLAUDE.md, "Derive, don't mirror").
  */
-const LAYER_LABELS: Record<(typeof layerSchema.options)[number], string> = {
-  base: "Base",
-  mid: "Mid",
-  outer: "Outer",
-};
+function layerLabels(): Record<(typeof layerSchema.options)[number], string> {
+  return {
+    base: "Base",
+    mid: "Mid",
+    outer: "Outer",
+  };
+}
 /**
 Field name -> human label, for the summary rows the contract requires once
 two or more fields fail at once.
 */
-const LABELS = {
-  brand: "Brand",
-  name: "Model / name",
-  category: "Category",
-  type: "Type",
-  layer: "Layer",
-  weight: "Weight",
-  fabric: "Fabric",
-  size: "Size",
-  // The free text the runner types — a brand's own name for a shade, like
-  // "Obsidian". §AH keeps it exactly as it was and calls it the colourway;
-  // `colorName` below is the structured reading beside it. Two fields
-  // labelled "Color" on one form is the collision that rename avoids.
-  color: "Colorway",
-  colorName: "Color",
-  colorHex: "Hex",
-  visibilityLevel: "Visibility",
-  // The dot drawn, a comma said (owner, 2026-12-10, #1639).
-  productUrl: dotted("Product link", "optional"),
-  gender: "Gender",
-};
+function labels() {
+  return {
+    brand: "Brand",
+    name: "Model / name",
+    category: "Category",
+    type: "Type",
+    layer: "Layer",
+    weight: "Weight",
+    fabric: "Fabric",
+    size: "Size",
+    // The free text the runner types — a brand's own name for a shade, like
+    // "Obsidian". §AH keeps it exactly as it was and calls it the colourway;
+    // `colorName` below is the structured reading beside it. Two fields
+    // labelled "Color" on one form is the collision that rename avoids.
+    color: "Colorway",
+    colorName: "Color",
+    colorHex: "Hex",
+    visibilityLevel: "Visibility",
+    // The dot drawn, a comma said (owner, 2026-12-10, #1639).
+    productUrl: dotted("Product link", "optional"),
+    gender: "Gender",
+  };
+}
 
 /**
  * Each gender as the choice names it (design 369 §4). A placeholder until
  * Design answers the choice's ask (#1868): a select of the form's own
  * primitives, "None" first.
  */
-const GENDER_LABELS: Readonly<Record<ProductGender, string>> = {
-  men: "Men's",
-  women: "Women's",
-  unisex: "Unisex",
-  kids: "Kids'",
-};
+function genderLabels(): Readonly<Record<ProductGender, string>> {
+  return {
+    men: "Men's",
+    women: "Women's",
+    unisex: "Unisex",
+    kids: "Kids'",
+  };
+}
 
 /**
  * The thirteen, sentence-cased for the chip.
@@ -193,11 +195,13 @@ const COLOR_LABELS = {
  * there by the annotation; the words are this screen's, and `hi_viz` is a
  * column value that no runner should ever read.
  */
-const VISIBILITY_LABELS: Record<GarmentVisibility, string> = {
-  plain: "Plain",
-  reflective: "Reflective trim",
-  hi_viz: "Hi-viz",
-};
+function visibilityLabels(): Record<GarmentVisibility, string> {
+  return {
+    plain: "Plain",
+    reflective: "Reflective trim",
+    hi_viz: "Hi-viz",
+  };
+}
 
 /**
  * Which attribute inputs a category admits. Derived from `garmentSchema`
@@ -231,24 +235,26 @@ function placeholderOf<TOption extends string>(
   return new Map<string | undefined, string>(Object.entries(labels)).get(value);
 }
 
-const EMPTY_VALUES: GarmentFormValues = {
-  brand: "",
-  name: "",
-  category: "top",
-  type: "",
-  size: "",
-  color: "",
-  colorName: "",
-  colorHex: "",
-  visibilityLevel: "",
-  productUrl: "",
-  gender: "",
-  layer: "",
-  weight: "",
-  fabric: "",
-  windResistant: false,
-  waterResistant: false,
-};
+function emptyValues(): GarmentFormValues {
+  return {
+    brand: "",
+    name: "",
+    category: "top",
+    type: "",
+    size: "",
+    color: "",
+    colorName: "",
+    colorHex: "",
+    visibilityLevel: "",
+    productUrl: "",
+    gender: "",
+    layer: "",
+    weight: "",
+    fabric: "",
+    windResistant: false,
+    waterResistant: false,
+  };
+}
 
 export interface GarmentFormProps {
   /**
@@ -380,13 +386,16 @@ interface GarmentPhoto {
  * "Already in your closet" as a rail in the rest of MEASURE.page. Alone,
  * with no closet handed in, the same column.
  */
-export const PRIMARY_COLUMN =
-  "mx-auto flex w-full max-w-column flex-col gap-6 px-4 py-8 wide:px-6 desk:mx-0";
+export function primaryColumn() {
+  return "mx-auto flex w-full max-w-column flex-col gap-6 px-4 py-8 wide:px-6 desk:mx-0";
+}
 
 /**
  * F in a sheet (#1106): the sheet pads it and has no room for a rail.
  */
-export const SHEET_COLUMN = "flex flex-col gap-6";
+export function sheetColumn() {
+  return "flex flex-col gap-6";
+}
 
 /**
  * The back link's row, ending in the phone's bell (Design 169.1). None in
@@ -410,10 +419,14 @@ export function PageTop({
  * F's page: the column and its rail on MEASURE.page, centred. Below 1040
  * the rail drops under the form, in the form's column.
  */
-const PAGE_SPLIT =
-  "mx-auto flex w-full max-w-page flex-col desk:grid desk:grid-cols-[minmax(0,var(--container-column))_minmax(0,1fr)] desk:items-start desk:gap-x-6";
-const RAIL_CLASS =
-  "mx-auto flex w-full max-w-column flex-col gap-3 px-4 pb-8 wide:px-6 desk:mx-0 desk:px-0 desk:py-8";
+function pageSplit() {
+  return "mx-auto flex w-full max-w-page flex-col desk:grid desk:grid-cols-[minmax(0,var(--container-column))_minmax(0,1fr)] desk:items-start desk:gap-x-6";
+}
+function railClass() {
+  const classes =
+    "mx-auto flex w-full max-w-column flex-col gap-3 px-4 pb-8 wide:px-6 desk:mx-0 desk:px-0 desk:py-8";
+  return classes;
+}
 
 /**
  * A blob URL for the held photo, revoked when it is replaced or dropped.
@@ -578,7 +591,7 @@ function useGarmentPhoto({
    */
   function keepSaved(refusal: PhotoRefusal & { itemId: string }): void {
     setRefused(refusal);
-    announce(PHOTO_NOT_SAVED);
+    announce(photoNotSaved());
     void rail?.reread().then(setReread, () => {
       // The rows F loaded with stay: the rail is secondary to the save
       // beside it, and must not fail it (law 5).
@@ -656,7 +669,7 @@ function useKeptRefusal(announce: (sentence: string) => void) {
     band,
     keep: (next: ReactNode) => {
       setBand(next);
-      announce(PHOTO_NOT_SAVED);
+      announce(photoNotSaved());
     },
     clear: () => {
       setBand(undefined);
@@ -717,7 +730,7 @@ export function GarmentForm({
 }: Readonly<GarmentFormProps>) {
   // What F opens with: the route's values, and the link's read over them.
   const held = useGarmentValues(
-    { ...EMPTY_VALUES, ...opening.initial },
+    { ...emptyValues(), ...opening.initial },
     opening.link,
   );
   const { values, update } = held;
@@ -736,7 +749,7 @@ export function GarmentForm({
     schema: garmentFormSchema,
     action: save,
     successMessage,
-    labels: LABELS,
+    labels: labels(),
     initialErrors: stored?.errors,
     onSuccess: async (saved) => {
       await well.finish(saved.id);
@@ -783,7 +796,7 @@ export function GarmentForm({
 
       <TextField
         name="size"
-        label={LABELS.size}
+        label={labels().size}
         value={values.size}
         onChange={(value) => {
           update("size", value);
@@ -793,7 +806,7 @@ export function GarmentForm({
       />
       <TextField
         name="color"
-        label={LABELS.color}
+        label={labels().color}
         value={values.color}
         onChange={(value) => {
           update("color", value);
@@ -889,7 +902,7 @@ function HeadingAndView(props: Readonly<HeadingAndViewProps>): JSX.Element {
           well={props.well}
           refused={refused}
           onSaved={props.onSaved}
-          isHeard={props.status === PHOTO_NOT_SAVED}
+          isHeard={props.status === photoNotSaved()}
         />
       )}
     </>
@@ -965,7 +978,7 @@ function IdentityFields({
       <FromLink isActive={link.isActive} isTagged={link.isTagged("category")}>
         <FormField
           name="category"
-          label={LABELS.category}
+          label={labels().category}
           error={form.fieldErrors.category}
         >
           {/*
@@ -1006,7 +1019,7 @@ function IdentityFields({
         <FromLink isActive={link.isActive} isTagged={link.isTagged("type")}>
           <ChoiceList
             name="type"
-            legend={LABELS.type}
+            legend={labels().type}
             layout="chips"
             options={types}
             optionLabels={garmentTypeLabels}
@@ -1032,7 +1045,7 @@ function IdentityFields({
           <FromLink isActive={link.isActive} isTagged={link.isTagged("brand")}>
             <FormField
               name="brand"
-              label={LABELS.brand}
+              label={labels().brand}
               error={form.fieldErrors.brand}
             >
               <input
@@ -1058,7 +1071,7 @@ function IdentityFields({
           <FromLink isActive={link.isActive} isTagged={link.isTagged("name")}>
             <TextField
               name="name"
-              label={LABELS.name}
+              label={labels().name}
               placeholder={link.waiting("name")}
               value={values.name}
               onChange={(value) => {
@@ -1097,7 +1110,7 @@ function GenderField({
   return (
     <FormField
       name="gender"
-      label={LABELS.gender}
+      label={labels().gender}
       error={form.fieldErrors.gender}
     >
       <Select
@@ -1111,7 +1124,7 @@ function GenderField({
         <option value="">None</option>
         {PRODUCT_GENDERS.map((gender) => (
           <option key={gender} value={gender}>
-            {GENDER_LABELS[gender]}
+            {genderLabels()[gender]}
           </option>
         ))}
       </Select>
@@ -1168,8 +1181,9 @@ function LinkLead({
 /**
 By hand, the link follows brand and model, which enrichment reads it with.
 */
-const BY_HAND_LINK_HINT =
-  "We'll read the shop's page for what it's made of. Needs a brand and model.";
+function byHandLinkHint() {
+  return "We'll read the shop's page for what it's made of. Needs a brand and model.";
+}
 
 /**
  * Round 43 #93's product link, after brand and model: enrichment reads the
@@ -1198,10 +1212,10 @@ function LinkField({
     <TextField
       name="productUrl"
       action={lead?.isReading === true ? <ReadingMark /> : undefined}
-      label={<Spoken {...LABELS.productUrl} />}
+      label={<Spoken {...labels().productUrl} />}
       type="url"
       placeholder="brand.com/product…"
-      hint={lead === undefined ? BY_HAND_LINK_HINT : undefined}
+      hint={lead === undefined ? byHandLinkHint() : undefined}
       value={values.productUrl}
       onChange={(value) => {
         update("productUrl", value);
@@ -1256,12 +1270,12 @@ function AttributeFields({
           <LinkedChoice
             link={link}
             name="layer"
-            label={LABELS.layer}
+            label={labels().layer}
             error={form.fieldErrors.layer}
             field={form.field}
             value={values.layer}
             options={layerSchema.options}
-            optionLabels={LAYER_LABELS}
+            optionLabels={layerLabels()}
             onChange={(picked) => {
               update("layer", picked);
             }}
@@ -1272,7 +1286,7 @@ function AttributeFields({
         <LinkedChoice
           link={link}
           name="weight"
-          label={LABELS.weight}
+          label={labels().weight}
           error={form.fieldErrors.weight}
           field={form.field}
           value={values.weight}
@@ -1288,7 +1302,7 @@ function AttributeFields({
         <LinkedChoice
           link={link}
           name="fabric"
-          label={LABELS.fabric}
+          label={labels().fabric}
           error={form.fieldErrors.fabric}
           field={form.field}
           value={values.fabric}
@@ -1327,10 +1341,10 @@ function AttributeFields({
           fabric. */}
       <ChoiceList
         name="visibilityLevel"
-        legend={LABELS.visibilityLevel}
+        legend={labels().visibilityLevel}
         layout="chips"
         options={garmentVisibilitySchema.options}
-        optionLabels={VISIBILITY_LABELS}
+        optionLabels={visibilityLabels()}
         value={values.visibilityLevel}
         field={form.field}
         error={form.fieldErrors.visibilityLevel}
@@ -1340,7 +1354,7 @@ function AttributeFields({
       />
       <ChoiceList
         name="colorName"
-        legend={LABELS.colorName}
+        legend={labels().colorName}
         hint="Pick the nearest. A print is its main color."
         layout="chips"
         options={colorNameSchema.options}
@@ -1525,7 +1539,9 @@ function EstimatedRange({
  * The photo's alt before a name is typed (owner, 2026-12-03, #1125): the
  * alt is what Replace and Remove are described by, so it is never empty.
  */
-const UNNAMED_PHOTO_ALT = "Your photo";
+function unnamedPhotoAlt() {
+  return "Your photo";
+}
 
 /**
  * The well, and the band under it for Edit's Remove.
@@ -1553,7 +1569,7 @@ function PhotoField({
         preview={
           preview === undefined
             ? undefined
-            : { src: preview, alt: name.trim() || UNNAMED_PHOTO_ALT }
+            : { src: preview, alt: name.trim() || unnamedPhotoAlt() }
         }
         onRemove={well.remove}
         onFiles={well.onFiles}
@@ -1595,14 +1611,14 @@ function FormFrame({
 }>): JSX.Element {
   if (isInSheet) {
     return (
-      <div data-part="primary" className={SHEET_COLUMN}>
+      <div data-part="primary" className={sheetColumn()}>
         {children}
       </div>
     );
   }
   if (nearby === undefined) {
     return (
-      <div data-part="primary" className={PRIMARY_COLUMN}>
+      <div data-part="primary" className={primaryColumn()}>
         {children}
       </div>
     );
@@ -1616,11 +1632,11 @@ function FormFrame({
       : undefined,
   );
   return (
-    <div data-part="page" className={PAGE_SPLIT}>
-      <div data-part="primary" className={PRIMARY_COLUMN}>
+    <div data-part="page" className={pageSplit()}>
+      <div data-part="primary" className={primaryColumn()}>
         {children}
       </div>
-      <div data-part="rail" className={RAIL_CLASS}>
+      <div data-part="rail" className={railClass()}>
         <AlreadyInCloset
           category={values.category}
           type={type}

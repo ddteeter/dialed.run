@@ -18,7 +18,10 @@ import { whileFresh } from "../../../lib/seen-revision";
 import { unsubscribeFormSchema } from "../inputs";
 import type { SubscriptionLanding } from "../landing";
 
-const LINK_CLASS = "font-bold text-ink underline underline-offset-4";
+function linkClass() {
+  const classes = "font-bold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * The landing's foot, on both states (round 27 #8): where every kind is
@@ -32,7 +35,7 @@ function SettingsFoot(): JSX.Element {
         data-target="inline"
         to="/account/$section"
         params={{ section: "notifications" }}
-        className={LINK_CLASS}
+        className={linkClass()}
       >
         Settings › Notifications
       </Link>
@@ -117,7 +120,7 @@ export function UnsubscribeLanding({
             data-target="inline"
             to="/account/$section"
             params={{ section: "notifications" }}
-            className={LINK_CLASS}
+            className={linkClass()}
           >
             Settings › Notifications
           </Link>
@@ -201,7 +204,7 @@ export function UnsubscribeLanding({
           onClick={() => {
             void control.run(current.revision);
           }}
-          className={`target cursor-pointer self-start border-none bg-transparent p-0 text-body ${LINK_CLASS}`}
+          className={`target cursor-pointer self-start border-none bg-transparent p-0 text-body ${linkClass()}`}
         >
           <PendingLabel
             label="Turn them back on"

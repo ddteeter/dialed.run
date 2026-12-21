@@ -10,22 +10,22 @@ import { callAskSchema } from "../../../src/modules/call/ask";
 describe("callAskSchema", () => {
   it("keeps a day, a quarter hour and an effort", () => {
     expect(
-      callAskSchema.parse({ day: "tomorrow", at: "06:15", effort: "race" }),
+      callAskSchema().parse({ day: "tomorrow", at: "06:15", effort: "race" }),
     ).toStrictEqual({ day: "tomorrow", at: "06:15", effort: "race" });
-    expect(callAskSchema.parse({ day: "today", at: "now" })).toEqual({
+    expect(callAskSchema().parse({ day: "today", at: "now" })).toEqual({
       day: "today",
       at: "now",
     });
   });
 
   it("asks nothing when nothing is given", () => {
-    expect(callAskSchema.parse({})).toEqual({});
+    expect(callAskSchema().parse({})).toEqual({});
   });
 
   it.each(["00:00", "09:45", "19:30", "23:45"])(
     "takes %s, a quarter hour",
     (at) => {
-      expect(callAskSchema.parse({ at }).at).toBe(at);
+      expect(callAskSchema().parse({ at }).at).toBe(at);
     },
   );
 
@@ -41,12 +41,12 @@ describe("callAskSchema", () => {
     "20:60",
     "later",
   ])("drops %s, which is not a quarter hour", (at) => {
-    expect(callAskSchema.parse({ at }).at).toBeUndefined();
+    expect(callAskSchema().parse({ at }).at).toBeUndefined();
   });
 
   it("drops a day and an effort it does not know, and keeps the rest", () => {
     expect(
-      callAskSchema.parse({ day: "yesterday", at: "06:15", effort: "jog" }),
+      callAskSchema().parse({ day: "yesterday", at: "06:15", effort: "jog" }),
     ).toEqual({ at: "06:15" });
   });
 });

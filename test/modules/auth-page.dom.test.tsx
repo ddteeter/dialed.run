@@ -18,12 +18,12 @@ import {
   AuthCrossLink,
   AuthLegal,
   AuthPage,
-  CREDENTIAL_LABELS,
+  credentialLabels,
   CredentialFields,
   LoginCrossLink,
   SESSION_NOTICE_IDS,
   SessionNotice,
-  TOTALS_LINE,
+  totalsLine,
   useAuthForm,
 } from "../../src/modules/auth/components/auth-page";
 import { PasswordField } from "../../src/ui/PasswordField";
@@ -96,7 +96,7 @@ function LogIn({
     schema: signInSchema(),
     action: signIn,
     successMessage: "Signed in.",
-    labels: CREDENTIAL_LABELS,
+    labels: credentialLabels(),
     onSuccess: async () => {
       onSignedIn();
       await Promise.resolve();
@@ -1384,7 +1384,7 @@ describe("AuthCrossLink and AuthLegal", () => {
       /^By creating an account you agree to the Terms and have read the Privacy policy\. Your runs count, without your name, in anonymous totals like the weather guides\. You can turn that off in Settings\.dialed\.run is for runners 18 and over\.$/u,
     );
     // D-108 E, round 32 frame 2b: one sentence, verbatim, and no checkbox.
-    expect(TOTALS_LINE).toBe(
+    expect(totalsLine()).toBe(
       "Your runs count, without your name, in anonymous totals like the weather guides. You can turn that off in Settings.",
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
@@ -1424,8 +1424,8 @@ describe("CredentialFields (round 26 #7, #18)", () => {
         passwordHint="At least 10 characters."
       />,
     );
-    const email = screen.getByLabelText(CREDENTIAL_LABELS.email);
-    expect(CREDENTIAL_LABELS).toStrictEqual({
+    const email = screen.getByLabelText(credentialLabels().email);
+    expect(credentialLabels()).toStrictEqual({
       email: "Email",
       password: "Password",
     });
@@ -1434,7 +1434,7 @@ describe("CredentialFields (round 26 #7, #18)", () => {
     expect(email).toHaveAttribute("name", "email");
     expect(email).toHaveValue("dana.k@hey.com");
     expect(screen.getByText("Enter your email address.")).toBeVisible();
-    const password = screen.getByLabelText(CREDENTIAL_LABELS.password);
+    const password = screen.getByLabelText(credentialLabels().password);
     expect(password).toHaveAttribute("autocomplete", "new-password");
     expect(password).not.toHaveFocus();
     // No arrival, so no notice to be read with: the hint alone.
@@ -1457,7 +1457,7 @@ describe("CredentialFields (round 26 #7, #18)", () => {
         focusPasswordOnArrival
       />,
     );
-    const password = screen.getByLabelText(CREDENTIAL_LABELS.password);
+    const password = screen.getByLabelText(credentialLabels().password);
     expect(password).toHaveAttribute("autocomplete", "current-password");
     expect(password).toHaveFocus();
     // Arrival focus skips Au7's notice, so the field points at it.

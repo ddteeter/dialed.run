@@ -68,17 +68,21 @@ export function StravaCallbackResult({
 /**
 R39's outlined receipt: the box, its kicker and what it says.
 */
-const RECEIPT = "flex flex-col gap-2 border border-ink p-4";
+function receipt() {
+  return "flex flex-col gap-2 border border-ink p-4";
+}
 
 /**
 R39's one action under the receipt: an ink pill, `HEIGHT.control` high.
 */
-const RECEIPT_PILL = `target ${INK_PILL} no-underline`;
+function receiptPill() {
+  return `target ${INK_PILL} no-underline`;
+}
 
 function Connected(): JSX.Element {
   return (
     <>
-      <div data-slot="receipt" className={RECEIPT}>
+      <div data-slot="receipt" className={receipt()}>
         <Mono step="xs" className="text-dialed-text">
           Connected
         </Mono>
@@ -92,7 +96,7 @@ function Connected(): JSX.Element {
           We don&rsquo;t copy runs from Strava.
         </p>
       </div>
-      <Link to="/runs/strava" className={RECEIPT_PILL}>
+      <Link to="/runs/strava" className={receiptPill()}>
         Continue
       </Link>
     </>
@@ -117,7 +121,7 @@ function NotConnected({
   return (
     <>
       {result.full ? (
-        <div data-slot="receipt" data-state="full" className={RECEIPT}>
+        <div data-slot="receipt" data-state="full" className={receipt()}>
           <Mono step="xs" className="text-muted">
             Strava is full
           </Mono>
@@ -130,7 +134,7 @@ function NotConnected({
           </p>
         </div>
       ) : (
-        <div data-slot="receipt" className={RECEIPT}>
+        <div data-slot="receipt" className={receipt()}>
           <Mono step="xs">Not connected</Mono>
           <p className="m-0 text-body">
             Strava isn&rsquo;t connected. Nothing changed.
@@ -143,12 +147,12 @@ function NotConnected({
         <Link
           to={from === "onboarding" ? "/onboarding/done" : "/runs/strava"}
           search={{ again: true }}
-          className={RECEIPT_PILL}
+          className={receiptPill()}
         >
           Try again
         </Link>
       ) : (
-        <Link to="/runs" className={RECEIPT_PILL}>
+        <Link to="/runs" className={receiptPill()}>
           Not now
         </Link>
       )}

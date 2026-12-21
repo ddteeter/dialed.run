@@ -10,7 +10,10 @@ import { ResendLink } from "./ResendLink";
  * The quiet line under the panel's action, and its one link — the Auth
  * board's cross-link.
  */
-const FOOT_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
+function footLinkClass() {
+  const classes = "font-bold text-ink underline underline-offset-4";
+  return classes;
+}
 
 /**
  * Au4 · "Check your email" (round 26 #11): where every email sign-up
@@ -52,7 +55,7 @@ export function CheckEmail({
         {isSignedIn ? (
           <p className="m-0 pt-4 text-body text-quiet">
             You&apos;re signed in.{" "}
-            <Link data-target="inline" to="/" className={FOOT_LINK_CLASS}>
+            <Link data-target="inline" to="/" className={footLinkClass()}>
               Carry on to your closet{" "}
               {/* Drawn, not said: the link is already the way in. */}
               <span aria-hidden="true">›</span>
@@ -65,7 +68,7 @@ export function CheckEmail({
               <Link
                 data-target="inline"
                 to="/auth/signup"
-                className={FOOT_LINK_CLASS}
+                className={footLinkClass()}
               >
                 Start over
               </Link>
@@ -75,7 +78,7 @@ export function CheckEmail({
               <Link
                 data-target="inline"
                 to="/auth/login"
-                className={FOOT_LINK_CLASS}
+                className={footLinkClass()}
               >
                 Log in
               </Link>

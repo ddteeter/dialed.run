@@ -38,7 +38,9 @@ import type { FollowAction } from "./Follow";
  * name is a step for nothing. A slower answer to an older prefix is
  * dropped rather than shown over the newer one.
  */
-const SEARCHING = "Searching";
+function searching() {
+  return "Searching";
+}
 
 function noRunnerCalled(prefix: string): string {
   return `No runner called @${prefix}.`;
@@ -108,7 +110,7 @@ export function RunnerSearch({
     setPending(true);
     setFailed(undefined);
     // The breathing label is drawn for the eye; this is the reader's.
-    setSaid(SEARCHING);
+    setSaid(searching());
     try {
       const found = await search({ data: { prefix: trimmed } });
       if (latest.current !== trimmed) return;

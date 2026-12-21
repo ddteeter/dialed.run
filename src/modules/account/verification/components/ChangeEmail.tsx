@@ -25,10 +25,12 @@ import { limitedMessage } from "./ResendLink";
 /**
  * Each field's label, which the summary names its row by.
  */
-const LABELS = {
-  email: "New email",
-  currentPassword: "Current password",
-};
+function labels() {
+  return {
+    email: "New email",
+    currentPassword: "Current password",
+  };
+}
 
 /**
  * The runner's own hourly count of change requests is used up, whatever
@@ -88,7 +90,7 @@ export function ChangeEmail({
   const form = useFormSubmit({
     carry: "settings",
     schema: changeEmailSchema(),
-    labels: LABELS,
+    labels: labels(),
     action: async (values) => {
       const result = await request({ data: { ...values, idempotencyKey } });
       if (result.status === "wrong-password") {
@@ -132,7 +134,7 @@ export function ChangeEmail({
       </p>
       <TextField
         name="email"
-        label={LABELS.email}
+        label={labels().email}
         type="email"
         autoComplete="email"
         value={email}
@@ -148,7 +150,7 @@ export function ChangeEmail({
       />
       <PasswordField
         name="currentPassword"
-        label={LABELS.currentPassword}
+        label={labels().currentPassword}
         autoComplete="current-password"
         value={currentPassword}
         onChange={setCurrentPassword}

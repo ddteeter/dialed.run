@@ -32,7 +32,9 @@ type FeedTab = "following" | "conditions";
  * What the feed says when its runner lands on it from an entry they just
  * deleted (#1633 A3, owner 2026-12-08), the way D says "Pieces saved.".
  */
-const ENTRY_DELETED = "Entry deleted.";
+function entryDeleted() {
+  return "Entry deleted.";
+}
 
 /**
  * Which tab the feed opens on (round 22): *"Zero follows lands on Your
@@ -48,15 +50,19 @@ export function defaultFeedTab(followeeCount: number): FeedTab {
  * The tab's own mark when chosen: Following wears the action pink, Your
  * conditions the teal that means "matched" (round 22's E1/E2 frames).
  */
-const ACTIVE_TAB: Readonly<Record<FeedTab, string>> = {
-  following: "border-action",
-  conditions: "border-teal",
-};
+function activeTab(): Readonly<Record<FeedTab, string>> {
+  return {
+    following: "border-action",
+    conditions: "border-teal",
+  };
+}
 
-const TAB_LABEL: Readonly<Record<FeedTab, string>> = {
-  following: "Following",
-  conditions: "Your conditions",
-};
+function tabLabel(): Readonly<Record<FeedTab, string>> {
+  return {
+    following: "Following",
+    conditions: "Your conditions",
+  };
+}
 
 /**
  * The feed (screens E1 and E2-lite), and the two tabs it switches between.
@@ -130,7 +136,7 @@ export function Feed(props: Readonly<FeedProps>) {
   // Said by whichever tab the screen opens on, and not again once the
   // runner switches.
   const notice =
-    chosen === undefined && props.entryDeleted === true ? ENTRY_DELETED : "";
+    chosen === undefined && props.entryDeleted === true ? entryDeleted() : "";
   // Held here rather than in the tab, so switching tabs keeps what this
   // load decided about the late line (R65·383).
   const list = useRef<HTMLDivElement>(null);
@@ -193,11 +199,11 @@ export function Feed(props: Readonly<FeedProps>) {
             // delta rather than invented.
             className={
               tab === value
-                ? `tab-label target border-b-2 ${ACTIVE_TAB[value]} px-3 py-2 font-semibold`
+                ? `tab-label target border-b-2 ${activeTab()[value]} px-3 py-2 font-semibold`
                 : "tab-label target border-b-2 border-transparent px-3 py-2 text-label"
             }
           >
-            {TAB_LABEL[value]}
+            {tabLabel()[value]}
           </button>
         ))}
       </div>

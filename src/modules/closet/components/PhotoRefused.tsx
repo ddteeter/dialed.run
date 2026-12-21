@@ -20,7 +20,9 @@ export interface PhotoRefusal {
  * owner's words (task 122), kept by round 26 #4. Both halves are true at
  * once, so the sentence says both.
  */
-export const PHOTO_NOT_SAVED = "Garment saved, photo didn't. Try again?";
+export function photoNotSaved() {
+  return "Garment saved, photo didn't. Try again?";
+}
 
 /**
  * Round 26 #4's band under F's well, once the garment is saved and its
@@ -52,7 +54,7 @@ export function PhotoRefused({
 }: Readonly<{
   refusal: PhotoRefusal;
   /**
-  Whether the screen's status region is saying `PHOTO_NOT_SAVED` now.
+  Whether the screen's status region is saying `photoNotSaved()` now.
   */
   isHeard: boolean;
   onRetry: () => void;
@@ -66,7 +68,7 @@ export function PhotoRefused({
     >
       <Mono step="xs">Photo not added</Mono>
       <Drawn isHeard={isHeard} className="text-body">
-        {PHOTO_NOT_SAVED}
+        {photoNotSaved()}
       </Drawn>
       <span className="text-small text-label">{refusal.reason}</span>
       <div className="flex flex-wrap gap-2">

@@ -31,7 +31,7 @@ import {
   shrunkScore,
   type EstimateAtFeel,
 } from "./shrinkage";
-import { ENGINE_VERSION } from "./version";
+import { engineVersion } from "./version";
 import { warmRunsWorn } from "./warm-runs";
 
 /**
@@ -192,7 +192,7 @@ export function score(request: CallRequest): CallResult {
   const verdictsSoFar = request.history.length;
   const confidence = confidenceOf({ verdicts: verdictsSoFar, runsInBand });
   return {
-    engineVersion: ENGINE_VERSION,
+    engineVersion: engineVersion(),
     hourStart: request.hourStart,
     bandFloorC: reading?.scope.bandFloorC,
     weatherBandFloorC: reading?.weatherBandFloorC,

@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 
 import { Mono } from "../../../../ui";
 import type { Line } from "../../evidence";
-import { drawn, PART_MARK } from "../facts";
+import { drawn, partMark } from "../facts";
 
 /**
  * A measured line of the Call, drawn one way and said another (D-150).
@@ -26,7 +26,7 @@ export function DrawnLine({ line }: Readonly<{ line: Line }>): JSX.Element {
         <span className="whitespace-nowrap">{first}</span>
         {rest.map((part, index) => (
           <Fragment key={index}>
-            {PART_MARK}
+            {partMark()}
             <span className="whitespace-nowrap">{part}</span>
           </Fragment>
         ))}

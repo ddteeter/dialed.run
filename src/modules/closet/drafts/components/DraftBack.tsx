@@ -26,7 +26,10 @@ declare module "@tanstack/react-router" {
 /**
 "Remove draft": the quiet text control, at the 44px target.
 */
-const REMOVE_CLASS = `target ${QUIET_CANCEL}`;
+function removeClass() {
+  const classes = `target ${QUIET_CANCEL}`;
+  return classes;
+}
 
 /**
  * A draft's way back from F: to the drafts, as `BackToCloset` is back to
@@ -70,7 +73,7 @@ export function RemoveDraft({
       <FormStatus>{removing.status}</FormStatus>
       <button
         type="button"
-        className={REMOVE_CLASS}
+        className={removeClass()}
         {...inFlight(removing.pending)}
         onClick={() => {
           void removing.run();

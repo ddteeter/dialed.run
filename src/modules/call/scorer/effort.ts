@@ -5,12 +5,14 @@ import type { Effort } from "../../../lib/contracts";
  * #1103): a starting table for the replay harness to tune. A record, so an
  * effort added to `effortSchema` fails to compile here until it has a row.
  */
-export const EFFORT_WARMTH_C: Readonly<Record<Effort, number>> = {
-  easy: 0,
-  steady: 2,
-  workout: 5,
-  race: 7,
-};
+export function effortWarmthC(): Readonly<Record<Effort, number>> {
+  return {
+    easy: 0,
+    steady: 2,
+    workout: 5,
+    race: 7,
+  };
+}
 
 /**
  * The feel of an hour run at an effort. A run with no effort counts as
@@ -24,5 +26,5 @@ export function feelAtEffortC(
   feelsLikeC: number,
   effort: Effort = "easy",
 ): number {
-  return feelsLikeC + EFFORT_WARMTH_C[effort];
+  return feelsLikeC + effortWarmthC()[effort];
 }

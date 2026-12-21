@@ -10,7 +10,7 @@ import {
   isCaseRun,
   type ReplayHistory,
 } from "../../../src/modules/call/replay/case";
-import { PRECIP_MM } from "../../../src/modules/call/replay/case";
+import { precipMm } from "../../../src/modules/call/replay/case";
 import { CLOSET, personalRun, worn } from "./fixtures";
 
 const HOUR = 3600;
@@ -160,8 +160,8 @@ describe("isCaseRun", () => {
 describe("PRECIP_MM", () => {
   it("reads back as its own class", () => {
     for (const precip of PRECIP_LEVELS) {
-      expect(precipClassOf(PRECIP_MM[precip])).toBe(precip);
+      expect(precipClassOf(precipMm()[precip])).toBe(precip);
     }
-    expect(PRECIP_MM).toEqual({ dry: 0, damp: 1, wet: 5 });
+    expect(precipMm()).toEqual({ dry: 0, damp: 1, wet: 5 });
   });
 });

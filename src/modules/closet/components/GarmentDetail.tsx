@@ -356,15 +356,17 @@ function Colorway({
 /**
 A piece never worn has no performance row; it reads as nothing yet.
 */
-const NEVER_WORN = {
-  runCount: 0,
-  verdictCount: 0,
-  dialedCount: 0,
-  mileageM: 0,
-};
+function neverWorn() {
+  return {
+    runCount: 0,
+    verdictCount: 0,
+    dialedCount: 0,
+    mileageM: 0,
+  };
+}
 
-function summaryOf(detail: Detail): typeof NEVER_WORN {
-  return detail.performance?.summary ?? NEVER_WORN;
+function summaryOf(detail: Detail): ReturnType<typeof neverWorn> {
+  return detail.performance?.summary ?? neverWorn();
 }
 
 /**
@@ -378,7 +380,7 @@ function RecordLine({
   summary,
   distanceUnit,
 }: Readonly<{
-  summary: typeof NEVER_WORN;
+  summary: ReturnType<typeof neverWorn>;
   distanceUnit: DistanceUnit;
 }>): JSX.Element {
   const verdicts = summary.verdictCount;

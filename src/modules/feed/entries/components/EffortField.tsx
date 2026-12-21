@@ -30,8 +30,12 @@ export function useEffortPick(initial: RunEffort | undefined) {
   };
 }
 
-const LABEL_ID = "verdict-effort";
-const SOURCE_ID = "verdict-effort-source";
+function labelId() {
+  return "verdict-effort";
+}
+function sourceId() {
+  return "verdict-effort-source";
+}
 
 /**
  * An effort chip, drawn as A3's chips are (round 21, ask 4: drawn at 32,
@@ -40,14 +44,18 @@ const SOURCE_ID = "verdict-effort-source";
  * read-only. The focus ring is the chip's, since the radio inside it holds
  * focus, as the verdict row's cells do.
  */
-const EFFORT_CHIP_BASE =
-  "relative flex h-8 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+function effortChipBase() {
+  return "relative flex h-8 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+}
 
-const EFFORT_CHIP_CLASSES = {
-  chosen: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground`,
-  chosenLive: `${EFFORT_CHIP_BASE} border-ink bg-ink text-ground ${INK_HOVER_CLASS}`,
-  resting: `${EFFORT_CHIP_BASE} border-hairline text-quiet`,
-} as const;
+function effortChipClasses() {
+  const classes = {
+    chosen: `${effortChipBase()} border-ink bg-ink text-ground`,
+    chosenLive: `${effortChipBase()} border-ink bg-ink text-ground ${INK_HOVER_CLASS}`,
+    resting: `${effortChipBase()} border-hairline text-quiet`,
+  } as const;
+  return classes;
+}
 
 /**
  * The radio, across its chip and six pixels proud of it above and below,
@@ -56,12 +64,15 @@ const EFFORT_CHIP_CLASSES = {
  * `target-seam` draws for a chip that is its own control, here drawn by
  * the radio, since a label's `::before` is not the radio's own box.
  */
-const EFFORT_RADIO =
-  "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
+function effortRadio() {
+  return "absolute inset-x-0 top-1/2 m-0 h-target w-full -translate-y-1/2 cursor-pointer appearance-none opacity-0";
+}
 
 function effortChipClass(isChosen: boolean, isReadOnly: boolean): string {
-  if (!isChosen) return EFFORT_CHIP_CLASSES.resting;
-  return isReadOnly ? EFFORT_CHIP_CLASSES.chosen : EFFORT_CHIP_CLASSES.chosenLive;
+  if (!isChosen) return effortChipClasses().resting;
+  return isReadOnly
+    ? effortChipClasses().chosen
+    : effortChipClasses().chosenLive;
 }
 
 /**
@@ -95,13 +106,13 @@ export function EffortField({
   return (
     <div
       role="radiogroup"
-      aria-labelledby={LABEL_ID}
-      aria-describedby={watchRpe === undefined ? undefined : SOURCE_ID}
+      aria-labelledby={labelId()}
+      aria-describedby={watchRpe === undefined ? undefined : sourceId()}
       data-slot="effort"
       className="flex flex-col gap-2 border-t border-hairline pt-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span id={LABEL_ID}>
+        <span id={labelId()}>
           <Mono step="xs" className="text-muted">
             {/* The dot is drawn, never read aloud (#1126): "Effort,
                 optional" (#1639 A9). */}
@@ -119,7 +130,7 @@ export function EffortField({
                 From your watch · rated {watchRpe} of 10
               </Mono>
             </span>
-            <span id={SOURCE_ID} className="sr-only">
+            <span id={sourceId()} className="sr-only">
               From your watch, rated {watchRpe} of 10
             </span>
           </>
@@ -151,7 +162,7 @@ export function EffortField({
                 // one it calls uncontrolled. A change is a click as well,
                 // and choosing twice is choosing once.
                 onChange={choose}
-                className={EFFORT_RADIO}
+                className={effortRadio()}
               />
               <Mono step="sm">{effortWords[option]}</Mono>
             </label>

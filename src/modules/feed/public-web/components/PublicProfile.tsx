@@ -252,13 +252,19 @@ function Rotation({
 }
 
 // R55·218d: 44-tall ruled rows, the name truncating before the type word.
-const PIECE_CLASS =
-  "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-ink";
+function pieceClass() {
+  const classes =
+    "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-ink";
+  return classes;
+}
 // Retired: --quiet, and the name struck through, as D7 marks a revoked
 // code. Only the name: the board leaves the mileage and the type clean,
 // and a line through "50 MI" says the mileage is void (N2-19).
-const RETIRED_PIECE_CLASS =
-  "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
+function retiredPieceClass() {
+  const classes =
+    "flex min-h-target items-center justify-between gap-3 border-b border-hairline text-body text-quiet";
+  return classes;
+}
 
 /**
 A piece's type in closet words, or a pair's mileage drawn and said.
@@ -287,7 +293,7 @@ function RotationGroup({
       title={title}
       level={3}
       pieces={pieces}
-      itemClassName={isRetired ? RETIRED_PIECE_CLASS : PIECE_CLASS}
+      itemClassName={isRetired ? retiredPieceClass() : pieceClass()}
       // R55·218d: five a group, then "+ N more"; Retired folds to a line.
       fold={isRetired ? "all" : "after-five"}
       row={(piece) => (

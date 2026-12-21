@@ -47,7 +47,7 @@ views {
       '''
       navigateTo importRecovery
     }
-    // source: src/modules/runs/imports/imports.ts startImport; src/modules/runs/imports/import-polling.ts importPollIntervalMs, POLL_INTERVAL_MS, POLL_BUDGET_MS, STALL_AFTER_MS; src/modules/runs/imports/components/UploadForm.tsx STALLED, resend
+    // source: src/modules/runs/imports/imports.ts startImport; src/modules/runs/imports/import-polling.ts importPollIntervalMs, POLL_INTERVAL_MS, POLL_BUDGET_MS, STALL_AFTER_MS; src/modules/runs/imports/components/UploadForm.tsx stalled, resend
     runner <- cf.app.runs.upload 'answers with the import id' {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.

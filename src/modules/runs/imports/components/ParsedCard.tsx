@@ -56,25 +56,34 @@ export interface Region {
  * The time correction's one field. The sentence is the schema's, as the
  * Form Contract asks; a time input only ever sends `HH:MM` or nothing.
  */
-const retimeSchema = z.object({
-  // zod's own clock time, to the minute, rather than a hand-written
-  // pattern: the input sanitises what it holds, so a pattern's edges were
-  // rules no runner — and no test — could ever reach.
-  time: z.iso.time({ precision: -1, error: "Pick the time the run started." }),
-});
+function retimeSchema() {
+  return z.object({
+    // zod's own clock time, to the minute, rather than a hand-written
+    // pattern: the input sanitises what it holds, so a pattern's edges were
+    // rules no runner — and no test — could ever reach.
+    time: z.iso.time({
+      precision: -1,
+      error: "Pick the time the run started.",
+    }),
+  });
+}
 
 /**
  * A1's primary, the product flow's (R54·167.1): the shared pink caps, so
  * it takes 167.2's width with every other one. Hand-written, it hugged
  * only from 1040 and spanned the column from 720 to 1039 (#621).
  */
-const PRIMARY_ACTION = `target ${ACTION_PRIMARY}`;
+function primaryAction() {
+  return `target ${ACTION_PRIMARY}`;
+}
 
 /**
  * Round 55 · 232: shorter, so the label never wraps. Moving on is what
  * confirms the parse.
  */
-const LOOKS_RIGHT = "What did you wear?";
+function looksRight() {
+  return "What did you wear?";
+}
 
 /**
  * A1's way on from a run already logged: the ink pill (R58·306), not an
@@ -82,7 +91,9 @@ const LOOKS_RIGHT = "What did you wear?";
  * navigation, not the log verb"* (round 22). One treatment for both of
  * its destinations.
  */
-const OPEN_THAT_RUN = `${INK_PILL} no-underline`;
+function openThatRun() {
+  return `${INK_PILL} no-underline`;
+}
 
 /**
  * Where focus goes when the card takes the well's place. The well held
@@ -109,7 +120,9 @@ export function parsedSentence(strip: string): string {
 /**
 The receipt's kicker, which the region says as a sentence.
 */
-export const ALREADY_LOGGED = "Already logged";
+export function alreadyLogged() {
+  return "Already logged";
+}
 
 /**
  * The card's header strip: the file, and REPLACE — *"the only way back"*
@@ -451,7 +464,7 @@ function useRetimeForm({
 }>) {
   const form = useFormSubmit({
     carry: "run",
-    schema: retimeSchema,
+    schema: retimeSchema(),
     action: async (values) => {
       const startedAt = startAtTimeOfDay(run.startedAt, zone, values.time);
       const outcome = await retime({
@@ -660,11 +673,11 @@ function LooksRightAction({
       onClick={() => {
         setIsWaitingToGo(true);
       }}
-      className={PRIMARY_ACTION}
+      className={primaryAction()}
     >
       <PendingLabel
-        label={LOOKS_RIGHT}
-        pendingLabel={LOOKS_RIGHT}
+        label={looksRight()}
+        pendingLabel={looksRight()}
         pending={isWaitingToGo}
       />
     </button>
@@ -673,9 +686,9 @@ function LooksRightAction({
       to="/feed/attach/$runId"
       params={{ runId }}
       data-slot="primary-action"
-      className={`no-underline ${PRIMARY_ACTION}`}
+      className={`no-underline ${primaryAction()}`}
     >
-      {LOOKS_RIGHT}
+      {looksRight()}
     </Link>
   );
 }
@@ -717,7 +730,7 @@ function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
   // there, so the note speaks to the row (Round 71 · 418).
   const note = (
     <p className="m-0 text-small text-quiet">
-      {props.isRetiming ? RETIMING_NOTE : RESTING_NOTE}
+      {props.isRetiming ? retimingNote() : restingNote()}
     </p>
   );
   return <ConditionsRow run={run} units={units} note={note} />;
@@ -726,14 +739,16 @@ function RunConditions(props: Readonly<RunConditionsProps>): JSX.Element {
 /**
 The conditions' note at rest, naming the control that moves the start.
 */
-const RESTING_NOTE =
-  "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.";
+function restingNote() {
+  return "Never typed by hand. Wrong time? Press Change beside the start time and we’ll get the weather for it.";
+}
 
 /**
 The note while the start-time row is open (Round 71 · 418).
 */
-const RETIMING_NOTE =
-  "Never typed by hand. Set the start and we’ll get the weather for it.";
+function retimingNote() {
+  return "Never typed by hand. Set the start and we’ll get the weather for it.";
+}
 
 /**
  * The band under the block when the new start had no weather: the time
@@ -813,7 +828,7 @@ export function DuplicateCard({
               logged.", and nothing on the receipt says anything else. */}
           <Drawn isHeard>
             <Mono step="xs" className="text-muted">
-              {ALREADY_LOGGED}
+              {alreadyLogged()}
             </Mono>
           </Drawn>
           <Headline run={run} units={units} takesFocus={false} />
@@ -845,7 +860,7 @@ export function DuplicateCard({
           to="/feed/attach/$runId"
           params={{ runId: run.id }}
           data-slot="primary-action"
-          className={`target ${OPEN_THAT_RUN}`}
+          className={`target ${openThatRun()}`}
         >
           Open that run
         </Link>
@@ -854,7 +869,7 @@ export function DuplicateCard({
           to="/runs/$runId"
           params={{ runId: run.id }}
           data-slot="primary-action"
-          className={`target ${OPEN_THAT_RUN}`}
+          className={`target ${openThatRun()}`}
         >
           Open that run
         </Link>

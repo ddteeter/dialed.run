@@ -169,23 +169,29 @@ export function lastTryOf(at: number, asOf: number): string {
  * What each job is called in its row's caption. "Conditions" is the UI
  * lexicon's word for weather.
  */
-const KIND_LABEL: Readonly<Record<GaveUpKind, string>> = {
-  enrichment: "Enrichment",
-  weather: "Conditions",
-  import: "Import",
-  reminder: "Reminder",
-};
+function kindLabel(): Readonly<Record<GaveUpKind, string>> {
+  return {
+    enrichment: "Enrichment",
+    weather: "Conditions",
+    import: "Import",
+    reminder: "Reminder",
+  };
+}
 
 /**
 The board's two control treatments: a pill for a retry, bare text for Drop.
 */
-const PILL =
-  "cursor-pointer rounded-pill border border-hairline-2 px-4 py-2 text-ink";
-const PILL_UNAVAILABLE =
-  "cursor-default rounded-pill border border-hairline px-4 py-2 text-muted";
+function pill() {
+  return "cursor-pointer rounded-pill border border-hairline-2 px-4 py-2 text-ink";
+}
+function pillUnavailable() {
+  return "cursor-default rounded-pill border border-hairline px-4 py-2 text-muted";
+}
 // No side padding: wrapped under the pills on a phone, Drop's word starts
 // on the row's edge, not 8 in (#1137 DESK-06). `target` keeps its 44.
-const BARE = "cursor-pointer py-2 text-muted";
+function bare() {
+  return "cursor-pointer py-2 text-muted";
+}
 
 type Retry = (input: {
   data: { id: string; step: "again" | "extract"; tries: number };
@@ -239,7 +245,7 @@ function JobControl({
           // Bare text (Drop) sits flush with the row's left edge, so the
           // wider [Dropping] layer must not centre it away; a pill centres
           // (#627 G-21).
-          align={className === BARE ? "start" : "center"}
+          align={className === bare() ? "start" : "center"}
         />
       </Mono>
     </button>
@@ -266,7 +272,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
     <li className="flex flex-col gap-3 border-t border-hairline py-4">
       <span className="flex items-baseline gap-4">
         <Mono step="xs" className="text-hiviz-text">
-          {KIND_LABEL[job.kind]}
+          {kindLabel()[job.kind]}
         </Mono>
         <Mono step="xs" className="text-muted">
           <Spoken
@@ -308,7 +314,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
           label={isEnrichment ? "Re-fetch page" : "Retry"}
           pendingLabel={isEnrichment ? "Re-fetching" : "Retrying"}
           pending={isPending("again")}
-          className={PILL}
+          className={pill()}
           onPress={() => {
             onPress("again");
           }}
@@ -318,7 +324,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
             label="Re-run extraction"
             pendingLabel="Re-running"
             pending={isPending("extract")}
-            className={job.hasStoredPage ? PILL : PILL_UNAVAILABLE}
+            className={job.hasStoredPage ? pill() : pillUnavailable()}
             unavailable={!job.hasStoredPage}
             onPress={() => {
               onPress("extract");
@@ -329,7 +335,7 @@ function JobRow({ job, asOf, inFlight, band, onPress }: JobRowProps) {
           label="Drop"
           pendingLabel="Dropping"
           pending={isPending("drop")}
-          className={BARE}
+          className={bare()}
           onPress={() => {
             onPress("drop");
           }}
@@ -501,21 +507,23 @@ function DigestUnconfirmed({
  * it clears itself as the hour drains, so there is nothing to press. An
  * undesigned surface (design-deltas item 95), composed as OPS-11's is.
  */
-const BREAKER_SAYS: Readonly<Record<HoldCause, (count: string) => string>> = {
-  fingerprint: (count) =>
-    `${count} uploads matched removed images in the last hour, the most held in one hour. New matches are screened like any photo until the hour clears.`,
-  classifier: (count) =>
-    `The screener hid ${count} photos in the last hour, the most it hides in one hour. New flags stay visible only to their owners until the hour clears.`,
-  reports: (count) =>
-    `Reports hid ${count} posts in the last hour, the most they hide in one hour. New ones go to Review without being hidden until the hour clears.`,
-};
+function breakerSays(): Readonly<Record<HoldCause, (count: string) => string>> {
+  return {
+    fingerprint: (count) =>
+      `${count} uploads matched removed images in the last hour, the most held in one hour. New matches are screened like any photo until the hour clears.`,
+    classifier: (count) =>
+      `The screener hid ${count} photos in the last hour, the most it hides in one hour. New flags stay visible only to their owners until the hour clears.`,
+    reports: (count) =>
+      `Reports hid ${count} posts in the last hour, the most they hide in one hour. New ones go to Review without being hidden until the hour clears.`,
+  };
+}
 
 function BreakerOver({
   reading,
 }: Readonly<{ reading: CeilingReading }>): JSX.Element {
   return (
     <TodayNotice part="breaker-over" kicker="Holds paused">
-      {BREAKER_SAYS[reading.cause](String(reading.count))}
+      {breakerSays()[reading.cause](String(reading.count))}
     </TodayNotice>
   );
 }

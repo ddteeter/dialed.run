@@ -33,7 +33,7 @@ import {
 } from "../../src/modules/auth/api-tokens/components/ApiTokens";
 import type { ApiTokensProps } from "../../src/modules/auth/api-tokens/components/ApiTokens";
 import {
-  CREATE_WORDS,
+  createWords,
   CreateTokenSheet,
 } from "../../src/modules/auth/api-tokens/components/CreateTokenSheet";
 import {
@@ -232,7 +232,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
       token({ id: `01T${String(index)}`, name: `Token ${String(index)}` }),
     );
     await page({ tokens });
-    expect(screen.getByText(CREATE_WORDS.heldMax)).toHaveClass(
+    expect(screen.getByText(createWords().heldMax)).toHaveClass(
       "text-small",
       "text-muted",
     );
@@ -249,7 +249,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
       screen.getByRole("button", { name: "Email me a link" }).className,
     ).toBe(`target self-start px-5 ${SECONDARY_PILL}`);
     expect(screen.queryByRole("button", { name: "Create a token" })).toBeNull();
-    expect(screen.queryByText(CREATE_WORDS.linkRunOut)).toBeNull();
+    expect(screen.queryByText(createWords().linkRunOut)).toBeNull();
     // Its tokens still list, and Revoke still works.
     expect(
       screen.getByRole("button", { name: "Revoke biglongrun build" }),
@@ -271,7 +271,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
       token({ id: `01T${String(index)}` }),
     );
     await page({ tokens, hasPassword: false });
-    expect(screen.getByText(CREATE_WORDS.heldMax)).toBeVisible();
+    expect(screen.getByText(createWords().heldMax)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Email me a link" }),
     ).toBeNull();
@@ -285,7 +285,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     expect(
       screen.getByRole("button", { name: "Create a token" }),
     ).toBeVisible();
-    expect(screen.queryByText(CREATE_WORDS.heldMax)).toBeNull();
+    expect(screen.queryByText(createWords().heldMax)).toBeNull();
   });
 
   it("behind on the terms, lists and revokes, and Create waits for Accept (D-103)", async () => {
@@ -311,7 +311,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     const { user } = await page();
     const sheet = await openCreate(user);
     expect(within(sheet).getByLabelText("Name")).toHaveAccessibleDescription(
-      CREATE_WORDS.nameHint,
+      createWords().nameHint,
     );
     const group = within(sheet).getByRole("group", {
       name: "What it can read",
@@ -328,11 +328,11 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     );
     const expires = within(sheet).getByLabelText("Expires · optional");
     expect(expires).toHaveAttribute("type", "date");
-    expect(expires).toHaveAccessibleDescription(CREATE_WORDS.expiresHint);
+    expect(expires).toHaveAccessibleDescription(createWords().expiresHint);
     const password = within(sheet).getByLabelText("Your password");
     expect(password).toHaveAttribute("type", "password");
     // The password field carries its hint among what describes it.
-    const hint = within(sheet).getByText(CREATE_WORDS.passwordHint);
+    const hint = within(sheet).getByText(createWords().passwordHint);
     expect(password.getAttribute("aria-describedby")).toContain(hint.id);
     expect(hint.id).not.toBe("");
   });
@@ -419,7 +419,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
   ] as const)(
     "lands %o on its field, and the next press sends the same key",
     async (result, label, key) => {
-      const words = CREATE_WORDS[key];
+      const words = createWords()[key];
       const { user, create } = await page();
       create.mockResolvedValueOnce(result);
       const sheet = await openCreate(user);
@@ -462,7 +462,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     [{ status: "needs-password" }, "linkRunOut"],
     [{ status: "reauth" }, "linkRunOut"],
   ] as const)("bands %o in the sheet's own words", async (result, key) => {
-    const words = CREATE_WORDS[key];
+    const words = createWords()[key];
     const { user, create } = await page();
     create.mockResolvedValueOnce(result);
     const sheet = await openCreate(user);
@@ -493,7 +493,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
 
     out.resolve({ status: "day-limit" });
     expect(
-      await within(sheet).findAllByText(CREATE_WORDS.dayLimit),
+      await within(sheet).findAllByText(createWords().dayLimit),
     ).not.toHaveLength(0);
     expect(close).not.toHaveAttribute("aria-disabled", "true");
   });
@@ -962,7 +962,7 @@ describe("ApiTokens for an account with no password: the emailed link (owner, 20
 
   it("says a link that can't make a token has run out, above the ask", async () => {
     await page({ hasPassword: false, link: LINK, linkState: "run-out" });
-    expect(screen.getByText(CREATE_WORDS.linkRunOut)).toHaveClass(
+    expect(screen.getByText(createWords().linkRunOut)).toHaveClass(
       "text-small",
       "text-cold-text",
     );
@@ -980,7 +980,7 @@ describe("ApiTokens for an account with no password: the emailed link (owner, 20
     });
     const sheet = screen.getByRole("dialog", { name: "Create a token" });
     expect(within(sheet).queryByLabelText("Your password")).toBeNull();
-    expect(screen.queryByText(CREATE_WORDS.linkRunOut)).toBeNull();
+    expect(screen.queryByText(createWords().linkRunOut)).toBeNull();
     await user.type(within(sheet).getByLabelText("Name"), "Home sheet");
     await user.click(
       within(sheet).getByRole("button", { name: "Create token" }),

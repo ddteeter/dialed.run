@@ -49,7 +49,7 @@ import {
   type DecideMatch,
 } from "./PhotoMatches";
 import {
-  RENAME_LABELS,
+  renameLabels,
   renameMessage,
 } from "../../runners/components/DeskRunners";
 import { NotRenamedBand } from "../../runners/components/NotRenamedBand";
@@ -82,26 +82,30 @@ import { WhoReported, type LoadReporters } from "./WhoReported";
  * `[fingerprint]`. Keyed by the stored value, so a new source is a type
  * error here until it has words.
  */
-const SOURCE_TAGS: Readonly<Record<ReviewSource, string>> = {
-  reports: "reports",
-  classifier: "classifier",
-  fingerprint: "held on upload",
-  unscreened: "not screened in a day",
-  missing_file: "file missing",
-};
+function sourceTags(): Readonly<Record<ReviewSource, string>> {
+  return {
+    reports: "reports",
+    classifier: "classifier",
+    fingerprint: "held on upload",
+    unscreened: "not screened in a day",
+    missing_file: "file missing",
+  };
+}
 
 /**
  * Each source tag as a heard row head says it: a phrase of its own after
  * the head's sentence, not run into it (#1128, owner 2026-12-03: "entry ·
  * 01HX… · @maya. From reports.").
  */
-const SAID_SOURCES: Readonly<Record<ReviewSource, string>> = {
-  reports: "From reports.",
-  classifier: "From the classifier.",
-  fingerprint: "Held on upload.",
-  unscreened: "Not screened in a day.",
-  missing_file: "File missing.",
-};
+function saidSources(): Readonly<Record<ReviewSource, string>> {
+  return {
+    reports: "From reports.",
+    classifier: "From the classifier.",
+    fingerprint: "Held on upload.",
+    unscreened: "Not screened in a day.",
+    missing_file: "File missing.",
+  };
+}
 
 /**
  * Why a stuck photo is here (D-157, design 167), where a reported row
@@ -111,19 +115,22 @@ const SAID_SOURCES: Readonly<Record<ReviewSource, string>> = {
  * the classifier never answered for can be looked at, and one whose file
  * is gone cannot.
  */
-const STUCK_LINES: Readonly<Partial<Record<ReviewSource, string>>> = {
-  unscreened:
-    "Uploaded over a day ago and still not screened: the classifier has not answered for it. Nobody but its owner sees it while it waits.",
-  missing_file:
-    "Uploaded over a day ago, and its file is not in storage, so it cannot be screened or shown. Nobody but its owner sees it while it waits.",
-};
+function stuckLines(): Readonly<Partial<Record<ReviewSource, string>>> {
+  return {
+    unscreened:
+      "Uploaded over a day ago and still not screened: the classifier has not answered for it. Nobody but its owner sees it while it waits.",
+    missing_file:
+      "Uploaded over a day ago, and its file is not in storage, so it cannot be screened or shown. Nobody but its owner sees it while it waits.",
+  };
+}
 
 /**
  * What a refused Clear photo says (owner, 2026-11-01): the photo is no
  * longer the stuck one, and a reload shows it as it is now.
  */
-const CLEAR_REFUSED_LINE =
-  "Nothing changed. This photo was already handled or uploaded again. Reload to see it.";
+function clearRefusedLine() {
+  return "Nothing changed. This photo was already handled or uploaded again. Reload to see it.";
+}
 
 /**
  * The photos a row shows: none for a missing file, whose frame would only
@@ -334,7 +341,7 @@ function Decision({
       refused={{
         matches: (decided) =>
           decided.action === "clear" && decided.outcome === "not_found",
-        line: CLEAR_REFUSED_LINE,
+        line: clearRefusedLine(),
       }}
       reasonless={row.source === "missing_file" ? "clear" : "approve"}
       subjectType={row.subjectType}
@@ -427,7 +434,7 @@ function HandleDecision({
         name="nameReason"
         label="Why the name has to go"
         options={renameReasons}
-        optionLabels={RENAME_LABELS}
+        optionLabels={renameLabels()}
         schema={renameReasonSchema}
         value={reason}
         onChange={setReason}
@@ -444,8 +451,9 @@ function HandleDecision({
  * names the re-check where a content row names its kind, and this line
  * stands where a content row lists what the reporters said.
  */
-const HANDLE_FLAGGED_LINE =
-  "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.";
+function handleFlaggedLine() {
+  return "The hourly re-check flagged a handle this runner already has. Nothing is hidden while it waits.";
+}
 
 /**
  * Why the row is here: a flagged handle's or a stuck photo's sentence, or
@@ -454,8 +462,8 @@ const HANDLE_FLAGGED_LINE =
 function WhyHere({ row }: Readonly<{ row: QueueRow }>): JSX.Element {
   const line =
     row.subject.handleFlagged === true
-      ? HANDLE_FLAGGED_LINE
-      : STUCK_LINES[row.source];
+      ? handleFlaggedLine()
+      : stuckLines()[row.source];
   if (line === undefined) return <ReportedFor row={row} />;
   // A flagged handle's row that runners also reported says both: the
   // handle's sentence, then what the reporters said (owner, 2026-11-21).
@@ -558,7 +566,7 @@ function RowHead({
           </>
         )}
         <span data-part="source" className="uppercase">
-          <Bracketed>{wholeTag(SOURCE_TAGS[row.source])}</Bracketed>
+          <Bracketed>{wholeTag(sourceTags()[row.source])}</Bracketed>
         </span>
       </span>
       <span className="sr-only">{rowHeard(row, label)}</span>
@@ -574,16 +582,18 @@ function rowHeard(row: QueueRow, label: string): string {
   const { owner } = row.subject;
   const whose = owner === undefined ? [] : [`@${owner}`];
   const { said } = dotted(rowKind(row).said, headName(row, label), ...whose);
-  return `${said}. ${SAID_SOURCES[row.source]}`;
+  return `${said}. ${saidSources()[row.source]}`;
 }
 
-const NO_BREAK_SPACE = String.fromCodePoint(0xa0);
+function noBreakSpace() {
+  return String.fromCodePoint(0xa0);
+}
 
 /**
 A tag's words held together, so the tag wraps whole (R58·274).
 */
 function wholeTag(tag: string): string {
-  return tag.split(" ").join(NO_BREAK_SPACE);
+  return tag.split(" ").join(noBreakSpace());
 }
 
 /**
@@ -593,8 +603,8 @@ function wholeTag(tag: string): string {
  * to the line.
  */
 function rowSummary(row: QueueRow): readonly string[] {
-  if (row.subject.handleFlagged === true) return [HANDLE_FLAGGED_LINE];
-  const stuck = STUCK_LINES[row.source];
+  if (row.subject.handleFlagged === true) return [handleFlaggedLine()];
+  const stuck = stuckLines()[row.source];
   if (stuck !== undefined) return [stuck];
   const people =
     row.reporterCount === 0
@@ -810,14 +820,16 @@ function OpenRow({
  * What a row says in place of its copies when the search for them failed
  * as the page was read (owner, 2026-11-22).
  */
-const COPIES_UNCHECKED = "Copies couldn't be checked; reload to try again.";
+function copiesUnchecked() {
+  return "Copies couldn't be checked; reload to try again.";
+}
 
 function CopiesUnchecked({
   row,
 }: Readonly<{ row: QueueRow }>): JSX.Element | undefined {
   return row.copiesUnchecked === true ? (
     <p data-part="copies-unchecked" className="text-small text-quiet">
-      {COPIES_UNCHECKED}
+      {copiesUnchecked()}
     </p>
   ) : undefined;
 }

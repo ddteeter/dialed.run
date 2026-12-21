@@ -141,16 +141,19 @@ export function NamePieces({
  * as its teal "… · MATCHED" says it is done; any other row a hairline.
  */
 function rowEdge(isNaming: boolean, isFinished: boolean): string {
-  if (isNaming) return OPEN_ROW;
-  return isFinished ? NAMED_ROW : RESTING_ROW;
+  if (isNaming) return openRow();
+  return isFinished ? namedRow() : restingRow();
 }
 
-const OPEN_ROW =
-  "flex flex-col gap-3 rounded-field border-2 border-ink bg-ground px-4 py-3";
-const NAMED_ROW =
-  "flex flex-col gap-3 rounded-field border border-teal bg-ground px-4 py-3";
-const RESTING_ROW =
-  "flex flex-col gap-3 rounded-field border border-hairline bg-ground px-4 py-3";
+function openRow() {
+  return "flex flex-col gap-3 rounded-field border-2 border-ink bg-ground px-4 py-3";
+}
+function namedRow() {
+  return "flex flex-col gap-3 rounded-field border border-teal bg-ground px-4 py-3";
+}
+function restingRow() {
+  return "flex flex-col gap-3 rounded-field border border-hairline bg-ground px-4 py-3";
+}
 
 /**
  * One offer: what it is now, and the form that gives it a name.

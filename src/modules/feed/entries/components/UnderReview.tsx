@@ -6,7 +6,9 @@ import { Bracketed } from "../../../../ui";
  * What a screen reader hears for the tag (round 29 #4): the board's own
  * sentence, since the brackets alone say nothing about who can see it.
  */
-export const UNDER_REVIEW_NAME = "Under review, other runners can't see this";
+export function underReviewName() {
+  return "Under review, other runners can't see this";
+}
 
 /**
  * The author's own entry that reports have hidden pending review (R-62,
@@ -30,7 +32,7 @@ export function UnderReview(): JSX.Element {
       <span aria-hidden="true">
         <Bracketed step="xs">Under review</Bracketed>
       </span>
-      <span className="sr-only">{UNDER_REVIEW_NAME}</span>
+      <span className="sr-only">{underReviewName()}</span>
     </span>
   );
 }

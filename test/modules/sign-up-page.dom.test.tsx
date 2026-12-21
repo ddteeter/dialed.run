@@ -34,7 +34,7 @@ import {
   InviteCodeField,
   InviteOnlyLine,
   RequestAccessLink,
-  SIGN_UP_LABELS,
+  signUpLabels,
   SignUpClosedHere,
   useAuthForm,
 } from "../../src/modules/auth/components/auth-page";
@@ -84,7 +84,7 @@ function SignUp({
     schema: signUpSchema(),
     action: (values) => signUp(values, TOKEN),
     successMessage: "Check your email.",
-    labels: SIGN_UP_LABELS,
+    labels: signUpLabels(),
     onSuccess: async () => {
       onSignedUp();
       await Promise.resolve();

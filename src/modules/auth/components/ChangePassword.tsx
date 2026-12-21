@@ -22,10 +22,12 @@ function theListAsItWas(): void {
   // Nothing to do: the change is made, and the list stands.
 }
 
-const LABELS = {
-  currentPassword: "Current password",
-  password: "New password",
-};
+function labels() {
+  return {
+    currentPassword: "Current password",
+    password: "New password",
+  };
+}
 
 /**
  * The server's refusal, as the field it lands on: the current password
@@ -93,7 +95,7 @@ export function ChangePassword({
       if (refusal !== undefined) throw refusal;
     },
     successMessage: "Password changed. Every other device was signed out.",
-    labels: LABELS,
+    labels: labels(),
     onSuccess: () => {
       setCurrentPassword("");
       setPassword("");
@@ -117,7 +119,7 @@ export function ChangePassword({
       >
         <PasswordField
           name="currentPassword"
-          label={LABELS.currentPassword}
+          label={labels().currentPassword}
           autoComplete="current-password"
           value={currentPassword}
           onChange={setCurrentPassword}

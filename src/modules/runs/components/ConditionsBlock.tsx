@@ -159,15 +159,17 @@ function weatherShown(run: RowRun): WeatherShown {
  * screen, and the runner's focus is elsewhere. In the row's own words where
  * it has them. A treadmill run has no weather to wait for, so nothing.
  */
-const WEATHER_SENTENCE: Readonly<Record<WeatherShown, string | undefined>> = {
-  attached: "Weather found.",
-  fetching: "Fetching weather.",
-  indoor: undefined,
-  unavailable: "No conditions.",
-};
+function weatherSentence(): Readonly<Record<WeatherShown, string | undefined>> {
+  return {
+    attached: "Weather found.",
+    fetching: "Fetching weather.",
+    indoor: undefined,
+    unavailable: "No conditions.",
+  };
+}
 
 export function weatherSaid(run: RowRun): string | undefined {
-  return WEATHER_SENTENCE[weatherShown(run)];
+  return weatherSentence()[weatherShown(run)];
 }
 
 /**
@@ -176,13 +178,19 @@ export function weatherSaid(run: RowRun): string | undefined {
  * resting height: its padding, kicker, display line, feels-like line and
  * credit.
  */
-const SLOT_CLASS = "min-h-34 rounded-card p-4";
+function slotClass() {
+  const classes = "min-h-34 rounded-card p-4";
+  return classes;
+}
 
 /**
  * The same resting height inside the waiting slot's padding (34 less the
  * two 4s of `p-4`), so a note's room can sit under it.
  */
-const SLOT_REST_CLASS = "min-h-26";
+function slotRestClass() {
+  const classes = "min-h-26";
+  return classes;
+}
 
 /**
  * Round 55 · 233, waiting: a --hairline-2 outline in the block's place,
@@ -203,7 +211,7 @@ function WaitingForWeather({
       data-state="fetching"
       className="flex flex-col gap-2 rounded-card border border-hairline-2 p-4"
     >
-      <div className={`flex flex-col gap-2 ${SLOT_REST_CLASS}`}>
+      <div className={`flex flex-col gap-2 ${slotRestClass()}`}>
         <Kicker className="text-ink">Fetching weather</Kicker>
         <span className="text-small text-label">
           Usually under a minute. You can go on without it.
@@ -229,7 +237,7 @@ function IndoorBlock(): JSX.Element {
       data-slot="conditions"
       data-state="indoor"
       data-ground="ink"
-      className={`flex flex-col justify-between gap-2 bg-ground text-ink ${SLOT_CLASS}`}
+      className={`flex flex-col justify-between gap-2 bg-ground text-ink ${slotClass()}`}
     >
       <span className="flex flex-col gap-2">
         <Kicker className="text-muted">

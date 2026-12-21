@@ -18,7 +18,7 @@ import { observedReads } from "../../../src/modules/call/replay/probe";
 import { RELEASE_METRICS } from "../../../src/modules/call/replay/compare";
 import { replay } from "../../../src/modules/call/replay/run";
 import { SCORER_READS, score } from "../../../src/modules/call/scorer";
-import { ENGINE_VERSION } from "../../../src/modules/call/scorer/version";
+import { engineVersion } from "../../../src/modules/call/scorer/version";
 
 function seededCases(): ReplayCase[] {
   return syntheticPersonas(1).flatMap((persona) =>
@@ -131,7 +131,7 @@ describe("the scorer under the replay harness", () => {
     const lines = report.text.split("\n");
     expect(lines[1]).toMatch(
       new RegExp(
-        String.raw`^measure\s+${ENGINE_VERSION}\s+${ENGINE_VERSION}\s+verdict$`,
+        String.raw`^measure\s+${engineVersion()}\s+${engineVersion()}\s+verdict$`,
       ),
     );
     expect(lines.at(-1)).toBe("release check (tolerance 0): PASS");

@@ -25,7 +25,7 @@ import { GarminImport } from "../../garmin/components/GarminImport";
 import type { GarminImportActions } from "../../garmin/components/GarminImport";
 import { weatherSaid } from "../../components/ConditionsBlock";
 import {
-  ALREADY_LOGGED,
+  alreadyLogged,
   DuplicateCard,
   focusIfLost,
   ParsedCard,
@@ -65,10 +65,12 @@ export interface UploadFormProps {
  * band reads only the sentence, so a hand-typed kind would be a value no
  * screen shows and no test could hold.
  */
-const STALLED: FormFailure = {
-  ...classifyFailure(undefined),
-  message: "Our end is slow. Your file is fine.",
-};
+function stalled(): FormFailure {
+  return {
+    ...classifyFailure(undefined),
+    message: "Our end is slow. Your file is fine.",
+  };
+}
 
 /**
  * A file on its way: the file, and the key its sending is retried under
@@ -183,7 +185,9 @@ export function UploadForm(props: Readonly<UploadFormProps>): JSX.Element {
  * Before a file has become a run, the well is the whole screen, in the
  * page's one column (R55·233: A1 has no rail).
  */
-const BEFORE_THE_RUN = "flex flex-col gap-3";
+function beforeTheRun() {
+  return "flex flex-col gap-3";
+}
 
 /**
  * Focus back into the well, when it has just come back in place of what
@@ -336,7 +340,7 @@ function UploadFlow({
 
   return (
     <>
-      <div className={BEFORE_THE_RUN} ref={hasLeft ? focusWell : undefined}>
+      <div className={beforeTheRun()} ref={hasLeft ? focusWell : undefined}>
         <DropZone
           filename={sending?.file.name ?? ""}
           pending={sending !== undefined}
@@ -419,7 +423,7 @@ function heardOf(
   if (data === undefined || isReading(data.status)) {
     return {
       file: isStalled
-        ? `Nothing saved. ${STALLED.message}`
+        ? `Nothing saved. ${stalled().message}`
         : `Reading ${names.said}.`,
       weather: undefined,
     };
@@ -429,7 +433,7 @@ function heardOf(
     return { file: parsedSentence(names.strip), weather: weatherSaid(run) };
   }
   if (run !== undefined && data.status === "duplicate") {
-    return { file: `${ALREADY_LOGGED}.`, weather: undefined };
+    return { file: `${alreadyLogged()}.`, weather: undefined };
   }
   return {
     file:
@@ -549,7 +553,7 @@ function ImportWatch({
   // stalls like it.
   const isWaiting = data === undefined || isReading(data.status);
   return (
-    <div className={BEFORE_THE_RUN} ref={focusWell}>
+    <div className={beforeTheRun()} ref={focusWell}>
       <DropZone
         filename={label}
         pending={isWaiting && !isStalled}
@@ -561,7 +565,7 @@ function ImportWatch({
         onFiles={onFiles}
       />
       <FormFailureBand
-        failure={isWaiting && isStalled ? STALLED : undefined}
+        failure={isWaiting && isStalled ? stalled() : undefined}
         onRetry={onResend}
       />
     </div>

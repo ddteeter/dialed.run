@@ -28,97 +28,127 @@ import { EMAIL_PALETTE } from "./palette";
  * of `tokens.css`'s (body 16, small 14, micro 12).
  */
 
-const SANS = "Archivo, Helvetica, Arial, sans-serif";
-const MONO = "'IBM Plex Mono', Menlo, Consolas, monospace";
+function sans() {
+  return "Archivo, Helvetica, Arial, sans-serif";
+}
+function mono() {
+  return "'IBM Plex Mono', Menlo, Consolas, monospace";
+}
 
-const BODY_STYLE: CSSProperties = {
-  backgroundColor: EMAIL_PALETTE.ground,
-  color: EMAIL_PALETTE.ink,
-  fontFamily: SANS,
-  margin: 0,
-  padding: "24px 0",
-};
+function bodyStyle(): CSSProperties {
+  return {
+    backgroundColor: EMAIL_PALETTE.ground,
+    color: EMAIL_PALETTE.ink,
+    fontFamily: sans(),
+    margin: 0,
+    padding: "24px 0",
+  };
+}
 
-const CARD_STYLE: CSSProperties = {
-  backgroundColor: EMAIL_PALETTE.panel,
-  maxWidth: "480px",
-  padding: "24px",
-};
+function cardStyle(): CSSProperties {
+  return {
+    backgroundColor: EMAIL_PALETTE.panel,
+    maxWidth: "480px",
+    padding: "24px",
+  };
+}
 
-const WORDMARK_STYLE: CSSProperties = {
-  fontFamily: MONO,
-  fontSize: "14px",
-  margin: "0 0 24px",
-};
+function wordmarkStyle(): CSSProperties {
+  return {
+    fontFamily: mono(),
+    fontSize: "14px",
+    margin: "0 0 24px",
+  };
+}
 
-const BRACKET_STYLE: CSSProperties = { color: EMAIL_PALETTE.action };
-const RUN_STYLE: CSSProperties = { color: EMAIL_PALETTE.muted };
+function bracketStyle(): CSSProperties {
+  return { color: EMAIL_PALETTE.action };
+}
+function runStyle(): CSSProperties {
+  return { color: EMAIL_PALETTE.muted };
+}
 
-const TEXT_STYLE: CSSProperties = {
-  fontSize: "16px",
-  lineHeight: "24px",
-  margin: "0 0 24px",
-};
+function textStyle(): CSSProperties {
+  return {
+    fontSize: "16px",
+    lineHeight: "24px",
+    margin: "0 0 24px",
+  };
+}
 
 /**
  * Pink is action (CLAUDE.md §Forms), and text on it is always ink
  * (T1's `--action` row).
  */
-const BUTTON_STYLE: CSSProperties = {
-  backgroundColor: EMAIL_PALETTE.action,
-  borderRadius: "999px",
-  color: EMAIL_PALETTE.ink,
-  fontSize: "16px",
-  fontWeight: 600,
-  padding: "12px 24px",
-};
+function buttonStyle(): CSSProperties {
+  return {
+    backgroundColor: EMAIL_PALETTE.action,
+    borderRadius: "999px",
+    color: EMAIL_PALETTE.ink,
+    fontSize: "16px",
+    fontWeight: 600,
+    padding: "12px 24px",
+  };
+}
 
-const FOOT_STYLE: CSSProperties = {
-  color: EMAIL_PALETTE.quiet,
-  fontSize: "14px",
-  lineHeight: "20px",
-  margin: "24px 0 0",
-};
+function footStyle(): CSSProperties {
+  return {
+    color: EMAIL_PALETTE.quiet,
+    fontSize: "14px",
+    lineHeight: "20px",
+    margin: "24px 0 0",
+  };
+}
 
 /**
  * A link list's heading: the body's size, set in its weight, after the
  * foot's quiet line.
  */
-const LIST_HEADING_STYLE: CSSProperties = {
-  fontSize: "16px",
-  fontWeight: 600,
-  lineHeight: "24px",
-  margin: "24px 0 8px",
-};
+function listHeadingStyle(): CSSProperties {
+  return {
+    fontSize: "16px",
+    fontWeight: 600,
+    lineHeight: "24px",
+    margin: "24px 0 8px",
+  };
+}
 
 /**
 A link in a list, underlined in the body's ink.
 */
-const LIST_LINK_STYLE: CSSProperties = {
-  color: EMAIL_PALETTE.ink,
-  textDecoration: "underline",
-};
+function listLinkStyle(): CSSProperties {
+  return {
+    color: EMAIL_PALETTE.ink,
+    textDecoration: "underline",
+  };
+}
 
-const RULE_STYLE: CSSProperties = {
-  borderColor: EMAIL_PALETTE.hairline,
-  margin: "24px 0",
-};
+function ruleStyle(): CSSProperties {
+  return {
+    borderColor: EMAIL_PALETTE.hairline,
+    margin: "24px 0",
+  };
+}
 
-const FOOTER_STYLE: CSSProperties = {
-  color: EMAIL_PALETTE.muted,
-  fontSize: "12px",
-  lineHeight: "18px",
-  margin: 0,
-};
+function footerStyle(): CSSProperties {
+  return {
+    color: EMAIL_PALETTE.muted,
+    fontSize: "12px",
+    lineHeight: "18px",
+    margin: 0,
+  };
+}
 
 /**
  * Legal and settings links are underlined inline, like the privacy page's
  * (round 26 #14: "legal cross-references have to be findable").
  */
-const FOOTER_LINK_STYLE: CSSProperties = {
-  color: EMAIL_PALETTE.quiet,
-  textDecoration: "underline",
-};
+function footerLinkStyle(): CSSProperties {
+  return {
+    color: EMAIL_PALETTE.quiet,
+    textDecoration: "underline",
+  };
+}
 
 /**
  * A list of links under its heading, one to a line, and the line after
@@ -127,19 +157,19 @@ const FOOTER_LINK_STYLE: CSSProperties = {
 function LinkList({ list }: Readonly<{ list: EmailLinkList }>): JSX.Element {
   return (
     <>
-      <Text style={LIST_HEADING_STYLE}>{list.heading}</Text>
-      <Text style={TEXT_STYLE}>{list.lead}</Text>
-      <Text style={TEXT_STYLE}>
+      <Text style={listHeadingStyle()}>{list.heading}</Text>
+      <Text style={textStyle()}>{list.lead}</Text>
+      <Text style={textStyle()}>
         {list.links.map((link, index) => (
           <span key={link.href}>
             {index === 0 ? undefined : <br />}
-            <Link href={link.href} style={LIST_LINK_STYLE}>
+            <Link href={link.href} style={listLinkStyle()}>
               {link.label}
             </Link>
           </span>
         ))}
       </Text>
-      <Text style={TEXT_STYLE}>{list.after}</Text>
+      <Text style={textStyle()}>{list.after}</Text>
     </>
   );
 }
@@ -151,16 +181,16 @@ export function EmailLayout({
     <Html lang="en">
       <Head />
       <Preview>{content.body}</Preview>
-      <Body style={BODY_STYLE}>
-        <Container style={CARD_STYLE}>
-          <Text style={WORDMARK_STYLE}>
-            <span style={BRACKET_STYLE}>[</span> dialed
-            <span style={RUN_STYLE}>.run</span>{" "}
-            <span style={BRACKET_STYLE}>]</span>
+      <Body style={bodyStyle()}>
+        <Container style={cardStyle()}>
+          <Text style={wordmarkStyle()}>
+            <span style={bracketStyle()}>[</span> dialed
+            <span style={runStyle()}>.run</span>{" "}
+            <span style={bracketStyle()}>]</span>
           </Text>
-          <Text style={TEXT_STYLE}>{content.body}</Text>
+          <Text style={textStyle()}>{content.body}</Text>
           {content.lines === undefined ? undefined : (
-            <Text style={TEXT_STYLE}>
+            <Text style={textStyle()}>
               {content.lines.map((line, index) => (
                 <span key={line}>
                   {index === 0 ? undefined : <br />}
@@ -170,24 +200,24 @@ export function EmailLayout({
             </Text>
           )}
           {content.button === undefined ? undefined : (
-            <Button href={content.button.href} style={BUTTON_STYLE}>
+            <Button href={content.button.href} style={buttonStyle()}>
               {content.button.label}
             </Button>
           )}
-          <Text style={FOOT_STYLE}>{content.foot}</Text>
+          <Text style={footStyle()}>{content.foot}</Text>
           {content.list === undefined ? undefined : (
             <LinkList list={content.list} />
           )}
-          <Hr style={RULE_STYLE} />
+          <Hr style={ruleStyle()} />
           {content.reason === undefined ? undefined : (
-            <Text style={FOOTER_STYLE}>{content.reason}</Text>
+            <Text style={footerStyle()}>{content.reason}</Text>
           )}
-          <Text style={FOOTER_STYLE}>
+          <Text style={footerStyle()}>
             dialed.run
             {content.footer.map((link) => (
               <span key={link.label}>
                 {" · "}
-                <Link href={link.href} style={FOOTER_LINK_STYLE}>
+                <Link href={link.href} style={footerLinkStyle()}>
                   {link.label}
                 </Link>
               </span>

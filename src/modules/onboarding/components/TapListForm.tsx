@@ -34,7 +34,9 @@ const ENOUGH_TO_START = 6;
 /**
 What the status region says when a tap reaches six: the drawn words, as a sentence.
 */
-const ENOUGH_SAID = "Enough to start.";
+function enoughSaid() {
+  return "Enough to start.";
+}
 
 /**
 Whether going from `before` ticked to `after` is the tap that reaches six.
@@ -58,9 +60,12 @@ function isCrossingEnough(before: number, after: number): boolean {
  * chip keeps its width and its neighbours do not creep left under the
  * finger, nor a chip near a line's end change rows.
  */
-const CHIP_ON = `target relative flex items-center justify-center rounded-pill border border-ink bg-ink px-3 py-2 text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${INK_HOVER_CLASS}`;
-const CHIP_OFF =
-  "target relative flex items-center justify-center rounded-pill border border-hairline px-3 py-2 text-quiet has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+function chipOn() {
+  return `target relative flex items-center justify-center rounded-pill border border-ink bg-ink px-3 py-2 text-ground has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${INK_HOVER_CLASS}`;
+}
+function chipOff() {
+  return "target relative flex items-center justify-center rounded-pill border border-hairline px-3 py-2 text-quiet has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+}
 
 /**
  * Screen O3 — "tap what you own", the one list.
@@ -187,7 +192,7 @@ export function TapListForm({
                 // The tap that crosses the line says so, once: a sighted
                 // runner sees "Enough to start" appear (#1638 A60).
                 if (isCrossingEnough(ticked.size, next.size)) {
-                  form.announce(ENOUGH_SAID);
+                  form.announce(enoughSaid());
                 } else if (next.size < ENOUGH_TO_START) {
                   // Under six, the region no longer says it either. It can
                   // hold nothing else here: a tap clears a failed save's
@@ -265,7 +270,7 @@ function TapChip({
   onToggle: () => void;
 }>): JSX.Element {
   return (
-    <label className={isOn ? CHIP_ON : CHIP_OFF}>
+    <label className={isOn ? chipOn() : chipOff()}>
       {/* The control fills the chip rather than being `sr-only`. Both
           versions work for a person — clicking a label toggles its input
           either way — but `sr-only` clips the input to a 1px corner, so a

@@ -89,10 +89,12 @@ export type Reasonless = "approve" | "clear";
 /**
 What each reasonless decision is called on its button.
 */
-const REASONLESS_LABELS: Readonly<Record<Reasonless, string>> = {
-  approve: "Approve",
-  clear: "Clear photo",
-};
+function reasonlessLabels(): Readonly<Record<Reasonless, string>> {
+  return {
+    approve: "Approve",
+    clear: "Clear photo",
+  };
+}
 
 /**
  * One subject, and what a reviewer can do with it (task 128 · SAF-5).
@@ -202,7 +204,7 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
           send({ action: reasonless });
         }}
         submit={{
-          label: REASONLESS_LABELS[reasonless],
+          label: reasonlessLabels()[reasonless],
           pendingLabel: "Clearing",
         }}
       >
@@ -220,7 +222,7 @@ export function RemovalDecision<TSchema extends z.ZodType, TResult>(
       quiet={
         reasonless === undefined ? undefined : (
           <QuietAction
-            label={REASONLESS_LABELS[reasonless]}
+            label={reasonlessLabels()[reasonless]}
             onPress={() => {
               send({ action: reasonless });
             }}

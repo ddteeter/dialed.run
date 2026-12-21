@@ -78,8 +78,9 @@ import type { FieldProps } from "../../../../ui";
  * cell's alignment against the board's rather than asserting a rule
  * derived from one round's content.
  */
-const VERDICT_BASE =
-  "relative flex flex-col items-center justify-center gap-0 rounded-card px-3 py-3 text-center text-micro font-semibold uppercase";
+function verdictBase() {
+  return "relative flex flex-col items-center justify-center gap-0 rounded-card px-3 py-3 text-center text-micro font-semibold uppercase";
+}
 
 /**
  * A bracket, pinned to one edge of the cell and vertically centred.
@@ -91,7 +92,9 @@ const VERDICT_BASE =
  * centred" half — against the cell's full height, so it stays centred
  * whether the label took one line or two.
  */
-const BRACKET_BASE = "pointer-events-none absolute inset-y-0 flex items-center";
+function bracketBase() {
+  return "pointer-events-none absolute inset-y-0 flex items-center";
+}
 
 /**
  * The chosen cell: its verdict's T2 hue, landing in the brackets' beat.
@@ -112,25 +115,29 @@ const BRACKET_BASE = "pointer-events-none absolute inset-y-0 flex items-center";
  * Removed with the class, an un-chosen cell reverts at once.
  */
 function verdictChosen(value: VerdictValue): string {
-  return `verdict-lock ${VERDICT_BASE} border ${verdictHue(value)}`;
+  return `verdict-lock ${verdictBase()} border ${verdictHue(value)}`;
 }
 
-const VERDICT_RESTING = `${VERDICT_BASE} border border-hairline`;
+function verdictResting() {
+  return `${verdictBase()} border border-hairline`;
+}
 
 /**
  * The cell's focus ring. The radio inside it holds focus, so the ring is
  * drawn on the cell (`has-[:focus-visible]`), as the tap list's chips do.
  */
-const VERDICT_FOCUS =
-  "cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+function verdictFocus() {
+  return "cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink";
+}
 
 /**
  * The native radio, filling its cell rather than `sr-only`: a pointer
  * aimed at the cell lands on the control, not on the label's words (the
  * tap list's chips found this; see `TapListForm`).
  */
-const VERDICT_RADIO =
-  "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0";
+function verdictRadio() {
+  return "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0";
+}
 import { submitVerdictInput } from "../../inputs";
 import { BandHistory, withThisRun } from "./BandHistory";
 import { isProvidersReading } from "../../conditions/strip";
@@ -164,25 +171,31 @@ two or more fields fail at once.
  * form per page, so a constant is enough and `useId` would be a hook for
  * nothing.
  */
-const SHARE_HINT_ID = "verdict-share-hint";
+function shareHintId() {
+  return "verdict-share-hint";
+}
 
-const LABELS = {
-  // "Did it work?", not "How it felt": design's A3 board carries this
-  // wording and DS2's backlog header already shipped it in round 16, so
-  // the two mirrored everywhere except here. Copy is the artboard's
-  // domain; owner confirmed 2026-09-21.
-  verdict: "Did it work?",
-  tags: "Tags",
-  itemFlags: "Per-item notes",
-  audience: "Who sees this run",
-};
+function labels() {
+  return {
+    // "Did it work?", not "How it felt": design's A3 board carries this
+    // wording and DS2's backlog header already shipped it in round 16, so
+    // the two mirrored everywhere except here. Copy is the artboard's
+    // domain; owner confirmed 2026-09-21.
+    verdict: "Did it work?",
+    tags: "Tags",
+    itemFlags: "Per-item notes",
+    audience: "Who sees this run",
+  };
+}
 
 /**
  * The header's question, which is also the verdict row's name: the row's
  * `fieldset` is labelled by it rather than carrying a legend of its own,
  * because the board draws the question once, in the header.
  */
-const QUESTION_ID = "verdict-question";
+function questionId() {
+  return "verdict-question";
+}
 
 /**
  * A3's ink header: the run, where and when it happened, and the question.
@@ -244,10 +257,10 @@ function RunHeader({
         <Spoken {...headline} />
       </p>
       <h1
-        id={QUESTION_ID}
+        id={questionId()}
         className="m-0 text-body font-normal text-quiet wide:font-display wide:text-title wide:text-ink"
       >
-        {LABELS.verdict}
+        {labels().verdict}
       </h1>
       {/* The run came through Garmin's API: its credit is the first line
           under the title (G1; D2-12), once on the screen. */}
@@ -474,7 +487,7 @@ export function VerdictForm({
     // when it lands (`notedAnnouncement` below). A "Verdict saved." first
     // was a second announcement of the same save.
     successMessage: "",
-    labels: LABELS,
+    labels: labels(),
     onSuccess: async () => {
       setNoted({ sentence: await notedSentence() });
     },
@@ -589,7 +602,7 @@ export function VerdictForm({
             radios, so the browser does all three. */}
             <fieldset
               role="radiogroup"
-              aria-labelledby={QUESTION_ID}
+              aria-labelledby={questionId()}
               className="m-0 flex flex-col gap-2 border-0 p-0 wide:max-w-panel"
             >
               <VerdictRow
@@ -844,11 +857,11 @@ function VerdictRow({
           <label
             key={choice.value}
             // `target` at the site rather than inside
-            // `VERDICT_BASE`: the 44px hit area is this cell's,
+            // `verdictBase()`: the 44px hit area is this cell's,
             // and `targets-and-focus` resolves a double-quoted
             // constant but not a template literal — which both of
             // these now are, since they share a base.
-            className={`target ${VERDICT_FOCUS} ${isChosen ? verdictChosen(choice.value) : VERDICT_RESTING}`}
+            className={`target ${verdictFocus()} ${isChosen ? verdictChosen(choice.value) : verdictResting()}`}
           >
             <input
               type="radio"
@@ -864,12 +877,12 @@ function VerdictRow({
               onChange={() => {
                 if (!isLocked) onChoose(choice.value);
               }}
-              className={VERDICT_RADIO}
+              className={verdictRadio()}
             />
             {isChosen ? (
               <span
                 aria-hidden="true"
-                className={`bracket-close-start ${BRACKET_BASE} left-1`}
+                className={`bracket-close-start ${bracketBase()} left-1`}
               >
                 [
               </span>
@@ -878,7 +891,7 @@ function VerdictRow({
             {isChosen ? (
               <span
                 aria-hidden="true"
-                className={`bracket-close-end ${BRACKET_BASE} right-1`}
+                className={`bracket-close-end ${bracketBase()} right-1`}
               >
                 ]
               </span>
@@ -932,7 +945,7 @@ function AudiencePicker({
     <div className="flex flex-col gap-2">
       <ChoiceList
         name="audience"
-        legend={LABELS.audience}
+        legend={labels().audience}
         options={PICKED_AUDIENCES}
         optionLabels={AUDIENCE_LABELS}
         // R54·166.5: an option's label is MONO.sm.
@@ -940,7 +953,7 @@ function AudiencePicker({
         optionHints={AUDIENCE_HINTS}
         optionDescribedBy={(option) =>
           !isVerified || (hasLine && option === audience)
-            ? SHARE_HINT_ID
+            ? shareHintId()
             : undefined
         }
         value={audience}
@@ -952,9 +965,9 @@ function AudiencePicker({
           else askToConfirm?.("share");
         }}
       />
-      {audience === "private" ? privateLine(SHARE_HINT_ID) : undefined}
+      {audience === "private" ? privateLine(shareHintId()) : undefined}
       {audience === "world" ? (
-        <span id={SHARE_HINT_ID} className="text-small text-muted">
+        <span id={shareHintId()} className="text-small text-muted">
           {PUBLIC_PREVIEW_LINE}
         </span>
       ) : undefined}
@@ -1083,7 +1096,7 @@ function useSpecifics(
   if (push.isPushed) {
     return {
       page: (
-        <SpecificsPage back={LABELS.verdict} onDone={push.onDone} {...body} />
+        <SpecificsPage back={labels().verdict} onDone={push.onDone} {...body} />
       ),
       sheet: undefined,
       onMore,

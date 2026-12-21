@@ -61,36 +61,41 @@ function intBetween(random: Random, low: number, high: number): number {
   return low + Math.floor(random() * (high - low + 1));
 }
 
-const PIECES: readonly { pieceId: string; input: ThermalInput }[] = [
-  { pieceId: "tee", input: { category: "top", weight: "light" } },
-  { pieceId: "long-sleeve", input: { category: "top", weight: "mid" } },
-  { pieceId: "base-layer", input: { category: "top", weight: "heavy" } },
-  { pieceId: "shorts", input: { category: "bottom", weight: "light" } },
-  { pieceId: "tights", input: { category: "bottom", weight: "mid" } },
-  { pieceId: "winter-tights", input: { category: "bottom", weight: "heavy" } },
-  {
-    pieceId: "shell",
-    input: {
-      category: "top",
-      layer: "outer",
-      weight: "light",
-      windResistant: true,
+function pieces(): readonly { pieceId: string; input: ThermalInput }[] {
+  return [
+    { pieceId: "tee", input: { category: "top", weight: "light" } },
+    { pieceId: "long-sleeve", input: { category: "top", weight: "mid" } },
+    { pieceId: "base-layer", input: { category: "top", weight: "heavy" } },
+    { pieceId: "shorts", input: { category: "bottom", weight: "light" } },
+    { pieceId: "tights", input: { category: "bottom", weight: "mid" } },
+    {
+      pieceId: "winter-tights",
+      input: { category: "bottom", weight: "heavy" },
     },
-  },
-  {
-    pieceId: "jacket",
-    input: { category: "top", layer: "outer", weight: "mid" },
-  },
-  { pieceId: "gloves", input: { category: "gloves", weight: "light" } },
-  { pieceId: "shoes", input: { category: "shoes" } },
-];
+    {
+      pieceId: "shell",
+      input: {
+        category: "top",
+        layer: "outer",
+        weight: "light",
+        windResistant: true,
+      },
+    },
+    {
+      pieceId: "jacket",
+      input: { category: "top", layer: "outer", weight: "mid" },
+    },
+    { pieceId: "gloves", input: { category: "gloves", weight: "light" } },
+    { pieceId: "shoes", input: { category: "shoes" } },
+  ];
+}
 
 /**
  * Every persona's closet: groups from `uiGroupFor`, ranges from
  * `estimateTempRange`, so it moves when the thermal tables move.
  */
 export function syntheticCloset(): ClosetPiece[] {
-  return PIECES.map(({ pieceId, input }) => ({
+  return pieces().map(({ pieceId, input }) => ({
     pieceId,
     group: uiGroupFor(input.category, input.layer),
     estimate: estimateTempRange(input),
@@ -154,7 +159,9 @@ export function verdictFor(dressedForC: number, needC: number): VerdictValue {
 const DRESS_RANGE_C = { low: -6, high: 35 } as const;
 const DRESS_NOISE_C = 6;
 
-const HOME_ZONE = "Cfb";
+function homeZone() {
+  return "Cfb";
+}
 const DAY_S = 86_400;
 /**
  * 2026-01-05T00:00:00Z: the synthetic year starts on a Monday.
@@ -163,7 +170,9 @@ const START_S = 1_767_571_200;
 
 type Climate = readonly [low: number, high: number];
 
-const TEMPERATE: Climate = [-4, 18];
+function temperate(): Climate {
+  return [-4, 18];
+}
 
 interface PersonaSpec {
   name: string;
@@ -196,59 +205,61 @@ export interface Persona {
   cohort: CohortCell[];
 }
 
-const SPECS: readonly PersonaSpec[] = [
-  {
-    name: "runs-cold",
-    // measures-door -- a replay persona's description, in stored degrees
-    truth: "dialed in the kit for a feel 4.4° colder than the forecast",
-    runs: 60,
-    needOffsetC: -2 * THERMAL_LEVEL_C,
-    thermalLevel: 2,
-    climate: TEMPERATE,
-  },
-  {
-    name: "runs-warm",
-    // measures-door -- a replay persona's description, in stored degrees
-    truth: "dialed in the kit for a feel 4.4° warmer than the forecast",
-    runs: 60,
-    needOffsetC: 2 * THERMAL_LEVEL_C,
-    thermalLevel: -2,
-    climate: TEMPERATE,
-  },
-  {
-    name: "sparse",
-    truth: "fewer verdicts than the Call's threshold",
-    runs: CALL_VERDICT_THRESHOLD - 1,
-    needOffsetC: 0,
-    climate: TEMPERATE,
-  },
-  {
-    name: "one-band",
-    // measures-door -- a replay persona's description, in stored degrees
-    truth: "every verdict in the 10° band (O6)",
-    runs: 40,
-    needOffsetC: 0,
-    climate: [10, 14.9],
-  },
-  {
-    name: "trip",
-    truth: "six runs in a hot climate with no zone cells there (C1b, C2b)",
-    runs: 50,
-    needOffsetC: 0,
-    climate: TEMPERATE,
-    trip: { from: 30, runs: 6, climate: [26, 34] },
-  },
-  {
-    name: "flagged",
-    // measures-door -- a replay persona's description, in stored degrees
-    truth:
-      "the long sleeve is flagged too much, and the run a bit warm, above 10°",
-    runs: 40,
-    needOffsetC: 0,
-    climate: TEMPERATE,
-    flag: { pieceId: "long-sleeve", aboveC: 10 },
-  },
-];
+function specs(): readonly PersonaSpec[] {
+  return [
+    {
+      name: "runs-cold",
+      // measures-door -- a replay persona's description, in stored degrees
+      truth: "dialed in the kit for a feel 4.4° colder than the forecast",
+      runs: 60,
+      needOffsetC: -2 * THERMAL_LEVEL_C,
+      thermalLevel: 2,
+      climate: temperate(),
+    },
+    {
+      name: "runs-warm",
+      // measures-door -- a replay persona's description, in stored degrees
+      truth: "dialed in the kit for a feel 4.4° warmer than the forecast",
+      runs: 60,
+      needOffsetC: 2 * THERMAL_LEVEL_C,
+      thermalLevel: -2,
+      climate: temperate(),
+    },
+    {
+      name: "sparse",
+      truth: "fewer verdicts than the Call's threshold",
+      runs: CALL_VERDICT_THRESHOLD - 1,
+      needOffsetC: 0,
+      climate: temperate(),
+    },
+    {
+      name: "one-band",
+      // measures-door -- a replay persona's description, in stored degrees
+      truth: "every verdict in the 10° band (O6)",
+      runs: 40,
+      needOffsetC: 0,
+      climate: [10, 14.9],
+    },
+    {
+      name: "trip",
+      truth: "six runs in a hot climate with no zone cells there (C1b, C2b)",
+      runs: 50,
+      needOffsetC: 0,
+      climate: temperate(),
+      trip: { from: 30, runs: 6, climate: [26, 34] },
+    },
+    {
+      name: "flagged",
+      // measures-door -- a replay persona's description, in stored degrees
+      truth:
+        "the long sleeve is flagged too much, and the run a bit warm, above 10°",
+      runs: 40,
+      needOffsetC: 0,
+      climate: temperate(),
+      flag: { pieceId: "long-sleeve", aboveC: 10 },
+    },
+  ];
+}
 
 function isOnTrip(spec: PersonaSpec, index: number): boolean {
   return climateOf(spec, index) !== spec.climate;
@@ -355,11 +366,11 @@ function cellFor(
 function rungsFor(spec: PersonaSpec, isHome: boolean): Where[] {
   const everyone: Where = { rung: "everyone" };
   if (!isHome) return [everyone];
-  const zone: Where = { rung: "zone", climateZone: HOME_ZONE };
+  const zone: Where = { rung: "zone", climateZone: homeZone() };
   if (spec.thermalLevel === undefined) return [zone, everyone];
   const narrowest: Where = {
     rung: "zone-and-thermal",
-    climateZone: HOME_ZONE,
+    climateZone: homeZone(),
     thermalLevel: spec.thermalLevel,
   };
   return [narrowest, zone, everyone];
@@ -398,7 +409,7 @@ function personaFor(spec: PersonaSpec, random: Random): Persona {
     needOffsetC: spec.needOffsetC,
     history: {
       runnerId: `synthetic-${spec.name}`,
-      runner: { thermalLevel: spec.thermalLevel, climateZone: HOME_ZONE },
+      runner: { thermalLevel: spec.thermalLevel, climateZone: homeZone() },
       closet,
       runs,
     },
@@ -411,5 +422,5 @@ function personaFor(spec: PersonaSpec, random: Random): Persona {
  */
 export function syntheticPersonas(seed: number): Persona[] {
   const random = seededRandom(seed);
-  return SPECS.map((spec) => personaFor(spec, random));
+  return specs().map((spec) => personaFor(spec, random));
 }

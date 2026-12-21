@@ -44,11 +44,13 @@ type Profile = Awaited<ReturnType<typeof ownProfile>>;
  * Under- and over-dressed rather than "cold" and "warm": the band already
  * says the temperature, so the useful fact is what the runner did about it.
  */
-const VERDICT_WORD: Readonly<Record<VerdictKind, string>> = {
-  cold: "Under-dressed",
-  dialed: "Dialed",
-  warm: "Over-dressed",
-};
+function verdictWord(): Readonly<Record<VerdictKind, string>> {
+  return {
+    cold: "Under-dressed",
+    dialed: "Dialed",
+    warm: "Over-dressed",
+  };
+}
 
 /**
  * Your own profile — screen G, drawn with only what v1 stores (round 22,
@@ -140,7 +142,7 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
             {/* R55·209a, e: the word bold, and the count beside it rather
                 than at the row's far end. */}
             <span className="font-semibold">
-              {VERDICT_WORD[bandVerdict(band)]}
+              {verdictWord()[bandVerdict(band)]}
             </span>
             <Mono className="text-muted">
               {counted(band.cold + band.dialed + band.warm, "run", "runs")}

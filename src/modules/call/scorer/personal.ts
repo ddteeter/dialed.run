@@ -24,7 +24,9 @@ export interface CallScope {
 The verdict that says the kit was right (`verdictScale`).
 */
 export const DIALED: VerdictValue = 0;
-const TOO_MUCH: ItemFlag = "too_much";
+function tooMuch(): ItemFlag {
+  return "too_much";
+}
 
 /**
  * The band a past run is counted in: the band of its judged feel at the
@@ -187,7 +189,7 @@ export function groupRecord(
       if (isDialed) record.withoutDialed += 1;
     } else {
       record.withRuns += 1;
-      if (isDialed && worn.every((piece) => piece.flag !== TOO_MUCH)) {
+      if (isDialed && worn.every((piece) => piece.flag !== tooMuch())) {
         record.withDialed += 1;
       }
     }

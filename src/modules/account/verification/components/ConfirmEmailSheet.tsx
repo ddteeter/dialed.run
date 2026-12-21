@@ -16,14 +16,16 @@ import { PillButton, ResendLink } from "./ResendLink";
  * one. A3's is the share switch's drawn lead, and the sheet opens from the
  * "Confirm your email" in A3's private line (round 38 #64, follow-up (a)).
  */
-const WAITS_FOR: Readonly<Record<ConfirmTrigger, string>> = {
-  useful: "Marking runs Useful needs a confirmed email.",
-  report: "Reporting needs a confirmed email.",
-  correct: "Sending a correction needs a confirmed email.",
-  follow: "Following runners needs a confirmed email.",
-  "email-change": "Confirm this address before you change it.",
-  share: "Sharing needs a confirmed email. This run saves private.",
-};
+function waitsFor(): Readonly<Record<ConfirmTrigger, string>> {
+  return {
+    useful: "Marking runs Useful needs a confirmed email.",
+    report: "Reporting needs a confirmed email.",
+    correct: "Sending a correction needs a confirmed email.",
+    follow: "Following runners needs a confirmed email.",
+    "email-change": "Confirm this address before you change it.",
+    share: "Sharing needs a confirmed email. This run saves private.",
+  };
+}
 
 type Resend = (input: { data: { email: string } }) => Promise<ResendAnswer>;
 
@@ -76,7 +78,7 @@ export function ConfirmEmailSheet({
   useEffect(() => {
     if (open && notNow !== undefined) notNow.focus();
   }, [open, notNow]);
-  const lead = trigger && WAITS_FOR[trigger];
+  const lead = trigger && waitsFor()[trigger];
   // The lead, on its own line above the address — or alone while the
   // address is on its way; nothing at all when there is neither.
   const leadAlone =

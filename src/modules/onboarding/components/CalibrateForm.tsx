@@ -29,20 +29,24 @@ import { chipPlaceName } from "../../../lib/place-name";
 import type { Calibration } from "../inputs";
 import { calibrationPayload } from "../calibration-start";
 import type { CalibrationStart, Place } from "../calibration-start";
-import { UNIT_LABELS, UnitFields } from "./UnitFields";
+import { unitLabels, UnitFields } from "./UnitFields";
 
-const LABELS = {
-  thermalLevel: "Warm or cold",
-  cityLabel: "Where you run",
-  ...UNIT_LABELS,
-};
+function labels() {
+  return {
+    thermalLevel: "Warm or cold",
+    cityLabel: "Where you run",
+    ...unitLabels(),
+  };
+}
 
 /**
  * The five answers, keyed by the value they write. Derived from
  * `thermalScale` rather than restated — the +2..−2 mapping reads backwards
  * to about half of people, so it exists once.
  */
-const THERMAL_OPTIONS = thermalScale.map((entry) => String(entry.value));
+function thermalOptions() {
+  return thermalScale.map((entry) => String(entry.value));
+}
 
 /**
  * The answers' words in whichever unit is selected: the warm end names a
@@ -150,7 +154,7 @@ export function CalibrateForm({
     action: async (values) => saveCalibration({ data: values }),
     onSuccess: onSaved,
     successMessage: "Calibrated.",
-    labels: LABELS,
+    labels: labels(),
   });
 
   return (
@@ -183,7 +187,7 @@ export function CalibrateForm({
         name="thermalLevel"
         legend="Compared to people you run with, do you run warm or cold?"
         legendStep="question"
-        options={THERMAL_OPTIONS}
+        options={thermalOptions()}
         optionLabels={answerLabels(tempUnit)}
         optionNotes={offsetLabels(tempUnit)}
         hint="The offset is visible on purpose. You'll see it change as we learn."
@@ -336,7 +340,7 @@ function WhereYouRun({
     <div className="flex flex-col gap-2">
       <CityFinder
         name="cityLabel"
-        label={LABELS.cityLabel}
+        label={labels().cityLabel}
         value={typed}
         onChange={(value) => {
           // Typing a city answers the denied line (R55·228 (b)).
@@ -409,7 +413,7 @@ function CityChip({
   return (
     <div className="flex flex-col items-start gap-2">
       <span className="text-label">
-        <Mono step="sm">{LABELS.cityLabel}</Mono>
+        <Mono step="sm">{labels().cityLabel}</Mono>
       </span>
       <div
         data-part="city-chip"

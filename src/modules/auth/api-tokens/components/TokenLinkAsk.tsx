@@ -14,7 +14,7 @@ import {
   useControlAction,
 } from "../../../../ui";
 import type { TokenLinkSent } from "../link";
-import { CREATE_WORDS } from "./CreateTokenSheet";
+import { createWords } from "./CreateTokenSheet";
 
 /**
  * The owner's words (2026-12-13) for an account with no password, which
@@ -36,7 +36,9 @@ export function linkAsk(address: string): string {
 /**
 The kicker a refused or failed send wears: the link is the thing not sent.
 */
-const NOT_SENT = "Not sent";
+function notSent() {
+  return "Not sent";
+}
 
 /**
  * The press: send, then keep what it answered. An account that has a
@@ -57,7 +59,7 @@ function useSendLink(
       if (result.status === "has-password") await onHasPassword();
       else setAnswer(result);
     },
-    kicker: NOT_SENT,
+    kicker: notSent(),
   });
   return { answer, control };
 }
@@ -93,7 +95,7 @@ export function TokenLinkAsk({
       <FormStatus>{isSent ? LINK_WORDS.sent : control.status}</FormStatus>
       {isRunOut ? (
         <p className="m-0 text-small text-cold-text">
-          {CREATE_WORDS.linkRunOut}
+          {createWords().linkRunOut}
         </p>
       ) : undefined}
       {isSent ? (
@@ -121,7 +123,7 @@ export function TokenLinkAsk({
       )}
       {answer?.status === "limited" ? (
         <FailureBand
-          kicker={NOT_SENT}
+          kicker={notSent()}
           message={linksThisHourMessage(viewerClockLabel(answer.until, viewer))}
         />
       ) : undefined}

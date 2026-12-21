@@ -67,7 +67,9 @@ import type { DetectionOutcome } from "../detect";
  * trailing ellipsis, announced without one — and two literals a character
  * apart is exactly the pair that drifts.
  */
-const CHECKING = "Checking this photo";
+function checking() {
+  return "Checking this photo";
+}
 
 /**
  * Blur off, and the canvas could not make a file from the redraw.
@@ -78,11 +80,13 @@ const CHECKING = "Checking this photo";
  * true — the round 23 control-failure pattern (`ui/ControlFailureBand`) —
  * and the body is round 27 #29's, which names the two ways out.
  */
-const REDRAW_FAILED: ControlFailure = {
-  kicker: "Photo not added",
-  message:
-    "This photo couldn't be prepared without blur. Turn blur on, or pick another photo.",
-};
+function redrawFailed(): ControlFailure {
+  return {
+    kicker: "Photo not added",
+    message:
+      "This photo couldn't be prepared without blur. Turn blur on, or pick another photo.",
+  };
+}
 
 /**
  * The photo could not be decoded, or the blurred canvas could not be made
@@ -91,13 +95,15 @@ const REDRAW_FAILED: ControlFailure = {
  * Before this the step simply waited: an undecodable file was an
  * unhandled rejection and Use this photo stayed busy for good, with
  * nothing on screen saying why or what to do. The kicker is
- * `REDRAW_FAILED`'s, because what is still true is the same — nothing was
+ * `redrawFailed()`'s, because what is still true is the same — nothing was
  * added — and the body names the two ways out that are on the screen.
  */
-const PREPARE_FAILED: ControlFailure = {
-  kicker: "Photo not added",
-  message: "This photo couldn't be prepared. Pick another photo, or cancel.",
-};
+function prepareFailed(): ControlFailure {
+  return {
+    kicker: "Photo not added",
+    message: "This photo couldn't be prepared. Pick another photo, or cancel.",
+  };
+}
 
 /**
  * The detector's own answer for "could not look" (`detectFaces` catches
@@ -105,12 +111,16 @@ const PREPARE_FAILED: ControlFailure = {
  * Not a failure band: a photo nobody could check is still a photo the
  * runner can blur by hand, and the copy for it already exists.
  */
-const COULD_NOT_LOOK: DetectionOutcome = { status: "unavailable" };
+function couldNotLook(): DetectionOutcome {
+  return { status: "unavailable" };
+}
 
 /**
  * The picker's message, wired to it by `FieldMessage`'s id convention.
  */
-const PICK_ANOTHER = "pick-another";
+function pickAnother() {
+  return "pick-another";
+}
 
 /**
  * W3 · CHECK THE BLUR (round 28 #5, D-76): the step stays open once
@@ -136,7 +146,7 @@ const PICK_ANOTHER = "pick-another";
  *   refuse is refused here, in the field's own message, with the photo
  *   before it left as it was.
  * - **A photo that cannot be prepared** — undecodable, or a canvas that
- *   makes no file — is the control-failure band (`PREPARE_FAILED`), and
+ *   makes no file — is the control-failure band (`prepareFailed()`), and
  *   Use this photo goes: there is nothing behind it, and a press that
  *   waits forever is the failure the band replaces.
  *
@@ -254,16 +264,16 @@ export function PhotoBlur({
       {/* The picker's own input inside its label, as the well's Replace
           is (`ui/FileWell`): pressing it opens the picker with no script,
           and the input is what a keyboard reaches. */}
-      <label className={`target ${PICK_ANOTHER_CLASS}`}>
+      <label className={`target ${pickAnotherClass()}`}>
         Pick another
         <input
           type="file"
           accept={photoAcceptAttribute}
           className="sr-only"
-          data-part={PICK_ANOTHER}
+          data-part={pickAnother()}
           aria-invalid={pickProblem === undefined ? undefined : true}
           aria-describedby={
-            pickProblem === undefined ? undefined : `${PICK_ANOTHER}-message`
+            pickProblem === undefined ? undefined : `${pickAnother()}-message`
           }
           onChange={(event) => {
             // Dismissing the picker is an empty list, and changes nothing.
@@ -281,7 +291,7 @@ export function PhotoBlur({
           }}
         />
       </label>
-      <FieldMessage name={PICK_ANOTHER} error={pickProblem} />
+      <FieldMessage name={pickAnother()} error={pickProblem} />
     </div>
   );
 }
@@ -388,7 +398,7 @@ function useBlurredPhoto({
       // canvas failed would upload exactly the frame this screen promises
       // never leaves the device, and would do it silently — so a canvas
       // with no file says so, rather than leaving Use this photo waiting.
-      if (blurred === undefined) onFailure(PREPARE_FAILED);
+      if (blurred === undefined) onFailure(prepareFailed());
       else onPrepared(blurred);
     },
     [file.name, onFailure, onPrepared, pipeline],
@@ -435,7 +445,7 @@ function useBlurredPhoto({
       }
       if (isStale()) return;
       if (decoded === undefined) {
-        onFailure(PREPARE_FAILED);
+        onFailure(prepareFailed());
         return;
       }
       if (!isOn) {
@@ -454,7 +464,7 @@ function useBlurredPhoto({
         // No fallback to `file` here either: the original is the frame
         // with the metadata in it. Nothing to hand over is a failure the
         // runner is shown, not a silence.
-        if (redrawn === undefined) onFailure(REDRAW_FAILED);
+        if (redrawn === undefined) onFailure(redrawFailed());
         else onPrepared(redrawn);
         return;
       }
@@ -464,7 +474,7 @@ function useBlurredPhoto({
       try {
         outcome = await pipeline.detect(decoded.image);
       } catch {
-        outcome = COULD_NOT_LOOK;
+        outcome = couldNotLook();
       }
       if (isStale()) return;
       setPhase(outcome.status);
@@ -525,7 +535,7 @@ function blurSentence(
   // mutant no input could distinguish.
   const outcome =
     phase === "checking"
-      ? CHECKING
+      ? checking()
       : blurSummary({ detector: phase, detected, tapped });
 
   /**
@@ -550,7 +560,7 @@ function blurSentence(
    * X3's expected reading is "Checking this photo", with no trailing
    * character.
    */
-  const shown = summary === CHECKING ? `${CHECKING}…` : summary;
+  const shown = summary === checking() ? `${checking()}…` : summary;
 
   return { summary, shown };
 }
@@ -582,7 +592,10 @@ function useAnnounced(
  * Pick another is the hairline secondary, worn by the label that holds
  * the picker's input, with a ring when that input has the keyboard.
  */
-const PICK_ANOTHER_CLASS = `${SECONDARY_PILL} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`;
+function pickAnotherClass() {
+  const classes = `${SECONDARY_PILL} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`;
+  return classes;
+}
 
 /**
  * The photo, the toggle, the sentence and the cells: everything W3 shows

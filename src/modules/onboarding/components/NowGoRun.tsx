@@ -22,13 +22,15 @@ import { ONBOARDING_STEP_COUNT } from "../../../ui/OnboardingProgress";
  * `CALL_VERDICT_THRESHOLD`'s own note), and moving it would leave this
  * screen promising the old one.
  */
-const PROMISES: readonly string[] = [
-  // Round 35 #46: qualified, as M1 step 01 was, because R2b lets a runner
-  // set conditions when the archive has no record for the hour.
-  "Weather comes with each run, fetched for when and where you ran.",
-  "Each piece learns the range it actually works in, for you.",
-  `After ${String(CALL_VERDICT_THRESHOLD)} verdicts we start making the call for you.`,
-];
+function promises(): readonly string[] {
+  return [
+    // Round 35 #46: qualified, as M1 step 01 was, because R2b lets a runner
+    // set conditions when the archive has no record for the hour.
+    "Weather comes with each run, fetched for when and where you ran.",
+    "Each piece learns the range it actually works in, for you.",
+    `After ${String(CALL_VERDICT_THRESHOLD)} verdicts we start making the call for you.`,
+  ];
+}
 
 /**
  * Screen P3 — the close, replacing O4 and O5.
@@ -89,7 +91,7 @@ export function NowGoRun({
             role="list"
             className="m-0 flex list-none flex-col border-t border-hairline p-0"
           >
-            {PROMISES.map((promise, index) => (
+            {promises().map((promise, index) => (
               <li
                 key={promise}
                 className="flex items-start gap-3 border-b border-hairline py-3"

@@ -47,10 +47,12 @@ type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
  * `[TOO MUCH]` / `[NOT ENOUGH]`; Fine shows nothing. The words only:
  * `Bracketed` draws the brackets and keeps them out of the name (D-150).
  */
-const FLAG_MARK: Readonly<Record<"too_much" | "not_enough", string>> = {
-  too_much: "Too much",
-  not_enough: "Not enough",
-};
+function flagMark(): Readonly<Record<"too_much" | "not_enough", string>> {
+  return {
+    too_much: "Too much",
+    not_enough: "Not enough",
+  };
+}
 
 /**
  * One entry, in full — screen D, as round 22 draws it "when it isn't
@@ -136,7 +138,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   // "Entry deleted." is).
   const isPiecesSaved = props.piecesSaved === true;
   useEffect(() => {
-    if (isPiecesSaved) setStatus(PIECES_SAVED);
+    if (isPiecesSaved) setStatus(piecesSaved());
   }, [isPiecesSaved]);
   // "Prompt once on next open, then never again" (packet A3): the prompt
   // showing at all — not the runner acting on it — spends the budget.
@@ -201,7 +203,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         photoKeys={entry.photoKeys}
         deletePhoto={isOwn ? deletePhoto : undefined}
         onPhotoDeleted={() => {
-          setStatus(PHOTO_DELETED);
+          setStatus(photoDeleted());
         }}
         onNoneLeft={heading.restore}
       />
@@ -260,13 +262,17 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
 /**
 The save's confirmation, on the screen and in its status region.
 */
-const PIECES_SAVED = "Pieces saved.";
+function piecesSaved() {
+  return "Pieces saved.";
+}
 
 /**
  * A photo's delete, said in the screen's region: the photo's sheet, and
  * its own region, leave with the photo (#1633 A3, owner 2026-12-08).
  */
-const PHOTO_DELETED = "Photo deleted.";
+function photoDeleted() {
+  return "Photo deleted.";
+}
 
 /**
  * The owner's way to change the kit's pieces, at the foot of its list
@@ -284,7 +290,7 @@ function KitFoot({
         // screen readers so it is not read twice (as Round 65 · 384's
         // failure line is).
         <p aria-hidden="true" className="m-0 text-small text-label">
-          {PIECES_SAVED}
+          {piecesSaved()}
         </p>
       ) : undefined}
       <Link
@@ -454,7 +460,7 @@ function Kit({
             <span className="flex shrink-0 items-baseline gap-2">
               {item.flag === undefined ? undefined : (
                 <Bracketed step="xs" className="font-semibold text-ink">
-                  {FLAG_MARK[item.flag]}
+                  {flagMark()[item.flag]}
                 </Bracketed>
               )}
               {item.kind === undefined ? undefined : (

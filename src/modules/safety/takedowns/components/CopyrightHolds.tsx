@@ -126,21 +126,27 @@ export function holdState(hold: CopyrightHoldSummary): string {
   return `no counter-notice: deleted ${monthDayLabel(hold.purgeAt)}`;
 }
 
-const COUNTER_NOTICE_SAID: Readonly<
+function counterNoticeSaid(): Readonly<
   Record<CounterNoticeOutcome["outcome"], string>
-> = {
-  recorded: "Counter-notice recorded.",
-  already: "A counter-notice is already recorded.",
-  before_hidden: RECEIVED_ON_COPY.beforeHidden,
-  gone: "This hold is settled: put back or deleted.",
-};
+> {
+  return {
+    recorded: "Counter-notice recorded.",
+    already: "A counter-notice is already recorded.",
+    before_hidden: RECEIVED_ON_COPY.beforeHidden,
+    gone: "This hold is settled: put back or deleted.",
+  };
+}
 
-const COURT_ACTION_SAID: Readonly<Record<CourtActionOutcome["outcome"], string>> = {
-  recorded: "Court action recorded. It stays hidden until the case is over.",
-  already: "A court action is already recorded.",
-  no_counter_notice: "Record the counter-notice first.",
-  gone: "This hold is settled: put back or deleted.",
-};
+function courtActionSaid(): Readonly<
+  Record<CourtActionOutcome["outcome"], string>
+> {
+  return {
+    recorded: "Court action recorded. It stays hidden until the case is over.",
+    already: "A court action is already recorded.",
+    no_counter_notice: "Record the counter-notice first.",
+    gone: "This hold is settled: put back or deleted.",
+  };
+}
 
 /**
  * Each end of a case: its press, the confirm that replaces the pair
@@ -213,12 +219,16 @@ function caseOverSaid(
  * nothing, keeps the chalk; Delete, which cannot be undone, is the
  * outline pill, and asks first. One chalk pill per bar (round 44 #105).
  */
-const CASE_ENDS: readonly CaseEnd[] = ["restore", "delete"];
+function caseEnds(): readonly CaseEnd[] {
+  return ["restore", "delete"];
+}
 
-const CASE_END_PILL: Readonly<Record<CaseEnd, string>> = {
-  restore: CHALK_PILL,
-  delete: QUIET_PILL,
-};
+function caseEndPill(): Readonly<Record<CaseEnd, string>> {
+  return {
+    restore: CHALK_PILL,
+    delete: QUIET_PILL,
+  };
+}
 
 function HoldRow({
   hold,
@@ -264,7 +274,7 @@ function HoldRow({
               values={{ holdId: held.id }}
               schema={copyrightHoldInput()}
               label="Court action filed"
-              sentences={COURT_ACTION_SAID}
+              sentences={courtActionSaid()}
               act={courtAction}
               onRecorded={recorded}
               onSaid={setSaid}
@@ -371,7 +381,7 @@ function CounterNotice({
       values={{ holdId: held.id, receivedOn }}
       schema={counterNoticeInputFor(held.hiddenAt)}
       label="Counter-notice received"
-      sentences={COUNTER_NOTICE_SAID}
+      sentences={counterNoticeSaid()}
       act={act}
       onRecorded={onRecorded}
       onSaid={onSaid}
@@ -419,12 +429,12 @@ function CaseOver({
   if (asking === undefined) {
     return (
       <span data-part="case-over" className={ACTION_BAR}>
-        {CASE_ENDS.map((end) => (
+        {caseEnds().map((end) => (
           <button
             key={end}
             ref={end === back ? focusOn : undefined}
             type="button"
-            className={`target ${CASE_END_PILL[end]}`}
+            className={`target ${caseEndPill()[end]}`}
             onClick={() => {
               setAsking(end);
             }}

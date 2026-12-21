@@ -19,8 +19,8 @@ import {
   FormHeading,
   GarmentForm,
   PageTop,
-  PRIMARY_COLUMN,
-  SHEET_COLUMN,
+  primaryColumn,
+  sheetColumn,
   type GarmentFormProps,
 } from "./GarmentForm";
 import type { GarmentLink } from "./link-fill";
@@ -202,7 +202,7 @@ function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
   return (
     <div
       data-part="primary"
-      className={isInSheet ? SHEET_COLUMN : PRIMARY_COLUMN}
+      className={isInSheet ? sheetColumn() : primaryColumn()}
     >
       <FormStatus>{form.status}</FormStatus>
       <PageTop back={back} isInSheet={isInSheet} />

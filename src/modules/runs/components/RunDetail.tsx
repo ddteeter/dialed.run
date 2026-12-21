@@ -17,14 +17,16 @@ import type { ConditionsActions } from "./SetConditionsSheet";
  * "BY HAND" — and as it is said: a bare "File" at the end of the line
  * does not say the run came from one (#1634 A56).
  */
-const SOURCE_WORDS: Readonly<
+function sourceWords(): Readonly<
   Record<RunSummary["source"], { shown: string; said: string }>
-> = {
-  file: { shown: "File", said: "from a file" },
-  manual: { shown: "By hand", said: "entered by hand" },
-  // Plan 160: fetched through Garmin's API, so Garmin is credited (G1).
-  garmin: { shown: "Garmin", said: "from Garmin" },
-};
+> {
+  return {
+    file: { shown: "File", said: "from a file" },
+    manual: { shown: "By hand", said: "entered by hand" },
+    // Plan 160: fetched through Garmin's API, so Garmin is credited (G1).
+    garmin: { shown: "Garmin", said: "from Garmin" },
+  };
+}
 
 /**
  * The strip's when line: its day, its time and where it came from, each
@@ -34,7 +36,7 @@ const SOURCE_WORDS: Readonly<
 function whenLine(run: RunSummary): { shown: string; said: string } {
   const day = dayLabel(run.startedAt, run.clockZone);
   const time = runClockLabel(run.startedAt, run.clockZone);
-  const source = SOURCE_WORDS[run.source];
+  const source = sourceWords()[run.source];
   return {
     shown: dotted(day, time, source.shown).shown,
     said: dotted(day, time, source.said).said,

@@ -10,7 +10,7 @@ import type {
   PersonalRun,
 } from "../../../src/modules/call/contract";
 import { score } from "../../../src/modules/call/scorer";
-import { ENGINE_VERSION } from "../../../src/modules/call/scorer/version";
+import { engineVersion } from "../../../src/modules/call/scorer/version";
 import {
   COHORT_STRENGTH_CAP,
   LEAN_STEP_C,
@@ -123,7 +123,7 @@ describe("the scorer's answer", () => {
   it("is stamped with its version and the hour it was asked about", () => {
     const result = callFor({ hourStart: 1_912_345_600 });
 
-    expect(ENGINE_VERSION).toBe("scorer-1");
+    expect(engineVersion()).toBe("scorer-1");
     expect(result.engineVersion).toBe("scorer-1");
     expect(result.hourStart).toBe(1_912_345_600);
   });

@@ -100,7 +100,9 @@ const CARD_STYLE = {
  * the contracts it uses, which is what makes these the card's numbers
  * rather than the board's drawing.
  */
-const DEFAULT_SCALE = OG_WIDTH / 600;
+function defaultScale() {
+  return OG_WIDTH / 600;
+}
 
 /**
  * The default card (round 31 #6; D-107): home, profiles, and anything not
@@ -110,24 +112,24 @@ const DEFAULT_SCALE = OG_WIDTH / 600;
  */
 export function DefaultCard(): JSX.Element {
   return (
-    <div style={{ ...CARD_STYLE, padding: 32 * DEFAULT_SCALE }}>
-      <Wordmark size={24 * DEFAULT_SCALE} />
+    <div style={{ ...CARD_STYLE, padding: 32 * defaultScale() }}>
+      <Wordmark size={24 * defaultScale()} />
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "flex-end",
           // The board's 24px between the line and the URL (round 31 #6).
-          gap: 24 * DEFAULT_SCALE,
+          gap: 24 * defaultScale(),
         }}
       >
         <span
           style={{
             fontFamily: "Archivo Black",
-            fontSize: 32 * DEFAULT_SCALE,
+            fontSize: 32 * defaultScale(),
             lineHeight: 1.05,
             // TYPE.display's -0.035em.
-            letterSpacing: (32 * DEFAULT_SCALE * -35) / 1000,
+            letterSpacing: (32 * defaultScale() * -35) / 1000,
             textTransform: "uppercase",
           }}
         >
@@ -136,10 +138,10 @@ export function DefaultCard(): JSX.Element {
         <span
           style={{
             fontFamily: "IBM Plex Mono",
-            fontSize: 11 * DEFAULT_SCALE,
+            fontSize: 11 * defaultScale(),
             lineHeight: 1.4,
             // MONO.sm's 0.06em.
-            letterSpacing: (11 * DEFAULT_SCALE * 6) / 100,
+            letterSpacing: (11 * defaultScale() * 6) / 100,
             textTransform: "uppercase",
             color: OG_PALETTE.muted,
           }}
@@ -183,8 +185,8 @@ A mono step at the card's 2×, in capitals, with its tracking.
 function mono(size: number, trackingEm: number) {
   return {
     fontFamily: "IBM Plex Mono",
-    fontSize: size * DEFAULT_SCALE,
-    letterSpacing: size * DEFAULT_SCALE * trackingEm,
+    fontSize: size * defaultScale(),
+    letterSpacing: size * defaultScale() * trackingEm,
     textTransform: "uppercase",
   } as const;
 }
@@ -202,16 +204,16 @@ export function EntryCard({
   entry,
 }: Readonly<{ entry: EntryCardData }>): JSX.Element {
   return (
-    <div style={{ ...CARD_STYLE, padding: 32 * DEFAULT_SCALE }}>
+    <div style={{ ...CARD_STYLE, padding: 32 * defaultScale() }}>
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          gap: 24 * DEFAULT_SCALE,
+          gap: 24 * defaultScale(),
         }}
       >
-        <Wordmark size={24 * DEFAULT_SCALE} />
+        <Wordmark size={24 * defaultScale()} />
         <span style={{ ...mono(11, 0.06), color: OG_PALETTE.muted }}>
           {`@${entry.handle} · ${entry.day}`}
         </span>
@@ -220,25 +222,25 @@ export function EntryCard({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 8 * DEFAULT_SCALE,
+          gap: 8 * defaultScale(),
         }}
       >
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12 * DEFAULT_SCALE,
+            gap: 12 * defaultScale(),
           }}
         >
           {entry.conditions === undefined ? undefined : (
             <span
               style={{
                 display: "flex",
-                gap: 8 * DEFAULT_SCALE,
+                gap: 8 * defaultScale(),
                 fontFamily: "Archivo Black",
-                fontSize: 32 * DEFAULT_SCALE,
+                fontSize: 32 * defaultScale(),
                 lineHeight: 1.05,
-                letterSpacing: (32 * DEFAULT_SCALE * -35) / 1000,
+                letterSpacing: (32 * defaultScale() * -35) / 1000,
                 textTransform: "uppercase",
               }}
             >
@@ -255,7 +257,7 @@ export function EntryCard({
         </span>
         <span
           style={{
-            fontSize: 15 * DEFAULT_SCALE,
+            fontSize: 15 * defaultScale(),
             lineHeight: 1.5,
             color: OG_PALETTE.soft,
             whiteSpace: "nowrap",
@@ -269,7 +271,7 @@ export function EntryCard({
         {entry.isCredited ? (
           <span
             style={{
-              fontSize: 12 * DEFAULT_SCALE,
+              fontSize: 12 * defaultScale(),
               lineHeight: 1.4,
               color: OG_PALETTE.muted,
             }}
@@ -295,7 +297,7 @@ function VerdictChip({
       style={{
         ...mono(10, 0.1),
         fontWeight: 600,
-        padding: `${String(4 * DEFAULT_SCALE)}px ${String(8 * DEFAULT_SCALE)}px`,
+        padding: `${String(4 * defaultScale())}px ${String(8 * defaultScale())}px`,
         background: chipColour(verdict),
         color: OG_PALETTE.ink,
       }}

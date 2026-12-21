@@ -8,7 +8,7 @@ import { coreDb } from "../../../env";
 import type { Effort } from "../../../lib/contracts";
 import type { CallConditions, CallRequest } from "../contract";
 import { closetOf } from "./closet";
-import { NO_COHORT } from "./cohort";
+import { noCohort } from "./cohort";
 import {
   countedRunsOf,
   type DroppedRun,
@@ -75,7 +75,7 @@ export async function runnerHalfOf(
       runner: runnerFrom(runnerRows),
       history: historyFrom(counted, pieces, deps.report),
       closet,
-      cohort: NO_COHORT,
+      cohort: noCohort(),
     },
     names,
     profile: runnerRows[0],

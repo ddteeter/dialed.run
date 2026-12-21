@@ -24,14 +24,20 @@ import { whileFresh } from "../../../lib/seen-revision";
  * (D-185; R54·166.3: "a 'Saved' status is announced"). The period is every
  * other status's.
  */
-export const SAVED_STATUS = "Saved.";
+export function savedStatus() {
+  return "Saved.";
+}
 
 /**
  * The tags beside a switch (Design 382): SAVED once its save lands, NOT
  * SAVED once it has failed and flipped back.
  */
-export const SAVED_TAG = "Saved";
-export const NOT_SAVED_TAG = "Not saved";
+export function savedTag() {
+  return "Saved";
+}
+export function notSavedTag() {
+  return "Not saved";
+}
 
 /**
 What the latest press of a switch came to, for its tag.
@@ -106,7 +112,7 @@ export function useSavedSwitch<TArgs extends unknown[]>({
       claim();
       control.retry();
     },
-    status: isSaved ? SAVED_STATUS : control.status,
+    status: isSaved ? savedStatus() : control.status,
     asked: control.pending ? asked : undefined,
     tag: isLatest
       ? outcomeOf(isSaved, control.failure !== undefined)
@@ -156,9 +162,9 @@ A switch's tag, drawn beside it: SAVED, NOT SAVED, or nothing.
 export function switchTag(
   outcome: SwitchOutcome | undefined,
 ): JSX.Element | undefined {
-  if (outcome === "saved") return <OutcomeTag>{SAVED_TAG}</OutcomeTag>;
+  if (outcome === "saved") return <OutcomeTag>{savedTag()}</OutcomeTag>;
   return outcome === "failed" ? (
-    <OutcomeTag isFailed>{NOT_SAVED_TAG}</OutcomeTag>
+    <OutcomeTag isFailed>{notSavedTag()}</OutcomeTag>
   ) : undefined;
 }
 

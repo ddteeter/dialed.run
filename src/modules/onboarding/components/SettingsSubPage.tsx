@@ -12,12 +12,12 @@ import type { PublicProfileState } from "../public-profile";
 import { CalibrateForm, type CalibrateFormProps } from "./CalibrateForm";
 import { NoHandleYet, type PickUsernameForm } from "./PickUsername";
 import {
-  DEFAULT_MOVED_LINE,
+  defaultMovedLine,
   PublicProfileSwitches,
 } from "./PublicProfileSwitches";
 import {
   GroupSection,
-  SHARE_DEFAULT_LEGEND,
+  shareDefaultLegend,
   SharingForm,
   UnitsForm,
 } from "./Settings";
@@ -101,11 +101,13 @@ export function SettingsSubPage({
   );
 }
 
-const SECTION_TITLES: Readonly<Record<SettingsSection, string>> = {
-  units: "Units",
-  sharing: "Privacy",
-  calibration: "How you run",
-};
+function sectionTitles(): Readonly<Record<SettingsSection, string>> {
+  return {
+    units: "Units",
+    sharing: "Privacy",
+    calibration: "How you run",
+  };
+}
 
 /**
  * One of a sub-page's groups: a mono kicker over what it holds, as U1's
@@ -165,7 +167,7 @@ export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
   return (
     <PickedSubPage
       section={section}
-      titles={SECTION_TITLES}
+      titles={sectionTitles()}
       pages={{
         units: <UnitsForm current={current} saveUnits={saveUnits} />,
         sharing: <PrivacySections {...props} />,
@@ -189,7 +191,9 @@ export function SettingsSectionPage(props: SectionPageProps): JSX.Element {
  * The line that opens Privacy's switches, under the rule (Design 382):
  * the form keeps its Save, and these do not need one.
  */
-export const SWITCHES_HINT = "These switches save as you flip them.";
+export function switchesHint() {
+  return "These switches save as you flip them.";
+}
 
 /**
  * Privacy's three groups, each saving its own way (round 38 #61c, round
@@ -197,7 +201,7 @@ export const SWITCHES_HINT = "These switches save as you flip them.";
  * group's kicker (round 42 #92); PUBLIC PROFILE and
  * ANONYMOUS TOTALS save on toggle, so they sit after the form's end,
  * outside it, under a rule. Design 382 (superseding R54·166.3) opens them
- * with `SWITCHES_HINT`, and draws SAVED beside the switch that last saved,
+ * with `switchesHint()`, and draws SAVED beside the switch that last saved,
  * one tag for the page (`SwitchTagScope`). A failure in either is §4a's
  * NOT CHANGED in its own group, with NOT SAVED beside the switch. The
  * switches come after the form, so Tab never passes them between its
@@ -230,7 +234,7 @@ function PrivacySections({
   return (
     <SwitchTagScope>
       <FormStatus>{status}</FormStatus>
-      <SubPageGroup title={SHARE_DEFAULT_LEGEND}>
+      <SubPageGroup title={shareDefaultLegend()}>
         <SharingForm
           onStatus={setStatus}
           // Started again from the saved default after a profile switch's
@@ -259,7 +263,7 @@ function PrivacySections({
       </SubPageGroup>
       <GroupRule />
       <p data-part="switches-hint" className="m-0 text-small text-quiet">
-        {SWITCHES_HINT}
+        {switchesHint()}
       </p>
       <PublicProfileGroup
         initialHandle={current.username}
@@ -267,7 +271,7 @@ function PrivacySections({
         switches={{
           ...privacy.profile,
           revisions: privacy.revisions,
-          notice: privacy.hasMoved ? DEFAULT_MOVED_LINE : undefined,
+          notice: privacy.hasMoved ? defaultMovedLine() : undefined,
           save: savePublicProfile,
           onSaved: privacy.onProfileSaved,
           onStale,

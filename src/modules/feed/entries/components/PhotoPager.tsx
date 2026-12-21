@@ -23,7 +23,9 @@ import type { DeletePhotoProps } from "./RetractEntry";
  * app's own photo route on D, and the public bucket's URL as it stands on
  * `/k`.
  */
-const PAGER_LABELS = { previous: "Previous photo", next: "Next photo" };
+function pagerLabels() {
+  return { previous: "Previous photo", next: "Next photo" };
+}
 
 /**
  * The row's item nearest its scroll position: the page being shown. The
@@ -118,7 +120,7 @@ export function PhotoPager({
           count={count}
           onIndex={show}
           from="desk"
-          labels={PAGER_LABELS}
+          labels={pagerLabels()}
         />
       </div>
       {/* A region a keyboard reaches (D-189, #694): with two photos the

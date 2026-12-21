@@ -20,7 +20,7 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { ulidSchema } from "../../src/lib/ids";
 import { RemovalRequests } from "../../src/modules/safety/takedowns/components/RemovalRequests";
 import {
-  ATTESTATION,
+  attestation,
   TakedownRequest,
 } from "../../src/modules/safety/takedowns/components/TakedownRequest";
 import type {
@@ -118,7 +118,7 @@ async function fillIn(user: ReturnType<typeof userEvent.setup>) {
     "https://dialed.run/feed/entry/x",
   );
   await user.type(screen.getByLabelText("What it shows · optional"), "me");
-  await user.click(screen.getByLabelText(ATTESTATION));
+  await user.click(screen.getByLabelText(attestation()));
 }
 
 type RequestFn = Parameters<typeof TakedownRequest>[0]["request"];
@@ -184,8 +184,8 @@ describe("/takedown", () => {
       "type",
       "text",
     );
-    expect(screen.getByLabelText(ATTESTATION)).not.toBeChecked();
-    expect(ATTESTATION).toBe(
+    expect(screen.getByLabelText(attestation())).not.toBeChecked();
+    expect(attestation()).toBe(
       "I believe in good faith this image was shared without consent, and I'm the person in it or acting for them.",
     );
   });
@@ -345,7 +345,7 @@ describe("/takedown", () => {
       "Confirm the statement to send the request.",
     );
     expect(message).toHaveAttribute("id", "isAttested-message");
-    expect(screen.getByLabelText(ATTESTATION)).toHaveAttribute(
+    expect(screen.getByLabelText(attestation())).toHaveAttribute(
       "aria-invalid",
       "true",
     );
