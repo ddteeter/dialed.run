@@ -1,0 +1,8 @@
+{
+  "audiences": [
+    {"stored":"private","writable":"private","word":"private","seenByStrangers":false},
+    {"stored":"groups","writable":"private","word":"groups","seenByStrangers":false},
+    {"stored":"runners","writable":"runners","word":"shared","seenByStrangers":true},
+    {"stored":"world","writable":"world","word":"public","seenByStrangers":true}
+  ]
+}

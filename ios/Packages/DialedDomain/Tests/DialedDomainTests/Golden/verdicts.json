@@ -1,0 +1,9 @@
+{
+  "verdictScale": [
+    {"value":-2,"token":"way_cold","label":"Way cold","fill":"action","onFill":"accent-ink","text":"cold-text"},
+    {"value":-1,"token":"bit_cold","label":"A bit cold","fill":"action","onFill":"accent-ink","text":"cold-text"},
+    {"value":0,"token":"dialed","label":"Dialed","fill":"teal","onFill":"accent-ink","text":"dialed-text"},
+    {"value":1,"token":"bit_warm","label":"A bit warm","fill":"quiet","onFill":"ground","text":"quiet"},
+    {"value":2,"token":"way_warm","label":"Way warm","fill":"quiet","onFill":"ground","text":"quiet"}
+  ]
+}
