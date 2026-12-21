@@ -3,7 +3,14 @@
  * 382), and the generator stops, naming the field, on a contract it cannot
  * read.
  */
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -19,10 +26,13 @@ import {
 import {
   CONTRACT,
   contractText,
+  GENERATED,
   PROVISIONAL,
   readContract,
   readJson,
+  swiftDifferences,
 } from "../../scripts/design/ios-contract-files";
+import { swiftFiles } from "../../scripts/design/ios-swift";
 import { GOLDEN_FOLDER } from "../../scripts/ios/golden-vectors";
 
 const hues = z.object({ fill: z.string(), onFill: z.string(), text: z.string() });
@@ -168,6 +178,41 @@ describe("the committed contract", () => {
         "hiviz-text": { light: "#0b0b0e", dark: "#f5ff3d" },
       },
     });
+  });
+});
+
+describe("the generated Swift", () => {
+  it("is what the contract gives", () => {
+    const swift = swiftFiles(readJson(CONTRACT));
+    expect(
+      swiftDifferences(".", swift),
+      "Run ios/scripts/design-gen.",
+    ).toStrictEqual([]);
+  });
+
+  it("names a file edited by hand, one missing and one nothing writes", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "design-swift-"));
+    const folder = path.join(root, GENERATED);
+    mkdirSync(folder, { recursive: true });
+    cpSync(GENERATED, folder, { recursive: true });
+    writeFileSync(path.join(folder, "Space.swift"), "public enum Space {}\n");
+    writeFileSync(path.join(folder, "Extra.swift"), "");
+    rmSync(path.join(folder, "Type.swift"));
+    const swift = swiftFiles(readJson(CONTRACT));
+    expect(new Set(swiftDifferences(root, swift))).toStrictEqual(
+      new Set([
+        "Extra.swift is not generated: delete it",
+        "Space.swift is not what the contract gives",
+        "Type.swift is not what the contract gives",
+      ]),
+    );
+  });
+
+  it("stops on a step with no text size to grow with", () => {
+    const contract = readJson(CONTRACT);
+    expect(() =>
+      swiftFiles(Object.assign({}, contract, { dynamicType: {} })),
+    ).toThrow("dynamicType has no display");
   });
 });
 

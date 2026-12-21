@@ -17,10 +17,12 @@ exports, T1 and the guesses to `ios/DesignContract/contract.json`.
 `--report-provisional`). The Swift is then written from `contract.json`
 alone.
 
-**Two PRs.** The contract first, with no Swift. The Swift files, their
-`ContractTests`, the use-site scan with `unused.txt` and
-`icons-allowlist.txt`, and the font table follow once Swift may be written
-here (D-258).
+`scripts/design/ios-swift.ts` writes that Swift, ten files in
+`DialedDesignCore`'s `Generated/`.
+
+**Two PRs.** The contract first, with no Swift. The Swift, its
+`ContractTests` and the use-site scan follow once Swift may be written here
+(D-258).
 
 ### Decisions
 
@@ -64,7 +66,8 @@ here (D-258).
   copy is named with both values; each contract the generator cannot read
   stops it by name; the report lists every guess.
 - With the Swift: `ContractTests` decodes `contract.json` against every
-  constant, the use-site scan, and a generated-header test.
+  constant, both ways; the committed files are what the contract gives, byte
+  for byte, with no other file beside them; and the use-site scan.
 
 ## Issues
 
@@ -74,23 +77,35 @@ here (D-258).
 
 None.
 
-## The Swift, for when it may be written
+## The Swift
 
 No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 `DialedDesignSystem` (from `_template-ios`, exempt). One new edge,
 `DialedDesignSystem` on `DialedDesignCore`. `Generated/` is exempt by path.
 
-| issue | public types                                                                                                                 | package      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| #1945 | hand-written `TypeStep`, `Shadow`, `Curve`, `ColorPair`, `Glyph`; generated tables of them, and the `Role`, `IconName` enums | core         |
-| #1946 | `Typography`: one modifier a step                                                                                            | system       |
-| #1947 | `Ground`, `Palette.color(_:scheme:ground:)`; `.ground(_:)`, `Theme`                                                          | core; system |
-| #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                               | core; system |
-| #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                                         | core; system |
+| issue | public types                                                                                                   | package      |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ------------ |
+| #1945 | (built) `TypeStep`, `Role`, `Shadow`, `Curve`, `Breathe`, `Glyph`, `HapticEvent`, and generated tables of them | core         |
+| #1946 | `Typography`: one modifier a step                                                                              | system       |
+| #1947 | `Ground`, `Palette.color(_:scheme:ground:)`; `.ground(_:)`, `Theme`                                            | core; system |
+| #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                 | core; system |
+| #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                           | core; system |
 
 - **The generator writes data, never logic.** Each generated file is a table
   of a type somebody wrote and tested, so the exempt folder has nothing to
   mutate.
+- **A name is a constant of its type** (`Role.ink`, `TypeStep.body`,
+  `Glyph.feed`), and `all` lists them. The first draft had an enum for each,
+  which needs a switch over 83 glyphs to reach a value.
+- **The input hashes stay in `contract.json`.** The workplan put them on every
+  generated file, so any change in `design/` would touch all ten. The check
+  compares the files whole, which a hash on them adds nothing to.
+- **`unused.txt` lists the names no screen draws yet**, which is all of them
+  today. A name leaves it when it is first used, and the scan fails until it
+  does. There is no `icons-allowlist.txt`: item 7h allows no system symbol in
+  our own content.
+- **Not in Swift:** `navigation` and `foreignMarks`, which no code would read.
+- **A weight with no font file** is checked with the fonts, in #1946.
 - **`Palette` answers a colour and the edge it needs.** An inverted block is
   the other column on a light page. On a dark one it keeps the dark column,
   moves its ground to `panel` and takes a hairline (R50·143.1), which the
@@ -102,9 +117,6 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 
 Tests, all Swift Testing on macOS unless named:
 
-- #1945: `ContractTests` decodes `contract.json` against every constant, both
-  ways; vitest compares the regenerated Swift, holds each header to its
-  hashes, and runs the use-site scan.
 - #1946: every step's scaled size at each Dynamic Type size follows the map
   and stops at its cap. On a simulator: every font name resolves.
 - #1947: every role in both columns, inverted and night; the WCAG ratios of
@@ -114,5 +126,5 @@ Tests, all Swift Testing on macOS unless named:
 - #1949: each curve's control points; nothing over 400 ms; every move under
   Reduce Motion is 90 ms of opacity, and the breathe holds still.
 
-Until guardrails ships its fix (its #426), `DialedDesignSystem` cannot use an
-iOS-only API, so the haptics view and the font check wait on it.
+`DialedDesignSystem` declares iOS alone since guardrails 0.27.1, so it may use
+iOS-only APIs, and `swift test` does not run it: no logic goes there.

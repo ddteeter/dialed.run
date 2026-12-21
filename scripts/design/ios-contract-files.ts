@@ -3,7 +3,7 @@
  * written to (DES-05, #1945; design 382).
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -71,4 +71,30 @@ export async function readContract(
 
 export function contractText(contract: object): string {
   return `${JSON.stringify(contract, undefined, 2)}\n`;
+}
+
+/**
+ * Where the generated Swift goes, from the repo's root.
+ */
+export const GENERATED =
+  "ios/Packages/DialedDesignCore/Sources/DialedDesignCore/Generated";
+
+/**
+ * Each Swift file that is not what the contract gives now: changed, missing,
+ * or in the folder with nothing that writes it.
+ */
+export function swiftDifferences(
+  root: string,
+  expected: ReadonlyMap<string, string>,
+): readonly string[] {
+  const folder = path.join(root, GENERATED);
+  const names = new Set([...expected.keys(), ...readdirSync(folder)]);
+  return Array.from(names, (name) => {
+    const text = expected.get(name);
+    if (text === undefined) return `${name} is not generated: delete it`;
+    const file = path.join(folder, name);
+    return existsSync(file) && readFileSync(file, "utf8") === text
+      ? undefined
+      : `${name} is not what the contract gives`;
+  }).filter((difference) => difference !== undefined);
 }
