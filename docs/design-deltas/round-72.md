@@ -38,3 +38,23 @@ work order in `docs/ios/workplan/07-design.md` §DES-03.
   signing in or out swaps the root, and a deep link or notification tap cuts
   to its screen with the tab's root behind it (`NAVIGATION`). Confirms are
   item 7's.
+
+**Chrome**
+
+- **iOS-1 item 7a · ruled (owner, 2026-12-21).** Four system tabs, Feed,
+  Closet, Call and You, with our glyphs. Log a run is a separate round glass
+  "+" button beside the bar, never a tab, and VoiceOver says "Log a run".
+  The current tab is marked in ink, tabs carry no red system badge, and the
+  bar does not minimise on scroll.
+- **iOS-1 item 7b · ruled (owner, 2026-12-21).** A tab's first screen has our
+  own title with the bell beside it, no system title and no large title. The
+  bell is a toolbar button with our pink count. A pushed screen has the
+  system Back button and a small system title. The wordmark is on signed-out
+  screens only.
+- **iOS-1 item 7c · ruled (owner, 2026-12-21).** Retire and delete ask in our
+  own confirm sheet. Closing a form with unsaved input asks "Discard what
+  you typed?" in the system action sheet, not the alert the work order
+  guessed; with nothing typed, nothing is asked.
+- **iOS-1 item 7d · ruled (owner, 2026-12-21).** Haptics: selection on each
+  verdict choice, success on verdict lock and on run logged, felt once when
+  both land together, and none on navigation (`HAPTICS` in `design/ios.js`).

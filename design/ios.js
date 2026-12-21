@@ -73,3 +73,15 @@ export const NAVIGATION_NOTES = [
   { edge: 'Signed out ↔ signed in', type: 'cut', note: 'The whole root swaps, with no animation.' },
   { edge: 'Deep link / notification tap → any', type: 'cut', note: "The screen's tab root sits behind it, so Back works." },
 ];
+
+/**
+ * HAPTICS — round 72, iOS-1 item 7d. Each event's system feedback. They follow
+ * the iOS setting; the app has no switch. One action gives one tap: when the
+ * verdict locks and the run is logged in the same step, it is felt once.
+ */
+export const HAPTICS = {
+  verdictChoice: 'selection',
+  verdictLock: 'success',
+  runLogged: 'success',
+  navigation: 'none',
+};
