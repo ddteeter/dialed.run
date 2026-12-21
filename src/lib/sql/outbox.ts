@@ -18,6 +18,7 @@ import {
   RECIPIENT_ID_MAX,
   type EmailPayload,
 } from "../contracts/email";
+import { removalDue } from "../contracts/email-kinds";
 import { rowIdSchema } from "../ids";
 import { importFilePrefix } from "../import-file-key";
 import { LAST_SECOND, listUpTo, OBJECT_KEY_MAX, textUpTo } from "../sized";
@@ -154,6 +155,21 @@ const removalRefSchema = z.object({
 export type RemovalRef = z.infer<typeof removalRefSchema>;
 
 /**
+ * The reported subject an operator's Removal due alert is about (#1836).
+ * By subject, not by its Review row's id: the alert is owed in the batch
+ * that makes or reopens that row, so the id is not known when the payload
+ * is built.
+ */
+const reportedRefSchema = z.object({
+  // What the `removal_due` email itself can name. Lazy, so the email kind
+  // is built on use and its mutants are not static (design 283).
+  subjectType: z.lazy(() => removalDue().shape.subject),
+  subjectId: rowIdSchema,
+});
+
+export type ReportedRef = z.infer<typeof reportedRefSchema>;
+
+/**
  * An email owed (task 126, ACC-2): anything secondary to the write that
  * owes it — an invite, a notice, the run reminder — so the event and the
  * intent to tell someone about it commit together (law 8c) and the drain
@@ -180,11 +196,19 @@ export type RemovalRef = z.infer<typeof removalRefSchema>;
 const emailFields = {
   dedupeKey: textUpTo(DEDUPE_KEY_MAX).min(1),
   /**
-   * The removal a reminder is about (`removal_reminder`, #1419). Optional,
+   * The removal a reminder is about (`removal_reminder`, #1419), or the
+   * request an alert is (`removal_requested`, #1836). Optional,
    * so a row an earlier deploy wrote still parses (law 9), and goes as
    * owed. On both email kinds, whose one handler checks it.
    */
   removal: removalRefSchema.optional(),
+  /**
+   * The subject a Removal due alert is about (`removal_due`, #1836): once
+   * its Review row is decided, the alert goes unsent. A field of its own
+   * rather than a third kind of `removal`, which an older deploy, after a
+   * rollback, would refuse; this one it drops, and sends as owed (law 9).
+   */
+  reported: reportedRefSchema.optional(),
   /**
    * The removal requests a reminder summary counts
    * (`removal_reminder_summary`, #1467), by id: at the send it is owed

@@ -37,7 +37,7 @@ import type {
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { PayloadOf } from "../../../lib/sql/outbox";
 import { isReminderStillOwed } from "../../runs";
-import { isRemovalUndecided } from "../../safety/reports";
+import { isRemovalUndecided, isReportUndecided } from "../../safety/reports";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -228,12 +228,21 @@ const isExportLive: StillTrue<"export_ready"> = (db, { email }, now) =>
   );
 
 /**
- * The removal a 40-hour reminder is about is still undecided (#1419): one
- * an operator decided before the drain ran is not reminded of. A reminder
- * owed with no reference (an earlier deploy's) goes as owed.
+ * The removal a 40-hour reminder or a request's alert is about is still
+ * undecided (#1419, #1836): one an operator decided before the drain ran
+ * is not told of. One owed with no reference (an earlier deploy's) goes as
+ * owed.
  */
-const isRemovalOwed: StillTrue<"removal_reminder"> = async (db, { removal }) =>
+const isRemovalOwed: StillTrue<
+  "removal_reminder" | "removal_requested"
+> = async (db, { removal }) =>
   removal === undefined || (await isRemovalUndecided(db, removal));
+
+/**
+The same for a report's alert, which names its subject (#1836).
+*/
+const isReportOwed: StillTrue<"removal_due"> = async (db, { reported }) =>
+  reported === undefined || (await isReportUndecided(db, reported));
 
 const STILL_TRUE: {
   readonly [K in EmailKind]: "always" | StillTrue<K>;
@@ -254,8 +263,8 @@ const STILL_TRUE: {
   strava_disconnected: isStravaDisconnected,
   deletion_scheduled: isDeletionPending,
   digest: "always",
-  removal_due: "always",
-  removal_requested: "always",
+  removal_due: isReportOwed,
+  removal_requested: isRemovalOwed,
   removal_request_received: "always",
   removal_request_decided: "always",
   removal_reminder: isRemovalOwed,

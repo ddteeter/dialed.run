@@ -108,8 +108,6 @@ const NOTHING_REVERSES = [
     screenerUnfinished: 1,
     bansThisWeek: 2,
   },
-  { kind: "removal_due", subject: "photo", dueAt: PURGE_AFTER },
-  { kind: "removal_requested", dueAt: PURGE_AFTER, isOurs: true },
   { kind: "removal_request_decided", outcome: "removed" },
   { kind: "removal_reminder_summary", count: 3 },
   { kind: "takedown_valve", perHour: 10 },
@@ -466,26 +464,26 @@ async function settleSummary(requests: readonly string[] | undefined) {
   return mail.sent.map((message) => message.subject);
 }
 
+async function requestWith(
+  status: "pending" | "removed" | "declined",
+): Promise<string> {
+  const id = newUlid();
+  await db.insert(takedownRequests).values({
+    id,
+    requesterEmail: "sam@example.com",
+    signature: "Sam Runner",
+    location: "https://elsewhere.example/img",
+    dueAt: PURGE_AFTER,
+    createdAt: NOW,
+    idempotencyKey: newUlid(),
+    status,
+  });
+  return id;
+}
+
 describe("the removal reminder (#1419)", () => {
   const REMINDER = { kind: "removal_reminder", dueAt: PURGE_AFTER } as const;
   const OPERATOR = { userId: "op-one" };
-
-  async function requestWith(
-    status: "pending" | "removed" | "declined",
-  ): Promise<string> {
-    const id = newUlid();
-    await db.insert(takedownRequests).values({
-      id,
-      requesterEmail: "sam@example.com",
-      signature: "Sam Runner",
-      location: "https://elsewhere.example/img",
-      dueAt: PURGE_AFTER,
-      createdAt: NOW,
-      idempotencyKey: newUlid(),
-      status,
-    });
-    return id;
-  }
 
   function doesHoldFor(removal: PayloadOf<"email">["removal"]) {
     return doesHoldNow({
@@ -626,6 +624,65 @@ describe("the removal reminder (#1419)", () => {
       ]);
     });
   });
+});
+
+describe("the operators' removal alerts (#1836)", () => {
+  const REQUESTED = {
+    kind: "removal_requested",
+    dueAt: PURGE_AFTER,
+    isOurs: true,
+  } as const;
+  const DUE = {
+    kind: "removal_due",
+    subject: "photo",
+    dueAt: PURGE_AFTER,
+  } as const;
+
+  async function doesRequestedHold(status: "pending" | "declined") {
+    const removal = { kind: "request", id: await requestWith(status) } as const;
+    const email = { to: { userId: "op-one" }, template: REQUESTED };
+    return doesHoldNow({ ...owed(email), removal });
+  }
+
+  async function doesDueHold(
+    status: Parameters<typeof reviewWith>[0],
+    subjectType: "photo" | "entry" = "photo",
+  ) {
+    const [row] = await db
+      .select({ subjectId: reviewQueue.subjectId })
+      .from(reviewQueue)
+      .where(eq(reviewQueue.id, await reviewWith(status)));
+    const reported = { subjectType, subjectId: row?.subjectId ?? "" };
+    const email = { to: { userId: "op-one" }, template: DUE };
+    return doesHoldNow({ ...owed(email), reported });
+  }
+
+  it("Removal requested goes while the request is pending, and not once it is decided", async () => {
+    expect(await doesRequestedHold("pending")).toBe(true);
+    expect(await doesRequestedHold("declined")).toBe(false);
+  });
+
+  it("Removal due goes while the subject's Review row waits or is claimed, and not once it is decided", async () => {
+    expect(await doesDueHold("pending")).toBe(true);
+    expect(await doesDueHold("reviewing")).toBe(true);
+    expect(await doesDueHold("approved")).toBe(false);
+    expect(await doesDueHold("removed")).toBe(false);
+  });
+
+  it("Removal due asks after its own subject, by type and id", async () => {
+    await reviewWith("pending");
+    expect(await doesDueHold("pending", "entry")).toBe(false);
+    expect(await doesDueHold("approved")).toBe(false);
+  });
+
+  it.each([REQUESTED, DUE])(
+    "$kind goes as owed with no reference (an earlier deploy's row, law 9)",
+    async (template) => {
+      expect(
+        await doesHoldNow(owed({ to: { userId: "op-one" }, template })),
+      ).toBe(true);
+    },
+  );
 });
 
 describe("the other kinds", () => {

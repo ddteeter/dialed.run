@@ -69,6 +69,7 @@ async function rows() {
 
 const emailPayload = z.object({
   dedupeKey: z.string(),
+  removal: z.unknown().optional(),
   email: z.object({ to: z.unknown(), template: z.unknown() }),
 });
 
@@ -141,6 +142,7 @@ describe("filing a request", () => {
     expect(await owedEmails()).toStrictEqual([
       {
         dedupeKey: `removal_requested:${id}:op-one`,
+        removal: { kind: "request", id },
         email: {
           to: { userId: "op-one" },
           template: { kind: "removal_requested", dueAt: DUE, isOurs: true },
@@ -148,6 +150,7 @@ describe("filing a request", () => {
       },
       {
         dedupeKey: `removal_requested:${id}:op-two`,
+        removal: { kind: "request", id },
         email: {
           to: { userId: "op-two" },
           template: { kind: "removal_requested", dueAt: DUE, isOurs: true },

@@ -15,12 +15,14 @@
  */
 import {
   and,
+  asc,
   countDistinct,
   eq,
   gte,
   inArray,
   isNotNull,
   isNull,
+  lt,
   ne,
   or,
   sql,
@@ -68,7 +70,12 @@ import { blockWrites } from "./blocks";
 import { ceilingReading } from "../limits";
 import { subjectCacheTagsOf } from "../rules";
 import { hiddenNotice, reporterIdsOf } from "../notices";
-import { enqueueForReview, firstReportHidingAtOnce } from "../review";
+import {
+  enqueueForReview,
+  firstReportHidingAtOnce,
+  inThisOpening,
+  reviewUndecided,
+} from "../review";
 import { heldPhotoStatus } from "../rules";
 import {
   isWithinAtOnceLimit,
@@ -86,7 +93,8 @@ export type OweEmail = (message: OwableMessage) => BatchItem<"sqlite">;
 
 /**
  * One alert per operator that `subjectId` was hidden as an intimate image
- * shared without consent, due 48 hours after `reportedAt` (design 136,
+ * shared without consent, due 48 hours after `clockFrom`, the first report
+ * on the removal's clock (design 136,
  * D-117). Nothing for a subject a report cannot hide, or when no operator
  * is configured.
  */
@@ -95,7 +103,7 @@ function removalAlerts(
   receipt: EmailReceipt<"removal_due">,
   subjectType: ReportSubjectType,
   subjectId: string,
-  reportedAt: number,
+  clockFrom: number,
 ): BatchItem<"sqlite">[] {
   const subject = hiddenByReport[subjectType];
   if (subject === undefined) return [];
@@ -109,10 +117,12 @@ function removalAlerts(
           template: {
             kind: "removal_due",
             subject,
-            dueAt: reportedAt + REMOVAL_DUE_SECONDS,
+            dueAt: clockFrom + REMOVAL_DUE_SECONDS,
           },
         },
         `removal_due:${subjectType}:${subjectId}:${userId}`,
+        // Checked again at the send (#1836): decided since, it goes unsent.
+        { reported: { subjectType: subject, subjectId } },
       ),
     ),
   );
@@ -279,15 +289,19 @@ export async function fileReport(
   }
 
   const isAtOnce = reasonsOnTheClock.includes(input.reason);
-  const alerts = isAtOnce
-    ? removalAlerts(
-        owe,
-        receipt,
-        input.subjectType,
-        input.subjectId,
-        reportedAt,
-      )
-    : [];
+  const earlier = isAtOnce
+    ? await atOnceReportBefore(filedRow.id, input)
+    : undefined;
+  const alerts =
+    isAtOnce && earlier?.isAlerted !== true
+      ? removalAlerts(
+          owe,
+          receipt,
+          input.subjectType,
+          input.subjectId,
+          earlier?.createdAt ?? reportedAt,
+        )
+      : [];
   const canHide = isAtOnce
     ? await isWithinAtOnceLimit(database, input.reporterId, reportedAt)
     : await canHideNow(false, reportedAt);
@@ -298,6 +312,54 @@ export async function fileReport(
     at: reportedAt,
   });
   return { status: "filed", reporterCount, hiddenPendingReview: canHide };
+}
+
+/**
+ * The first report of a reason that hides at once filed before `filedId`
+ * on its subject, in the Review row's current opening (#1835), or nothing
+ * when `filedId` is the first: the removal's 48 hours run from it, as the
+ * Desk's do (`firstReportHidingAtOnce`). `isAlerted` when its removal is
+ * queued and undecided, since the alert is owed in the batch that queues
+ * it; one whose hide never landed left nothing queued, so the later report
+ * owes the alert, with the first one's deadline.
+ *
+ * "Before" is by id, which is a total order, so of two filed at once at
+ * least one is the first and alerts. A subject queued for another reason,
+ * whose first such report stopped before its alert, is left to the
+ * 40-hour reminder.
+ */
+async function atOnceReportBefore(
+  filedId: string,
+  { subjectType, subjectId }: FileReportInput,
+): Promise<
+  { readonly createdAt: number; readonly isAlerted: boolean } | undefined
+> {
+  const onSubject = subjectMatches(
+    reports.subjectType,
+    reports.subjectId,
+    subjectType,
+    subjectId,
+  );
+  const [first] = await primaryCoreDb()
+    .select({
+      createdAt: reports.createdAt,
+      undecided: sql<number | null>`${reviewUndecided()}`,
+    })
+    .from(reports)
+    .leftJoin(reviewQueue, reportsOnQueueRow())
+    .where(
+      and(
+        onSubject,
+        lt(reports.id, filedId),
+        inArray(reports.reason, [...reasonsOnTheClock]),
+        inThisOpening(),
+      ),
+    )
+    .orderBy(asc(reports.createdAt))
+    .limit(1);
+  return (
+    first && { createdAt: first.createdAt, isAlerted: first.undecided === 1 }
+  );
 }
 
 /**

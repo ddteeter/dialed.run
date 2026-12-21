@@ -78,6 +78,38 @@ describe("operatorEmailMessage (design 232)", () => {
     ).toMatchObject({ ok: true });
   });
 
+  it("carries the subject a removal alert is about, and refuses a malformed one (#1836)", () => {
+    const email = {
+      to: { userId: "op-one" },
+      template: { kind: "removal_due", subject: "photo", dueAt: 100 },
+    } as const;
+    const reported = { subjectType: "photo", subjectId: "p1" } as const;
+    const message = operatorEmailMessage(cron(), email, "removal_due:k", {
+      reported,
+    });
+    expect(message.payload).toStrictEqual({
+      dedupeKey: "removal_due:k",
+      email,
+      reported,
+    });
+    expect(
+      readOutboxRow("operator_email", JSON.stringify(message.payload)),
+    ).toStrictEqual({ ok: true, message: written(message) });
+    for (const bad of [
+      { subjectType: "comment", subjectId: "p1" },
+      { subjectType: "photo", subjectId: "" },
+      { subjectType: "photo" },
+    ]) {
+      expect(
+        readOutboxRow(
+          "operator_email",
+          JSON.stringify({ ...message.payload, reported: bad }),
+        ).ok,
+        JSON.stringify(bad),
+      ).toBe(false);
+    }
+  });
+
   it("carries a reminder's removal, which reads back whole, and refuses a malformed one (#1419, law 9)", () => {
     const email = {
       to: { userId: "op-one" },
