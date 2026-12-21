@@ -154,7 +154,7 @@ function codepointsOf(font: string): number[] {
   const printed = execFileSync(
     tool("uvx"),
     ["--from", FONTTOOLS, "python", "-c", CMAP_READER, font],
-    { encoding: "utf8" },
+    { encoding: "utf8", timeout: 600_000, killSignal: "SIGKILL" },
   );
   return cmapSchema.parse(JSON.parse(printed));
 }
@@ -178,7 +178,7 @@ function subset(
       "--layout-features=*",
       `--output-file=${output}`,
     ],
-    { stdio: "inherit" },
+    { stdio: "inherit", timeout: 600_000, killSignal: "SIGKILL" },
   );
 }
 
@@ -234,13 +234,15 @@ function buildEmoji(work: string): Upload[] {
         "https://github.com/googlefonts/noto-emoji.git",
         clone,
       ],
-      { stdio: "inherit" },
+      { stdio: "inherit", timeout: 600_000, killSignal: "SIGKILL" },
     );
     execFileSync(
       git,
       ["-C", clone, "sparse-checkout", "set", ...EMOJI_FOLDERS],
       {
         stdio: "inherit",
+        timeout: 600_000,
+        killSignal: "SIGKILL",
       },
     );
   }
@@ -270,7 +272,7 @@ function writeTable(table: readonly FaceRow[]): void {
       "--write",
       TABLE_FILE,
     ],
-    { stdio: "inherit" },
+    { stdio: "inherit", timeout: 600_000, killSignal: "SIGKILL" },
   );
 }
 

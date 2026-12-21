@@ -84,6 +84,8 @@ function runAlert(scenario: Scenario): string[] {
       STUB_DIR: directory,
       GH_REPO: "owner/repo",
     },
+    timeout: 60_000,
+    killSignal: "SIGKILL",
   });
   expect(run.stderr).toBe("");
   expect(run.status).toBe(0);

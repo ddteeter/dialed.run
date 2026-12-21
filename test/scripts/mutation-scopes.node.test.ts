@@ -46,6 +46,8 @@ function git(cwd: string, ...args: string[]): string {
       GIT_COMMITTER_NAME: "test",
       GIT_COMMITTER_EMAIL: "test@example.invalid",
     },
+    timeout: 60_000,
+    killSignal: "SIGKILL",
   }).trim();
 }
 

@@ -21,6 +21,26 @@ export function parse(path: string, text: string): ts.SourceFile {
 }
 
 /**
+Every node of a file, in source order, for which `pick` returns a value
+(anything but `undefined`). The mutation-shard graph and the
+sync-child-timeouts reader walk a file this way, and each says only what
+it looks for.
+*/
+export function pickNodes<T>(
+  file: ts.SourceFile,
+  pick: (node: ts.Node) => T | undefined,
+): T[] {
+  const picked: T[] = [];
+  const visit = (node: ts.Node): void => {
+    const value = pick(node);
+    if (value !== undefined) picked.push(value);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return picked;
+}
+
+/**
 Whether a statement carries a modifier: `export`, `default`.
 */
 export function hasModifier(

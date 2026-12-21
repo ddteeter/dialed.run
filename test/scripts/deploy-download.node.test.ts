@@ -67,6 +67,8 @@ function checkAfter(download: Readonly<Record<string, string>>) {
         GIT_COMMITTER_NAME: "test",
         GIT_COMMITTER_EMAIL: "test@example.invalid",
       },
+      timeout: 60_000,
+      killSignal: "SIGKILL",
     });
   };
   git("init", "--quiet");

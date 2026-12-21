@@ -114,14 +114,27 @@ const flag = (name) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
+// jq reads the body from a file, not stdin: a child once waited on its
+// stdin's end for 40 minutes under load (#2069).
+const filtered = (jq, text) => {
+  const input = path.join(dir, "jq-" + process.pid + ".json");
+  fs.writeFileSync(input, text);
+  try {
+    return execFileSync("jq", ["-r", jq, input], {
+      encoding: "utf8",
+      maxBuffer: 1 << 26,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 60_000,
+      killSignal: "SIGKILL",
+    });
+  } finally {
+    fs.rmSync(input, { force: true });
+  }
+};
 const answer = (body) => {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   const jq = flag("--jq");
-  process.stdout.write(
-    jq === undefined
-      ? text
-      : execFileSync("jq", ["-r", jq], { input: text, encoding: "utf8", maxBuffer: 1 << 26 }),
-  );
+  process.stdout.write(jq === undefined ? text : filtered(jq, text));
 };
 if (args[0] === "api") {
   let endpoint;
@@ -233,6 +246,8 @@ export function runStep(
         GITHUB_OUTPUT: path.join(directory, "output"),
         ...options.env,
       },
+      timeout: 60_000,
+      killSignal: "SIGKILL",
     });
     return {
       status: run.status,

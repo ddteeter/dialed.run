@@ -102,6 +102,8 @@ function installed(): InstalledNode[] {
   const out = execFileSync(process.execPath, [npm, "query", "*"], {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
+    timeout: 120_000,
+    killSignal: "SIGKILL",
   });
   return z
     .array(z.record(z.string(), z.unknown()))
