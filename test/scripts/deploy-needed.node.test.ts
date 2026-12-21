@@ -30,11 +30,23 @@ import { withoutGitEnv } from "./git-env";
 const SCRIPT = path.resolve("scripts/deploy-needed.sh");
 const GIT = "/usr/bin/git";
 
+/**
+ * Stands in for `gh` as each call prints it after its own `--jq`: the run
+ * list as `<id>:<sha>`, and one run's commit. Any other call fails.
+ */
 const STUB = `#!/bin/sh
-case "$(cat "$STUB_DIR/answer")" in
+answer=$(cat "$STUB_DIR/answer")
+case "$answer" in
 fail) exit 1 ;;
-none) ;;
-*) cat "$STUB_DIR/answer" ;;
+none) exit 0 ;;
+esac
+case "$*" in
+"run list --workflow ci.yml --branch main --event push --status success --limit 1 "*)
+  echo "42:\${answer#lost }" ;;
+"api repos/owner/repo/actions/runs/42 --jq .head_sha")
+  case "$answer" in lost*) exit 1 ;; esac
+  echo "$answer" ;;
+*) echo "unexpected: gh $*" >&2; exit 1 ;;
 esac
 `;
 
@@ -156,7 +168,7 @@ describe("deploy-needed.sh", () => {
     repo.commit(["ios/project.yml"]);
     expect(decide(repo, "none")).toStrictEqual({
       out: "deploy=true",
-      why: "No successful main run found: deploying.",
+      why: "No successful main run found in this history: deploying.",
     });
   });
 
@@ -170,6 +182,16 @@ describe("deploy-needed.sh", () => {
     const repo = newRepo();
     repo.commit(["ios/project.yml"]);
     expect(decide(repo, "0".repeat(40)).out).toBe("deploy=true");
+  });
+
+  it("deploys when the run's commit cannot be read", () => {
+    const repo = newRepo();
+    const passed = repo.commit(["src/a.ts"]);
+    repo.commit(["ios/project.yml"]);
+    expect(decide(repo, `lost ${passed}`)).toStrictEqual({
+      out: "deploy=true",
+      why: "Run 42 names no commit: deploying.",
+    });
   });
 
   it("deploys a re-run of the commit that last passed", () => {

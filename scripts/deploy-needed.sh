@@ -4,7 +4,8 @@
 # and `bundle`, and so the deploy, waits on its answer. Prints
 # `deploy=true` or `deploy=false` for $GITHUB_OUTPUT, and why on stderr.
 #
-# The base is the newest successful main CI run's commit, not HEAD^: a
+# The base is the newest successful main CI run's commit, not HEAD^ (the
+# run comes from scripts/main-mutation-runs.sh, which lists main's runs): a
 # newer push replaces a pending main run, and the run that replaced it
 # carries that merge too. Only ios/ and docs/ios/ are not shipped. Every
 # doubt deploys: no run found, gh failing, a base not in this history, a
@@ -19,11 +20,13 @@ deploy() {
   exit 0
 }
 
-passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
-  --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null) || passed=""
-[ -n "$passed" ] || deploy "No successful main run found: deploying."
-git merge-base --is-ancestor "$passed" HEAD 2>/dev/null ||
-  deploy "$passed, main's last pass, is not in this history: deploying."
+run=$(sh "$(dirname "$0")/main-mutation-runs.sh" HEAD 1 ci.yml success \
+  2>/dev/null) || run=""
+[ -n "$run" ] ||
+  deploy "No successful main run found in this history: deploying."
+passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+  --jq .head_sha 2>/dev/null) || passed=""
+[ -n "$passed" ] || deploy "Run $run names no commit: deploying."
 changed=$(git diff --name-only "$passed" HEAD) ||
   deploy "No diff from $passed: deploying."
 [ -n "$changed" ] || deploy "Nothing changed since $passed (a re-run): deploying."
