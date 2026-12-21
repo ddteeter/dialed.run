@@ -75,5 +75,21 @@ work order in `docs/ios/workplan/07-design.md` §DES-03.
   are never disabled. Changing numbers use the system numeric transition, an
   instant swap under Reduce Motion. Glyphs in content are ours; system
   symbols appear only in parts iOS draws itself.
+- **iOS-1 item 7i · ruled (owner, 2026-12-21).** What 7a to 7h left open,
+  found by reading them against Apple's guidelines:
+  - A notification tap or deep link that would leave a form with typed input
+    asks "Discard what you typed?" first. Discard goes on to the new screen,
+    Keep editing stays.
+  - When the action can't be undone, such as deleting an entry, the confirm
+    sheet fills the keep button and outlines the action. Retire keeps the
+    action filled. iPhone only; the web's sheet is unchanged.
+  - The feed also reloads by itself when the runner returns to the app or the
+    Feed tab and it is more than 5 minutes old, keeping their place
+    (`FEED_STALE_MINUTES` in `design/ios.js`).
+  - Discard in the action sheet, and a destructive item in a context menu,
+    have the system destructive role, so iOS colours them. Our own sheets and
+    screens gain no red.
+  - The grabber shows only on a sheet that can be resized.
+  - The return key reads Next, then the form's action on the last field.
 - **Still open in item 7:** the permission primers for Health and
   notifications, drawn with item 10's Health boards.

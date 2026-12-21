@@ -71,7 +71,7 @@ export const NAVIGATION = {
 /** Edges whose behaviour the type alone does not say (round 72, iOS-1 item 6). */
 export const NAVIGATION_NOTES = [
   { edge: 'Signed out ↔ signed in', type: 'cut', note: 'The whole root swaps, with no animation.' },
-  { edge: 'Deep link / notification tap → any', type: 'cut', note: "The screen's tab root sits behind it, so Back works." },
+  { edge: 'Deep link / notification tap → any', type: 'cut', note: "The screen's tab root sits behind it, so Back works. Leaving a form with typed input asks first (item 7i)." },
 ];
 
 /**
@@ -85,3 +85,9 @@ export const HAPTICS = {
   runLogged: 'success',
   navigation: 'none',
 };
+
+/**
+ * FEED_STALE_MINUTES — round 72, iOS-1 item 7i. Returning to the app or the
+ * Feed tab reloads a feed older than this, keeping the runner's place.
+ */
+export const FEED_STALE_MINUTES = 5;

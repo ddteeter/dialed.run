@@ -223,7 +223,7 @@ and a ruling arrives as a regenerate.
   6. **Navigation model** (ruled). `NAVIGATION` and `NAVIGATION_NOTES`: push for every web push;
      full-screen cover for Log a run and Add a piece, their steps pushed inside; sheet for every
      web panel; cut for tabs, deep links and notification taps.
-  7. **Chrome** (ruled as round 72's items 7a to 7h; the permission primers for Health and
+  7. **Chrome** (ruled as round 72's items 7a to 7i; the permission primers for Health and
      notifications are still open). Four system tabs and a separate glass "+" button for Log a
      run; our own title on tab roots, a small system title on pushed screens; the brand
      `ConfirmSheet` for destructive actions and the system action sheet, never an alert, for
