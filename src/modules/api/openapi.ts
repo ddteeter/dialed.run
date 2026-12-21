@@ -358,6 +358,11 @@ function withChildren(
 }
 
 /**
+The longest member name a union's `discriminator` is read to hold.
+*/
+const DISCRIMINATOR_MAX = 64;
+
+/**
  * A `oneOf` that says what its members are told apart by: each member a
  * component named for the place and its value, and the `discriminator`
  * mapping each value to its component. A member is opened at its own
@@ -367,7 +372,7 @@ function withChildren(
  */
 function told(union: JsonSchema, place: string, define: Define): JsonSchema {
   const said = z
-    .object({ propertyName: z.string() })
+    .object({ propertyName: z.string().max(DISCRIMINATOR_MAX) })
     .safeParse(union.discriminator);
   const members = union.oneOf;
   if (members === undefined || !said.success) {
