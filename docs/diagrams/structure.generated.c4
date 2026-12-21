@@ -8,7 +8,7 @@ model {
       description 'Users, closet, runs, products, feed'
     }
     weatherDb = database 'D1: dialed-weather' {
-      description 'The shared observation cache, the readings for now, and the bands runners set by hand'
+      description 'The shared observation cache, the readings for now, the bands runners set by hand, and the cities Find searches'
     }
     opsDb = database 'D1: dialed-ops' {
       description 'Data about the app, never about anyone: the daily speed rollup'
