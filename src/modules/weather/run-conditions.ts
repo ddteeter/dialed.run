@@ -85,26 +85,28 @@ export async function conditionsForRuns(
   }
 
   const result = new Map<string, Conditions>();
+  // Every run's band, a run with no place included (#1813): a band is keyed
+  // by its run, and for a run with no cache cell it is the only answer.
   const bands = await manualReadingsForRuns(batch.map((run) => run.id));
+  for (const [runId, band] of bands) {
+    // A band is one pick for the whole run: its span is that one point.
+    result.set(runId, {
+      tempC: band.tempC,
+      feelsLikeC: band.feelsLikeC,
+      precipMm: band.precipMm,
+      condition: band.condition,
+      windKph: band.windKph,
+      source: band.source,
+      span: pointSpan(band.tempC, band.feelsLikeC),
+      // The picked sky, so a band reads back whole wherever it is
+      // drawn (R2-RUNS-04). Absent rather than undefined on a band set
+      // before the sheet asked.
+      ...(band.sky !== undefined && { sky: band.sky }),
+    });
+  }
   for (const { runId, keys } of spans) {
-    const band = bands.get(runId);
-    if (band !== undefined) {
-      // A band is one pick for the whole run: its span is that one point.
-      result.set(runId, {
-        tempC: band.tempC,
-        feelsLikeC: band.feelsLikeC,
-        precipMm: band.precipMm,
-        condition: band.condition,
-        windKph: band.windKph,
-        source: band.source,
-        span: pointSpan(band.tempC, band.feelsLikeC),
-        // The picked sky, so a band reads back whole wherever it is
-        // drawn (R2-RUNS-04). Absent rather than undefined on a band set
-        // before the sheet asked.
-        ...(band.sky !== undefined && { sky: band.sky }),
-      });
-      continue;
-    }
+    // The runner's band wins over the cell.
+    if (bands.has(runId)) continue;
     // Aligned with `keys`, so index 0 is the *starting* hour whether or
     // not it resolved. Taking "the first row found" instead would let a
     // run whose start never resolved answer with its second hour, under a

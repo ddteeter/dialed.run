@@ -313,7 +313,7 @@ views {
 
           Every dead letter is reported to Sentry and acked, one whose body does not parse included. One parked inside the product\'s first day writes no error text and no Gave up row, so that report is where a person sees it that day.
 
-          **If it fails:** a throw fails the dead-letter batch, which retries once. After that the product stays `pending`, and the hourly sweep sends it again.
+          **If it fails:** a throw is reported, and that dead letter alone is retried once. After that the product stays `pending`, and the hourly sweep sends it again.
         '''
       }
     }

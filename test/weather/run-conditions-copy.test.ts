@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -199,6 +199,37 @@ describe("the weather half, written as a run settles", () => {
     expect(row?.minFeelsLikeC).toBe(row?.feelsLikeC);
     expect(row?.maxFeelsLikeC).toBe(row?.feelsLikeC);
     expect(row).toMatchObject(await liveHalfOf(runId));
+  });
+
+  it.each([
+    ["no place", { lat: undefined, lng: undefined }],
+    ["half a place", { lng: undefined }],
+  ])(
+    "reads back and copies the band of a run with %s (#1813)",
+    async (_, place) => {
+      const runId = await insertRun({ ...place, weatherStatus: "failed" });
+      // A run with a place beside it, so the batch reads the cache too.
+      const placed = await insertRun();
+      await cache(0, reading(6));
+
+      await recordManualObservation(runId, 3);
+
+      const derived = await conditionsForRuns(
+        await core()
+          .select()
+          .from(runs)
+          .where(inArray(runs.id, [runId, placed])),
+      );
+      expect(derived.get(runId)).toMatchObject({ tempC: 3, source: "manual" });
+      expect(derived.get(placed)).toMatchObject({ feelsLikeC: 6 });
+      expect(await copied(runId, "source")).toBe("manual");
+    },
+  );
+
+  it("gives a run with no place and no band no conditions", async () => {
+    await insertRun({ lat: undefined, lng: undefined });
+    const derived = await conditionsForRuns(await core().select().from(runs));
+    expect(derived.size).toBe(0);
   });
 
   it("leaves feed's half as it was", async () => {

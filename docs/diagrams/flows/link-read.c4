@@ -282,7 +282,7 @@ views {
         notes '''
           A read that gave up is a miss: nothing waits on it past its deadline, so nothing is listed on the Desk\'s Gave up. It is reported to Sentry as a dead-lettered job, then acked. A piece saved mid-read keeps what its runner typed, and the next save that links its product asks for the product\'s own enrichment.
 
-          **If it fails:** the dead-letter batch retries once. After that the read stays `pending`, and the hourly sweep sends it again.
+          **If it fails:** that dead letter alone is retried once. After that the read stays `pending`, and the hourly sweep sends it again.
         '''
       }
     }
