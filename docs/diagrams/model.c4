@@ -279,6 +279,10 @@ model {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: opens WHO REPORTED, recording the look in the batch that reads the names'
     }
+    recordNcmecReport = inRequest 'recordNcmecReportAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: records that a quarantine was reported to NCMEC, and keeps its record a year from then'
+    }
   }
   extend cf.app.feed {
     decideReview = inRequest 'decideReviewAction' {
@@ -518,5 +522,7 @@ model {
   cf.app.feed.decideReview -> cf.mediaBucket 'copies a quarantined photo\'s bytes'
   cf.app.feed.decideReview -> cf.app.ops.outbox 'deletes a removed photo\'s bytes now'
   cf.app.feed.decideReview -[async]-> cf.app.ops.publicWeb.purge 'purges a removed photo\'s kit pages'
+  operator -> cf.app.safety.recordNcmecReport 'records a quarantine\'s report to NCMEC'
+  cf.app.safety.recordNcmecReport -> cf.coreDb 'writes the report\'s time and the year it is kept from then'
   cf.app.cronDaily1200 -[recovery]-> cf.mediaBucket 'deletes quarantine copies no record lists'
 }

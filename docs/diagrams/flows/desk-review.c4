@@ -45,9 +45,11 @@ views {
         Its own route, because its rule is the operator\'s: most photos here are hidden from the public read, though one the screener put in its review band is public while it waits. Anyone but an operator, and any key that is not a photo\'s, gets not found.
       '''
     }
-    // source: src/modules/feed/entries/photos.ts reviewerPhotoResponse, bytesResponse, SERVED_PHOTO_TYPES
+    // source: src/modules/feed/entries/photos.ts reviewerPhotoResponse, bytesResponse, SERVED_PHOTO_TYPES, REVIEW_CACHE
     cf.app.feed.entries.reviewPhoto -> cf.mediaBucket 'reads the photo\'s bytes' {
       notes '''
+        No cache keeps it, the operator\'s browser included: every look reads the bucket again.
+
         **If it fails:** an object that is gone, or stored as anything but JPEG or WebP, is not found.
       '''
     }
@@ -60,14 +62,14 @@ views {
       '''
       navigateTo deskReviewDecision
     }
-    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome, openRow; src/modules/safety/review/components/ReviewQueue.tsx Decision, CLEAR_REFUSED_LINE; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision
+    // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts ResolveOutcome, openRow; src/modules/safety/review/components/ReviewQueue.tsx Decision, CLEAR_REFUSED_LINE; src/modules/safety/review/components/RemovalDecision.tsx RemovalDecision; src/modules/dispatch/scheduled.ts checkReviewQueueDepth; src/modules/safety/review/review.ts pendingReviewCount
     operator <- cf.app.feed.decideReview 'answers: resolved, already resolved, or not found' {
       notes '''
         **Timing boundary: the request ends here.** Review reloads and shows the row as it is now.
 
         A Clear photo answered not found is not a failure: the photo is no longer the stuck one, so the row stays on the page with a line that nothing changed, and no Try again.
 
-        **If it fails:** the row stays on the page with the failure band and Try again. The operator is its only re-drive.
+        **If it fails:** the row stays on the page with the failure band and Try again. The operator is its only re-drive. The daily digest tells Sentry how many rows are waiting, at any number above none.
       '''
       navigateTo deskReviewRecovery
     }
@@ -84,14 +86,14 @@ views {
     opt 'Approve' {
       // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/safety/review/review.ts resolveReview, openRow
       operator -> cf.app.feed.decideReview 'presses Approve'
-      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, publishedOnApprove, decisionNotices, authorKeptNotice, automaticSources, notHeldByRequest; src/modules/safety/notices/notices.ts reporterNotices, screeningNotice, SCREENING_NOTICES
+      // source: src/modules/safety/review/review.ts decide (db.batch), reviewResolution, heldFor, subjectWriters, approvedPhotoStatus, publishedOnApprove, decisionNotices, authorKeptNotice, automaticSources, notHeldByRequest, enqueueForReview; src/modules/safety/notices/notices.ts reporterNotices, keptNotice, screeningNotice, SCREENING_NOTICES
       cf.app.feed.decideReview -> cf.coreDb 'settles the row approved, puts the photo back, and tells the reporters and the author, in one batch' {
         notes '''
           **Guard: held to the row as shown,** and to no report that hides at once filed after the page was read. Such an Approve settles nothing, and the reloaded page shows the report.
 
           A photo the screener answered for, or never will, is published. Any other goes back to pending, for the screener to see first. A photo a copyright takedown hid, or a removal request still holds, stays where it is.
 
-          The notices are rows in the app. A reporter is told only of a report filed by the time the page was read. The author is told only when reports hid the photo, or an automatic check did and the photo is still held, and never while a removal request holds it: that request\'s own decision tells them.
+          The notices are rows in the app. A reporter is told only of a report filed by the time the page was read. The author is told when reports are what last put the row in Review, whether or not they hid the photo, or when an automatic check held it and it is still held. They are never told while a removal request holds it: that request\'s own decision tells them.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts runScreeningRetry; src/modules/safety/screening/retry.ts retryPendingScreenings; src/modules/safety/screening/screening.ts pendingEntryPhotos (50, random order); src/modules/ops/desk/crons.ts cronRegistry (15 * * * *)
@@ -112,12 +114,14 @@ views {
     opt 'Remove' {
       // source: src/modules/feed/moderation/moderation.ts decideReview, wasTakenDown, takeDownOf; src/modules/safety/review/review.ts openSubject
       operator -> cf.app.feed.decideReview 'presses Remove, with a reason'
-      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf, keptAfterAll, stillThere, answeredWithoutRecord, decideReview; src/modules/safety/review/review.ts decisionNotices;src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/review/removed-fingerprints.ts keptFingerprints
+      // source: src/modules/feed/moderation/moderation.ts moderateContent, fingerprintWrites, authorNotice, deletions, takeDownPlanOf, keptAfterAll, stillThere, answeredWithoutRecord, decideReview; src/modules/safety/review/review.ts decisionNotices; src/modules/safety/takedowns/copyright-holds.ts failsWhileHeld; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/screening/screening.ts screeningDeletes; src/modules/ops/create-keys/create-keys.ts photoKeyKept; src/modules/safety/review/removed-fingerprints.ts keptFingerprints, keptFrom, distinctive
       cf.app.feed.decideReview -> cf.coreDb 'deletes the photo, settles the row, records the action, and tells the author and the reporters, in one batch' {
         notes '''
           **Guard: held to the row.** A statement in the batch fails it whole if the row was decided or re-opened since the page was read, so nothing is taken down.
 
-          The same batch owes the bytes\' delete and the author\'s email. An image removed as intimate keeps its fingerprint, so a copy uploaded later is held for a person.
+          The same batch owes the bytes\' delete and the author\'s email. The photo\'s screenings go with it, and its upload\'s key is kept, so a repeat of that upload adds nothing.
+
+          An image removed as intimate keeps its fingerprint, so a copy uploaded later is held for a person. One without a usable fingerprint keeps none.
 
           If a live copyright hold keeps the photo, it is recorded as taken down and kept out of sight instead, and deleted when the hold ends. That is decided as the batch runs: a hold that opened since the read refuses the delete, and the take-down is planned again and kept.
 
@@ -151,12 +155,12 @@ views {
     opt 'Clear photo, on a missing file\'s row' {
       // source: src/modules/feed/moderation/moderation.ts decideReview; src/modules/feed/moderation/missing-photo.ts clearMissingPhoto, ROW_SETTLED; src/modules/safety/review/review.ts openRow
       operator -> cf.app.feed.decideReview 'presses Clear photo'
-      // source: src/modules/feed/moderation/missing-photo.ts clearMissingPhoto, clearEntryPhoto, clearGarmentPhoto, reuploadNotice, MISSING_PHOTO_NOTICE, outcomeOf; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts
+      // source: src/modules/feed/moderation/missing-photo.ts clearMissingPhoto, clearEntryPhoto, clearGarmentPhoto, reuploadNotice, MISSING_PHOTO_NOTICE, outcomeOf; src/modules/feed/entries/retract.ts commit, photoDeletion, mediaDebts; src/modules/safety/screening/screening.ts screeningDeletes; src/modules/ops/create-keys/create-keys.ts photoKeyKept
       cf.app.feed.decideReview -> cf.coreDb 'deletes the photo, settles the row and raises the owner\'s bell row, with the media\'s reconcile owed, in one batch' {
         notes '''
           **Guard: held to the row as shown, still a missing file\'s, with its photo still pending.** The row\'s kind and the photo are read before the batch, and the row and the photo\'s pending are held again in it. A row settled since answers already resolved. A photo screened since, or a garment\'s photo added again within the day, answers not found, and nothing is written.
 
-          Not a moderation verdict: there was no photo to judge. So it writes no moderation action and sends no email. The owner is asked, in the bell, to add the photo again.
+          Not a moderation verdict: there was no photo to judge. So it writes no moderation action and sends no email. The owner is asked, in the bell, to add the photo again. A kit photo\'s screenings go and its upload\'s key is kept, as in a Remove.
         '''
       }
       // source: src/modules/feed/entries/retract.ts commit (settleOutbox); src/modules/ops/outbox/storage-handlers.ts reconcileEntryPhotos
@@ -179,9 +183,9 @@ views {
       notes '''
         **Not atomic with the batch.** R2 and D1 are two systems.
 
-        A photo the media bucket no longer has is copied from the photo backup\'s copy, under its key or under gone/, and the record says which.
+        A photo the media bucket no longer has is copied from the photo backup\'s copy, under its key or under gone/, and the record says which. A photo in neither bucket has no bytes to copy: it is recorded without them, and the quarantine goes on.
 
-        **If it fails:** the decision errors and deletes nothing. Losing the evidence is the one outcome worse than a retry.
+        **If it fails:** an error in the copy fails the decision, and nothing is deleted. Losing the evidence is the one outcome worse than a retry.
       '''
     }
     // source: src/modules/feed/moderation/moderation.ts rowsOf, preservation, moderateContent, fingerprintWrites, noticesOf; src/modules/safety/takedowns/quarantine.ts quarantineInsert, QUARANTINE_RETENTION_SECONDS (a year), uploaderContextOf, SNAPSHOT_SESSIONS, recordNcmecReport; src/modules/safety/takedowns/copyright-holds.ts takeDownHoldOf
@@ -217,6 +221,20 @@ views {
         **Timing boundary: the decision has answered.** The same purge and public-copy sync as a Remove\'s.
       '''
       navigateTo publicPhotosWithdraw
+    }
+    // source: src/modules/safety/functions.ts recordNcmecReportAction, requireAdmin; src/modules/safety/takedowns/components/QuarantineRecords.tsx QuarantineRecords, QuarantineRow
+    operator -> cf.app.safety.recordNcmecReport 'records that the quarantine was reported to NCMEC, with the report\'s number if they have it' {
+      notes '''
+        **Timing boundary: once the operator has filed the report.** The report itself is made by hand, outside the app. Review lists the records still owed one first.
+      '''
+    }
+    // source: src/modules/safety/takedowns/quarantine.ts recordNcmecReport, recordAsShown, ncmecReportAudit, QUARANTINE_RETENTION_SECONDS (a year)
+    cf.app.safety.recordNcmecReport -> cf.coreDb 'writes when it was reported, keeps the record a year from then, and adds the audit row, in one batch' {
+      notes '''
+        **Guard: held to the record as the page showed it.** The first recording\'s time is kept, so a repeat moves nothing. The keep-until date only ever moves later.
+
+        **If it fails:** nothing is written, and the operator records it again. A record changed since the page was read is refused, unless it already holds the same number. One already purged is answered as gone.
+      '''
     }
     // source: src/modules/dispatch/scheduled.ts runDailyDigest, purgeExpiredQuarantine; src/modules/safety/takedowns/quarantine.ts purgeExpiredQuarantine, dueQuarantine, claimQuarantine, purgeClaimed, copiesNoRecordLists, QUARANTINE_PURGE_CAP (50), QUARANTINE_PURGE_LEASE_SECONDS (12 hours)
     cf.app.cronDaily1200 -> cf.coreDb 'deletes the record once its year is up, then the copies no other record lists' {
@@ -283,10 +301,14 @@ views {
       }
     }
     opt 'a quarantine\'s copy was made and its batch failed' {
-      // source: src/modules/dispatch/scheduled.ts purgeExpiredQuarantine; src/modules/safety/takedowns/quarantine.ts sweepUnlistedCopies, copiesNoRecordLists, QUARANTINE_UNLISTED_GRACE_SECONDS
+      // source: src/modules/dispatch/scheduled.ts purgeExpiredQuarantine; src/modules/safety/takedowns/quarantine.ts sweepUnlistedCopies, copiesNoRecordLists, QUARANTINE_UNLISTED_GRACE_SECONDS, QUARANTINE_SWEEP_PAGES (20), SWEEP_PAGE (100)
       cf.app.cronDaily1200 -[recovery]-> cf.mediaBucket 'deletes copies no record lists, once they are a year and a day old' {
         notes '''
           A copy no record lists is kept as long as the lock on the prefix, and a day more. A retried Quarantine copies to the same keys, so its record lists them.
+
+          **Bounded.** Each firing reads the first 2,000 copies under the prefix, and reports to Sentry when there are more.
+
+          **If it fails:** it is reported to Sentry, and the next day\'s firing sweeps again.
         '''
       }
     }
