@@ -114,9 +114,14 @@ describe("the document's frame", () => {
     expect(document.servers).toStrictEqual([{ url: "https://api.dialed.run" }]);
   });
 
-  it("names the token as an HTTP bearer scheme", () => {
+  it("names the token and a session's bearer as HTTP bearer schemes", () => {
     expect(documentOf([meta]).components.securitySchemes).toStrictEqual({
       apiToken: { type: "http", scheme: "bearer" },
+      session: {
+        type: "http",
+        scheme: "bearer",
+        description: "The bearer sign-in answers in `set-auth-token`.",
+      },
     });
   });
 
@@ -215,7 +220,7 @@ describe("a row's parameters", () => {
       "/v1/pieces/{pieceId}/runs/{runId}",
     ]);
     expect(
-      document.paths["/v1/pieces/{pieceId}/runs/{runId}"]?.get.parameters,
+      document.paths["/v1/pieces/{pieceId}/runs/{runId}"]?.get?.parameters,
     ).toStrictEqual([
       {
         name: "pieceId",
@@ -240,7 +245,7 @@ describe("a row's parameters", () => {
 
   it("writes a query's from the side a caller means, required as its schema says", () => {
     expect(
-      documentOf([pieces]).paths["/v1/pieces"]?.get.parameters,
+      documentOf([pieces]).paths["/v1/pieces"]?.get?.parameters,
     ).toStrictEqual([
       // zod cannot write what the decode answers: what a caller sends.
       {
@@ -331,7 +336,7 @@ describe("a token's row", () => {
     const document = documentOf([pieces, named]);
     const { responses } = document.paths["/v1/named"]?.get ?? {};
 
-    expect(document.paths["/v1/pieces"]?.get.responses).not.toHaveProperty(
+    expect(document.paths["/v1/pieces"]?.get?.responses).not.toHaveProperty(
       "404",
     );
     expect(responses?.["404"]).toStrictEqual({
@@ -349,7 +354,7 @@ describe("a token's row", () => {
     const document = documentOf([pieceRuns]);
 
     expect(
-      document.paths["/v1/pieces/{pieceId}/runs/{runId}"]?.get.responses["200"]
+      document.paths["/v1/pieces/{pieceId}/runs/{runId}"]?.get?.responses["200"]
         ?.content,
     ).toStrictEqual({
       "application/json": {
@@ -469,7 +474,7 @@ describe("a schema the table names", () => {
     names.add(apiMetaSchema, { id: "Meta" });
 
     expect(() =>
-      openApiDocument([{ ...meta, id: "info" }, meta], names),
+      openApiDocument([{ ...meta, id: "info", path: "/v1/info" }, meta], names),
     ).toThrow(new Error("two components are named Meta"));
   });
 });
@@ -482,5 +487,195 @@ describe("the components", () => {
     expect(() =>
       openApiDocument([meta, { ...meta, path: "/v1/meta-again" }]),
     ).toThrow(new Error("two components are named Meta"));
+  });
+});
+
+/**
+A session's row, behind `gate`.
+*/
+type SessionRow = Extract<DocumentedRow, { scheme: "session" }>;
+
+function sessionRow(gate: SessionRow["gate"]): SessionRow {
+  return {
+    id: "mine",
+    path: "/v1/mine",
+    scheme: "session",
+    gate,
+    problems: [],
+    params: z.strictObject({}),
+    query: z.strictObject({}),
+    response: z.strictObject({ id: z.string().max(26) }),
+  };
+}
+
+/**
+The statuses a row's responses hold, each with its description.
+*/
+function statusesOf(row: DocumentedRow) {
+  const [operation] = Object.values(documentOf([row]).paths).flatMap(
+    (methods) => Object.values(methods),
+  );
+  return Object.entries(operation?.responses ?? {}).map(
+    ([status, { description }]) => [status, description],
+  );
+}
+
+describe("a session's row", () => {
+  it("asks for a session's bearer, and answers its 200 untagged", () => {
+    const operation = documentOf([sessionRow("requireUserId")]).paths[
+      "/v1/mine"
+    ]?.get;
+
+    expect(operation?.security).toStrictEqual([{ session: [] }]);
+    expect(operation?.parameters).toStrictEqual([]);
+    expect(operation?.responses["200"]).toStrictEqual({
+      description: "OK",
+      content: {
+        "application/json": { schema: { $ref: "#/components/schemas/Mine" } },
+      },
+    });
+  });
+
+  it("answers what its gate can refuse, by status", () => {
+    expect(statusesOf(sessionRow("requireUserId"))).toStrictEqual([
+      ["200", "OK"],
+      ["400", "INVALID_REQUEST"],
+      ["401", "AUTH_REQUIRED"],
+      ["403", "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED"],
+      ["500", "INTERNAL"],
+    ]);
+    expect(statusesOf(sessionRow("requireUserIdWhileLeaving"))).toStrictEqual([
+      ["200", "OK"],
+      ["400", "INVALID_REQUEST"],
+      ["401", "AUTH_REQUIRED"],
+      ["500", "INTERNAL"],
+    ]);
+  });
+});
+
+describe("a row that takes a body", () => {
+  const signIn: DocumentedRow = {
+    ...meta,
+    id: "sign-in",
+    method: "POST",
+    path: "/v1/sign-in",
+    body: z.strictObject({
+      email: z.string().max(254),
+      remember: z.boolean().default(false),
+    }),
+    answersBearer: true,
+  };
+
+  it("is written under its method, its body closed and as a caller sends it", () => {
+    const { paths } = documentOf([signIn]);
+
+    expect(Object.keys(paths["/v1/sign-in"] ?? {})).toStrictEqual(["post"]);
+    expect(paths["/v1/sign-in"]?.post?.responses["200"]?.content).toStrictEqual(
+      {
+        "application/json": { schema: { $ref: "#/components/schemas/SignIn" } },
+      },
+    );
+    expect(paths["/v1/sign-in"]?.post?.requestBody).toStrictEqual({
+      required: true,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            properties: {
+              email: { type: "string", maxLength: 254 },
+              remember: { type: "boolean", default: false },
+            },
+            required: ["email"],
+            additionalProperties: false,
+          },
+        },
+      },
+    });
+  });
+
+  it("answers a body past the ceiling, and a row without one does not", () => {
+    expect(statusesOf(signIn)).toContainEqual(["413", "PAYLOAD_TOO_LARGE"]);
+    expect(statusesOf(meta).map(([status]) => status)).not.toContain("413");
+  });
+
+  it("says the bearer it answers in its 200's header", () => {
+    const { responses } = documentOf([signIn]).paths["/v1/sign-in"]?.post ?? {};
+
+    expect(responses?.["200"]?.headers).toStrictEqual({
+      "set-auth-token": {
+        description:
+          "The session's bearer, sent back as `Authorization: Bearer` on a session's rows.",
+        required: true,
+        schema: { type: "string" },
+      },
+    });
+  });
+
+  it("takes no body in a row that names none", () => {
+    expect(documentOf([meta]).paths["/v1/meta"]?.get).not.toHaveProperty(
+      "requestBody",
+    );
+  });
+});
+
+describe("a row that answers bytes", () => {
+  const photo: DocumentedRow = {
+    ...sessionRow("requireUserId"),
+    id: "photo",
+    path: "/v1/photo",
+    response: z
+      .string()
+      .max(10)
+      .meta({ format: "binary", contentMediaType: "image/webp" }),
+  };
+
+  it("answers them as their media type, inline, tagged, with a 304", () => {
+    const { paths, components } = documentOf([photo]);
+    const operation = paths["/v1/photo"]?.get;
+
+    expect(operation?.responses["200"]).toStrictEqual({
+      description: "OK",
+      headers: {
+        ETag: {
+          description: "The answer's tag, to send back in If-None-Match.",
+          schema: { type: "string" },
+        },
+      },
+      content: {
+        "image/webp": {
+          schema: {
+            type: "string",
+            maxLength: 10,
+            format: "binary",
+            contentMediaType: "image/webp",
+          },
+        },
+      },
+    });
+    expect(operation?.responses).toHaveProperty("304");
+    expect(operation?.parameters).toContainEqual({
+      name: "If-None-Match",
+      in: "header",
+      required: false,
+      schema: { type: "string" },
+    });
+    expect(Object.keys(components.schemas)).toStrictEqual(["Problem"]);
+  });
+});
+
+describe("a path", () => {
+  it("holds a row for each method, in the rows' order", () => {
+    const posted: DocumentedRow = { ...meta, id: "post", method: "POST" };
+    const { paths } = documentOf([meta, posted]);
+
+    expect(Object.keys(paths)).toStrictEqual(["/v1/meta"]);
+    expect(Object.keys(paths["/v1/meta"] ?? {})).toStrictEqual(["get", "post"]);
+    expect(paths["/v1/meta"]?.post?.operationId).toBe("post");
+  });
+
+  it("refuses two rows of one method", () => {
+    expect(() =>
+      openApiDocument([meta, { ...meta, id: "again", method: "GET" }]),
+    ).toThrow(new Error("two rows answer get /v1/meta"));
   });
 });

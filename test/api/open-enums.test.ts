@@ -132,7 +132,7 @@ describe("the document", () => {
     expect(closedPlaces(document.components.schemas)).toStrictEqual([]);
     expect(
       closedPlaces(
-        Object.values(document.paths).map(({ get }) => get.responses),
+        Object.values(document.paths).map(({ get }) => get?.responses),
       ),
     ).toStrictEqual([]);
   });

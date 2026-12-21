@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
-import { Refused } from "../../src/modules/api/answers";
+import { Refused, WithBearer } from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import {
   NOT_FOUND,
@@ -500,6 +500,31 @@ describe("a row's answer", () => {
     await expect(
       openOperation({ ...spec, problems: ["RATE_LIMITED"] }).handle(input),
     ).resolves.toStrictEqual({ answer: "refused", code: "RATE_LIMITED" });
+  });
+
+  it("throws for a bearer its row does not name, and answers one it does", async () => {
+    const spec = {
+      id: "door",
+      method: "POST",
+      path: "/v1/door",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => new WithBearer("in", "the-bearer"),
+    } as const;
+    const input = { ...BARE, params: {}, query: {} };
+    const unnamed = openOperation(spec);
+    expect(unnamed.answersBearer).toBe(false);
+    await expect(unnamed.handle(input)).rejects.toThrow(
+      "door answered a bearer it does not name",
+    );
+    const named = openOperation({ ...spec, answersBearer: true });
+    expect(named.answersBearer).toBe(true);
+    await expect(named.handle(input)).resolves.toStrictEqual({
+      answer: "body",
+      body: "in",
+      token: "the-bearer",
+    });
   });
 });
 

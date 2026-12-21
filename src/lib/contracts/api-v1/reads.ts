@@ -235,11 +235,6 @@ export function pagesByScope<
 }
 
 /**
- * A piece (design 130 §Pieces, design 346's indicators): the closet's
- * facts, and whether it is on a shared run, on a public run, and whether
- * its runner's closet is public on the web.
- */
-/**
  * What every piece the API answers holds, whoever reads it (design 374,
  * the owner's ruling 2): a token's piece here, and the app's closet
  * piece (`./closet.ts`), which extends it.
@@ -256,10 +251,20 @@ export function pieceCoreShape() {
   };
 }
 
+/**
+ * A piece (design 130 §Pieces, design 346's indicators): the closet's
+ * facts, and whether it is on a shared run, on a public run, and whether
+ * its runner's closet is public on the web. Its model follows its brand,
+ * as it always has on the wire.
+ */
 function pieceShape() {
+  const { id, name, brand, ...core } = pieceCoreShape();
   return {
-    ...pieceCoreShape(),
+    id,
+    name,
+    brand,
     model: z.string().max(MODEL_MAX).nullable(),
+    ...core,
     onSharedRun: z.boolean(),
     onPublicRun: z.boolean(),
     closetPublic: z.boolean(),

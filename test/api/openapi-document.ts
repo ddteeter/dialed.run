@@ -20,10 +20,14 @@ const responseSchema = z.strictObject({
 const operationSchema = z.strictObject({
   operationId: z.string(),
   parameters: z.array(z.unknown()),
+  requestBody: z.unknown().optional(),
   security: z.unknown(),
   responses: z.record(z.string(), responseSchema),
 });
-const pathItemSchema = z.strictObject({ get: operationSchema });
+const pathItemSchema = z.strictObject({
+  get: operationSchema.optional(),
+  post: operationSchema.optional(),
+});
 const nodeSchema = z.record(z.string(), z.unknown());
 const listSchema = z.array(z.unknown());
 const componentsSchema = z.strictObject({

@@ -196,6 +196,10 @@ interface Row {
   readonly query: z.ZodType;
   readonly body: z.ZodType | undefined;
   readonly problems: readonly RowProblem[];
+  /**
+  Whether the row answers a session's bearer, as `set-auth-token`.
+  */
+  readonly answersBearer: boolean;
 }
 
 /**
@@ -281,6 +285,10 @@ interface RowSpec<
   The codes the row can answer besides its frame's; none when left out.
   */
   readonly problems?: readonly RowProblem[];
+  /**
+  The row answers a session's bearer (`WithBearer`); none when left out.
+  */
+  readonly answersBearer?: true;
 }
 
 /**
@@ -310,6 +318,7 @@ What a row says of itself that its answers are checked against.
 interface Named {
   readonly id: string;
   readonly problems?: readonly RowProblem[];
+  readonly answersBearer?: true;
 }
 
 /**
@@ -511,8 +520,8 @@ function namedBy<Result extends OperationResult>(
 
 /**
  * What `run` answered, as a result. A body its schema refuses throws: a
- * reported 500, never a leak. So does a not-found or a refusal the row
- * does not name. A module's whole response is sent as it is, never parsed.
+ * reported 500, never a leak. So does a not-found, a refusal or a bearer
+ * the row does not name. A module's whole response is sent as it is, never parsed.
  */
 function resultOf(
   spec: Named,
@@ -527,6 +536,9 @@ function resultOf(
     return { answer: "served", response: body.response };
   }
   if (body instanceof WithBearer) {
+    if (spec.answersBearer !== true) {
+      throw new Error(`${spec.id} answered a bearer it does not name`);
+    }
     return {
       answer: "body",
       body: response.parse(body.body),
@@ -579,6 +591,7 @@ function rowOf<
     params: spec.params,
     query: spec.query,
     problems: problemsOf(spec),
+    answersBearer: spec.answersBearer === true,
   };
 }
 
@@ -794,6 +807,7 @@ export function operationRows(
       path: "/v1/auth/sign-in/email",
       ...noInput(),
       body: apiSignInBodySchema(),
+      answersBearer: true,
       problems: ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
       response: apiSignedInSchema(),
       run: ({ body, connectingIp }) =>

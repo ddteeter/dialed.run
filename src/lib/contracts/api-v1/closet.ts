@@ -179,19 +179,14 @@ function closetPieceShape<Photo extends z.ZodType>(photo: Photo) {
  * What enrichment made of a piece's link (design 163): one of its
  * outcomes, by `kind`, with the site its specs came from where it has one.
  */
-function linkOutcomeSchema(names: ApiSchemaNames) {
+function linkOutcomeSchema() {
   const source = z.string().max(LINK_MAX).optional();
-  // Each outcome is its `kind` and what that kind says, named for the
-  // OpenAPI document as `Link` and its kind.
+  // Each outcome is its `kind` and what that kind says; the OpenAPI
+  // document names each for its place and its kind.
   const variant = <Kind extends string, Shape extends z.core.$ZodLooseShape>(
     kind: Kind,
     shape: Shape,
-  ) =>
-    named(
-      names,
-      `Link${kind.charAt(0).toUpperCase()}${kind.slice(1)}`,
-      z.strictObject({ kind: z.literal(kind), ...shape }),
-    );
+  ) => z.strictObject({ kind: z.literal(kind), ...shape });
   return z.discriminatedUnion("kind", [
     variant("found", { source }),
     variant("nothing", { source }),
@@ -222,11 +217,11 @@ function compositionSchema() {
 /**
 The piece's link, what enrichment made of it, and where its specs came from.
 */
-function linkSchema(names: ApiSchemaNames) {
+function linkSchema() {
   const url = z.string().max(LINK_MAX).optional();
   return z.strictObject({
     url,
-    outcome: linkOutcomeSchema(names).optional(),
+    outcome: linkOutcomeSchema().optional(),
     specSource: url,
   });
 }
@@ -247,15 +242,12 @@ function pairSchema<Photo extends z.ZodType>(photo: Photo) {
  * being read, and the product's defaults, what it is made of, its link
  * and what was read from it, and the pieces it pairs with by name.
  */
-function closetPieceDetailSchema<Photo extends z.ZodType>(
-  names: ApiSchemaNames,
-  photo: Photo,
-) {
+function closetPieceDetailSchema<Photo extends z.ZodType>(photo: Photo) {
   return z.strictObject({
     ...closetPieceShape(photo),
     defaults: defaultsSchema().optional(),
     composition: compositionSchema().optional(),
-    link: linkSchema(names),
+    link: linkSchema(),
     pairs: z.array(pairSchema(photo)).max(PAIRS_MAX),
   });
 }
@@ -272,10 +264,10 @@ export function closetSchemas(names: ApiSchemaNames = apiSchemaNames()) {
     ...closetPieceShape(photo),
     reading: z.boolean(),
   });
-  const detail = closetPieceDetailSchema(names, photo);
+  const detail = closetPieceDetailSchema(photo);
   return {
     list: z.strictObject({
-      data: z.array(named(names, "ClosetPiece", listed)).max(COUNT_MAX),
+      data: z.array(named(names, "ClosetPieceSummary", listed)).max(COUNT_MAX),
       totalCount: countSchema(),
     }),
     one: z.strictObject({
