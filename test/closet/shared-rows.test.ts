@@ -12,11 +12,8 @@ import { primaryCoreDb } from "../../src/env";
 import { garmentSchema } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import {
-  linkTypedGarments,
-  nameItem,
-  NotFoundError,
-} from "../../src/modules/closet";
+import { NotFoundError } from "../../src/lib/errors";
+import { linkTypedGarments, nameItem } from "../../src/modules/closet";
 import { getOwnedItem } from "../../src/modules/closet/service";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import {

@@ -205,6 +205,11 @@ function membersOf(
 }
 
 /**
+The longest name JSON Schema gives a type (`boolean`, `integer`), with room.
+*/
+const TYPE_NAME_MAX = 16;
+
+/**
  * A row's path parameters or its query, one parameter per member of its
  * strict object. A path's are always required; a query's when its schema
  * says so.
@@ -229,8 +234,9 @@ function parametersOf(
   const required = new Set(sent.required);
   return Object.entries(sides.sent).map(([name, sentSide]) => {
     const readSide = sides.read[name];
-    const readType = z.object({ type: z.string() }).safeParse(readSide)
-      .data?.type;
+    const readType = z
+      .object({ type: z.string().max(TYPE_NAME_MAX) })
+      .safeParse(readSide).data?.type;
     return {
       name,
       in: place,

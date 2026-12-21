@@ -4,7 +4,6 @@
  * workers pool (no TanStack virtual entries) — mirrors modules/auth's split.
  */
 export type { ClosetItemView, WardrobeItemRow } from "./service";
-export { NotFoundError } from "./service";
 export type { ClimateBand, TapListEntry } from "./tap-list";
 export {
   climateBandSchema,
