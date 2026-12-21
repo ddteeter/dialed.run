@@ -40,7 +40,13 @@ const plain = (): NodeJS.ProcessEnv => ({
 });
 
 function git(cwd: string, env: NodeJS.ProcessEnv, ...args: string[]): string {
-  return execFileSync(GIT, args, { cwd, env, encoding: "utf8" }).trim();
+  return execFileSync(GIT, args, {
+    cwd,
+    env,
+    encoding: "utf8",
+    timeout: 60_000,
+    killSignal: "SIGKILL",
+  }).trim();
 }
 
 interface Checkout {

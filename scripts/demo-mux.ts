@@ -49,6 +49,8 @@ try {
     const out = path.join(dir, "demo.mp4");
     execFileSync(ffmpeg, muxArgs(video, take, scenes, out), {
       stdio: "inherit",
+      timeout: 600_000,
+      killSignal: "SIGKILL",
     });
     console.log(`${out} (${String(scenes.length)} lines)`);
   }

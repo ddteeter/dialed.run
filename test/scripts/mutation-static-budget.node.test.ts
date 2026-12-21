@@ -342,7 +342,7 @@ function runOn(report: unknown) {
     return spawnSync(
       path.resolve("node_modules/.bin/tsx"),
       ["scripts/mutation-shards.ts", "--static-budget", file, "new (ts)"],
-      { encoding: "utf8" },
+      { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" },
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

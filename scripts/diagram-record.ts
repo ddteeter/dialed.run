@@ -137,7 +137,7 @@ async function record(
     execFileSync(
       ffmpeg,
       muxArgs(take.video, { frame: DESK, endMs: take.endMs }, scenes, out),
-      { stdio: "inherit" },
+      { stdio: "inherit", timeout: 600_000, killSignal: "SIGKILL" },
     );
     console.log(`${out} (${String(Math.round(take.endMs / 1000))} s)`);
   } finally {

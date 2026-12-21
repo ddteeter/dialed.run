@@ -123,7 +123,11 @@ const countries = readCountries(
 // cut off part way leaves a short table, and the last file would sweep
 // every city it lacks.
 const table = path.join(work, "cities1000.txt");
-execFileSync(unzipTool(), ["-o", zip, "-d", work], { stdio: "inherit" });
+execFileSync(unzipTool(), ["-o", zip, "-d", work], {
+  stdio: "inherit",
+  timeout: 600_000,
+  killSignal: "SIGKILL",
+});
 
 const loadedAt = nowSeconds();
 const cityRows: (typeof cities.$inferInsert)[] = [];

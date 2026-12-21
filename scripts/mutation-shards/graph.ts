@@ -17,7 +17,7 @@ import { cruise, type IModule } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import ts from "typescript";
 
-import { fileSyntax, parse } from "../diagrams/syntax";
+import { fileSyntax, parse, pickNodes } from "../diagrams/syntax";
 import type { Graph } from "./select";
 
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
@@ -85,20 +85,16 @@ run.
 */
 export function hasModuleGlob(path: string, text: string): boolean {
   const file = parse(path, text);
-  let isFound = false;
-  const visit = (node: ts.Node): void => {
-    if (
+  return (
+    pickNodes(file, (node) =>
       ts.isCallExpression(node) &&
       node.expression.getText(file) === "import.meta.glob" &&
       !node.getText(file).includes('"?raw"') &&
       !isDataOnly(node)
-    ) {
-      isFound = true;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return isFound;
+        ? true
+        : undefined,
+    ).length > 0
+  );
 }
 
 /**
@@ -121,16 +117,11 @@ A file's string literals and the text pieces of its template literals:
 where a path it reads at runtime is named (design 360).
 */
 export function pathLiterals(path: string, text: string): string[] {
-  const file = parse(path, text);
-  const found: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
-      found.push(node.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return found;
+  return pickNodes(parse(path, text), (node) =>
+    ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)
+      ? node.text
+      : undefined,
+  );
 }
 
 /**

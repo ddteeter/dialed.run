@@ -766,7 +766,12 @@ describe("this repository's graph", () => {
         const run = spawnSync(
           path.resolve("node_modules/.bin/tsx"),
           ["scripts/mutation-shards.ts", changes, reports],
-          { encoding: "utf8", env: withoutGitEnv(process.env) },
+          {
+            encoding: "utf8",
+            env: withoutGitEnv(process.env),
+            timeout: 60_000,
+            killSignal: "SIGKILL",
+          },
         );
         expect(run.status).toBe(0);
         const names = z
@@ -798,7 +803,12 @@ describe("this repository's graph", () => {
           const run = spawnSync(
             path.resolve("node_modules/.bin/tsx"),
             ["scripts/mutation-shards.ts", "--docs-only", changes],
-            { encoding: "utf8", env: withoutGitEnv(process.env) },
+            {
+              encoding: "utf8",
+              env: withoutGitEnv(process.env),
+              timeout: 60_000,
+              killSignal: "SIGKILL",
+            },
           );
           expect(run.status).toBe(0);
           return run.stdout.trim();
@@ -815,7 +825,7 @@ describe("this repository's graph", () => {
     const run = spawnSync(
       path.resolve("node_modules/.bin/tsx"),
       ["scripts/mutation-shards.ts"],
-      { encoding: "utf8" },
+      { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" },
     );
     expect(run.status).toBe(0);
     expect(JSON.parse(run.stdout)).toStrictEqual(
