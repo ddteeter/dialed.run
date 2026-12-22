@@ -97,7 +97,11 @@ import {
   kindLabel,
   typeOf,
 } from "../type-labels";
-import { FABRIC_LABELS, WEIGHT_LABELS } from "../../../lib/garment-words";
+import {
+  GENDER_LABELS,
+  FABRIC_LABELS,
+  WEIGHT_LABELS,
+} from "../../../lib/garment-words";
 
 type Category = (typeof garmentCategories)[number];
 
@@ -136,18 +140,6 @@ const LABELS = {
   // The dot drawn, a comma said (owner, 2026-12-10, #1639).
   productUrl: dotted("Product link", "optional"),
   gender: "Gender",
-};
-
-/**
- * Each gender as the choice names it (design 369 §4). A placeholder until
- * Design answers the choice's ask (#1868): a select of the form's own
- * primitives, "None" first.
- */
-const GENDER_LABELS: Readonly<Record<ProductGender, string>> = {
-  men: "Men's",
-  women: "Women's",
-  unisex: "Unisex",
-  kids: "Kids'",
 };
 
 /**

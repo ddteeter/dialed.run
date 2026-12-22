@@ -280,6 +280,7 @@ describe("the Desk's Corrections (R48·130)", () => {
 
   it.each([
     ["name", "Rover", "Rove", "Name"],
+    ["gender", "women", "men", "Gender"],
     ["weight", "light", "mid", "Weight"],
     ["fabric", "merino", "synthetic", "Fabric"],
     ["wind", "yes", "no", "Wind"],

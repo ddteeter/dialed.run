@@ -583,7 +583,7 @@ Design 183 added:
 
 ```
 product_corrections: id, product_id, user_id, garment_id, field ('name'|
-                 'weight'|'fabric'|'wind'|'water'|'composition'|'link'),
+                 'gender'|'weight'|'fabric'|'wind'|'water'|'composition'|'link'),
                  value, note NULLABLE, status ('waiting'|'applied'|
                  'declined'), reason NULLABLE, decided_by NULLABLE,
                  decided_at NULLABLE, idempotency_key, created_at

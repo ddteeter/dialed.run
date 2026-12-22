@@ -30,6 +30,7 @@ import {
   type CorrectionField,
   type DeclineReason,
 } from "../../lib/contracts/product-corrections";
+import { productGenderSchema } from "../../lib/contracts/product-genders";
 import { NotFoundError } from "../../lib/errors";
 import { nowSeconds } from "../../lib/now";
 import { inJsonList, jsonEach } from "../../lib/sql/json-list";
@@ -227,9 +228,9 @@ export interface CorrectionKey {
  */
 /**
  * What Apply did: `applied` (a repeat read after the first landed too),
- * or refused because another product of the brand has that name, or
- * because the value on screen is no longer one a runner is waiting on
- * (SA-L11). `changed` also answers an Apply whose write found nothing
+ * or refused because another product of the brand has that name (at the
+ * gender applied, for a gender), or because the value on screen is no
+ * longer one a runner is waiting on (SA-L11). `changed` also answers an Apply whose write found nothing
  * left to do because a Decline, a filing again or another Apply landed
  * first, so a double-click's second press can answer `changed`.
  */
@@ -265,7 +266,11 @@ async function toDecide(key: CorrectionKey, isWholeField: boolean) {
       .from(productCorrections)
       .where(toResolve),
     db
-      .select({ name: products.name, brandId: products.brandId })
+      .select({
+        name: products.name,
+        normalizedName: products.normalizedName,
+        brandId: products.brandId,
+      })
       .from(products)
       .where(eq(products.id, key.productId)),
   ]);
@@ -372,16 +377,7 @@ export async function applyCorrection({
     return { outcome: "changed" };
   }
   const isName = key.field === "name";
-  const isTaken =
-    isName &&
-    (await isNameTaken(
-      key.productId,
-      product.brandId,
-      // The identity the patch writes: the name without its gender
-      // word (design 369).
-      identityName(key.value),
-    ));
-  if (isTaken) return { outcome: "name_taken" };
+  if (await isIdentityTaken(key, product)) return { outcome: "name_taken" };
   // A name the Desk applied is locked on the product (design 364 §3): a
   // brand's page does not rename it after, however the correction fares.
   const patch = isName
@@ -434,15 +430,32 @@ function linkPin(
   return pin === undefined ? [] : [pin];
 }
 
-async function isNameTaken(
-  productId: string,
-  brandId: string,
-  normalizedName: string,
+/**
+ * Whether another product of the brand has the identity this correction
+ * would give the product (design 369).
+ *
+ * - A name's is the name without its gender word, whatever the other's
+ *   gender: the old identity index refuses it across genders while it
+ *   stands.
+ * - A gender's is the product's own name, at that gender (#2015): its other
+ *   cut, already here as a product of its own.
+ */
+async function isIdentityTaken(
+  key: CorrectionKey,
+  product: Readonly<{ brandId: string; normalizedName: string }>,
 ): Promise<boolean> {
+  if (key.field !== "name" && key.field !== "gender") return false;
+  const identity =
+    key.field === "name"
+      ? eq(products.normalizedName, identityName(key.value))
+      : and(
+          eq(products.normalizedName, product.normalizedName),
+          eq(products.gender, productGenderSchema.parse(key.value)),
+        );
   const takenElsewhere = and(
-    eq(products.brandId, brandId),
-    eq(products.normalizedName, normalizedName),
-    ne(products.id, productId),
+    eq(products.brandId, product.brandId),
+    identity,
+    ne(products.id, key.productId),
   );
   const taken = await primaryCoreDb()
     .select({ id: products.id })

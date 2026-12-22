@@ -3,7 +3,13 @@ import {
   yesNoSchema,
   type CorrectionField,
 } from "./contracts/product-corrections";
-import { FABRIC_LABELS, WEIGHT_LABELS, YES_NO_LABELS } from "./garment-words";
+import { productGenderSchema } from "./contracts/product-genders";
+import {
+  FABRIC_LABELS,
+  GENDER_LABELS,
+  WEIGHT_LABELS,
+  YES_NO_LABELS,
+} from "./garment-words";
 
 /**
  * The words a correction's stored value reads as, on the runner's sheet
@@ -11,6 +17,9 @@ import { FABRIC_LABELS, WEIGHT_LABELS, YES_NO_LABELS } from "./garment-words";
  */
 export function valueWords(field: CorrectionField, value: string): string {
   switch (field) {
+    case "gender": {
+      return GENDER_LABELS[productGenderSchema.parse(value)];
+    }
     case "weight": {
       return WEIGHT_LABELS[weightSchema.parse(value)];
     }

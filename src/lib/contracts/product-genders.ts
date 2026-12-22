@@ -4,6 +4,8 @@
  * one. Isomorphic: the closet form reads a typed name's word with the
  * same words a save and a read do.
  */
+import { z } from "zod";
+
 import { normalizeIdentity } from "../normalize";
 
 /**
@@ -13,6 +15,7 @@ import { normalizeIdentity } from "../normalize";
  */
 export const PRODUCT_GENDERS = ["men", "women", "unisex", "kids"] as const;
 export type ProductGender = (typeof PRODUCT_GENDERS)[number];
+export const productGenderSchema = z.enum(PRODUCT_GENDERS);
 
 /**
  * The words that name each gender (design 369 §1), lower case, with a
