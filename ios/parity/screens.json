@@ -1,0 +1,1262 @@
+{
+  "screens": [
+    {
+      "id": "landing",
+      "screen": "Landing, as the native welcome screen",
+      "routes": [
+        {
+          "file": "index.tsx",
+          "path": "/"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "log-in",
+      "screen": "Log in (Au7 notice)",
+      "routes": [
+        {
+          "file": "auth/login.tsx",
+          "path": "/auth/login"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02a",
+        "FEAT-02b"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "sign-up",
+      "screen": "Sign up",
+      "routes": [
+        {
+          "file": "auth/signup.tsx",
+          "path": "/auth/signup"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "join",
+      "screen": "`/join` invite link",
+      "routes": [
+        {
+          "file": "join.tsx",
+          "path": "/join"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b",
+        "FEAT-11"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "request-access",
+      "screen": "Au5 Request access",
+      "routes": [
+        {
+          "file": "account/request-access.tsx",
+          "path": "/account/request-access"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "check-email",
+      "screen": "Au4 Check your email",
+      "routes": [
+        {
+          "file": "account/check-email.tsx",
+          "path": "/account/check-email"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "verify-email",
+      "screen": "Verify email link",
+      "routes": [
+        {
+          "file": "account/verify.tsx",
+          "path": "/account/verify"
+        }
+      ],
+      "class": "web",
+      "reason": "an email link's landing",
+      "cut": "web"
+    },
+    {
+      "id": "confirm-access",
+      "screen": "Confirm access (new)",
+      "routes": [
+        {
+          "file": "account/confirm-access.tsx",
+          "path": "/account/confirm-access"
+        }
+      ],
+      "class": "web",
+      "reason": "an email link's landing",
+      "cut": "web"
+    },
+    {
+      "id": "deletion-link",
+      "screen": "Deletion link (new)",
+      "routes": [
+        {
+          "file": "account/deletion.tsx",
+          "path": "/account/deletion"
+        }
+      ],
+      "class": "web",
+      "reason": "an email link's landing",
+      "cut": "web"
+    },
+    {
+      "id": "forgot",
+      "screen": "Forgot password",
+      "routes": [
+        {
+          "file": "account/forgot.tsx",
+          "path": "/account/forgot"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "reset",
+      "screen": "Reset password",
+      "routes": [
+        {
+          "file": "account/reset.tsx",
+          "path": "/account/reset"
+        }
+      ],
+      "class": "web",
+      "reason": "an email link's landing",
+      "cut": "web"
+    },
+    {
+      "id": "confirm-email",
+      "screen": "Confirm-email sheet and band",
+      "routes": [
+        {
+          "file": "__root.tsx"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "terms",
+      "screen": "Terms prompt",
+      "routes": [
+        {
+          "file": "account/terms.tsx",
+          "path": "/account/terms"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "leaving",
+      "screen": "Leaving (deletion pending)",
+      "routes": [
+        {
+          "file": "account/leaving.tsx",
+          "path": "/account/leaving"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "handle",
+      "screen": "O0 Handle",
+      "routes": [
+        {
+          "file": "onboarding/handle.tsx",
+          "path": "/onboarding/handle"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "username",
+      "screen": "Username change",
+      "routes": [
+        {
+          "file": "account/username.tsx",
+          "path": "/account/username"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-02b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "unsubscribe",
+      "screen": "Unsubscribe landing",
+      "routes": [
+        {
+          "file": "account/unsubscribe.tsx",
+          "path": "/account/unsubscribe"
+        }
+      ],
+      "class": "web",
+      "reason": "an email link's landing",
+      "cut": "web"
+    },
+    {
+      "id": "export-download",
+      "screen": "Data export download",
+      "routes": [
+        {
+          "file": "account/export.$token.ts",
+          "path": "/account/export/$token"
+        }
+      ],
+      "class": "web",
+      "reason": "D-250",
+      "cut": "web"
+    },
+    {
+      "id": "sign-out",
+      "screen": "Sign out, sign out everywhere",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-02a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "calibrate",
+      "screen": "O1 Calibrate the body",
+      "routes": [
+        {
+          "file": "onboarding/calibrate.tsx",
+          "path": "/onboarding/calibrate"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "taplist",
+      "screen": "O3 Tap-list",
+      "routes": [
+        {
+          "file": "onboarding/taplist.tsx",
+          "path": "/onboarding/taplist"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "name-pieces",
+      "screen": "P2.5 Name the pieces (now with bulk paste)",
+      "routes": [
+        {
+          "file": "onboarding/name.tsx",
+          "path": "/onboarding/name"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "now-go-run",
+      "screen": "P3 Now go run",
+      "routes": [
+        {
+          "file": "onboarding/done.tsx",
+          "path": "/onboarding/done"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "health-pre-prompt",
+      "screen": "Health permission pre-prompt (new flow)",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-04a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "runs-ready",
+      "screen": "Runs ready to log (new flow)",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-04a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "first-run-wait",
+      "screen": "Waiting for your first run (new flow)",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-04a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "add-run-file",
+      "screen": "A1 Add a run: file (Garmin part excluded)",
+      "routes": [
+        {
+          "file": "runs/new.tsx",
+          "path": "/runs/new"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-04b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "manual-run",
+      "screen": "R1 Enter by hand",
+      "routes": [
+        {
+          "file": "runs/manual.tsx",
+          "path": "/runs/manual"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-04b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "runs-list",
+      "screen": "R Runs list",
+      "routes": [
+        {
+          "file": "runs/index.tsx",
+          "path": "/runs"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-04b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "run-detail",
+      "screen": "R Run detail",
+      "routes": [
+        {
+          "file": "runs/$runId.tsx",
+          "path": "/runs/$runId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-04b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "set-conditions",
+      "screen": "R2b Set conditions",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-04b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "backlog",
+      "screen": "DS2 Verdict backlog",
+      "routes": [
+        {
+          "file": "runs/backlog.tsx",
+          "path": "/runs/backlog"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-06b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "attach-kit",
+      "screen": "A2 Attach the kit",
+      "routes": [
+        {
+          "file": "feed/attach.$runId.tsx",
+          "path": "/feed/attach/$runId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-06a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "category-sheet",
+      "screen": "A2b Category sheet",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-06a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "verdict",
+      "screen": "A3 Verdict, with Noted",
+      "routes": [
+        {
+          "file": "feed/verdict.$entryId.tsx",
+          "path": "/feed/verdict/$entryId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-06a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "specifics",
+      "screen": "A3b Specifics",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-06a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "change-pieces",
+      "screen": "Change pieces (new)",
+      "routes": [
+        {
+          "file": "feed/pieces.$entryId.tsx",
+          "path": "/feed/pieces/$entryId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-06b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "photo-blur",
+      "screen": "W3 Faces blurred",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-05c"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "closet",
+      "screen": "C The closet: grid, filters, empty states",
+      "routes": [
+        {
+          "file": "closet/index.tsx",
+          "path": "/closet"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "piece-detail",
+      "screen": "Y Garment detail, read-only",
+      "routes": [
+        {
+          "file": "closet/$itemId.tsx",
+          "path": "/closet/$itemId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "piece-photo-edit",
+      "screen": "Y's photo: add, replace, remove",
+      "routes": [
+        {
+          "file": "closet/$itemId.tsx",
+          "path": "/closet/$itemId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "piece-actions",
+      "screen": "Y's retire, delete and correction actions",
+      "routes": [
+        {
+          "file": "closet/$itemId.tsx",
+          "path": "/closet/$itemId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "add-by-link",
+      "screen": "F Add a piece: one pasted link",
+      "routes": [
+        {
+          "file": "closet/new.tsx",
+          "path": "/closet/new"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "add-piece-form",
+      "screen": "F Add a piece: the form by hand",
+      "routes": [
+        {
+          "file": "closet/new.tsx",
+          "path": "/closet/new"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "edit-piece",
+      "screen": "F Edit a garment",
+      "routes": [
+        {
+          "file": "closet/edit.$itemId.tsx",
+          "path": "/closet/edit/$itemId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "drafts",
+      "screen": "Drafts: paste several (new)",
+      "routes": [
+        {
+          "file": "closet/drafts.index.tsx",
+          "path": "/closet/drafts"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "draft",
+      "screen": "One draft in the form (new)",
+      "routes": [
+        {
+          "file": "closet/drafts.$draftId.tsx",
+          "path": "/closet/drafts/$draftId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-03b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "piece-photo",
+      "screen": "Garment photo GET",
+      "routes": [
+        {
+          "file": "closet/photo.$itemId.$size.ts",
+          "path": "/closet/photo/$itemId/$size"
+        }
+      ],
+      "class": "native",
+      "note": "image loading",
+      "packages": [
+        "FEAT-05a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "following",
+      "screen": "E1 Following feed, read-only",
+      "routes": [
+        {
+          "file": "feed/index.tsx",
+          "path": "/feed"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "your-conditions",
+      "screen": "E2 Your conditions, for the saved city",
+      "routes": [
+        {
+          "file": "feed/index.tsx",
+          "path": "/feed"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "entry",
+      "screen": "D Entry detail, without owner or social actions, with a Report row",
+      "routes": [
+        {
+          "file": "feed/entry.$entryId.tsx",
+          "path": "/feed/entry/$entryId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "entry-photo-delete",
+      "screen": "D's Delete photo, on the runner's own entry",
+      "routes": [
+        {
+          "file": "feed/entry.$entryId.tsx",
+          "path": "/feed/entry/$entryId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "entry-actions",
+      "screen": "D's Useful, other owner actions and share",
+      "routes": [
+        {
+          "file": "feed/entry.$entryId.tsx",
+          "path": "/feed/entry/$entryId"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "public-kit",
+      "screen": "Public kit",
+      "routes": [
+        {
+          "file": "kit/$entryId.tsx",
+          "path": "/kit/$entryId"
+        }
+      ],
+      "class": "native",
+      "note": "when signed in, else the web page",
+      "packages": [
+        "FEAT-07b",
+        "FEAT-11"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "own-profile",
+      "screen": "G Your profile",
+      "routes": [
+        {
+          "file": "feed/me.tsx",
+          "path": "/feed/me"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "profile",
+      "screen": "H Someone's profile",
+      "routes": [
+        {
+          "file": "feed/u.$handle.tsx",
+          "path": "/feed/u/$handle"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "public-profile",
+      "screen": "Public profile",
+      "routes": [
+        {
+          "file": "@{$handle}.tsx",
+          "path": "/@{$handle}"
+        }
+      ],
+      "class": "native",
+      "note": "when signed in, else the web page",
+      "packages": [
+        "FEAT-07b",
+        "FEAT-11"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "search",
+      "screen": "Runner search",
+      "routes": [
+        {
+          "file": "feed/search.tsx",
+          "path": "/feed/search"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-07b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "entry-photo",
+      "screen": "Entry photo GETs",
+      "routes": [
+        {
+          "file": "feed/photo.$.tsx",
+          "path": "/feed/photo/$"
+        }
+      ],
+      "class": "native",
+      "note": "image loading",
+      "packages": [
+        "FEAT-05a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "report",
+      "screen": "W1 Report (friends: the web's report form in a browser sheet)",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "blocked",
+      "screen": "W2 Blocked runners",
+      "routes": [
+        {
+          "file": "safety/blocked.tsx",
+          "path": "/safety/blocked"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "takedown",
+      "screen": "Takedown request and confirm",
+      "routes": [
+        {
+          "file": "takedown/index.tsx",
+          "path": "/takedown"
+        },
+        {
+          "file": "takedown/confirm.tsx",
+          "path": "/takedown/confirm"
+        }
+      ],
+      "class": "web",
+      "reason": "for anyone, account or not",
+      "cut": "web"
+    },
+    {
+      "id": "bands",
+      "screen": "Removal and review bands",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "notifications",
+      "screen": "Notifications list",
+      "routes": [
+        {
+          "file": "notifications/index.tsx",
+          "path": "/notifications"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "bell",
+      "screen": "Bell",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "push",
+      "screen": "Push registration and switches (new flow)",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "call",
+      "screen": "B2 The Call (C0b below the threshold, C0 and the Call above)",
+      "routes": [
+        {
+          "file": "call/index.tsx",
+          "path": "/call"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09a"
+      ],
+      "cut": "friends",
+      "status": "open"
+    },
+    {
+      "id": "settings",
+      "screen": "U1 Settings index",
+      "routes": [
+        {
+          "file": "onboarding/settings/index.tsx",
+          "path": "/onboarding/settings"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "units",
+      "screen": "Units",
+      "routes": [
+        {
+          "file": "onboarding/settings/$section.tsx",
+          "path": "/onboarding/settings/units"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "sharing",
+      "screen": "Privacy (sharing)",
+      "routes": [
+        {
+          "file": "onboarding/settings/$section.tsx",
+          "path": "/onboarding/settings/sharing"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "how-you-run",
+      "screen": "How you run (new)",
+      "routes": [
+        {
+          "file": "onboarding/settings/$section.tsx",
+          "path": "/onboarding/settings/calibration"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "account",
+      "screen": "Account index",
+      "routes": [
+        {
+          "file": "account/$section.tsx",
+          "path": "/account/sign-in"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "change-email",
+      "screen": "Change email",
+      "routes": [
+        {
+          "file": "account/$section.tsx",
+          "path": "/account/email"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "change-password",
+      "screen": "Change password",
+      "routes": [
+        {
+          "file": "account/$section.tsx",
+          "path": "/account/password"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "email-settings",
+      "screen": "Notification settings (email)",
+      "routes": [
+        {
+          "file": "account/$section.tsx",
+          "path": "/account/notifications"
+        }
+      ],
+      "class": "native",
+      "packages": [
+        "FEAT-09b",
+        "FEAT-08"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "api-tokens",
+      "screen": "API tokens (new)",
+      "routes": [
+        {
+          "file": "account/$section.tsx",
+          "path": "/account/tokens"
+        }
+      ],
+      "class": "web",
+      "reason": "owner ruling",
+      "cut": "web"
+    },
+    {
+      "id": "export-request",
+      "screen": "Export request",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "delete-account",
+      "screen": "Delete account",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "theme",
+      "screen": "Theme",
+      "routes": [],
+      "class": "native",
+      "packages": [
+        "FEAT-09b"
+      ],
+      "cut": "ios-v1",
+      "status": "open"
+    },
+    {
+      "id": "strava",
+      "screen": "Connections (Strava)",
+      "routes": [
+        {
+          "file": "runs/strava.tsx",
+          "path": "/runs/strava"
+        },
+        {
+          "file": "runs/strava-connect.ts",
+          "path": "/runs/strava-connect"
+        },
+        {
+          "file": "runs/strava-callback.tsx",
+          "path": "/runs/strava-callback"
+        }
+      ],
+      "class": "web",
+      "reason": "D-250",
+      "cut": "web"
+    },
+    {
+      "id": "legal",
+      "screen": "Privacy, terms, copyright, open source",
+      "routes": [
+        {
+          "file": "privacy.tsx",
+          "path": "/privacy"
+        },
+        {
+          "file": "terms.tsx",
+          "path": "/terms"
+        },
+        {
+          "file": "copyright.tsx",
+          "path": "/copyright"
+        },
+        {
+          "file": "open-source.tsx",
+          "path": "/open-source"
+        }
+      ],
+      "class": "web",
+      "reason": "fixed words",
+      "cut": "web"
+    },
+    {
+      "id": "how-it-works",
+      "screen": "How it works (new)",
+      "routes": [
+        {
+          "file": "how-it-works.tsx",
+          "path": "/how-it-works"
+        }
+      ],
+      "class": "web",
+      "reason": "fixed words",
+      "cut": "web"
+    }
+  ],
+  "excluded": [
+    {
+      "files": "desk/",
+      "reason": "the Desk is out of the app (D-250)"
+    },
+    {
+      "files": "og/",
+      "reason": "share images"
+    },
+    {
+      "files": "api/",
+      "reason": "handlers, not screens; the app's API is /v1, and MetricKit stands in for vitals (PLAT-07b)"
+    },
+    {
+      "files": "out/$ref.ts",
+      "reason": "a product link-out, which the app opens in the browser"
+    },
+    {
+      "files": "runs/import.$importId.tsx",
+      "reason": "a redirect to add-run-file"
+    }
+  ]
+}
