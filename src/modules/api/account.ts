@@ -46,13 +46,12 @@ export async function accountPreferences({
 
 /**
  * `GET /v1/account/gate`. A session row's runner is always signed in, so
- * the web's "signed-out" never comes back; one that did would throw.
+ * the web's "signed-out" is no answer here, which the gate's type says.
  */
 export async function accountGate({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiAccountGateSchema>>> {
   const { gate } = await handleGate(coreDb(), session.userId);
-  if (gate === "signed-out") throw new Error("a held session read signed out");
   return { gate };
 }
 

@@ -58,12 +58,27 @@ export type HandleGate =
  * else in another tab is never answered from this one's memo.
  */
 export type HandleGateAnswer =
-  | { readonly gate: "signed-out"; readonly userId: undefined }
-  | {
-      readonly gate: Exclude<HandleGate, "signed-out">;
-      readonly userId: string;
-    };
+  | SignedInGateAnswer
+  | { readonly gate: "signed-out"; readonly userId: undefined };
 
+/**
+The answer for a runner who is signed in: never "signed-out".
+*/
+interface SignedInGateAnswer {
+  readonly gate: Exclude<HandleGate, "signed-out">;
+  readonly userId: string;
+}
+
+export async function handleGate(
+  db: Db,
+  userId: string,
+  currentTerms?: number,
+): Promise<SignedInGateAnswer>;
+export async function handleGate(
+  db: Db,
+  userId: string | undefined,
+  currentTerms?: number,
+): Promise<HandleGateAnswer>;
 export async function handleGate(
   db: Db,
   userId: string | undefined,

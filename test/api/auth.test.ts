@@ -472,6 +472,22 @@ describe("the forwarder", () => {
     options: { baseURL: API_ORIGIN },
   };
   const credentials = { email: "runner@example.test", password: PASSWORD };
+  const waiting = (code: string, status: number) =>
+    forwardSignIn(
+      {
+        ...target,
+        handler: () =>
+          Promise.resolve(
+            Response.json(
+              { code },
+              { status, headers: { "x-retry-after": "30" } },
+            ),
+          ),
+      },
+      credentials,
+      undefined,
+      ended,
+    );
 
   it("reaches sign-in alone, a path the web's router also serves", () => {
     expect(FORWARDED_PATHS).toStrictEqual(["/sign-in/email"]);
@@ -580,6 +596,15 @@ describe("the forwarder", () => {
     );
     await expect(thrown).rejects.toThrow("sign-in answered 400");
     await expect(thrown).rejects.not.toThrow(PASSWORD);
+  });
+
+  it("hands on a wait for the limit alone, never another refusal's", async () => {
+    await expect(waiting("ANY", 429)).resolves.toStrictEqual(
+      new Refused("RATE_LIMITED", 30),
+    );
+    await expect(
+      waiting("INVALID_EMAIL_OR_PASSWORD", 401),
+    ).resolves.toStrictEqual(new Refused("CREDENTIALS_REFUSED"));
   });
 
   it("reads a refusal whose body is not JSON by its status alone", async () => {

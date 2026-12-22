@@ -611,8 +611,11 @@ async function ranOrRefused(spec: Named, run: () => unknown): Promise<unknown> {
   try {
     return await run();
   } catch (error) {
-    const code = refusalOf(error);
-    if (code === undefined || !problemsOf(spec).includes(code)) throw error;
+    const thrown = refusalOf(error);
+    const code = problemsOf(spec).find(
+      (named): named is RowRefusal => named === thrown,
+    );
+    if (code === undefined) throw error;
     return new Refused(code);
   }
 }

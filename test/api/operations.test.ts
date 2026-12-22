@@ -724,5 +724,17 @@ describe("what a row's run may answer beside a body", () => {
     });
     const silent = openOperation({ ...spec, run });
     await expect(silent.handle(input)).rejects.toBe(refusal);
+    const other = openOperation({ ...spec, problems: ["LINK_DENIED"], run });
+    await expect(other.handle(input)).rejects.toBe(refusal);
+  });
+
+  it("is an error that is no refusal, still thrown, on a row that names some", async () => {
+    const fault = new Error("no refusal");
+    const naming = openOperation({
+      ...spec,
+      problems: ["CONFLICT"],
+      run: () => Promise.reject(fault),
+    });
+    await expect(naming.handle(input)).rejects.toBe(fault);
   });
 });
