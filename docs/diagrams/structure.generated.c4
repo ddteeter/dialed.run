@@ -135,6 +135,7 @@ model {
     runs = module 'runs' {
       garmin = module 'runs/garmin'
       imports = module 'runs/imports'
+      ops = module 'runs/ops'
       parsers = module 'runs/parsers'
       strava = module 'runs/strava'
       writes = module 'runs/writes'
@@ -259,6 +260,7 @@ model {
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
+  cf.app.api -[imports]-> cf.app.runs.ops
   cf.app.api -[imports]-> cf.app.safety.ops
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.api -[imports]-> cf.app.weather

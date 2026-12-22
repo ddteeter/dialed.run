@@ -3,17 +3,7 @@
  * duplicate window. Pure of request plumbing so the workers-pool tests
  * exercise it directly; server-fn glue lives in functions.ts.
  */
-import {
-  and,
-  between,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lte,
-  notInArray,
-  sql,
-} from "drizzle-orm";
+import { and, between, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import type { PrimaryCoreDb } from "../../env";
 import { outfitEntries, runs, userProfiles } from "../../db/schema-core";
@@ -37,8 +27,7 @@ import { canRetryWeather, canSetConditions } from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
 import { viewerZone } from "../notifications";
-
-export const DUPLICATE_WINDOW_S = 120;
+import { duplicateRunWhere, type Span } from "./overlap";
 
 export type RunRow = typeof runs.$inferSelect;
 
@@ -75,29 +64,17 @@ export function storedStart(draft: {
 }
 
 /**
-±120s guard: another run by the same user starting within the window.
-Covered by the runs(user_id, started_at) index.
-*/
-export function duplicateRunWhere(userId: string, startedAt: number) {
-  return and(
-    eq(runs.userId, userId),
-    gte(runs.startedAt, startedAt - DUPLICATE_WINDOW_S),
-    lte(runs.startedAt, startedAt + DUPLICATE_WINDOW_S),
-  );
-}
-
-/**
 The first run `duplicateRunWhere` finds, if any.
 */
 export async function findDuplicateRun(
   db: CoreDb,
   userId: string,
-  startedAt: number,
+  span: Span,
 ): Promise<RunRow | undefined> {
   const rows = await db
     .select()
     .from(runs)
-    .where(duplicateRunWhere(userId, startedAt))
+    .where(duplicateRunWhere(userId, span))
     .limit(1);
   return rows[0];
 }
@@ -140,6 +117,32 @@ async function spendManualRun(
   if (!isWithin) throw new ControlRefusal(refusal);
 }
 
+/**
+ * Where a run started, for the weather: its own point, else the runner's
+ * saved place for an outdoor run with none (design doc 102, open question
+ * 1), else nowhere.
+ */
+export async function withSavedPlace(
+  db: CoreDb,
+  userId: string,
+  draft: Pick<RunDraft, "indoor" | "lat" | "lng">,
+): Promise<Parameters<typeof storedStart>[0]> {
+  const { indoor, lat, lng } = draft;
+  if (indoor || (lat !== undefined && lng !== undefined)) {
+    return { indoor, lat, lng };
+  }
+  const [profile] = await db
+    .select({ lat: userProfiles.lat, lng: userProfiles.lng })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, userId))
+    .limit(1);
+  return {
+    indoor,
+    lat: profile?.lat ?? undefined,
+    lng: profile?.lng ?? undefined,
+  };
+}
+
 export interface CreatedRun {
   id: string;
   /**
@@ -171,17 +174,7 @@ export async function createManualRun(
   }
   // After the repeat's read, so a resent submission is not counted twice.
   await spendManualRun(db, userId, MANUAL_RUN_REFUSALS.log);
-  let { lat, lng } = draft;
-  if (!draft.indoor && (lat === undefined || lng === undefined)) {
-    const profile = await db
-      .select({ lat: userProfiles.lat, lng: userProfiles.lng })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, userId))
-      .limit(1);
-    lat = profile[0]?.lat ?? undefined;
-    lng = profile[0]?.lng ?? undefined;
-  }
-  const withHome = { ...draft, lat, lng };
+  const withHome = await withSavedPlace(db, userId, draft);
   const weatherStatus = initialWeatherStatus(withHome);
   const id = newUlid();
   const insert = db.insert(runs).values({
@@ -264,6 +257,28 @@ export interface WeatherOnSave {
 }
 
 /**
+ * Ask for a saved run's weather without making its runner wait, when it is
+ * still owed any: `saveManualRun` says why losing the attempt is safe.
+ */
+export function askForWeather(
+  run: CreatedRun,
+  userId: string,
+  weather: WeatherOnSave,
+): void {
+  if (run.weatherStatus !== "pending") return;
+  const runId = ulidSchema.parse(run.id);
+  weather.keepAlive(
+    (async () => {
+      try {
+        await weather.attach(runId);
+      } catch (error: unknown) {
+        weather.report(error, { surface: "runs.attachOnSave", runId, userId });
+      }
+    })(),
+  );
+}
+
+/**
  * R1's save: the run, then its weather asked for after the answer.
  *
  * The attempt is not awaited. It is one provider call per hour the run
@@ -286,22 +301,7 @@ export async function saveManualRun(
   weather: WeatherOnSave,
 ): Promise<CreatedRun> {
   const created = await createManualRun(db, userId, draft, idempotencyKey);
-  if (created.weatherStatus === "pending") {
-    const runId = ulidSchema.parse(created.id);
-    weather.keepAlive(
-      (async () => {
-        try {
-          await weather.attach(runId);
-        } catch (error: unknown) {
-          weather.report(error, {
-            surface: "runs.attachOnSave",
-            runId,
-            userId,
-          });
-        }
-      })(),
-    );
-  }
+  askForWeather(created, userId, weather);
   return created;
 }
 

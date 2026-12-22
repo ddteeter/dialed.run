@@ -62,13 +62,9 @@ import {
   unpairedUploadFor,
   unpairedUploadsWhere,
 } from "./strava";
-import {
-  duplicateRunWhere,
-  findDuplicateRun,
-  initialWeatherStatus,
-  storedStart,
-} from "./service";
+import { findDuplicateRun, initialWeatherStatus, storedStart } from "./service";
 import { MAX_START_AHEAD_SECONDS } from "./inputs";
+import { duplicateRunWhere } from "./overlap";
 
 export interface ConsumerDeps {
   db: PrimaryCoreDb;
@@ -404,11 +400,7 @@ async function didSettle(
   importRow: typeof imports.$inferSelect,
   draft: RunDraft,
 ): Promise<boolean> {
-  const duplicate = await findDuplicateRun(
-    deps.db,
-    importRow.userId,
-    draft.startedAt,
-  );
+  const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
     // The run is already in the log, so this copy of its file is not
     // needed either.
@@ -471,7 +463,7 @@ async function didSettle(
   const inWindow = deps.db
     .select({ one: sql`1` })
     .from(runs)
-    .where(duplicateRunWhere(importRow.userId, draft.startedAt));
+    .where(duplicateRunWhere(importRow.userId, draft));
   const unique = rowWhere(runs, row, notExists(inWindow));
   const goes = fileGoes(deps, importRow);
   const saved = await runGuarded(deps.db, [

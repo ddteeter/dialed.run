@@ -446,6 +446,34 @@ describe("handleImportsBatch (102 §4, §8)", () => {
     expect(importRow?.runId).toBe(existing.id);
   });
 
+  it("ends as the duplicate of a Health run it overlaps (design 379)", async () => {
+    const deps = makeDeps();
+    const userId = newUlid();
+    // valid.tcx starts at 2026-08-15T12:00:00Z; this one, ten minutes before.
+    const startedAt = Date.parse("2026-08-15T11:50:00Z") / 1000;
+    const health = await createManualRun(deps.db, userId, {
+      startedAt,
+      durationS: 7200,
+      distanceM: 5000,
+      indoor: false,
+      title: "From Health",
+    });
+    await deps.db
+      .update(runs)
+      .set({ source: "health" })
+      .where(eq(runs.id, health.id));
+    const importId = await seedImport(deps.db, userId, validTcx, "tcx");
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+
+    await handleImportsBatch(batch, deps);
+
+    const [importRow] = await deps.db
+      .select({ status: imports.status, runId: imports.runId })
+      .from(imports)
+      .where(eq(imports.id, importId));
+    expect(importRow).toStrictEqual({ status: "duplicate", runId: health.id });
+  });
+
   it("ends as the duplicate of a run another import saved just before its batch (#1090)", async () => {
     const deps = makeDeps();
     const userId = newUlid();

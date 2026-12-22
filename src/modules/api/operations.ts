@@ -54,6 +54,7 @@ import { ulidSchema } from "../../lib/ids";
 import type { TokenHolder } from "../auth/api-tokens";
 import {
   Created,
+  KEY_HEADER,
   Refused,
   Served,
   Unreadable,
@@ -511,7 +512,6 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 /**
 The header a creating row's key comes in, as a 400 names it.
 */
-const KEY_HEADER = "Idempotency-Key";
 
 /**
  * The press's key, then the body: a key that is missing or no ULID is

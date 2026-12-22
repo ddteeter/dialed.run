@@ -44,6 +44,7 @@ describe("the Garmin import schema", () => {
     expect(runs.source.enumValues).toEqual(runSources);
     expect(runs.effortSource.enumValues).toEqual(effortSources);
     expect(runSources).toContain("garmin");
+    expect(runSources).toContain("health");
     expect(effortSources).toEqual(["watch", "runner"]);
   });
 

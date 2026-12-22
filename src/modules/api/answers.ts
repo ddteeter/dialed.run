@@ -24,6 +24,11 @@ export type RowRefusal =
   ForwardRefusal | Extract<ApiProblemCode, "CONFLICT" | "LINK_DENIED">;
 
 /**
+The header a create's key arrives in, and what a 400 about it names.
+*/
+export const KEY_HEADER = "Idempotency-Key";
+
+/**
  * What a row's `run` answers for a refusal it was handed by what it
  * called: the catalog's code, never the far side's words.
  */

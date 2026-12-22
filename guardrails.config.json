@@ -160,6 +160,11 @@
       "count": 1
     },
     {
+      "key": "src/modules/runs/health-run.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a parameter list: saveHealthRun rhymes with closet's claimSharedRows only in taking a database, a runner's id and three more values",
+      "reason": "Design 379, PR 4 (#1916): semantic mode matches saveHealthRun's parameter list with that of claimSharedRows in closet/service.ts. One saves a Health run and asks for its weather, the other counts new brand and product rows against a daily limit; their bodies share nothing. No reason to change together. Owner's call, 2026-12-21.",
+      "count": 1
+    },
+    {
       "key": "src/modules/api/kits.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer",
       "reason": "Design 383, PR 3b (#1913): semantic mode matches the end of unlessNotTheirs and the start of kitOptions with the end of kitCardOf and the start of oneKit. The two handlers call different reads (attachContext, entryDetailForViewer), take different ids and answer different wire shapes; they share only the handler's form: await one read, answer nothing for a miss, wrap the rest in data. No reason to change together. Owner's call, 2026-12-21.",
       "count": 1

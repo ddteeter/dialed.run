@@ -13,7 +13,7 @@ to send it once, however many times or devices send it, and to read it back.
 - **`run`**: `GET /v1/runs/{runId}` mirrors `getRunSummaryFn` through a new
   `runs/ops`. It says where the conditions stand (`weatherStatus`).
 - **`healthRun`**: `POST /v1/runs/health`, `header-key`, its own path in
-  `runs/health/` rather than `submitManualRun` with a source: nothing is typed,
+  `runs/health-run.ts` rather than `submitManualRun` with a source: nothing is typed,
   the start is never the form's, and an overlap is an answer, not a second run.
 
 ### The body (D-256)
@@ -55,6 +55,11 @@ Health runs count in the conditions consensus and the Call (owner, 2026-12-21)
 and never in published totals. **No code publishes totals yet** (#428), so a
 constant for them would have no reader: the rule goes on #428 and in
 `docs/contracts.md`, and no number the web shows changes.
+
+### Not here
+
+A Health run leaves a waiting Strava reminder unread, where an uploaded file
+answers it. The plan says nothing about it.
 
 ## Contract touches
 
