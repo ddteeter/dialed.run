@@ -22,6 +22,7 @@ let package = Package(
   products: [.library(name: "DialedAPI", targets: ["DialedAPI"])],
   dependencies: [
     .package(path: "../Dependencies"),
+    .package(path: "../DialedDomain"),
     .package(path: "../DialedPlatform"),
     .package(path: "../DialedTestSupport")
   ],
@@ -30,6 +31,7 @@ let package = Package(
       name: "DialedAPI",
       dependencies: [
         .product(name: "Dependencies", package: "Dependencies"),
+        .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedPlatform", package: "DialedPlatform")
       ],
       swiftSettings: strict
@@ -39,6 +41,7 @@ let package = Package(
       dependencies: [
         "DialedAPI",
         .product(name: "Dependencies", package: "Dependencies"),
+        .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedPlatform", package: "DialedPlatform"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport")
       ],
