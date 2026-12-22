@@ -23,6 +23,7 @@
         "FormSpecimenTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
+        "PhotoSpecimenTests",
         "PlaceholderScreenTests",
         "PrimitiveSpecimenTests",
         "ProbeTests",

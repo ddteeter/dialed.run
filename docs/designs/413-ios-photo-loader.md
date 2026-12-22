@@ -46,8 +46,19 @@ neither kept nor shown.
 full, so the loader sets no size limit. It is also marked as left out of
 backups. File names are hashes, so nothing the server sends names a path.
 
-**The views** are a second PR, in `DialedDesignSystem`: the photo view, with its
-waiting and not-found states, and the pager (R56·249).
+**The views** are a second PR, in `DialedDesignSystem`. A screen gives each one a
+`PhotoItem`, an id and a closure that loads the bytes, so no view knows the
+loader.
+
+- `PhotoSlot`: 4:5 or square. It holds its shape while the photo loads, and
+  shows the hatch and "Photo didn't load" when it does not (R55·206, 207).
+  Missing and unavailable look the same.
+- `PhotoPager`: a run's photos, turned with a swipe. A press opens the one
+  shown.
+- `PhotoViewer`: the whole screen (R56·249.1), with pinch to zoom and a pull
+  down to close (iOS-2 item 20). Zoomed in, a drag moves the photo and neither
+  turns the page nor closes. A slot at its foot takes what can be done with the
+  photo. The photo does not fly from its thumbnail.
 
 ## Contract touches
 
@@ -59,6 +70,8 @@ waiting and not-found states, and the pager (R56·249).
 - `PhotoLoaderTests` (macOS), on a real folder: each row of the table, on both
   sides of the hour; a clock that moved back; no signal; everything forgotten,
   also while a photo is on its way; the backup mark; a full disk.
+- `PhotoPlaceTests` and `PullToCloseTests` (macOS); `PhotoSpecimenTests`
+  (simulator): each photo's name, one that fails, turning, zooming and closing.
 - A journey that shows a seeded piece's photo comes with the closet screen.
 
 ## Issues

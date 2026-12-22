@@ -6,6 +6,7 @@ struct CopyKeyTests {
   static let sets: [[CopyKey]] = [
     ActionCopy.allCases.map(CopyKey.action),
     FormCopy.allCases.map(CopyKey.form),
+    PhotoCopy.allCases.map(CopyKey.photo),
     ShellCopy.allCases.map(CopyKey.shell)
   ]
 

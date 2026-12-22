@@ -1,0 +1,44 @@
+import XCTest
+
+/// Photos on a run's page and over the whole screen (design 413).
+final class PhotoSpecimenTests: XCTestCase {
+  @MainActor
+  func testEachPhotoSaysItsPlaceAndWhetherItLoaded() {
+    let page = launchSpecimen("photos", .light)
+    XCTAssertTrue(page.button("Photo 1 of 3").waitForExistence(timeout: 5))
+    page.button("Photo 1 of 3").swipeLeft()
+    XCTAssertTrue(page.button("Photo 2 of 3 didn't load").waitForExistence(timeout: 5))
+    keepScreenshot(of: page.app, "a photo that did not load")
+  }
+
+  @MainActor
+  func testASwipeTurnsTheWholePhotosAndCloseEndsThem() {
+    let page = launchSpecimen("photos", .light)
+    open(page)
+    keepScreenshot(of: page.app, "whole photo")
+    page.window.swipeLeft()
+    XCTAssertTrue(page.text("Photo 2 of 3").waitForExistence(timeout: 5))
+    page.button("Close").tap()
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testAPullDownClosesUnlessThePhotoIsZoomed() {
+    let page = launchSpecimen("photos", .dark)
+    open(page)
+    page.window.pinch(withScale: 3, velocity: 3)
+    page.window.swipeDown()
+    XCTAssertFalse(page.button("Close").waitForNonExistence(timeout: 2))
+    page.window.pinch(withScale: 0.1, velocity: -3)
+    page.window.swipeDown()
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+  }
+
+  @MainActor
+  private func open(_ page: SpecimenPage) {
+    let first = page.button("Photo 1 of 3")
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    first.tap()
+    XCTAssertTrue(page.button("Close").waitForExistence(timeout: 5))
+  }
+}
