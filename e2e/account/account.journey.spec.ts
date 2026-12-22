@@ -403,6 +403,11 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await expect(value).toHaveText(/^drn_\S{80,}$/u, { timeout: 15_000 });
   const bearer = { Authorization: `Bearer ${await value.innerText()}` };
   await shown.getByRole("button", { name: "Done" }).click();
+  // Before the token is used: the list loads again once it is made, and
+  // a list that loaded after the read below would say it was used today.
+  const row = page.getByRole("listitem").filter({ hasText: "Journey build" });
+  await expect(row).toContainText("[EVERYTHING]");
+  await expect(row).toContainText(/Used never/iu);
   // Design 346 PR 4: the token reads its closet through the local mount,
   // in its scope, and a revoked one is refused on the next request.
   const read = await page.request.get("/v1/pieces", { headers: bearer });
@@ -412,9 +417,6 @@ test("account settings -> change password -> reminder emails off and on -> sign 
     scope: "everything",
   });
   await expect(page.locator("[data-part='token-value']")).toHaveCount(0);
-  const row = page.getByRole("listitem").filter({ hasText: "Journey build" });
-  await expect(row).toContainText("[EVERYTHING]");
-  await expect(row).toContainText(/Used never/iu);
   await row.getByRole("button", { name: "Revoke Journey build" }).click();
   const confirm = page.getByRole("dialog", {
     name: "Revoke “Journey build”?",
