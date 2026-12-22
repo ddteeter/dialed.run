@@ -181,7 +181,17 @@ A runner that does nothing, told apart by its handle.
 function runnerNamed(handle: string): Runner {
   return {
     handle,
-    closet: { addPiece: vi.fn(), retirePiece: vi.fn(), pieces: vi.fn() },
+    session: { signIn: vi.fn(), signOut: vi.fn(), signedInAs: vi.fn() },
+    launch: { open: vi.fn() },
+    closet: {
+      addPiece: vi.fn(),
+      retirePiece: vi.fn(),
+      pieces: vi.fn(),
+      openPiece: vi.fn(),
+      pasteLink: vi.fn(),
+      linkRead: vi.fn(),
+      bandsWorn: vi.fn(),
+    },
     runs: {
       logRun: vi.fn(),
       wear: vi.fn(),
@@ -189,6 +199,6 @@ function runnerNamed(handle: string): Runner {
       history: vi.fn(),
     },
     feed: { follow: vi.fn(), following: vi.fn() },
-    call: { forHour: vi.fn() },
+    call: { forHour: vi.fn(), verdictsToGo: vi.fn() },
   };
 }

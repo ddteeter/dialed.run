@@ -9,10 +9,13 @@ export type {
   Driver,
   FeedCard,
   FeedPort,
+  LaunchPort,
+  LinkRead,
   PieceView,
   Runner,
   RunsPort,
   RunView,
+  SessionPort,
   WorldPort,
 } from "./ports";
 export {
@@ -27,7 +30,14 @@ export {
   type Result,
 } from "./result";
 export { registryOf, runSpec, spec, Spec, specsFor } from "./spec";
-export { judgedRuns, pieceIn, ranIn, runnersWhoJudged } from "./steps";
+export {
+  judgedAt,
+  judgedRuns,
+  pieceIn,
+  ranIn,
+  runnersWhoJudged,
+  trainersWornOnce,
+} from "./steps";
 export {
   type Audience,
   CALL_THRESHOLD,

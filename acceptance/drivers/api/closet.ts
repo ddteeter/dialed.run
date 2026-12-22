@@ -11,10 +11,19 @@
  * the door holds since 261's C1 dropped the names no source file imports.
  * They clear at P1's `ops.ts`.
  */
-import { attempt, type ClosetPort, type PieceView } from "../../dsl";
-import { coreDb, primaryCoreDb } from "../../../src/env";
+import {
+  accepted,
+  attempt,
+  type ClosetPort,
+  type PieceView,
+  refused,
+} from "../../dsl";
+import { coreDb, env, primaryCoreDb } from "../../../src/env";
 import { type ClosetItemView } from "../../../src/modules/closet";
-import { listItems } from "../../../src/modules/closet/ops";
+import {
+  getItemDetailWithPairs,
+  listItems,
+} from "../../../src/modules/closet/ops";
 import {
   closetFiltersInput,
   itemIdInput,
@@ -25,11 +34,21 @@ import {
   createItemWithProduct,
   retireItem,
 } from "../../../src/modules/closet/service";
+import {
+  readProductLink,
+  startingValuesFor,
+} from "../../../src/modules/enrichment/ops";
+import { garmentBandCountOrNone } from "../../../src/modules/feed/ops";
+import { captureException } from "../../../src/modules/ops/sentry";
+import { isDeniedLink } from "../../../src/modules/safety/rules";
 import { refusalOf } from "./refusals";
 
 const METRES_PER_KM = 1000;
 
-function pieceOf({ item, performance }: ClosetItemView): PieceView {
+function pieceOf({
+  item,
+  performance,
+}: Pick<ClosetItemView, "item" | "performance">): PieceView {
   return {
     pieceId: item.id,
     name: item.name,
@@ -70,5 +89,32 @@ export function closetPort(userId: string): ClosetPort {
       const { items } = await listItems(coreDb(), userId, data);
       return items.map((view) => pieceOf(view));
     },
+    openPiece: async (pieceId) => {
+      const data = itemIdInput.parse({ itemId: pieceId });
+      // getItemFn's handler, as it reads.
+      const opened = await attempt(
+        () => getItemDetailWithPairs(coreDb(), userId, data.itemId),
+        refusalOf,
+      );
+      return opened.ok ? pieceOf(opened.value) : undefined;
+    },
+    pasteLink: async (url) => {
+      // readProductLinkFn's handler, as it reads.
+      const read = await readProductLink(primaryCoreDb(), url, userId, {
+        queue: env.ENRICHMENT_QUEUE,
+        captureException,
+        isDenied: isDeniedLink,
+      });
+      if (read.state !== "unread") {
+        return accepted({ readId: read.readId, state: read.state });
+      }
+      if (read.reason === "not-a-link") return refused("invalid", "url");
+      throw new Error(`the link was not read: ${read.reason}`);
+    },
+    linkRead: async (readId) => {
+      const { state } = await startingValuesFor(coreDb(), readId);
+      return { readId, state };
+    },
+    bandsWorn: (pieceId) => garmentBandCountOrNone(coreDb(), userId, pieceId),
   };
 }

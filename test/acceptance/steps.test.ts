@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   accepted,
+  judgedAt,
   judgedRuns,
   pieceIn,
   ranIn,
@@ -9,6 +10,8 @@ import {
   RefusedError,
   runnersWhoJudged,
   type Runner,
+  trainersWornOnce,
+  type WorldPort,
 } from "../../acceptance/dsl";
 
 const RUN = { distanceKm: 10, minutes: 55, startedAt: "2026-11-01T07:00:00Z" };
@@ -23,10 +26,20 @@ function fakeRunner() {
   const giveVerdict = vi.fn<Runner["runs"]["giveVerdict"]>();
   const runner: Runner = {
     handle: "sam",
-    closet: { addPiece, retirePiece: vi.fn(), pieces: vi.fn() },
+    session: { signIn: vi.fn(), signOut: vi.fn(), signedInAs: vi.fn() },
+    launch: { open: vi.fn() },
+    closet: {
+      addPiece,
+      retirePiece: vi.fn(),
+      pieces: vi.fn(),
+      openPiece: vi.fn(),
+      pasteLink: vi.fn(),
+      linkRead: vi.fn(),
+      bandsWorn: vi.fn(),
+    },
     runs: { logRun, wear, giveVerdict, history: vi.fn() },
     feed: { follow: vi.fn(), following: vi.fn() },
-    call: { forHour: vi.fn() },
+    call: { forHour: vi.fn(), verdictsToGo: vi.fn() },
   };
   return { runner, addPiece, logRun, wear, giveVerdict };
 }
@@ -159,6 +172,59 @@ describe("judgedRuns()", () => {
     await judgedRuns(runner, 0, { pieceIds: [], verdict: 0 }, "2026-10-30");
 
     expect(logRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("trainersWornOnce()", () => {
+  it("is trainers with one 10 km run, judged dialed and privately", async () => {
+    const { runner, addPiece, logRun, wear, giveVerdict } = willingRunner();
+
+    expect(await trainersWornOnce(runner)).toBe("sam-piece");
+
+    expect(addPiece.mock.calls).toStrictEqual([
+      [{ name: "Daily trainers", category: "shoes" }],
+    ]);
+    expect(logRun.mock.calls).toStrictEqual([[RUN]]);
+    expect(wear.mock.calls).toStrictEqual([["sam-run-1", ["sam-piece"]]]);
+    expect(giveVerdict.mock.calls).toStrictEqual([["sam-kit-1", 0, "private"]]);
+  });
+
+  it("fails where the verdict is refused", async () => {
+    const { runner, giveVerdict } = willingRunner();
+    giveVerdict.mockResolvedValue(refused("invalid", "verdict"));
+
+    await expect(trainersWornOnce(runner)).rejects.toThrow(
+      "refused: invalid at verdict",
+    );
+  });
+});
+
+describe("judgedAt()", () => {
+  it("holds the weather, then judges that many runs from the day", async () => {
+    const { runner, logRun, giveVerdict } = willingRunner();
+    const weatherHolds = vi.fn<WorldPort["weatherHolds"]>();
+    const flags = [{ pieceId: "piece-1", flag: "too_much" as const }];
+
+    await judgedAt({ weatherHolds, nightPasses: vi.fn() }, runner, {
+      feelsLikeC: 12,
+      count: 2,
+      from: "2026-10-30",
+      pieceIds: ["piece-1"],
+      verdict: 1,
+      flags,
+    });
+
+    expect(weatherHolds.mock.calls).toStrictEqual([
+      [{ feelsLikeC: 12, precip: "dry" }],
+    ]);
+    expect(weatherHolds).toHaveBeenCalledBefore(logRun);
+    expect(logRun.mock.calls.map(([{ startedAt }]) => startedAt)).toStrictEqual(
+      ["2026-10-30T07:00:00.000Z", "2026-10-31T07:00:00.000Z"],
+    );
+    expect(giveVerdict.mock.calls).toStrictEqual([
+      ["sam-kit-1", 1, "private", flags],
+      ["sam-kit-2", 1, "private", flags],
+    ]);
   });
 });
 

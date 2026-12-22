@@ -25,6 +25,11 @@ export interface PieceView {
   readonly distanceKm: number;
 }
 
+export interface LinkRead {
+  readonly readId: string;
+  readonly state: "pending" | "filled" | "missed";
+}
+
 export interface ClosetPort {
   addPiece(
     input: Readonly<{ name: string; category: PieceCategory }>,
@@ -34,6 +39,57 @@ export interface ClosetPort {
   Every piece, retired ones too, each saying whether it is.
   */
   pieces(): Promise<readonly PieceView[]>;
+  /**
+  One piece, opened by its id: none for an id that is not the runner's.
+  */
+  openPiece(pieceId: string): Promise<PieceView | undefined>;
+  /**
+  A shop's link pasted to add a piece by: its read, found or started.
+  */
+  pasteLink(url: string): Promise<Result<LinkRead>>;
+  /**
+  How a pasted link's read stands now.
+  */
+  linkRead(readId: string): Promise<LinkRead>;
+  /**
+  How many bands the piece has a record in: none for a piece never judged.
+  */
+  bandsWorn(pieceId: string): Promise<number | undefined>;
+}
+
+/**
+What the app needs to know as it opens.
+*/
+interface LaunchView {
+  readonly isConfirmed: boolean;
+  /**
+  What stands between the runner and the app: `has-handle` is nothing.
+  */
+  readonly gate:
+    "leaving" | "needs-terms" | "renamed" | "needs-handle" | "has-handle";
+  readonly temperature: "f" | "c";
+  readonly distance: "mi" | "km";
+  readonly isOnboarding: boolean;
+}
+
+export interface LaunchPort {
+  open(): Promise<LaunchView>;
+}
+
+/**
+ * A session the runner makes for themself. The other ports act as the
+ * runner whether or not they are signed in here.
+ */
+export interface SessionPort {
+  signIn(password: "own" | "wrong"): Promise<Result<void>>;
+  /**
+  Ends the session sign-in made, and keeps what it held: `signedInAs` then asks with a session that is over.
+  */
+  signOut(): Promise<Result<void>>;
+  /**
+  Whose session it is, by handle: none when signed out.
+  */
+  signedInAs(): Promise<string | undefined>;
 }
 
 export interface RunView {
@@ -112,6 +168,10 @@ export interface CallPort {
   The Call for the hour starting at `startsAt`, an ISO instant.
   */
   forHour(startsAt: string): Promise<CallView>;
+  /**
+  The verdicts still to give before the first Call: none once there is one.
+  */
+  verdictsToGo(): Promise<number | undefined>;
 }
 
 /**
@@ -136,6 +196,8 @@ export interface Runner {
   How other runners find this one.
   */
   readonly handle: string;
+  readonly session: SessionPort;
+  readonly launch: LaunchPort;
   readonly closet: ClosetPort;
   readonly runs: RunsPort;
   readonly feed: FeedPort;

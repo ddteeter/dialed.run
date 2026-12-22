@@ -5,8 +5,9 @@
  *
  * What it fakes, because the pool cannot reach them: Turnstile (passes),
  * the breached-password screen (clean) and the handle screen (clear).
- * Sessions are never made: the adapters act as the signed-up runner's id,
- * so nothing here proves a gate (design 282, the P0 tier's limits).
+ * The other ports act as the signed-up runner's id, so they prove no gate
+ * (design 282, the P0 tier's limits); the session port (`./session`) signs
+ * in for real, through `auth`.
  *
  * Deep imports (design 282's debt, one file): `createAuth`
  * (`src/modules/auth/create-auth.ts:304`), `createInviteCode`
@@ -33,6 +34,12 @@ import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 export interface Account {
   readonly userId: string;
   readonly handle: string;
+  readonly email: string;
+  readonly password: string;
+  /**
+  The web's auth instance the account was made on.
+  */
+  readonly auth: ReturnType<typeof createAuth>;
 }
 
 /**
@@ -115,8 +122,10 @@ export async function signUp(): Promise<Account> {
   });
   const handle = `runner${newUlid().slice(-8).toLowerCase()}`;
 
+  const email = `${handle}@example.test`;
+
   const { user } = await auth.api.signUpEmail({
-    body: { name: "", email: `${handle}@example.test`, password: PASSWORD },
+    body: { name: "", email, password: PASSWORD },
     headers: new Headers({
       [ACCESS_HEADERS.inviteCode]: code,
       [ACCESS_HEADERS.turnstileToken]: "acceptance",
@@ -139,5 +148,11 @@ export async function signUp(): Promise<Account> {
   if (claim.kind !== "claimed") {
     throw new Error(`the handle claim answered ${claim.kind}`);
   }
-  return { userId: user.id, handle: claim.username };
+  return {
+    userId: user.id,
+    handle: claim.username,
+    email,
+    password: PASSWORD,
+    auth,
+  };
 }

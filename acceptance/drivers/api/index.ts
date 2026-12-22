@@ -5,14 +5,17 @@ import {
   registryOf,
   type Runner,
   runSpec,
+  type Spec,
   specsFor,
 } from "../../dsl";
-import { signUp } from "./account";
+import { type Account, signUp } from "./account";
 import { callPort } from "./call";
 import { closetPort } from "./closet";
 import { feedPort } from "./feed";
 import { type Home, saveHome } from "./home";
+import { launchPort } from "./launch";
 import { runsPort } from "./runs";
+import { sessionPort } from "./session";
 import { type Weather, weatherFor } from "./world";
 
 /**
@@ -31,10 +34,10 @@ function homeOf(index: number): Home {
 }
 
 /**
-A runner made through real sign-up, and the account id behind it.
+A runner made through real sign-up, and the account behind it.
 */
 interface SignedUp {
-  readonly userId: string;
+  readonly account: Account;
   readonly runner: Runner;
 }
 
@@ -46,12 +49,15 @@ export async function signedUp(
   home: Home,
   weather: Weather,
 ): Promise<SignedUp> {
-  const { userId, handle } = await signUp();
+  const account = await signUp();
+  const { userId, handle } = account;
   await saveHome(userId, home);
   return {
-    userId,
+    account,
     runner: {
       handle,
+      session: sessionPort(account),
+      launch: launchPort(userId),
       closet: closetPort(userId),
       runs: runsPort(userId),
       feed: feedPort(userId),
@@ -77,6 +83,25 @@ function apiDriver(home: Home, weather: Weather): Driver {
   };
 }
 
+type DriverOf = (home: Home, weather: Weather) => Driver;
+
+/**
+ * One spec, at the `index`th home, against the driver `driverOf` makes
+ * for it, with weather of its own that ends with it.
+ */
+export async function runAt(
+  each: Spec,
+  index: number,
+  driverOf: DriverOf,
+): Promise<void> {
+  const weather = weatherFor();
+  try {
+    await runSpec(each, driverOf(homeOf(index), weather), expect);
+  } finally {
+    weather.restore();
+  }
+}
+
 /**
  * A host file's whole body: each spec file's default, the ones tagged
  * `api` run as vitest tests against the driver `driverOf` makes for each.
@@ -85,17 +110,14 @@ function apiDriver(home: Home, weather: Weather): Driver {
  */
 export function hostOn(
   defaults: Readonly<Record<string, unknown>>,
-  driverOf: (home: Home, weather: Weather) => Driver,
+  driverOf: DriverOf,
 ): void {
   const seed = String(inject("acceptanceSeed"));
   const specs = specsFor(registryOf(defaults), "api");
   for (const [index, each] of specs.entries()) {
-    test(each.title, async ({ annotate, onTestFinished }) => {
+    test(each.title, async ({ annotate }) => {
       await annotate(`shuffled with seed ${seed} (ACCEPTANCE_SEED replays it)`);
-      const weather = weatherFor();
-      onTestFinished(weather.restore);
-      const driver = driverOf(homeOf(index), weather);
-      await expect(runSpec(each, driver, expect)).resolves.toBeUndefined();
+      await expect(runAt(each, index, driverOf)).resolves.toBeUndefined();
     });
   }
 }

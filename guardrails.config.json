@@ -84,6 +84,11 @@
   ],
   "sanctionedSuppressions": [
     {
+      "key": "acceptance/specs/closet/bands-worn.accept.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- the frame every spec opens with, then two unrelated pieces; it rhymes with call/flagged-piece-not-chosen only in shape",
+      "reason": "Design 395 (#1907): bands-worn's opening matches call/flagged-piece-not-chosen.accept.ts on the spec() frame every acceptance spec writes and two pieceIn calls. One adds a worn and an unworn pair of shoes to count bands, the other two tops the Call chooses between: unrelated givens, no reason to change together. What they did share is judgedAt in acceptance/dsl/steps.ts. Owner's call, 2026-12-22.",
+      "count": 1
+    },
+    {
       "key": "src/modules/api/kits.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer",
       "reason": "Design 383, PR 3b (#1913): semantic mode matches the end of unlessNotTheirs and the start of kitOptions with the end of kitCardOf and the start of oneKit. The two handlers call different reads (attachContext, entryDetailForViewer), take different ids and answer different wire shapes; they share only the handler's form: await one read, answer nothing for a miss, wrap the rest in data. No reason to change together. Owner's call, 2026-12-21.",
       "count": 1

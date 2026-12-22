@@ -14,6 +14,17 @@ export const behaviours = {
     "A piece with no name is refused at its name (F).",
   "closet.retired-keeps-its-miles":
     "A retired piece stays in the closet, marked retired, with its runs and its miles: retire, don't delete (Y).",
+  "closet.open-piece":
+    "A piece opened by its runner shows its record, and no other runner can open it (G).",
+  "closet.paste-link":
+    "A pasted link starts being read, pasted again it is the same read, and text that is no link is refused (F).",
+  "closet.bands-worn":
+    "A piece says how many bands it has a record in, and one never worn says none (G).",
+  "launch.let-in":
+    "A new runner with a confirmed address and a handle is let in, in Fahrenheit and miles until they choose, with onboarding still to do (O0, R-52).",
+  "session.sign-in":
+    "A runner signs in with their password, and a wrong one signs nobody in (Au1).",
+  "session.sign-out": "Signing out ends that session, and nobody else's (Y).",
   "runs.log-by-hand":
     "A run entered by hand is in the runner's runs with its distance and time, and no verdict yet (R1, R).",
   "verdict.on-the-run":
@@ -24,6 +35,8 @@ export const behaviours = {
     "A private kit never reaches a follower's feed (D-109).",
   "call.below-threshold":
     "A runner with fewer counted verdicts than the threshold gets no Call yet, and the verdict that reaches it changes that (C0, design 194).",
+  "call.counts-down":
+    "Below the threshold, the Call says how many verdicts are still to go (C0, design 194).",
   "call.flagged-not-chosen":
     "A piece the runner flagged as too much at a feel is not the Call's pick at that feel (B1, design 194).",
   "call.cohort-five-runners":
@@ -60,22 +73,18 @@ type PortMethod = {
 }[keyof Ports];
 
 /**
- * What the HTTP driver (design 371, B3) does not do over `/v1` yet, and
- * what it waits for: each is the in-process driver's, composed in
- * `acceptance/drivers/http/`. `/v1` only reads, so a write stays here
- * until the API takes one. A key names a port method, or the compiler
- * refuses it.
+ * What the HTTP driver (designs 371 and 395) does over `/v1` as neither
+ * of its callers, and what it waits for: each is the in-process
+ * driver's, composed in `acceptance/drivers/http/`. A key names a port
+ * method, or the compiler refuses it.
  */
 export const notYetOnHttp = {
-  "closet.addPiece": "a write: /v1 only reads",
-  "closet.retirePiece": "a write: /v1 only reads",
-  "closet.pieces":
-    "a piece's runs and miles: /v1's run reads (design 346, PR 5)",
-  "runs.logRun": "a write: /v1 only reads",
-  "runs.wear": "a write: /v1 only reads",
-  "runs.giveVerdict": "a write: /v1 only reads",
-  "runs.history": "/v1's run reads (design 346, PR 5)",
-  "feed.follow": "a write: /v1 only reads",
+  "closet.retirePiece": "a /v1 write that retires a piece",
+  "runs.logRun": "a /v1 write that logs a run",
+  "runs.wear": "a /v1 write that attaches a kit",
+  "runs.giveVerdict": "a /v1 write that gives a verdict",
+  "feed.follow": "a /v1 write that follows a runner",
   "feed.following": "a /v1 read of the following feed",
-  "call.forHour": "a /v1 read of the Call",
+  "call.forHour":
+    "a Call by day and clock time: /v1/call takes no instant, as the port does",
 } as const satisfies Partial<Record<PortMethod, string>>;
