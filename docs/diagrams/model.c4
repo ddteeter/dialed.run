@@ -78,7 +78,7 @@ model {
     }
     readConsumer = offQueue 'read-link consumer' {
       technology 'off the queue: seconds later, at least once'
-      description 'Reads a pasted link\'s page onto its read, and onto the product a save named or the page matched, in time'
+      description 'Reads a pasted link\'s page onto its read, and onto the product a save named, in time'
     }
   }
   extend cf.app.ops {
@@ -279,6 +279,10 @@ model {
       technology 'in the request: one attempt, the operator is waiting'
       description 'Desk: opens WHO REPORTED, recording the look in the batch that reads the names'
     }
+    recordNcmecReport = inRequest 'recordNcmecReportAction' {
+      technology 'in the request: one attempt, the operator is waiting'
+      description 'Desk: records that a quarantine was reported to NCMEC, and keeps its record a year from then'
+    }
   }
   extend cf.app.feed {
     decideReview = inRequest 'decideReviewAction' {
@@ -390,7 +394,7 @@ model {
   cf.app.enrichment.readConsumer -> cf.mediaBucket 'stores and reuses the page'
   cf.app.enrichment.readConsumer -> openai 'asks for what the ladder left blank'
   cf.app.enrichment.readConsumer -> cf.app.products.matching 'asks which product the page is'
-  cf.app.products.matching -> cf.coreDb 'finds the brand and product, logs the decision, keeps the link'
+  cf.app.products.matching -> cf.coreDb 'finds the brand and product, logs the decision'
   cf.app.enrichment.readConsumer -> cf.coreDb 'writes the read: done, and applies it in time'
   runner -> cf.app.enrichment.readPoll 'asks how the read stands'
   cf.app.enrichment.readPoll -> cf.coreDb 'reads the read and its product'
@@ -518,5 +522,7 @@ model {
   cf.app.feed.decideReview -> cf.mediaBucket 'copies a quarantined photo\'s bytes'
   cf.app.feed.decideReview -> cf.app.ops.outbox 'deletes a removed photo\'s bytes now'
   cf.app.feed.decideReview -[async]-> cf.app.ops.publicWeb.purge 'purges a removed photo\'s kit pages'
+  operator -> cf.app.safety.recordNcmecReport 'records a quarantine\'s report to NCMEC'
+  cf.app.safety.recordNcmecReport -> cf.coreDb 'writes the report\'s time and the year it is kept from then'
   cf.app.cronDaily1200 -[recovery]-> cf.mediaBucket 'deletes quarantine copies no record lists'
 }
