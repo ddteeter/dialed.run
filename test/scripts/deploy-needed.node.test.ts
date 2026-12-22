@@ -78,6 +78,8 @@ function git(directory: string, args: readonly string[]): string {
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_CONFIG_NOSYSTEM: "1",
     },
+    timeout: 60_000,
+    killSignal: "SIGKILL",
   });
   if (run.status !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr}`);
   return run.stdout.trim();
@@ -124,6 +126,8 @@ function decide(
       STUB_DIR: repo.directory,
       GITHUB_REPOSITORY: "owner/repo",
     },
+    timeout: 60_000,
+    killSignal: "SIGKILL",
   });
   expect(run.status).toBe(0);
   return { out: run.stdout.trim(), why: run.stderr.trim() };
