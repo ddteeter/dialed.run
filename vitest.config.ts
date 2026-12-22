@@ -60,23 +60,21 @@ const BROWSER_TESTS = "test/**/*.browser.test.ts";
 const NODE_TESTS = "test/**/*.node.test.ts";
 
 /**
- * The per-test deadline: 20s for any ordinary run, a minute inside stryker.
- * Why 20s at all is on the worker project below. It was not enough for
- * stryker's serial dry run: on 2026-09-25 two lanes lost six push attempts
- * between them to `Test timed out in 20000ms`, a DIFFERENT slow test each
- * time (closet photos' image encode, onboarding's naming step), each of which
- * passes in about a second alone — the same varying-victim signature that
- * moved it off 5s.
+ * The per-test deadline: a minute, whatever runs the suite. Why it is not
+ * vitest's 5s is on the worker project below.
  *
- * Raised only where that harness runs. Stryker's core starts every test
- * runner in a child process with `STRYKER_MUTATOR_WORKER` set, so this reads
- * that rather than a flag someone must remember to pass. `npm test` and CI's
- * test job keep 20s, so a test that genuinely hangs still fails promptly
- * there. Owner's call, 2026-09-25.
+ * It was 20s, with a minute only inside stryker, whose serial dry run had
+ * lost two lanes six push attempts on 2026-09-25 to `Test timed out in
+ * 20000ms`, a DIFFERENT slow test each time. On 2026-12-21 the ordinary run
+ * met the same thing: three preflights failed on a healthy test past 20s,
+ * while other lanes loaded the machine. The tests that scan the whole
+ * repository take 6 to 8 seconds alone. So a minute is now the limit
+ * everywhere (owner, 2026-12-21). The cost: a test that hangs takes a
+ * minute to fail.
  *
- * **Hooks share it.** Left alone, a hook keeps vitest's own 10s, half a
- * test's deadline and a sixth of it under stryker, so the same starved
- * harness that no longer fails a test still failed its `beforeEach`: twice
+ * **Hooks share it.** Left alone, a hook keeps vitest's own 10s, a sixth of
+ * a test's deadline, so the same starved harness that no longer fails a
+ * test still failed its `beforeEach`: twice
  * on PR #572 the `lib/contracts/thermal` shard's dry run died on `Hook
  * timed out in 10000ms` in `test/feed/run-span.test.ts`, whose table reset
  * takes milliseconds alone (#566, design 199). Every project below sets
@@ -84,8 +82,7 @@ const NODE_TESTS = "test/**/*.node.test.ts";
  * `test/architecture/harness-timeouts.test.ts` keeps a new project from
  * forgetting it.
  */
-const TEST_TIMEOUT_MS =
-  process.env.STRYKER_MUTATOR_WORKER === undefined ? 20_000 : 60_000;
+const TEST_TIMEOUT_MS = 60_000;
 
 /**
  * The acceptance project's shuffle seed (#1039 group 4). Vitest prints a
@@ -185,13 +182,10 @@ export default defineConfig(async () => {
             // failed with exactly one `Test timed out in 5000ms`, on a
             // DIFFERENT test each time, each of which passes in about a
             // second on its own. A varying victim is the environment, not
-            // the test. 20s is the value `test/closet/photos.test.ts` had
-            // already reached for inline on one case; this makes it the
-            // rule rather than that one file's private workaround. It
-            // weakens no assertion — every test still runs and still has to
-            // pass — it only moves the deadline at which we call the
-            // harness wedged. Stryker gets longer still: see
-            // TEST_TIMEOUT_MS.
+            // the test. A longer deadline weakens no assertion — every test
+            // still runs and still has to pass — it only moves the point at
+            // which we call the harness wedged. Its value, and what it has
+            // been: see TEST_TIMEOUT_MS.
             testTimeout: TEST_TIMEOUT_MS,
             hookTimeout: TEST_TIMEOUT_MS,
             include: ["test/**/*.test.{ts,tsx}"],
