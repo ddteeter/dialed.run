@@ -725,6 +725,11 @@ describe("an import.meta.glob", () => {
 });
 
 const CRUISE_MS = 120_000;
+/**
+The CLI reads the whole repository's graph: about a minute on a busy
+machine. A test's own limit is longer, so a stuck child is what ends it.
+*/
+const CLI_MS = 240_000;
 
 describe("this repository's graph", () => {
   it(
@@ -769,7 +774,7 @@ describe("this repository's graph", () => {
           {
             encoding: "utf8",
             env: withoutGitEnv(process.env),
-            timeout: 60_000,
+            timeout: CLI_MS,
             killSignal: "SIGKILL",
           },
         );
@@ -786,7 +791,7 @@ describe("this repository's graph", () => {
         rmSync(directory, { recursive: true, force: true });
       }
     },
-    CRUISE_MS,
+    CLI_MS + CRUISE_MS,
   );
 
   it(
@@ -806,7 +811,7 @@ describe("this repository's graph", () => {
             {
               encoding: "utf8",
               env: withoutGitEnv(process.env),
-              timeout: 60_000,
+              timeout: CLI_MS,
               killSignal: "SIGKILL",
             },
           );
@@ -818,7 +823,7 @@ describe("this repository's graph", () => {
         rmSync(directory, { recursive: true, force: true });
       }
     },
-    2 * CRUISE_MS,
+    2 * CLI_MS + CRUISE_MS,
   );
 
   it("prints every shard when given no changes, as a push to main is", () => {
