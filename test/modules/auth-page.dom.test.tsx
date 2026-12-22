@@ -33,6 +33,7 @@ import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { useCarriedEmail } from "../../src/modules/auth/carried-email";
 import type { CarriedForm } from "../../src/lib/carried-form";
 import { AccountClosed } from "../../src/modules/safety/runners/components/AccountClosed";
+import { fakeAuthClient } from "../auth/fake-auth-client";
 import { carriedSince } from "../ui/carry-spy";
 
 /**
@@ -40,17 +41,7 @@ import { carriedSince } from "../ui/carry-spy";
  * routes render — driven the way the log-in route drives it, with only
  * Better Auth's network client replaced.
  */
-const client = vi.hoisted(() => ({
-  email: vi.fn(),
-  social: vi.fn(),
-  signUp: vi.fn(),
-}));
-vi.mock("../../src/modules/auth/auth-client", () => ({
-  authClient: {
-    signIn: { email: client.email, social: client.social },
-    signUp: { email: client.signUp },
-  },
-}));
+const client = { email: vi.fn(), social: vi.fn(), signUp: vi.fn() };
 
 async function renderWithRouter(element: ReactElement) {
   const rootRoute = createRootRoute({ component: () => element });
@@ -151,6 +142,10 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
+  fakeAuthClient({
+    signIn: { email: client.email, social: client.social },
+    signUp: { email: client.signUp },
+  });
   client.email.mockReset();
   client.social.mockReset();
 });
