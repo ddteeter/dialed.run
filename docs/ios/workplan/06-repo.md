@@ -14,7 +14,7 @@ share one machine, iOS CI, the tracker, and the release path to TestFlight
 | REPO-02 | Tracker setup                            | partly | friends | P3    |
 | REPO-03 | Toolchain pin and preflight              | done   | –       | –     |
 | REPO-04 | Agent context for iOS                    | open   | friends | P3    |
-| REPO-05 | Lane harness and measurements            | open   | friends | P3    |
+| REPO-05 | Lane harness and measurements            | partly | friends | P3    |
 | REPO-06 | Process skills and lane brief template   | open   | friends | P3    |
 | REPO-07 | Publishing rule for iOS                  | done   | –       | –     |
 | REPO-08 | iOS CI workflow and web job conditionals | open   | friends | P3    |
@@ -181,10 +181,10 @@ lane. **At most two lanes run simulator tests at once** until REPO-05
 measures; the cap moves only on a measured run. What iOS adds:
 
 - **Simulator slots.** `ios/scripts/lib/slots.sh` is a counting lock built on
-  atomic `mkdir` (macOS has no `flock`), machine-wide, outside every
-  worktree. A slot records its holder's PID and lane; a dead PID's slot is
-  reclaimed. The count is `SIM_SLOTS` in `toolchain.env`. `swift test` on
-  the host takes no slot.
+  `lockf` (design 388), machine-wide, outside every worktree
+  (`~/.dialed-ios/slots`). The kernel frees a slot when its script and
+  everything it started have exited, so none goes stale. The count is
+  `SIM_SLOTS` in `toolchain.env`. `swift test` on the host takes no slot.
 - **Gate lock.** The Swift mutation runner takes Stryker's machine-wide gate
   lock (S-25); plain builds and `swift test` do not.
 - **One simulator per lane.** `lane-up <lane>` runs preflight, creates
@@ -196,10 +196,11 @@ measures; the cap moves only on a measured run. What iOS adds:
 - **DerivedData** always under `-derivedDataPath ios/.derived/dd`, with
   `-disableAutomaticPackageResolution`, so state leaves with the worktree
   and a build never rewrites `Package.resolved`.
-- **Ports.** `lane-env` sets `DIALED_E2E_PORT` to `3200 + <lane number>`
-  (web lanes use 3000 to 3199) and starts the local Worker and the seed
-  server (TEST) with `--strictPort`, in the background. A forgotten
-  `wrangler dev` leaks memory; `lane-down` stops it.
+- **Ports.** `lane-up` sets `DIALED_E2E_PORT` to `3200 + <lane number>`
+  (web lanes use 3000 to 3199), the number being the lowest no other
+  worktree holds. `lane-env start` starts the local Worker with
+  `--strictPort`, in the background, and TEST-08 adds the seed server to
+  it. A forgotten Worker leaks memory; `lane-down` stops it.
 - **Cross-stack rule.** One lane owns both halves of an API slice, or two
   lanes have a stated order with the web or spec PR first.
 
@@ -391,7 +392,9 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
 
 ### REPO-05 Lane harness and measurements
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: partly. **Cut**: friends. **Phase**: P3. The scripts are built
+  (design 388); step 4's measurements are not run, so `SIM_SLOTS` is still a
+  guess of two.
 - **Goal**: iOS and web lanes share the machine without sharing a
   simulator, DerivedData, port or Worker, and the simulator cap rests on a
   measurement.
@@ -404,7 +407,7 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
 - **Steps**:
   1. Write `lane-up`, `lane-down` and `lane-env` per Design, "Lanes on one
      machine".
-  2. Write the slot lock with stale-PID reclaim; the count from `SIM_SLOTS`
+  2. Write the slot lock, freed however its holder dies; the count from `SIM_SLOTS`
      (start at 2).
   3. Extend `worktrees-prune.sh` (`npm run worktrees:prune`): remove
      `ios/.derived` and delete `dialed-<lane>-*` simulators whose worktree

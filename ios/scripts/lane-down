@@ -1,0 +1,34 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Undoes lane-up (design 388): stops the lane's Worker, deletes its
+# simulator and removes ios/.derived (DerivedData, results, lane.env). Run
+# it before removing the worktree. Safe to run twice. Exit 0, or 3 when the
+# Worker or the simulator is still there, and then lane.env is kept.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/lane.sh
+. "$IOS_DIR/scripts/lib/lane.sh"
+
+if [ ! -f "$LANE_ENV" ]; then
+  rm -rf "$IOS_DIR/.derived"
+  echo "RESULT lane-down passed no lane was up"
+  exit 0
+fi
+lane_load || exit 3
+
+if ! "$IOS_DIR/scripts/lane-env" stop; then
+  echo "RESULT lane-down failed lane=$DIALED_LANE"
+  exit 3
+fi
+if lane_simulator_exists "$SIM_UDID"; then
+  # Shutting down one that is not booted is an error, and is fine.
+  xcrun simctl shutdown "$SIM_UDID" 2>/dev/null
+  if ! xcrun simctl delete "$SIM_UDID"; then
+    echo "FAIL simulator: simctl could not delete $SIM_NAME ($SIM_UDID)"
+    echo "RESULT lane-down failed lane=$DIALED_LANE"
+    exit 3
+  fi
+fi
+rm -rf "$IOS_DIR/.derived"
+echo "RESULT lane-down passed lane=$DIALED_LANE"

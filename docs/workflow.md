@@ -60,6 +60,12 @@ hold all of them, and the checkout's parent folder holds only repos.
   to remove them. It keeps anything with uncommitted changes (a leftover
   `PR_BODY.md` aside), and any branch without a PR that holds commits no
   remote has.
+- **iOS lanes** (design 388): after making the worktree, run
+  `ios/scripts/lane-up <lane>`. It gives the worktree its own simulator and
+  ports, in `ios/.derived/lane.env`; `ios/scripts/lane-env start` runs the
+  lane's Worker. Before `git worktree remove`, run `ios/scripts/lane-down`,
+  or the simulator outlives the worktree. `npm run worktrees:prune` runs it
+  for each worktree it removes, and lists lane simulators left behind.
 
 ## Fan-out
 

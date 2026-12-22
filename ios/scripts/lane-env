@@ -1,0 +1,123 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# The lane's values, and its local Worker (design 388):
+#   lane-env          prints ios/.derived/lane.env
+#   lane-env start    starts the Worker on the lane's port, if it is not up
+#   lane-env stop     stops it
+# `start` migrates the worktree's local D1 and runs the dev server in the
+# background, with its log in ios/.derived/worker/log. It needs `npm ci`. A
+# forgotten one leaks memory; lane-down stops it. Exit 0, or 3 on an
+# environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/lane.sh
+. "$IOS_DIR/scripts/lib/lane.sh"
+
+root=$(dirname "$IOS_DIR")
+
+fail() {
+  echo "FAIL $1"
+  echo "RESULT lane-env failed"
+  exit 3
+}
+
+# A process's start time, so a reused PID is never taken for the Worker.
+started_at() {
+  LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null
+}
+
+# The Worker's PID, when it is still the process `start` started.
+worker_pid() {
+  [ -f "$WORKER_DIR/pid" ] || return 1
+  pid=$(cat "$WORKER_DIR/pid")
+  [ -n "$pid" ] && [ -n "$(started_at "$pid")" ] &&
+    [ "$(started_at "$pid")" = "$(cat "$WORKER_DIR/started")" ] && echo "$pid"
+}
+
+answers() {
+  curl -sf -m 5 -o /dev/null "$API_BASE_URL/v1/meta"
+}
+
+# The Worker's vars: the worktree's own .dev.vars, or the example's
+# placeholders, with this lane's origin. CLOUDFLARE_ENV=ios makes the dev
+# server read this file instead of .dev.vars.
+write_vars() {
+  source="$root/.dev.vars"
+  [ -f "$source" ] || source="$root/.dev.vars.example"
+  {
+    echo "# Written by ios/scripts/lane-env from $(basename "$source"); edit that instead."
+    grep -v '^BETTER_AUTH_URL=' "$source"
+    echo "BETTER_AUTH_URL=$BETTER_AUTH_URL"
+  } >"$root/.dev.vars.ios"
+}
+
+stop_worker() {
+  if pid=$(worker_pid); then
+    # The Worker leads its own process group: vite, and the workerd it runs.
+    kill -TERM -- "-$pid" 2>/dev/null
+    tries=0
+    while kill -0 -- "-$pid" 2>/dev/null; do
+      tries=$((tries + 1))
+      [ "$tries" -eq 50 ] && kill -KILL -- "-$pid" 2>/dev/null
+      [ "$tries" -lt 60 ] || fail "worker: process group $pid would not stop"
+      sleep 0.2
+    done
+  fi
+  rm -rf "$WORKER_DIR"
+}
+
+start_worker() {
+  if worker_pid >/dev/null && answers; then return 0; fi
+  stop_worker
+  [ -d "$root/node_modules" ] || fail "worker: no node_modules; fix: run npm ci"
+  if answers; then
+    fail "worker: something else answers on port $DIALED_E2E_PORT; fix: stop it"
+  fi
+  mkdir -p "$WORKER_DIR"
+  write_vars
+  cd "$root" || exit 3
+  for database in dialed-core dialed-weather dialed-ops; do
+    npx --no-install wrangler d1 migrations apply "$database" --local \
+      >"$WORKER_DIR/migrate.log" 2>&1 </dev/null ||
+      fail "worker: could not migrate $database; log: $WORKER_DIR/migrate.log"
+  done
+  # Job control gives the background job a process group of its own. It is
+  # closed off from the caller's locks (lib/slots.sh, lib/lane.sh), which it
+  # would otherwise hold for as long as it runs.
+  set -m
+  CLOUDFLARE_ENV=ios VITE_DEVTOOLS=off npx --no-install vite dev \
+    --port "$DIALED_E2E_PORT" --strictPort >"$WORKER_DIR/log" 2>&1 </dev/null 8>&- 9>&- &
+  pid=$!
+  set +m
+  started_at "$pid" >"$WORKER_DIR/started"
+  echo "$pid" >"$WORKER_DIR/pid"
+  deadline=$(($(date +%s) + ${WORKER_WAIT_S:-120}))
+  until answers; do
+    if ! worker_pid >/dev/null || [ "$(date +%s)" -ge "$deadline" ]; then
+      tail -n 5 "$WORKER_DIR/log"
+      # stop_worker removes the log's folder, so the log is kept beside it.
+      mv "$WORKER_DIR/log" "$IOS_DIR/.derived/worker-failed.log"
+      stop_worker
+      fail "worker: it did not answer on port $DIALED_E2E_PORT; log: $IOS_DIR/.derived/worker-failed.log"
+    fi
+    sleep 0.5
+  done
+}
+
+if ! lane_load; then
+  echo "RESULT lane-env failed"
+  exit 3
+fi
+case "${1:-show}" in
+show) cat "$LANE_ENV" ;;
+start)
+  start_worker
+  echo "RESULT lane-env passed worker=$API_BASE_URL"
+  ;;
+stop)
+  stop_worker
+  echo "RESULT lane-env passed worker=stopped"
+  ;;
+*) fail "usage: lane-env [show|start|stop]" ;;
+esac

@@ -1,0 +1,38 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Lists the simulators lane-up made (dialed-*) that no worktree's lane.env
+# names any more, and with --yes deletes them (design 388).
+# `npm run worktrees:prune` runs it. Exit 0, or 3 when one could not go.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/lane.sh
+. "$IOS_DIR/scripts/lib/lane.sh"
+
+apply=${1:-}
+lanes_lock || exit 3
+
+devices=$(xcrun simctl list devices -j | jq -r \
+  '.devices[][] | select(.name | startswith("dialed-")) | "\(.udid) \(.name)"') || {
+  echo "FAIL simulator: could not list the simulators"
+  exit 3
+}
+kept=$(lane_values SIM_UDID)
+status=0
+while read -r udid name; do
+  if [ -z "$udid" ] || echo "$kept" | grep -qxF "$udid"; then continue; fi
+  if [ "$apply" != --yes ]; then
+    echo "delete   simulator $name"
+    continue
+  fi
+  xcrun simctl shutdown "$udid" </dev/null 2>/dev/null
+  if xcrun simctl delete "$udid" </dev/null; then
+    echo "deleted  simulator $name"
+  else
+    echo "FAIL simulator: could not delete $name ($udid)"
+    status=3
+  fi
+done <<EOF
+$devices
+EOF
+exit "$status"
