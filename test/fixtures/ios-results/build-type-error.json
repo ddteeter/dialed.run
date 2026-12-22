@@ -1,0 +1,27 @@
+{
+  "actionTitle": "Build \"DemoApp\"",
+  "analyzerWarningCount": 0,
+  "analyzerWarnings": [],
+  "destination": {
+    "architecture": "undefined_arch",
+    "deviceId": "dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder",
+    "deviceName": "Any iOS Device",
+    "modelName": "GenericiOS",
+    "osVersion": "",
+    "platform": "iOS"
+  },
+  "endTime": 0,
+  "errorCount": 1,
+  "errors": [
+    {
+      "className": "DVTTextDocumentLocation",
+      "issueType": "Swift Compiler Error",
+      "message": "Cannot convert return expression of type 'String' to return type 'Int'",
+      "sourceURL": "file:///repo/App/Broken.swift#EndingColumnNumber=11&EndingLineNumber=2&StartingColumnNumber=11&StartingLineNumber=2&Timestamp=0"
+    }
+  ],
+  "startTime": 0,
+  "status": "failed",
+  "warningCount": 0,
+  "warnings": []
+}

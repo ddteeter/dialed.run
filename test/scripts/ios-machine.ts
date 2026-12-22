@@ -30,27 +30,88 @@ import { withoutGitEnv } from "./git-env";
 const GIT = "/usr/bin/git";
 
 /**
- * `simctl`'s four calls the scripts make. A device named in `stuck` cannot
- * be deleted.
+ * The `simctl` and `xcresulttool` calls the scripts make. A simulator is
+ * created shut down, and shutting down one that is not booted fails, as
+ * simctl's does. A result bundle is a folder holding the JSON the real
+ * tool prints for it.
  */
 const XCRUN = `#!/bin/sh
 state="$MACHINE/devices.json"
 echo "xcrun $*" >>"$MACHINE/calls"
+change() { jq "$@" "$state" >"$state.new" && mv "$state.new" "$state"; }
+set_state() { change --arg u "$1" --arg s "$2" '(.devices[][] | select(.udid == $u)).state = $s'; }
+state_of() { jq -r --arg u "$1" '.devices[][] | select(.udid == $u) | .state' "$state"; }
 case "$1 $2" in
 "simctl list") cat "$state" ;;
 "simctl create")
   [ ! -e "$MACHINE/no-create" ] || exit 1
   udid="UDID-$(wc -l <"$MACHINE/calls" | tr -d ' ')"
-  jq --arg u "$udid" --arg name "$3" '.devices.ios += [{udid: $u, name: ($name)}]' "$state" >"$state.new"
-  mv "$state.new" "$state"
+  change --arg u "$udid" --arg n "$3" '.devices.ios += [{udid: $u, name: ($n), state: "Shutdown"}]'
   echo "$udid" ;;
-"simctl shutdown") exit 1 ;;
+"simctl boot") [ ! -e "$MACHINE/no-boot" ] && set_state "$3" Booted ;;
+"simctl shutdown") [ "$(state_of "$3")" = Booted ] && set_state "$3" Shutdown ;;
 "simctl delete")
   [ ! -e "$MACHINE/no-delete" ] || exit 1
-  jq --arg u "$3" '.devices[] |= map(select(.udid != $u))' "$state" >"$state.new"
-  mv "$state.new" "$state" ;;
+  change --arg u "$3" '.devices[] |= map(select(.udid != $u))' ;;
+"simctl bootstatus" | "simctl erase" | "simctl privacy") ;;
+"simctl ui")
+  [ "$#" -eq 5 ] || case "$4" in appearance) echo light ;; *) echo large ;; esac ;;
+"simctl io")
+  for last; do :; done
+  case "$4" in
+  screenshot) echo png >"$last" ;;
+  recordVideo)
+    [ ! -e "$MACHINE/no-record" ] || exit 1
+    trap 'echo finished >"$last"; exit 0' INT
+    echo "Recording started" >&2
+    while :; do sleep 0.05; done ;;
+  esac ;;
+"xcresulttool get") cat "$6/$4.json" 2>/dev/null || cat "$5/$3.json" ;;
+"xcresulttool export") mkdir -p "$7" ;;
 *) echo "unexpected: xcrun $*" >&2; exit 64 ;;
 esac
+`;
+
+/**
+ * Answers `-version` with the pinned Xcode. Any other call leaves a result
+ * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
+ * exits with the number in `xcode-exit`. It records the test runner's
+ * environment.
+ */
+const XCODEBUILD = `#!/bin/sh
+if [ "$1" = -version ]; then echo "Xcode $XCODE_VERSION"; exit 0; fi
+echo "xcodebuild $*" >>"$MACHINE/calls"
+env | sed -n 's/^TEST_RUNNER_/runner &/p' | sort >>"$MACHINE/calls"
+while [ "$#" -gt 0 ]; do
+  [ "$1" != -resultBundlePath ] || bundle=$2
+  shift
+done
+cat "$MACHINE/xcode-log" 2>/dev/null
+[ ! -d "$MACHINE/bundle" ] || cp -R "$MACHINE/bundle" "$bundle"
+mkdir -p "$IOS_DIR/.derived/dd/Build/Products"
+exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
+`;
+
+/**
+ * `swift test` in a package: writes the test's `<package>.events` as the
+ * event stream, prints its `<package>.log`, and exits with the number in its
+ * `<package>.exit`.
+ */
+const SWIFT = `#!/bin/sh
+name=$(basename "$PWD")
+echo "swift $1 $name PLANT_FAIL=\${PLANT_FAIL:-}" >>"$MACHINE/calls"
+while [ "$#" -gt 0 ]; do
+  [ "$1" != --event-stream-output-path ] || events=$2
+  shift
+done
+cat "$MACHINE/$name.events" >"$events" 2>/dev/null
+cat "$MACHINE/$name.log" 2>/dev/null
+exit "$(cat "$MACHINE/$name.exit" 2>/dev/null || echo 0)"
+`;
+
+const XCODEGEN = `#!/bin/sh
+echo xcodegen >>"$MACHINE/calls"
+[ ! -e "$MACHINE/no-xcodegen" ] || { echo "Spec validation error"; exit 1; }
 `;
 
 /**
@@ -93,7 +154,11 @@ const LOCKF = `#!/bin/sh
 exec /usr/bin/flock -E 75 -w "$3" "$4"
 `;
 
-const deviceSchema = z.object({ udid: z.string(), name: z.string() });
+const deviceSchema = z.object({
+  udid: z.string(),
+  name: z.string(),
+  state: z.string(),
+});
 const devicesSchema = z.object({
   devices: z.record(z.string(), deviceSchema.array()),
 });
@@ -119,6 +184,10 @@ export interface Machine {
   readonly devices: () => readonly string[];
   readonly addDevice: (name: string) => void;
   readonly calls: () => readonly string[];
+  /**
+  Writes a file a stub reads, or one in the repo.
+  */
+  readonly write: (file: string, text: string) => void;
   readonly flag: (name: string, isOn: boolean) => void;
   /**
   Runs one of `ios/scripts` in the worktree `tree`.
@@ -167,6 +236,9 @@ export function newMachine(): Machine {
   mkdirSync(path.join(directory, "home"));
   executable(path.join(bin, "xcrun"), XCRUN);
   executable(path.join(bin, "npx"), NPX);
+  executable(path.join(bin, "xcodebuild"), XCODEBUILD);
+  executable(path.join(bin, "xcodegen"), XCODEGEN);
+  executable(path.join(bin, "swift"), SWIFT);
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
   writeFileSync(callLog, "");
@@ -244,10 +316,18 @@ export function newMachine(): Machine {
         .map((device) => device.name),
     addDevice: (name) => {
       const devices = readDevices();
-      const ios = [...(devices.ios ?? []), { udid: `UDID-${name}`, name }];
+      const ios = [
+        ...(devices.ios ?? []),
+        { udid: `UDID-${name}`, name, state: "Shutdown" },
+      ];
       writeFileSync(state, JSON.stringify({ devices: { ...devices, ios } }));
     },
     calls: () => readFileSync(callLog, "utf8").split("\n").filter(Boolean),
+    write: (file, text) => {
+      const target = path.resolve(directory, file);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, text);
+    },
     flag: (name, isOn) => {
       const file = path.join(directory, name);
       if (isOn) appendFileSync(file, "");

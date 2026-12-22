@@ -1,0 +1,75 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Records the lane's booted simulator (design 392):
+#   video start | video stop       around whatever you do between them
+#   video -- <command>...          for as long as the command runs
+# Prints `VIDEO <file.mp4>`. Seeded data only (.claude/rules/publishing.md).
+# Exit 0, the command's own code, or 3 on an environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+recording="$IOS_DIR/.derived/recording"
+
+start() {
+  [ "$(sim_state)" = Booted ] || run_fail "simulator: not booted; fix: run ios/scripts/sim boot"
+  if [ -f "$recording" ] && kill -0 "$(cut -d' ' -f1 "$recording")" 2>/dev/null; then
+    run_fail "video: already recording; fix: run ios/scripts/video stop"
+  fi
+  # A background job in a plain sh ignores SIGINT, which is what ends a
+  # recording; job control leaves the signal alone.
+  set -m
+  xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force "$RUN_DIR/video.mp4" \
+    >"$RUN_DIR/simctl.log" 2>&1 </dev/null &
+  echo "$! $RUN_DIR/video.mp4" >"$recording"
+  set +m
+  # It says when the first frame is in.
+  tries=0
+  until grep -q 'Recording started' "$RUN_DIR/simctl.log"; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 100 ] || ! kill -0 "$(cut -d' ' -f1 "$recording")" 2>/dev/null; then
+      rm -f "$recording"
+      run_fail "video: simctl did not start recording; log: $RUN_DIR/simctl.log"
+    fi
+    sleep 0.1
+  done
+}
+
+stop() {
+  [ -f "$recording" ] || run_fail "video: nothing is recording"
+  read -r pid file <"$recording"
+  rm -f "$recording"
+  # SIGINT makes simctl finish the file; anything else leaves it unreadable.
+  kill -INT "$pid" 2>/dev/null
+  tries=0
+  while kill -0 "$pid" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -le 300 ] || run_fail "video: simctl ($pid) did not finish $file"
+    sleep 0.1
+  done
+  [ -s "$file" ] || run_fail "video: $file is empty"
+  echo "VIDEO $file"
+}
+
+case "${1:-}" in
+start | stop) [ "$#" -eq 1 ] || usage "video start | stop | -- <command>..." ;;
+--) [ "$#" -gt 1 ] || usage "video start | stop | -- <command>..." ;;
+*) usage "video start | stop | -- <command>..." ;;
+esac
+run_begin video
+run_lane
+case "$1" in
+start) start ;;
+stop) stop ;;
+--)
+  shift
+  start
+  "$@"
+  code=$?
+  stop
+  [ "$code" -eq 0 ] || run_end "$code" "exit=$code"
+  ;;
+esac
+run_end 0

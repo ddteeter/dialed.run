@@ -1,0 +1,13 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Runs AppTests/, inside the app on the lane's simulator (design 392).
+# It builds first when the last build is older than the sources, and waits
+# for a simulator slot. Exit 0, 1 when a test fails, 2 when the app does not
+# build, 3 on an environment failure. The options are in lib/plan.sh.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/plan.sh
+. "$IOS_DIR/scripts/lib/plan.sh"
+
+run_plan test-hosted Hosted DialedAppTests "$@"

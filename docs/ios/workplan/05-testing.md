@@ -8,7 +8,7 @@ This file covers how the iOS app is tested and how a coding agent builds, runs, 
 | -------- | -------------------------------------------------- | ----------------- | ------- | ----- |
 | TEST-01  | Loop prerequisites in preflight                    | done              | –       | –     |
 | TEST-02  | Package layout, templates and screen-model pattern | done              | –       | –     |
-| TEST-03  | Agent loop scripts and result reader               | open              | friends | P3    |
+| TEST-03  | Agent loop scripts and result reader               | partly            | friends | P3    |
 | TEST-04  | Testing architecture rules                         | open              | friends | P3    |
 | TEST-05  | UI harness and accessibility tier                  | open              | friends | P3    |
 | TEST-06  | Accessibility rules on design-system primitives    | open              | friends | P4    |
@@ -230,7 +230,9 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 ### TEST-03 Agent loop scripts and result reader
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: partly. **Cut**: friends. **Phase**: P3. The scripts are built
+  (design 392, which lists where they differ from the steps below); they have
+  not run against the real app, and the planted failing tests are not written.
 - **Goal**: the commands below exist, follow Design section 6's conventions, print its output format and write `result.json`.
 - **Paths** (all new): `ios/scripts/{build,test-logic,test-hosted,test-screens,journeys,results,shot,video,sim,probe,test-api}`, `ios/scripts/lib/results.swift` (a Swift script, since no `.ts` file lives under `ios/`), `docs/ios/testing.md` (command reference).
 - **Depends on**: TEST-02; REPO-05 (lane scripts and simulator slots).

@@ -1,0 +1,59 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Builds the app (design 392):
+#   build             Debug, with every test target, for the lane's simulator
+#   build --release   Release, unsigned
+# Prints at most 15 errors, as `[x] <path>:<line>:<column>: <message>`, read
+# from the result bundle, so a linker's error is there too. The whole log is
+# in the run's folder. Exit 0, 2 when it does not build, 3 on an
+# environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+case "${1:-}" in
+"") release="" ;;
+--release) release=1 ;;
+*) usage "build [--release]" ;;
+esac
+run_begin build
+run_lane
+
+[ "$(xcodebuild -version 2>/dev/null | sed -n 's/^Xcode //p')" = "$XCODE_VERSION" ] ||
+  run_fail "xcode: not Xcode $XCODE_VERSION; fix: run ios/scripts/preflight"
+# Taken before the build, so an edit made during it counts as newer.
+stamp="$RUN_DIR/started"
+: >"$stamp"
+xcodegen generate --spec "$IOS_DIR/project.yml" --project "$IOS_DIR" >"$RUN_DIR/xcodegen.log" 2>&1 || {
+  tail -n 3 "$RUN_DIR/xcodegen.log"
+  run_fail "project: xcodegen generate failed; log: $RUN_DIR/xcodegen.log"
+}
+
+if [ -n "$release" ]; then
+  set -- build -configuration Release -destination 'generic/platform=iOS Simulator' \
+    CODE_SIGNING_ALLOWED=NO
+else
+  # Signed ad hoc: a simulator build carries its entitlements only when
+  # signed. For the lane's device, so for one architecture.
+  set -- build-for-testing -destination "id=$SIM_UDID" \
+    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+fi
+if xcodebuild "$@" -project "$PROJECT" -scheme Dialed -derivedDataPath "$DERIVED" \
+  -disableAutomaticPackageResolution -resultBundlePath "$RUN_DIR/build.xcresult" \
+  >"$RUN_DIR/xcodebuild.log" 2>&1; then
+  [ -n "$release" ] || cp -p "$stamp" "$IOS_DIR/.derived/built"
+  run_end 0
+fi
+
+errors=$(xcrun xcresulttool get build-results --path "$RUN_DIR/build.xcresult" 2>/dev/null |
+  jq -r -L "$IOS_DIR/scripts/lib" --arg root "$(dirname "$IOS_DIR")" \
+    'include "results"; select(.status == "failed") | build_errors($root)')
+if [ -n "$errors" ]; then
+  echo "$errors"
+  run_end 2
+fi
+# xcodebuild refused before it built anything: a scheme, a destination.
+grep 'error:' "$RUN_DIR/xcodebuild.log" | tail -n 3
+run_fail "xcodebuild: it did not start a build; log: $RUN_DIR/xcodebuild.log"
