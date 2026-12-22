@@ -24,10 +24,16 @@
     "src/ui/motion.ts",
     "playwright.config.ts",
     "e2e/**/*.spec.ts",
+    "e2e/support/demo.ts",
     "acceptance/hosts/**/*.host.ts",
     "acceptance/specs/**/*.accept.ts"
   ],
-  "project": ["src/**/*.{ts,tsx}!", "test/**/*.{ts,tsx}", "acceptance/**/*.ts"],
+  "project": [
+    "src/**/*.{ts,tsx}!",
+    "test/**/*.{ts,tsx}",
+    "acceptance/**/*.ts",
+    "e2e/**/*.ts"
+  ],
   "ignoreDependencies": [
     "@stryker-mutator/command-runner",
     "@tailwindcss/typography",

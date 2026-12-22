@@ -51,7 +51,13 @@ sequenceDiagram
 - Schema, routes, bindings, queues, crons, screens: **none**.
 - `seroval` becomes a declared dev dependency, at the version the lockfile
   already installs for Start. No new package is downloaded.
-- Protected path: `test/architecture/seed-server-stays-out.test.ts` (new).
+- `knip.json`: `e2e/**/*.ts` joins its `project` list (owner, 2026-12-22). It
+  did not read `e2e/`, so it called `seroval` unused. It now reports unused
+  exports there too, and this PR clears what it found.
+  `e2e/support/demo.ts` is an entry, because demo specs in the gitignored
+  `e2e/scratch/` import it.
+- Protected paths: `test/architecture/seed-server-stays-out.test.ts` (new) and
+  `knip.json`.
 
 ## Test plan
 

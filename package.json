@@ -157,6 +157,7 @@
     "normalize-package-data": "^9.0.0",
     "prettier": "^3.10.2",
     "semver": "^7.8.6",
+    "seroval": "^1.6.12",
     "tsx": "4.23.15",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.75.0",

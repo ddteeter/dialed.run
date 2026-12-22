@@ -18,7 +18,7 @@ import { DESK, PHONE } from "./bars";
 /**
  * WCAG 1.4.10's 320 CSS pixels, at a small phone's height.
  */
-export const REFLOW = { width: 320, height: 568 } as const;
+const REFLOW = { width: 320, height: 568 } as const;
 
 type Size = Readonly<{ width: number; height: number }>;
 
@@ -26,7 +26,7 @@ type Size = Readonly<{ width: number; height: number }>;
  * Of PHONE and DESK, the one farther from where the test ended: a test
  * at 390 is checked at 1280, and one at 1280 at 390.
  */
-export function otherWidth(width: number): Size {
+function otherWidth(width: number): Size {
   return Math.abs(width - PHONE.width) > Math.abs(width - DESK.width)
     ? PHONE
     : DESK;

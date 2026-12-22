@@ -43,14 +43,14 @@ import { withLocalDb } from "../support/local-db";
 /**
 Home, rounded to the weather caches' two places. No other spec seeds it.
 */
-export const HOME = { lat: 44.98, lng: -93.27 };
+const HOME = { lat: 44.98, lng: -93.27 };
 
 /**
  * The feels-like of every run and every forecast hour here, 73 °F: no
  * other spec seeds a reading within the consensus band of it, so the
  * runners block counts these five runners alone.
  */
-export const CALL_FEELS_C = 23;
+const CALL_FEELS_C = 23;
 
 /**
 How many runners in the hour's conditions, and how many of them dialed.

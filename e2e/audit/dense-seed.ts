@@ -79,8 +79,6 @@ export {
   type AuditSeed,
   type ClosetGarment,
   type KitTable,
-  type Ref,
-  type Slot,
 } from "./dense-data";
 
 export const HOUR = 3600;
@@ -167,7 +165,7 @@ type Mode = "normal" | "indoor" | "manual" | "failed" | "pending";
 /**
 What `runs.weather_status` says of a run in `mode`.
 */
-export function weatherStatusOf(
+function weatherStatusOf(
   mode: Mode,
 ): (typeof runs.weatherStatus.enumValues)[number] {
   if (mode === "normal") return "attached";

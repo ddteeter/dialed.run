@@ -21,7 +21,7 @@ import { withLocalDb } from "./local-db";
  * siteverify by the stub server (`siteverify-stub.ts`). A sign-up through
  * the API has no widget, and sends the same token itself.
  */
-export const E2E_INVITE_CODE = "DIAL-TEST-CASE";
+const E2E_INVITE_CODE = "DIAL-TEST-CASE";
 
 /**
 Cloudflare's dummy token, which its always-pass test secret accepts.

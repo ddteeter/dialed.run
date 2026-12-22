@@ -189,7 +189,7 @@ export function maxHeightFrom(value: string | undefined): number {
 /**
 One line of `index.jsonl`: a state that was shot, and where.
 */
-export const indexRowSchema = z.object({
+const indexRowSchema = z.object({
   key: z.string().min(1),
   route: z.string(),
   url: z.string(),

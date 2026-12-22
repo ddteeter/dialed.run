@@ -64,7 +64,7 @@ function keyOf(line: string): string {
 /**
 `vars` (dotenv text) with each of `STUB_ORIGIN_KEYS` set to `origin`.
 */
-export function withStubOrigin(vars: string, origin: string): string {
+function withStubOrigin(vars: string, origin: string): string {
   const kept = vars
     .split("\n")
     .filter((line) => !STUB_ORIGIN_KEYS.includes(keyOf(line)));

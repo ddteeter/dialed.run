@@ -578,28 +578,14 @@ export function part(label: string, name: string): string {
 }
 
 /**
- * One element's computed colour at a given CSS property, as its T1 role —
- * the shape `fillOf` and `auth-parts.ts`'s `borderOf` share once which
- * property differs.
- */
-export async function colorRoleOf(
-  page: Page,
-  selector: string,
-  property: "backgroundColor" | "borderTopColor",
-): Promise<string> {
-  const computed = await page.$eval(
-    selector,
-    (element, prop) => getComputedStyle(element)[prop],
-    property,
-  );
-  return colorRole(computed);
-}
-
-/**
  * One element's own fill, as its T1 role.
  */
 export async function fillOf(page: Page, selector: string): Promise<string> {
-  return colorRoleOf(page, selector, "backgroundColor");
+  const computed = await page.$eval(
+    selector,
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  return colorRole(computed);
 }
 
 /**
