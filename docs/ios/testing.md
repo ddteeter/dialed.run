@@ -19,7 +19,7 @@ The commands an agent works with (design 392). Each is a script in
 | `test-hosted`                                | `AppTests/`, inside the app                                                                    |
 | `test-screens`                               | the screen tests                                                                               |
 | `journeys`                                   | the journeys, one at a time                                                                    |
-| `results <xcresult>… [--json]`               | reads result bundles again                                                                     |
+| `results <xcresult>… [--coverage] [--json]`  | reads result bundles again                                                                     |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
@@ -72,8 +72,8 @@ It goes on by itself when one ends. Start a long run in the background.
 ## The check files
 
 `checkScreen` (TEST-05) writes what it finds as `*.jsonl` files in the folder
-`DIALED_CHECKS_DIR` names, one JSON object per line. Any of them fails the
-run. `screen` and `state` are on each but `coverage`, which has `screen`.
+`DIALED_CHECKS_DIR` names, one JSON object per line with `kind`, `screen` and
+`state`. Any of them but a `visit` fails the run.
 
 | `kind`       | other fields                                    |
 | ------------ | ----------------------------------------------- |
@@ -81,7 +81,12 @@ run. `screen` and `state` are on each but `coverage`, which has `screen`.
 | `target`     | `type`, `id`, `label`, `width`, `height`        |
 | `transcript` | `diff`                                          |
 | `ax5`        | `id`, `maxX`, `width`                           |
-| `coverage`   |                                                 |
+| `visit`      |                                                 |
+
+`checkScreen` writes a `visit` each time it runs. `results --coverage` reads
+them after every screen test and journey has run, and fails on a `ScreenID`
+with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
+and on a listed one that was visited, so the list only shrinks.
 
 ## Measured limits
 

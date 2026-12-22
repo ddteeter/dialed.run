@@ -654,6 +654,63 @@ describe("results", () => {
     expect(run.out).toContain("flaky=1");
   });
 
+  it.each([
+    ["a visited and a listed screen", ["closet"], ["feed"], []],
+    [
+      "a screen neither visited nor listed",
+      ["closet"],
+      [],
+      ["COVERAGE unvisited feed (no entry in a11y-coverage.json)"],
+    ],
+    [
+      "a listed screen that is visited",
+      ["closet", "feed"],
+      ["feed"],
+      ["COVERAGE visited feed (remove its entry from a11y-coverage.json)"],
+    ],
+  ])("--coverage judges %s", (_, visited, listed, findings) => {
+    const machine = newMachine();
+    machine.write(
+      "repo/ios/Packages/DialedDomain/Sources/DialedDomain/ScreenID.swift",
+      "public enum ScreenID: String {\n  /// In case it matters.\n  case closet, feed\n}\n",
+    );
+    machine.write(
+      "repo/ios/UITests/a11y-coverage.json",
+      JSON.stringify({
+        unvisited: listed.map((screen) => ({ screen, reason: "later" })),
+      }),
+    );
+    const visits = visited.map((screen) => ({
+      kind: "visit",
+      screen,
+      state: "empty",
+    }));
+    const run = read(machine, PASSING, visits, ["--coverage"]);
+    expect(run.status).toBe(findings.length);
+    expect(linesOf(run).slice(0, -1)).toStrictEqual(findings);
+    expect(read(machine, PASSING, visits).status).toBe(0);
+  });
+
+  it("--coverage joins the visits of every bundle, and wants ScreenID", () => {
+    const machine = newMachine();
+    expect(read(machine, PASSING, [], ["--coverage"]).status).toBe(3);
+    machine.write(
+      "repo/ios/Packages/DialedDomain/Sources/DialedDomain/ScreenID.swift",
+      "  case closet\n  case feed\n",
+    );
+    machine.write("journeys/b.xcresult/tests.json", PASSING);
+    machine.write(
+      "journeys/checks/b.jsonl",
+      `${JSON.stringify({ kind: "visit", screen: "feed", state: "a" })}\n`,
+    );
+    const closet = [{ kind: "visit", screen: "closet", state: "a" }];
+    const other = path.join(machine.directory, "journeys/b.xcresult");
+    expect(read(machine, PASSING, closet, [other, "--coverage"]).status).toBe(
+      0,
+    );
+    expect(read(machine, PASSING, closet, ["--coverage"]).status).toBe(1);
+  });
+
   it("joins what checkScreen found, which fails a run whose tests passed", () => {
     const at = { screen: "closet", state: "empty" };
     const run = read(newMachine(), PASSING, [
