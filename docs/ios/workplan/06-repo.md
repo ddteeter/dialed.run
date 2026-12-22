@@ -10,13 +10,13 @@ share one machine, iOS CI, the tracker, and the release path to TestFlight
 
 | id      | title                                    | status | cut     | phase |
 | ------- | ---------------------------------------- | ------ | ------- | ----- |
-| REPO-01 | Web tools ignore `ios/`                  | open   | friends | P3    |
+| REPO-01 | Web tools ignore `ios/`                  | done   | –       | –     |
 | REPO-02 | Tracker setup                            | partly | friends | P3    |
-| REPO-03 | Toolchain pin and preflight              | open   | friends | P3    |
+| REPO-03 | Toolchain pin and preflight              | done   | –       | –     |
 | REPO-04 | Agent context for iOS                    | open   | friends | P3    |
 | REPO-05 | Lane harness and measurements            | open   | friends | P3    |
 | REPO-06 | Process skills and lane brief template   | open   | friends | P3    |
-| REPO-07 | Publishing rule for iOS                  | open   | friends | P3    |
+| REPO-07 | Publishing rule for iOS                  | done   | –       | –     |
 | REPO-08 | iOS CI workflow and web job conditionals | open   | friends | P3    |
 | REPO-09 | Generated-code conventions               | open   | friends | P3    |
 | REPO-10 | Land the plan in public docs             | done   | –       | –     |
@@ -613,6 +613,32 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
 
 ## Done
 
+- **REPO-01, REPO-03 and REPO-07**: design 375 (wave 32, lane 32b). Differs
+  from the sections below:
+  - Stryker's entry is not in this change. Its `ignorePatterns` are part of
+    guardrails' Stryker verdict fingerprint, so any change to them turns
+    every lane's mutation cache and main's seed cold, and with no Swift
+    built there is no output to skip. It lands with the first package
+    build (GR-13), and names the build output (`ios/**/.build`,
+    `ios/**/.swiftpm`, `ios/**/DerivedData`, `ios/.derived`) rather than
+    `ios` itself, because the `test/architecture/ios-*` scans read `ios/`
+    inside Stryker's sandbox.
+  - Knip, Vitest, lockfile-lint and CodeQL need no entry: knip's and
+    Vitest's globs name `src/`, `test/` and `acceptance/`, lockfile-lint
+    reads only `package-lock.json`, and CodeQL's default setup has a fixed
+    language list (`actions`, `javascript-typescript`) that does not
+    include Swift.
+  - The scan is `test/architecture/ios-layout.node.test.ts` (the `node`
+    project reads the disk). It allows reading the selected Xcode
+    (`xcode-select -p`), which TEST-01's preflight warning needs, and
+    refuses any other use of `xcode-select`.
+  - `toolchain.env` also pins ast-grep, the pack's sixth tool, and preflight
+    checks the simulator SDK of the pinned Xcode against the runtime pin.
+  - `.gitignore` also holds the never-list's file shapes (`*.p8`, `*.p12`,
+    `*.cer`, `*.mobileprovision`, `*.provisionprofile`,
+    `*.certSigningRequest`, and the crash reports `*.ips` and `*.crash`),
+    by the owner's REPO-07 answer.
+  - REPO-07's rows are the owner's of 2026-12-20 (#1938).
 - REPO-10 Land the plan in public docs: the PR that adds this file. It
   lands as `docs/ios/` (an index and `plan/`) instead of dated proposals,
   the decisions are D-250 to D-261, and there is no task packet per

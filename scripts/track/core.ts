@@ -328,11 +328,12 @@ export function issueNumberFromUrl(output: string): number {
  * The never-list's mechanical backstop (.claude/rules/publishing.md):
  * shapes that are never fine on a public issue. It cannot judge the rest
  * of the rule, which is why the rule exists; it only catches the things a
- * pattern can see.
+ * pattern can see. A string pattern is a piece of text to find anywhere in
+ * the line, in any case.
  */
 const NEVER_PATTERNS: readonly {
   readonly kind: string;
-  readonly pattern: RegExp;
+  readonly pattern: RegExp | string;
 }[] = [
   { kind: "email address", pattern: /[\w+-]@[a-z\d-]+\.[a-z]{2,}/i },
   {
@@ -349,6 +350,13 @@ const NEVER_PATTERNS: readonly {
   },
   { kind: "private key", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { kind: "JWT", pattern: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\./ },
+  // The iOS app's never-list (owner, 2026-12-20; design 375). A public
+  // TestFlight link lets anyone join the beta: its address, wherever it
+  // appears, so text rather than a URL pattern. A real device's identifier
+  // is 8 hex, a dash and 16 hex; a simulator's is a UUID (8-4-4-4-12),
+  // which this does not match.
+  { kind: "TestFlight link", pattern: "testflight.apple.com/join/" },
+  { kind: "device identifier", pattern: /\b[\dA-F]{8}-[\dA-F]{16}\b/i },
 ];
 
 export interface NeverHit {
@@ -363,7 +371,11 @@ export function neverListHits(text: string): readonly NeverHit[] {
   const hits: NeverHit[] = [];
   for (const [index, line] of text.split("\n").entries()) {
     for (const { kind, pattern } of NEVER_PATTERNS) {
-      if (pattern.test(line)) hits.push({ kind, line: index + 1 });
+      const isHit =
+        typeof pattern === "string"
+          ? line.toLowerCase().includes(pattern)
+          : pattern.test(line);
+      if (isHit) hits.push({ kind, line: index + 1 });
     }
   }
   return hits;

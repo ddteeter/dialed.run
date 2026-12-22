@@ -306,7 +306,9 @@ module.exports = {
     // removed (design 143): the whole-repo cruise went 7.9s -> 8.5s, and a
     // planted `import { drizzle } from "drizzle-orm/d1"` in a module failed.
     exclude: {
-      path: "(^|/)(dist|build|coverage)/|^\\.claude/worktrees/|^\\.stryker-tmp/",
+      // `ios/` is the iOS app (design 375): no module it could cruise, and
+      // SwiftPM's `.build/` and DerivedData once built.
+      path: "(^|/)(dist|build|coverage)/|^\\.claude/worktrees/|^\\.stryker-tmp/|^ios/",
     },
   },
 };

@@ -53,3 +53,27 @@ eval/photos/corpus/
 # npm package, and fetching it from Google on a photo upload would leak
 # the one signal this feature exists to protect.
 public/mediapipe/wasm/
+
+# The iOS app (design 375). Build output, per-user Xcode state and the
+# generated project stay out of git (D-257).
+ios/**/.build/
+ios/**/DerivedData/
+ios/.derived/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+ios/*.xcodeproj
+*.xcresult
+*.xcarchive
+*.ipa
+ios/**/Secrets.xcconfig
+# Signing and App Store Connect credentials, and real-device crash reports:
+# the publishing rule's never-list (owner, 2026-12-20).
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.certSigningRequest
+*.ips
+*.crash

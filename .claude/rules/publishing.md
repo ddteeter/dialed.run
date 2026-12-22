@@ -8,28 +8,29 @@ The repo, its issues and its PRs are **public, and permanent**: git history and 
 
 ## Never: no approval overrides these
 
-1. Secrets, tokens, keys, passwords. Bindings only.
-2. Real people's personal data: report and takedown cases, the people who filed them, Desk decisions about a real account, anything a real user wrote or uploaded, Sentry payloads, production logs, the invite list. Demo videos, transcripts and fixtures use seeded data only.
+1. Secrets, tokens, keys, passwords. Bindings only. For the iOS app this includes signing and App Store Connect credentials: `.p8`, `.p12`, `.cer` and `.mobileprovision` files, and App Store Connect API key and issuer ids (owner, 2026-12-20).
+2. Real people's personal data: report and takedown cases, the people who filed them, Desk decisions about a real account, anything a real user wrote or uploaded, Sentry payloads, production logs, the invite list. For the iOS app: TestFlight testers and the public TestFlight join link, real devices' identifiers (UDIDs), and crash or MetricKit reports from real devices (owner, 2026-12-20). Demo videos, transcripts and fixtures use seeded data only.
 3. How to exploit an unfixed security hole: steps, payloads, or the gap itself. Once it's fixed, a one-line description is fine.
 
 ## Approved categories
 
 Each entry has its date and where the approval came from. Add one only when the owner grants a category, never on your own judgement.
 
-| category                   | scope                                                                                                                      | approved         |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Code                       | source, tests, configs and migrations, with no secrets                                                                     | seed, 2026-11-06 |
-| Product and technical docs | contracts, architecture, product, design docs, task packets, roadmap                                                       | seed, 2026-11-06 |
-| Design record              | boards and rulings imported from Claude Design; design-deltas                                                              | seed, 2026-11-06 |
-| Decisions                  | D-rows about the product, its tech, or compliance at the level of the policy                                               | seed, 2026-11-06 |
-| Legal texts                | the terms, privacy policy and other published policies, and their drafts (`[OWNER]` markers stand in for personal details) | seed, 2026-11-06 |
-| Bugs                       | what's wrong and where. A security-relevant bug only once it's fixed                                                       | seed, 2026-11-06 |
-| Change narrative           | PR bodies, commit messages, review replies, all describing the change                                                      | seed, 2026-11-06 |
-| Work items                 | build, design-ask, watch and owner-question items about the product (the question, not a private answer)                   | seed, 2026-11-06 |
-| Seeded media               | demo videos, screen-reader transcripts, screenshots, from seeded data only                                                 | seed, 2026-11-06 |
-| Public third-party sources | links to and quotes from public docs, terms and guidelines. Not our reading of them                                        | seed, 2026-11-06 |
-| Process                    | CLAUDE.md, skills, rules, guardrails docs, agent docs                                                                      | seed, 2026-11-06 |
-| Runbooks                   | deployment and ops checklists, with no credentials                                                                         | seed, 2026-11-06 |
+| category                   | scope                                                                                                                                 | approved                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Code                       | source, tests, configs and migrations, with no secrets                                                                                | seed, 2026-11-06                                    |
+| Product and technical docs | contracts, architecture, product, design docs, task packets, roadmap                                                                  | seed, 2026-11-06                                    |
+| Design record              | boards and rulings imported from Claude Design; design-deltas                                                                         | seed, 2026-11-06                                    |
+| Decisions                  | D-rows about the product, its tech, or compliance at the level of the policy                                                          | seed, 2026-11-06                                    |
+| Legal texts                | the terms, privacy policy and other published policies, and their drafts (`[OWNER]` markers stand in for personal details)            | seed, 2026-11-06                                    |
+| Bugs                       | what's wrong and where. A security-relevant bug only once it's fixed                                                                  | seed, 2026-11-06                                    |
+| Change narrative           | PR bodies, commit messages, review replies, all describing the change                                                                 | seed, 2026-11-06                                    |
+| Work items                 | build, design-ask, watch and owner-question items about the product (the question, not a private answer)                              | seed, 2026-11-06                                    |
+| Seeded media               | demo videos, screen-reader transcripts, screenshots, from seeded data only; simulator recordings and screenshots included             | seed, 2026-11-06; simulator media owner, 2026-12-20 |
+| Public third-party sources | links to and quotes from public docs, terms and guidelines. Not our reading of them                                                   | seed, 2026-11-06                                    |
+| Process                    | CLAUDE.md, skills, rules, guardrails docs, agent docs                                                                                 | seed, 2026-11-06                                    |
+| Runbooks                   | deployment and ops checklists, with no credentials                                                                                    | seed, 2026-11-06                                    |
+| App identifiers            | the iOS app's bundle id, App Group and Keychain access group ids, URL schemes and associated domains, which every shipped app exposes | owner, 2026-12-20                                   |
 
 ## Not on the list (ask)
 

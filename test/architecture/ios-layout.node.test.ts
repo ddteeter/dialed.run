@@ -1,0 +1,214 @@
+/**
+ * **The iOS app's layout keeps the two stacks apart** (design 375, REPO-03;
+ * `docs/ios/workplan/06-repo.md`, "Layout" and "Toolchain").
+ *
+ * - Every script in `ios/scripts/` sources `lib/toolchain.sh` first, so it
+ *   gets Xcode and the tools from the pins in `ios/toolchain.env`.
+ * - No script changes the machine's selected Xcode. Reading it
+ *   (`-p`, `--print-path`) is allowed: preflight warns from it.
+ * - No directory under `ios/` is named `e2e`, `src`, `test` or `tests`, so a
+ *   web rule's `paths:` glob never matches Swift work.
+ * - No `package.json` and no JavaScript or TypeScript under `ios/`: scripts
+ *   are `sh` or Swift, and web-side code `ios/` needs lives in the web tree.
+ *
+ * Build output (`.build/`, `.derived/`, DerivedData, `.swiftpm/`, the
+ * generated `.xcodeproj`) is gitignored and not walked. REPO-04 and REPO-08
+ * add their assertions here.
+ *
+ * In the `node` project because it reads the files from disk.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const IOS = "ios";
+const SCRIPTS = "ios/scripts";
+const SOURCE_LINE = '. "$(dirname -- "$0")/lib/toolchain.sh"';
+
+const BUILD_OUTPUT = new Set([
+  ".build",
+  ".derived",
+  ".swiftpm",
+  "DerivedData",
+  "xcuserdata",
+]);
+const WEB_NAMES = new Set(["e2e", "src", "test", "tests"]);
+const WEB_EXTENSIONS = new Set([
+  ".cjs",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".mts",
+  ".ts",
+  ".tsx",
+]);
+
+interface Entry {
+  readonly path: string;
+  readonly directory: boolean;
+}
+
+function isBuildOutput(name: string): boolean {
+  return BUILD_OUTPUT.has(name) || name.endsWith(".xcodeproj");
+}
+
+function walk(directory: string): readonly Entry[] {
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((dirent) => !isBuildOutput(dirent.name))
+    .flatMap((dirent) => {
+      const entry = {
+        path: path.join(directory, dirent.name),
+        directory: dirent.isDirectory(),
+      };
+      return entry.directory ? [entry, ...walk(entry.path)] : entry;
+    });
+}
+
+function webDirectories(entries: readonly Entry[]): readonly string[] {
+  return entries
+    .filter(
+      (entry) => entry.directory && WEB_NAMES.has(path.basename(entry.path)),
+    )
+    .map((entry) => entry.path);
+}
+
+function webFiles(entries: readonly Entry[]): readonly string[] {
+  return entries
+    .filter(
+      (entry) =>
+        !entry.directory &&
+        (path.basename(entry.path) === "package.json" ||
+          WEB_EXTENSIONS.has(path.extname(entry.path))),
+    )
+    .map((entry) => entry.path);
+}
+
+/**
+A line that runs `xcode-select` with anything but a read of its path.
+*/
+function doesChangeXcode(text: string): boolean {
+  return text
+    .split("\n")
+    .some(
+      (line) =>
+        line.includes("xcode-select") &&
+        !/xcode-select (?:-p|--print-path)\b/u.test(line),
+    );
+}
+
+/**
+Each problem with one script, by its path under `ios/scripts/`.
+*/
+function scriptProblems(path: string, text: string): readonly string[] {
+  const isInLibrary = path.startsWith(`${SCRIPTS}/lib/`);
+  return [
+    ...(isInLibrary || text.split("\n").includes(SOURCE_LINE)
+      ? []
+      : [`${path} does not source lib/toolchain.sh`]),
+    ...(doesChangeXcode(text) ? [`${path} runs xcode-select`] : []),
+  ];
+}
+
+describe("the rules themselves", () => {
+  it("names a directory a web glob would match", () => {
+    expect(
+      webDirectories([
+        { path: "ios/Packages/A/Tests", directory: true },
+        { path: "ios/Packages/A/tests", directory: true },
+        { path: "ios/src", directory: true },
+        { path: "ios/e2e", directory: true },
+        { path: "ios/test", directory: true },
+        { path: "ios/test.swift", directory: false },
+      ]),
+    ).toStrictEqual(["ios/Packages/A/tests", "ios/src", "ios/e2e", "ios/test"]);
+  });
+
+  it("names every JavaScript, TypeScript or package.json file", () => {
+    expect(
+      webFiles([
+        { path: "ios/a.ts", directory: false },
+        { path: "ios/b.mjs", directory: false },
+        { path: "ios/c.js", directory: false },
+        { path: "ios/d/package.json", directory: false },
+        { path: "ios/e.swift", directory: false },
+        { path: "ios/f.ts", directory: true },
+        { path: "ios/Package.swift", directory: false },
+      ]),
+    ).toStrictEqual([
+      "ios/a.ts",
+      "ios/b.mjs",
+      "ios/c.js",
+      "ios/d/package.json",
+    ]);
+  });
+
+  it("skips build output and the generated project", () => {
+    expect(
+      [".build", ".derived", "DerivedData", ".swiftpm", "xcuserdata"].every(
+        (name) => isBuildOutput(name),
+      ),
+    ).toBe(true);
+    expect(isBuildOutput("Dialed.xcodeproj")).toBe(true);
+    expect(isBuildOutput("Packages")).toBe(false);
+  });
+
+  it("refuses a script that skips the toolchain library", () => {
+    expect(
+      scriptProblems(`${SCRIPTS}/build`, "#!/bin/sh\nxcodebuild\n"),
+    ).toStrictEqual([`${SCRIPTS}/build does not source lib/toolchain.sh`]);
+    expect(scriptProblems(`${SCRIPTS}/lib/slots.sh`, "true\n")).toStrictEqual(
+      [],
+    );
+  });
+
+  it("refuses a script that changes the selected Xcode, and lets one read it", () => {
+    const sourced = `#!/bin/sh\n${SOURCE_LINE}\n`;
+    expect(
+      scriptProblems(`${SCRIPTS}/a`, `${sourced}sudo xcode-select -s /X\n`),
+    ).toStrictEqual([`${SCRIPTS}/a runs xcode-select`]);
+    expect(
+      scriptProblems(`${SCRIPTS}/lib/b.sh`, "xcode-select --switch /X\n"),
+    ).toStrictEqual([`${SCRIPTS}/lib/b.sh runs xcode-select`]);
+    expect(
+      scriptProblems(`${SCRIPTS}/c`, `${sourced}clt=$(xcode-select -p)\n`),
+    ).toStrictEqual([]);
+    expect(
+      scriptProblems(`${SCRIPTS}/d`, `${sourced}xcode-select --print-path\n`),
+    ).toStrictEqual([]);
+  });
+});
+
+describe("ios/", () => {
+  const entries = walk(IOS);
+  const scripts = entries.filter(
+    (entry) => !entry.directory && entry.path.startsWith(`${SCRIPTS}/`),
+  );
+
+  it("has the toolchain pins and the scripts this file reads", () => {
+    expect(entries.map((entry) => entry.path)).toEqual(
+      expect.arrayContaining([
+        "ios/toolchain.env",
+        `${SCRIPTS}/lib/toolchain.sh`,
+        `${SCRIPTS}/preflight`,
+      ]),
+    );
+  });
+
+  it("sources the toolchain library from every script and never changes Xcode", () => {
+    expect(
+      scripts.flatMap((entry) =>
+        scriptProblems(entry.path, readFileSync(entry.path, "utf8")),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("names no directory e2e, src, test or tests", () => {
+    expect(webDirectories(entries)).toStrictEqual([]);
+  });
+
+  it("holds no package.json, JavaScript or TypeScript", () => {
+    expect(webFiles(entries)).toStrictEqual([]);
+  });
+});
