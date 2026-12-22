@@ -26,7 +26,8 @@ struct CompositionRoot {
     debug = DialedDebugHooks.configure(environment)
     website = debug.apiBaseURL ?? Self.production
     sessions = SessionStore(keychain: debug.keychain() ?? SystemKeychain())
-    services = debug.services(sessions) ?? DialedClient(server: website, sessions: sessions)
+    services = debug.services(sessions)
+      ?? LiveServices(client: DialedClient(server: website, sessions: sessions))
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = ClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)

@@ -1,7 +1,6 @@
-import DialedAPI
+import DialedClosetStore
+import DialedMedia
 import Gates
-
-extension DialedClient: GateService {}
 
 extension CompositionRoot {
   func rootModel() -> RootModel {

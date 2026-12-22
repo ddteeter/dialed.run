@@ -1,6 +1,9 @@
+import Auth
+import Closet
 @testable import Dialed
 import DialedDebugHooks
 import DialedDomain
+import DialedPlatform
 import Foundation
 import Gates
 import Testing
