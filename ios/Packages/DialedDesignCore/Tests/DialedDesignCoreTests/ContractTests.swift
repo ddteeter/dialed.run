@@ -18,7 +18,8 @@ struct ContractTests {
     for step in TypeStep.all {
       let ruled = steps[step.name]
       #expect(step.family.name == ruled?.family)
-      #expect(step.size == ruled?.size)
+      let floor = step.family == .mono ? contract.monoFloor.size : 0
+      #expect(step.size == ruled.map { max($0.size, floor) })
       #expect(step.lineHeight == ruled?.lineHeight)
       #expect(step.tracking == ruled?.tracking)
       #expect(step.isUppercase == ruled?.uppercase)
@@ -26,7 +27,11 @@ struct ContractTests {
       #expect(step.relativeTo.rawValue == scale?.relativeTo)
       #expect(step.largest.rawValue == scale?.largest)
     }
-    #expect(TypeStep.monoFloor == contract.monoFloor.size)
+  }
+
+  @Test func `the smallest mono step is drawn at the iOS floor, not the web's size`() {
+    #expect(contract.mono["xs"]?.size == 10)
+    #expect(TypeStep.monoXs.size == 11)
   }
 
   @Test func `every size is the contract's`() {

@@ -137,11 +137,17 @@ function numberTable(
   ]);
 }
 
+/**
+ * The type steps, mono at the iOS floor where the web's is smaller.
+ */
 function typeFile({ type, mono, dynamicType, monoFloor }: Contract): string {
   const named = {
     ...type,
     ...Object.fromEntries(
-      Object.entries(mono).map(([name, value]) => [`mono-${name}`, value]),
+      Object.entries(mono).map(([name, value]) => [
+        `mono-${name}`,
+        { ...value, size: Math.max(value.size, monoFloor.size) },
+      ]),
     ),
   };
   const lets = Object.entries(named).map(([name, value]) => {
@@ -157,9 +163,6 @@ function typeFile({ type, mono, dynamicType, monoFloor }: Contract): string {
   });
   return block("public extension TypeStep", [
     ...lets,
-    "",
-    "/// No mono text is drawn smaller than this at the default text size.",
-    `static let monoFloor: Double = ${String(monoFloor.size)}`,
     "",
     listOf("TypeStep", Object.keys(named)),
   ]);

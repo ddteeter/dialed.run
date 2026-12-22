@@ -42,7 +42,7 @@ public extension TypeStep {
     relativeTo: .callout, largest: .accessibility5
   )
   static let monoXs = TypeStep(
-    name: "mono-xs", family: .mono, size: 10,
+    name: "mono-xs", family: .mono, size: 11,
     lineHeight: 1.3, tracking: 0.1, isUppercase: true,
     relativeTo: .caption2, largest: .accessibility5
   )
@@ -61,9 +61,6 @@ public extension TypeStep {
     lineHeight: 1.2, tracking: 0.02, isUppercase: false,
     relativeTo: .title2, largest: .accessibility2
   )
-
-  /// No mono text is drawn smaller than this at the default text size.
-  static let monoFloor: Double = 11
 
   /// Every one, in the contract's order.
   static let all: [TypeStep] = [
