@@ -43,10 +43,10 @@ list is not expected: stop and ask the owner.
   preflight too, unless its record matches the tree; branches are
   deleted with `gh api`, so no push only deletes.
 - **`.github/workflows/guardrails.yml`** names a full version tag on every
-  action, locked in `actions.lock` (D-182), and has a concurrency group, a
-  Chromium install and a MediaPipe staging step. The template has floating
-  tags and none of the other three, and the job fails without them. The
-  comments in the file give each reason.
+  action, locked in `actions.lock` (D-182), and has a concurrency group.
+  The template has floating tags and no concurrency group. The comments in
+  the file give each reason. (The Chromium install and MediaPipe staging
+  left with Stryker's move off the ci rung, #2057.)
 - **`.claude/agents/guardrail-fixer.md`** is the template after Prettier.
 
 `test/architecture/init-drift.test.ts` pins the lines a forced overwrite
