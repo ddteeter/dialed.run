@@ -329,7 +329,8 @@ names, so any later version of a named package runs its script: a pinned
 entry would fail every esbuild or workerd bump until re-approved. Both
 settings are npm 11.19's; `engine-strict=true` and the `engines` floor
 (npm 11.19, Node 24.20) stop an older npm, which would ignore them, and
-every `setup-node` sets `check-latest` so CI's Node meets the floor.
+every `setup-node` sets `check-latest`, or names the Node floor itself
+as its version (`mutation.yml`), so CI's Node meets the floor.
 `test/architecture/install-scripts.test.ts` pins all of it. The allowlist
 does nothing about code the build loads.
 

@@ -102,14 +102,15 @@ jobs:
       # a median 18 s (at most 30 s), but one setup-node hung for six hours
       # after its Node download timed out, held a runner until the job's
       # cap and cancelled main's whole run. Ten minutes fails such a step
-      # while leaving Stryker's own time alone. No `check-latest`: Node 24
-      # comes from the runner's tool cache rather than being looked up in
-      # the release manifest and fetched for every job, which is where
-      # that download hung (owner, 2026-12-20).
+      # while leaving Stryker's own time alone. No `check-latest`, but the
+      # `engines` floor as the version: the Node in the runner's tool cache
+      # is used when it meets the floor, and one is fetched only when it
+      # does not. `check-latest` fetches one for every job, which is where
+      # that download hung (owner, 2026-12-20 and 2026-12-22).
       - uses: actions/setup-node@v7.1.0
         timeout-minutes: 10
         with:
-          node-version: 24
+          node-version: "^24.20.0"
           cache: npm
 
       - name: Install dependencies
@@ -298,7 +299,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         timeout-minutes: 10
         with:
-          node-version: 24
+          node-version: "^24.20.0"
           cache: npm
 
       - name: Install dependencies
