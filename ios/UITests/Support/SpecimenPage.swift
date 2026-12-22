@@ -72,4 +72,18 @@ struct SpecimenPage {
   func content(_ identifier: String) -> XCUIElement {
     app.scrollViews[identifier]
   }
+
+  /// Opens one of the sheet specimen's sheets, and waits for its content.
+  func open(_ sheet: String) {
+    button(sheet).tap()
+    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
+  }
+
+  /// Drags a sheet down by its heading, as a hand would to close it.
+  func swipeSheetAway(_ heading: String) {
+    let top = app.staticTexts[heading].firstMatch.coordinate(
+      withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
+    )
+    top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)))
+  }
 }

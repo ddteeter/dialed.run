@@ -24,6 +24,12 @@ that ask and close the same way. Without these parts each lane builds its own.
 - **`brandSheet`, `confirmSheet`, `SheetReceipt`, `PermissionPrimer`**:
   33-ios's drafts, taken over with the work.
 
+- **`SheetLeaving`**: how a sheet may be left. With something to lose, Close
+  and a swipe ask the same question (owner, 2026-12-22), and the screen says
+  when, and in which words. iOS reports a refused swipe only to the
+  presentation's UIKit delegate, a place SwiftUI holds, so `RefusedSwipe` takes
+  it and passes on what SwiftUI is told of a sheet closing.
+
 `DialedDomain` gains `AppTab`, the four tabs in order.
 
 ## Left out
@@ -40,16 +46,20 @@ Schema, routes, bindings, `project.yml`: **none**.
 ## Test plan
 
 - `AppTabTests` (macOS): the tabs' order and words.
-- `ShellSpecimenTests` (simulator): each tab is one and is named, "Log a run"
-  is a button and not a tab, one title at the top level, light and dark.
-- `SheetSpecimenTests` (simulator), with the sheets: focus on the heading, the
-  escape gesture, a locked sheet that stays, both confirm forms.
+- `ShellSpecimenTests` (simulator): each tab is one and is named; "Log a run"
+  is a button, not a tab, at least 44 points, and covers no tab; logging a run
+  leaves the tab as it was; a pushed screen has the system's title.
+- `SheetSpecimenTests` (simulator): closing by the button and by a swipe, a
+  swipe that asks, a sheet that opens and closes after one that asked, a
+  waiting sheet that stays, one with no Close, the receipt, the page before a
+  permission, both confirms.
+- By hand, on a phone with VoiceOver: focus on a sheet's heading as it opens,
+  and the escape gesture on one with something to lose. No test covers these.
 
 ## Open questions
 
-- **Can "+" sit beside the system's bar without being a tab?** The system puts
-  a button there only for a tab with the search role. A simulator decides
-  whether ours fits. Until then `besideTabBar` is a guess, in one place.
-- **Swiping away a sheet with typed input must ask first** (item 7c). SwiftUI's
-  call for that is not on iOS, so it takes UIKit's
-  `presentationControllerDidAttemptToDismiss`.
+- **Where "+" goes.** The system puts a button beside its bar only for a tab
+  with the search role. On the simulator an overlay covers You, and no inset
+  narrows the bar. The bottom accessory is a real button, above the bar. The
+  owner is being asked. Until then `besideTabBar` is the overlay, which must
+  not ship.

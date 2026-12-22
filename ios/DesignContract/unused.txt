@@ -55,7 +55,6 @@ Glyph.share
 Glyph.save
 Glyph.duplicate
 Glyph.more
-Glyph.close
 Glyph.back
 Glyph.forward
 Glyph.openWeb
