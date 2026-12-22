@@ -396,6 +396,42 @@ export function colorAssets(contract: unknown): ReadonlyMap<string, string> {
 }
 
 /**
+ * What a system bar draws: the four tabs, Log a run and the bell (iOS-1 items
+ * 7a and 7b). Everywhere else an icon is drawn from its path.
+ */
+const BAR_GLYPHS = ["feed", "closet", "call", "profile", "add", "bell"];
+
+/**
+ * A glyph as an SVG at the size a bar draws it, with the web's line there.
+ */
+function glyphSvg(d: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter"><path d="${d}"/></svg>\n`;
+}
+
+/**
+ * The image catalog's files, by their path in it.
+ */
+export function iconAssets(contract: unknown): ReadonlyMap<string, string> {
+  const { icons } = contractSchema.parse(contract);
+  const images = BAR_GLYPHS.flatMap((name) => {
+    const glyph = icons[name];
+    if (glyph === undefined) throw new Error(`the contract has no ${name}`);
+    const contents = {
+      images: [{ filename: `${name}.svg`, idiom: "universal" }],
+      properties: {
+        "preserves-vector-representation": true,
+        "template-rendering-intent": "template",
+      },
+    };
+    return [
+      [`${name}.imageset/Contents.json`, assetText(contents)],
+      [`${name}.imageset/${name}.svg`, glyphSvg(glyph.d)],
+    ] as const;
+  });
+  return new Map([["Contents.json", assetText({})], ...images]);
+}
+
+/**
  * Every generated Swift file by its name.
  */
 export function swiftFiles(contract: unknown): ReadonlyMap<string, string> {

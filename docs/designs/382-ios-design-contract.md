@@ -88,7 +88,7 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 | #1945 | (built) `TypeStep`, `Role`, `Shadow`, `Curve`, `Breathe`, `Glyph`, `HapticEvent`, and generated tables of them | core         |
 | #1946 | `Typography`: one modifier a step                                                                              | system       |
 | #1947 | `Theme`, `Ground`, `Surface`; `.role(_:)`, `.ground(_:)`, `.lifted(in:)`                                       | core; system |
-| #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                 | core; system |
+| #1948 | `PathCommand`, `Glyph.commands()`, `Glyph.strokeWidth(atSize:)`; `Icon(_:size:beside:)`                        | core; system |
 | #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                           | core; system |
 
 - **The generator writes data, never logic.** Each generated file is a table
@@ -139,7 +139,17 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 - **Reduce Motion is decided in core**, so the 90 ms rule is tested on macOS
   and the view only plays the plan.
 - **Stroke width** follows `src/ui/icons.tsx`: 2 from 28, 1.75 from 20, else
-  1.5, asked with the size after Dynamic Type.
+  1.5, on the glyph's own 24-point square, asked with the size after Dynamic
+  Type.
+- **The parser reads what the icons use**: M, L, H, V, C, S, A and Z, and only
+  arcs of a circle. Q and T, which the workplan lists, are in no glyph, so
+  they are an error like any other letter.
+- **An icon grows with a named step**, `Icon(.feed, beside: .body)`, to that
+  step's cap (`ICON_SCALING`, item 10l), and VoiceOver skips it.
+- **Six glyphs are also images**, the four tabs, "+" and the bell, since a
+  system bar draws only an image. `design-gen` writes them as template SVGs.
+  The Call tab is the `call` glyph, as the ruled board draws it (item 7a);
+  the web still draws `verdictPending` there.
 
 Tests, all Swift Testing on macOS unless named:
 
@@ -148,7 +158,8 @@ Tests, all Swift Testing on macOS unless named:
 - #1947: every role on every ground in both themes; the WCAG ratios of
   `contrast.dom.test.tsx`.
 - #1948: each path command, absolute and relative; compact arc flags; a bad
-  path is an error with its position; every glyph parses and stays in 3 to 21.
+  path is an error with its position; every glyph parses and
+  its line stays on its square.
 - #1949: each curve's control points; nothing over 400 ms; every move under
   Reduce Motion is 90 ms of opacity, and the breathe holds still.
 

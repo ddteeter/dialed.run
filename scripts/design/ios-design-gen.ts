@@ -1,7 +1,8 @@
 /**
  * Writes the iOS design contract from `design/` (DES-05, #1945; design 382):
  * `ios/DesignContract/contract.json`, and from it the Swift in
- * `DialedDesignCore`'s `Generated/` and the app's colour assets. Run through `ios/scripts/design-gen`:
+ * `DialedDesignCore`'s `Generated/` and the app's colour and
+ * icon assets. Run through `ios/scripts/design-gen`:
  *
  *   design-gen                        writes them
  *   design-gen --check                exits 1 and names each value, and each
@@ -21,11 +22,12 @@ import {
   contractText,
   GENERATED,
   generatedDifferences,
+  ICON_ASSETS,
   readJson,
   readContract,
   PROVISIONAL,
 } from "./ios-contract-files";
-import { colorAssets, swiftFiles } from "./ios-swift";
+import { colorAssets, iconAssets, swiftFiles } from "./ios-swift";
 
 if (process.argv.includes("--report-provisional")) {
   const guesses = provisionalReport(readJson(PROVISIONAL));
@@ -35,6 +37,7 @@ if (process.argv.includes("--report-provisional")) {
   const generated = [
     [GENERATED, swiftFiles(contract)],
     [COLOR_ASSETS, colorAssets(contract)],
+    [ICON_ASSETS, iconAssets(contract)],
   ] as const;
   if (process.argv.includes("--check")) {
     const differences = contractDifferences(readJson(CONTRACT), contract).map(
@@ -53,6 +56,6 @@ if (process.argv.includes("--report-provisional")) {
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, text);
       }
-    console.log(`wrote ${CONTRACT}, ${GENERATED} and ${COLOR_ASSETS}`);
+    console.log(`wrote ${CONTRACT}, ${GENERATED}, ${COLOR_ASSETS} and ${ICON_ASSETS}`);
   }
 }

@@ -79,6 +79,11 @@ export function contractText(contract: object): string {
 export const GENERATED =
   "ios/Packages/DialedDesignCore/Sources/DialedDesignCore/Generated";
 
+/**
+ * The glyphs the system draws in its own bars, as images it can tint.
+ */
+export const ICON_ASSETS = "ios/App/Resources/Icons.xcassets";
+
 function filesIn(folder: string): readonly string[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

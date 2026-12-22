@@ -29,11 +29,12 @@ import {
   contractText,
   GENERATED,
   generatedDifferences,
+  ICON_ASSETS,
   PROVISIONAL,
   readContract,
   readJson,
 } from "../../scripts/design/ios-contract-files";
-import { colorAssets, swiftFiles } from "../../scripts/design/ios-swift";
+import { colorAssets, iconAssets, swiftFiles } from "../../scripts/design/ios-swift";
 import { GOLDEN_FOLDER } from "../../scripts/ios/golden-vectors";
 
 const hues = z.object({ fill: z.string(), onFill: z.string(), text: z.string() });
@@ -228,6 +229,18 @@ describe("the generated Swift", () => {
     );
     expect(() => colorAssets(contractWith({ palette: {} }))).toThrow(
       "the palette has no ink",
+    );
+  });
+
+  it("has the bars' glyphs as images the system can tint", () => {
+    const assets = iconAssets(readJson(CONTRACT));
+    expect(generatedDifferences(".", ICON_ASSETS, assets)).toStrictEqual([]);
+    expect(assets.get("call.imageset/call.svg")).toContain('stroke="#000000"');
+    expect(assets.get("call.imageset/Contents.json")).toContain(
+      '"template-rendering-intent": "template"',
+    );
+    expect(() => iconAssets(contractWith({ icons: {} }))).toThrow(
+      "the contract has no feed",
     );
   });
 

@@ -15,6 +15,7 @@ public struct DebugScreen<Content: View>: View {
     #if DEBUG
       switch settings.specimen {
       case .color: ColorSpecimen()
+      case .icon: IconSpecimen()
       case .type: TypeSpecimen()
       case nil: content
       }
