@@ -49,8 +49,13 @@ describe("entrySearch", () => {
     expect(entrySearch.parse({ saved: true })).toEqual({ saved: true });
   });
 
+  it("reads the ask for the report sheet (#2164)", () => {
+    expect(entrySearch.parse({ report: true })).toEqual({ report: true });
+  });
+
   it("reads anything else as nothing to say, rather than refusing the page", () => {
     expect(entrySearch.parse({ saved: "yes" })).toEqual({});
+    expect(entrySearch.parse({ report: "yes" })).toEqual({});
     expect(entrySearch.parse({})).toEqual({});
   });
 });

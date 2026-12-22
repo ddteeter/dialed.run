@@ -2,7 +2,8 @@
  * Covers: W1 (report an entry or a runner), W2 (blocked runners) — one
  * journey, one video. Round 22 (items 21–22): the foot link, W1 from an
  * entry with no block toggle, ✕ discarding, W2's empty line, and Unblock
- * leaving on success. Task 128: a report hides the entry from the
+ * leaving on success. #2164: the sheet's own address, signed in and signed
+ * out. Task 128: a report hides the entry from the
  * reporter at once (SAF-13), a block hides the blocked runner's entries
  * (SAF-12), and unblocking brings them back.
  *
@@ -127,6 +128,40 @@ test("report a runner, block them, and take the block back", async ({
     page.getByRole("radio", { name: "It's an ad, or it's spam" }),
   ).not.toBeChecked();
   await page.getByRole("button", { name: "Close" }).click();
+
+  // #2164: the sheet has an address. Closed, it leaves the plain page, so
+  // neither a reload nor Back opens it again.
+  const entryPath = `/feed/entry/${entryId}`;
+  const sheet = page.getByRole("dialog", { name: /^Report/ });
+  await page.goto("/feed");
+  await page.goto(`${entryPath}?report=true`);
+  await hydrated(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(":focus")).toHaveCount(1);
+  await scene(page, "The same sheet, open from its own address");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(new RegExp(`${entryPath}$`));
+  await page.reload();
+  await hydrated(page);
+  await expect(
+    page.getByRole("button", { name: "Report this entry" }),
+  ).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/feed$/);
+
+  // Signed out, it goes by way of log-in and comes back to the open sheet.
+  await page.context().clearCookies();
+  await page.goto(`${entryPath}?report=true`);
+  await expect(page).toHaveURL(/\/auth\/login\?redirect=/);
+  await hydrated(page);
+  await scene(page, "Signed out, its address asks for a log-in first");
+  await page.getByLabel("Email").fill(accountEmail("safety"));
+  await page.getByLabel("Password").fill("a-long-enough-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(sheet).toBeVisible({ timeout: 15_000 });
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(new RegExp(`${entryPath}$`));
 
   // SAF-13: the report is the hide, for the reporter, straight away.
   await page.goto(`/feed/entry/${reportedEntryId}`);

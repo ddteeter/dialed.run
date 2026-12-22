@@ -64,7 +64,7 @@ function EntryDetailPage() {
   const { entry, shouldPromptVerdict, units, viewerId, bell, removals } =
     Route.useLoaderData();
   const navigate = useNavigate();
-  const { saved } = Route.useSearch();
+  const { saved, report } = Route.useSearch();
 
   return (
     <BelledLayout {...bell}>
@@ -94,6 +94,16 @@ function EntryDetailPage() {
             }}
             viewerId={viewerId}
             fileReport={fileReportAction}
+            isAsked={report}
+            onAnswered={() => {
+              // The plain page takes the ask's place, so Back skips it.
+              void navigate({
+                to: "/feed/entry/$entryId",
+                params: { entryId },
+                search: { saved },
+                replace: true,
+              });
+            }}
           />
         }
       />
