@@ -8,7 +8,8 @@
  * It listens on 127.0.0.1 at the Worker's port + 100:
  *
  * - `GET /health`: `{ok, worker}`, 200 once the Worker answers, else 503;
- * - `POST /accounts` `{journey}`: `{email, password, userId, handle, token}`;
+ * - `POST /accounts` `{journey, stopAt?}`: `{email, password, userId,
+ *   handle, token}`;
  * - `POST /seed/<scenario>` `{userId, …params}`: `{ids}`.
  *
  * A request it turns down answers why, in `{error}`. When the seeding itself
@@ -33,8 +34,18 @@ import { z } from "zod";
 import { userProfiles } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { withLocalDb } from "./local-db";
-import { accountRequestSchema, makeAccount } from "./seed-accounts";
-import { parseBody, SeedRefused, seedScenario } from "./seed-scenarios";
+import {
+  accountRequestSchema,
+  asSignedIn,
+  makeAccount,
+  type SeedAccount,
+} from "./seed-accounts";
+import { seedScenario } from "./seed-scenarios";
+import {
+  parseBody,
+  SeedRefused,
+  type SeedWorld,
+} from "./seed-scenarios/scenario";
 
 const SEED_PORT_OFFSET = 100;
 const HEALTH_MS = 5000;
@@ -112,6 +123,31 @@ export async function startSeedServer(
   // This server's addresses are its own: the id is new at each start.
   const run = newUlid().toLowerCase();
   let made = 0;
+  // In memory alone, so a runner made before a restart is one it refuses.
+  const accounts = new Map<string, SeedAccount>();
+
+  async function newAccount(
+    label: string,
+    stopAt?: Parameters<typeof makeAccount>[2],
+  ): Promise<SeedAccount> {
+    made += 1;
+    const localPart = `${label}-${run}-${String(made)}`;
+    const account = await makeAccount(worker, localPart, stopAt);
+    accounts.set(account.userId, account);
+    return account;
+  }
+
+  const world: SeedWorld = {
+    asRunner: async (userId, work) => {
+      const account = accounts.get(userId);
+      if (account === undefined) {
+        throw new SeedRefused(404, `no runner ${userId} made by this server`);
+      }
+      return asSignedIn(worker, account, work);
+    },
+    asNewRunner: async (label, work) =>
+      asSignedIn(worker, await newAccount(label), work),
+  };
 
   async function handle(
     request: IncomingMessage,
@@ -126,20 +162,18 @@ export async function startSeedServer(
       return;
     }
     if (route === "POST /accounts") {
-      const { journey } = parseBody(
+      const { journey, stopAt } = parseBody(
         accountRequestSchema,
         await bodyOf(request),
       );
-      made += 1;
-      const localPart = `${journey}-${run}-${String(made)}`;
-      answer(response, 200, await makeAccount(worker, localPart));
+      answer(response, 200, await newAccount(journey, stopAt));
       return;
     }
     const scenario = /^POST \/seed\/(?<name>[a-z-]+)$/u.exec(route)?.groups;
     if (scenario?.name === undefined) {
       throw new SeedRefused(404, `no endpoint ${route}`);
     }
-    const ids = await seedScenario(scenario.name, await bodyOf(request));
+    const ids = await seedScenario(world, scenario.name, await bodyOf(request));
     answer(response, 200, { ids });
   }
 

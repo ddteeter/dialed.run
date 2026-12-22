@@ -27,15 +27,26 @@ const ACCOUNT_FUNCTIONS = "src/modules/account/functions.ts";
  */
 const CALL_MS = 60_000;
 
+/**
+ * The step an account can be left without, for a journey about the gate
+ * that asks for it: the address confirmed, or the handle claimed.
+ */
+const stopAtSchema = z.enum(["unconfirmed", "no-handle"]);
+type StopAt = z.infer<typeof stopAtSchema>;
+
 export const accountRequestSchema = z.object({
   journey: z.string().regex(/^[a-z\d-]{1,40}$/u),
+  stopAt: stopAtSchema.optional(),
 });
 
 export interface SeedAccount {
   readonly email: string;
   readonly password: string;
   readonly userId: string;
-  readonly handle: string;
+  /**
+  Absent only on an account stopped at `no-handle`.
+  */
+  readonly handle: string | undefined;
   readonly token: string;
 }
 
@@ -90,37 +101,75 @@ async function confirm(origin: string, email: string): Promise<void> {
   );
 }
 
+type Credentials = Pick<SeedAccount, "email" | "password" | "userId">;
+
 /**
- * Claims a handle as O0 does, in a web session of its own that is signed
- * out after, so the journey's account has the app's session alone. The
- * claim answers a refusal as a value, so the row is what says it landed.
+ * A runner signed in to the website: `act` calls one POST server function
+ * as them. It answers nothing, a refusal included, so the caller checks
+ * the row the call was for.
  */
-async function claimHandle(
+export interface RunnerSession extends Credentials {
+  readonly act: (
+    file: string,
+    name: string,
+    data: Readonly<Record<string, unknown>>,
+  ) => Promise<void>;
+}
+
+/**
+ * Does `work` as a runner, in a web session of its own that is signed out
+ * after, so the journey's account has the app's session alone.
+ */
+export async function asSignedIn<T>(
   origin: string,
-  credentials: Readonly<{ email: string; password: string }>,
-  userId: string,
-): Promise<string> {
-  // A ULID's random end: 14 characters, so a handle is not one a word
-  // list holds, and never one an earlier run took.
-  const handle = `seed${newUlid().slice(-14).toLowerCase()}`;
-  const signedIn = await post(origin, "/api/auth/sign-in/email", credentials);
+  { email, password, userId }: Credentials,
+  work: (runner: RunnerSession) => Promise<T>,
+): Promise<T> {
+  const signedIn = await post(origin, "/api/auth/sign-in/email", {
+    email,
+    password,
+  });
   const cookie = signedIn.headers
     .getSetCookie()
     .map((set) => set.split(";", 1)[0] ?? "")
     .join("; ");
-  await postServerFn(
-    origin,
-    { file: ACCOUNT_FUNCTIONS, name: "claimUsernameFn" },
-    { username: handle, shown: undefined, idempotencyKey: newUlid() },
-    cookie,
+  try {
+    return await work({
+      email,
+      password,
+      userId,
+      act: (file, name, data) =>
+        postServerFn(origin, { file, name }, data, cookie),
+    });
+  } finally {
+    await post(origin, "/api/auth/sign-out", {}, { cookie });
+  }
+}
+
+/**
+ * Claims a handle as O0 does. The claim answers a refusal as a value, so
+ * the row is what says it landed.
+ */
+async function claimHandle(
+  origin: string,
+  credentials: Credentials,
+): Promise<string> {
+  // A ULID's random end: 14 characters, so a handle is not one a word
+  // list holds, and never one an earlier run took.
+  const handle = `seed${newUlid().slice(-14).toLowerCase()}`;
+  await asSignedIn(origin, credentials, (runner) =>
+    runner.act(ACCOUNT_FUNCTIONS, "claimUsernameFn", {
+      username: handle,
+      shown: undefined,
+      idempotencyKey: newUlid(),
+    }),
   );
-  await post(origin, "/api/auth/sign-out", {}, { cookie });
   const held = await withLocalDb(({ core }) =>
     firstColumnWhere(
       core,
       userProfiles,
       userProfiles.username,
-      eq(userProfiles.userId, userId),
+      eq(userProfiles.userId, credentials.userId),
     ),
   );
   if (held !== handle) throw new Error(`the handle ${handle} was not claimed`);
@@ -128,16 +177,17 @@ async function claimHandle(
 }
 
 /**
-The bearer `/v1` sign-in hands the app, for a confirmed runner.
+The bearer `/v1` sign-in hands the app, for a runner confirmed or not.
 */
 async function appBearer(
   origin: string,
   credentials: Readonly<{ email: string; password: string }>,
+  isConfirmed: boolean,
 ): Promise<string> {
   const response = await post(origin, "/v1/auth/sign-in/email", credentials);
   const { user } = apiSignedInSchema().parse(await response.json());
-  if (!user.emailConfirmed) {
-    throw new Error(`the confirm link left ${user.email} unconfirmed`);
+  if (user.emailConfirmed !== isConfirmed) {
+    throw new Error(`${user.email} is ${isConfirmed ? "not " : ""}confirmed`);
   }
   const token = response.headers.get("set-auth-token");
   if (token === null) throw new Error("/v1 sign-in answered no bearer");
@@ -146,11 +196,13 @@ async function appBearer(
 
 /**
  * `<journey>-<run>-<seq>@example.com`, signed up on the Worker at
- * `origin`, confirmed, with a handle, and signed in over `/v1`.
+ * `origin`, confirmed, with a handle, and signed in over `/v1`; without
+ * the one step `stopAt` names.
  */
 export async function makeAccount(
   origin: string,
   localPart: string,
+  stopAt?: StopAt,
 ): Promise<SeedAccount> {
   const credentials = {
     email: `${localPart}@example.com`,
@@ -164,8 +216,12 @@ export async function makeAccount(
     admissionHeaders(),
   );
   const userId = await signedUpId(origin, credentials.email);
-  await confirm(origin, credentials.email);
-  const handle = await claimHandle(origin, credentials, userId);
-  const token = await appBearer(origin, credentials);
+  const isConfirmed = stopAt !== "unconfirmed";
+  if (isConfirmed) await confirm(origin, credentials.email);
+  const handle =
+    stopAt === "no-handle"
+      ? undefined
+      : await claimHandle(origin, { ...credentials, userId });
+  const token = await appBearer(origin, credentials, isConfirmed);
   return { ...credentials, userId, handle, token };
 }

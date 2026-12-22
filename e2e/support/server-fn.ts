@@ -114,9 +114,9 @@ export async function postServerFn(
   cookie = "",
 ): Promise<void> {
   const ids = await clientIdsIn(origin, file);
-  const [id, ...others] = ids.filter((each) =>
-    serverFnName(each).includes(name),
-  );
+  // From the start of a word, so `retireItemFn` is not `unretireItemFn`.
+  const named = new RegExp(String.raw`\b${name}`, "u");
+  const [id, ...others] = ids.filter((each) => named.test(serverFnName(each)));
   if (id === undefined || others.length > 0) {
     throw new Error(`${file} does not serve one server function "${name}"`);
   }
