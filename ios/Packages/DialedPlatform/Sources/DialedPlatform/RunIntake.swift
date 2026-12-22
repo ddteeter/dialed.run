@@ -54,9 +54,22 @@ public actor RunIntake {
     try await inTurn { try await $0.reread(workout) }
   }
 
-  /// The runner logged it.
+  /// The runner attached a kit. It waits on for its verdict, and its
+  /// notification has done its work.
+  public func attachedKit(to workout: UUID) async throws {
+    try await inTurn { try await $0.settle(workout) { $0.attachedKit(to: workout) } }
+  }
+
+  /// Its verdict is saved, here or on the web.
   public func logged(_ workout: UUID) async throws {
-    try await inTurn { try await $0.settle(workout) }
+    try await inTurn { try await $0.settle(workout) { $0.logged(workout) } }
+  }
+
+  /// Forgets this runner's runs, so that the next one to sign in is neither
+  /// shown them nor asked about any from before. Not for a launch that only
+  /// finds the same runner still signed in: it would lose their runs.
+  public func forgetAll() async throws {
+    try await inTurn { try await $0.startOver() }
   }
 
   private func readNew() async -> Check {
@@ -91,11 +104,19 @@ public actor RunIntake {
     return intake.ready(at: clock.now()).first { $0.candidate.id == workout }
   }
 
-  private func settle(_ workout: UUID) async throws {
+  private func settle(
+    _ workout: UUID, _ change: (inout HealthIntake) -> Void
+  ) async throws {
     var intake = try await store.load()
-    intake.logged(workout)
+    change(&intake)
     try await store.save(intake)
     await prompts.withdraw(.finishedRun(workout))
+  }
+
+  private func startOver() async throws {
+    // First, so that a store that cannot be written leaves no run on show.
+    await prompts.withdrawAll()
+    try await store.save(HealthIntake())
   }
 
   /// Runs `work` after whatever was asked before it. An actor lets another

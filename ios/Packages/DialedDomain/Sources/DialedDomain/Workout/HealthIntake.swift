@@ -1,15 +1,31 @@
 public import Foundation
 
-/// A run the phone noticed and the runner has not logged. It stays on the
-/// phone until they open it to log.
+/// A run the phone noticed and the runner has not finished logging. Nothing
+/// about it leaves the phone until they open it to log.
 public struct WaitingRun: Equatable, Sendable {
   /// The id it is sent under, the same on every retry.
   public let runID: RunID
   public fileprivate(set) var candidate: WorkoutCandidate
+  /// Whether the runner has attached a kit, so that only its verdict is missing.
+  public fileprivate(set) var hasKit: Bool
 
-  public init(runID: RunID, candidate: WorkoutCandidate) {
+  public init(runID: RunID, candidate: WorkoutCandidate, hasKit: Bool = false) {
     self.runID = runID
     self.candidate = candidate
+    self.hasKit = hasKit
+  }
+
+  /// Whether it ended within 12 hours, which is as long as the Feed's line may
+  /// name it (iOS-1 item 10g).
+  public func isRecent(at now: Date) -> Bool {
+    WorkoutCandidate.isRecent(endedAt: candidate.interval.end, now: now)
+  }
+
+  /// A run with a kit waits for its verdict however old it is. A guess at how
+  /// the owner's answer on #1972 (2026-12-22) meets the 12 hours, which the
+  /// coordinator is confirming. This line is the only place it is decided.
+  fileprivate func isReady(at now: Date) -> Bool {
+    hasKit || isRecent(at: now)
   }
 }
 
@@ -27,10 +43,26 @@ public struct HealthIntake: Equatable, Sendable {
 
   public init() {}
 
+  /// The intake as it was kept. A run that no longer reads as one is left out.
+  public init(_ kept: KeptIntake) {
+    anchor = kept.anchor
+    hasReadARun = kept.hasReadARun
+    waiting = kept.waiting.compactMap(WaitingRun.init)
+    justLogged = kept.justLogged
+  }
+
+  /// All of it, for a store to keep.
+  public var kept: KeptIntake {
+    KeptIntake(
+      anchor: anchor, hasReadARun: hasReadARun, waiting: waiting.map(\.kept),
+      justLogged: justLogged
+    )
+  }
+
   /// The runs that may still be logged from here, the latest first.
   public func ready(at now: Date) -> [WaitingRun] {
     waiting
-      .filter { WorkoutCandidate.isRecent(endedAt: $0.candidate.interval.end, now: now) }
+      .filter { $0.isReady(at: now) }
       .sorted { $0.candidate.interval.end > $1.candidate.interval.end }
   }
 
@@ -61,15 +93,23 @@ public struct HealthIntake: Equatable, Sendable {
 
   /// Fills in what Health has learned of a waiting run since: its route and
   /// its effort can arrive after the run does. A reading that is no longer a
-  /// run to ask about changes nothing.
+  /// run to ask about changes nothing, nor does one of a run with a kit: it
+  /// stays as it was logged.
   public mutating func reread(_ record: WorkoutRecord, now: Date) {
-    guard let index = waiting.firstIndex(where: { $0.candidate.id == record.id }),
+    guard let index = waiting.firstIndex(where: { $0.candidate.id == record.id && !$0.hasKit }),
           let candidate = try? WorkoutCandidate(record, now: now, known: []) else { return }
     waiting[index].candidate = candidate
   }
 
-  /// The runner logged it, so it is not waiting, and its copies are not
-  /// asked about.
+  /// The runner attached a kit, so it waits for its verdict.
+  public mutating func attachedKit(to workout: UUID) {
+    for index in waiting.indices where waiting[index].candidate.id == workout {
+      waiting[index].hasKit = true
+    }
+  }
+
+  /// Its verdict is saved, so it is not waiting, and its copies are not asked
+  /// about.
   public mutating func logged(_ workout: UUID) {
     justLogged += waiting.filter { $0.candidate.id == workout }.map(\.candidate.interval)
     waiting.removeAll { $0.candidate.id == workout }

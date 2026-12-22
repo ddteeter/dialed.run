@@ -177,6 +177,72 @@ struct HealthIntakeTests {
   }
 }
 
+struct RunWithAKitTests {
+  @Test func `a run with a kit waits for its verdict, however long that takes`() {
+    var intake = HealthIntake()
+    let dressed = run(), other = run(endedAgo: 10000)
+    intake.take(batch(dressed, other))
+    intake.attachedKit(to: dressed.id)
+    #expect(intake.ready(at: noonish).map(\.hasKit) == [true, false])
+    let later = noonish + twelveHours * 10
+    #expect(intake.ready(at: noonish).map { $0.isRecent(at: noonish) } == [true, true])
+    #expect(intake.ready(at: later).map { $0.isRecent(at: later) } == [false])
+    intake.take(batch(), now: later)
+    #expect(intake.ready(at: later).map(\.candidate.id) == [dressed.id])
+    intake.logged(dressed.id)
+    #expect(intake.ready(at: later).isEmpty)
+  }
+
+  @Test func `a copy of a run with a kit is not asked about`() {
+    var intake = HealthIntake()
+    let dressed = run()
+    intake.take(batch(dressed))
+    intake.attachedKit(to: dressed.id)
+    let found = intake.take(batch(run(endedAgo: 30)))
+    #expect(found.isEmpty)
+  }
+
+  @Test func `a run with a kit stays as it was logged`() {
+    var intake = HealthIntake()
+    let dressed = run()
+    intake.take(batch(dressed))
+    intake.attachedKit(to: dressed.id)
+    let before = intake
+    intake.reread(run(minutes: 30, id: dressed.id), now: noonish)
+    #expect(intake == before)
+  }
+}
+
+struct KeptIntakeTests {
+  @Test func `an intake comes back from what was kept of it`() {
+    var intake = HealthIntake()
+    let whole = WorkoutRecord(
+      id: UUID(), kind: .running, start: noonish - 3600, end: noonish,
+      distance: Distance(metres: 10000), setting: .outdoors, effort: 7,
+      startPoint: StartPoint(latitude: 41.88, longitude: -87.63)
+    )
+    let dressed = run(endedAgo: 10000), logged = run(endedAgo: 20000)
+    intake.take(batch(whole, dressed, logged))
+    intake.attachedKit(to: dressed.id)
+    intake.logged(logged.id)
+    #expect(intake.kept.waiting.map(\.record) == [whole, dressed])
+    #expect(intake.kept.justLogged.count == 1)
+    #expect(HealthIntake(intake.kept) == intake)
+  }
+
+  @Test func `a kept workout that is no run is left out`() {
+    var generator = SystemRandomNumberGenerator()
+    let kept = KeptIntake(
+      anchor: .startingNow, hasReadARun: true,
+      waiting: [KeptIntake.Run(
+        runID: RunID(at: noonish, using: &generator), record: .run(kind: .other), hasKit: false
+      )],
+      justLogged: []
+    )
+    #expect(HealthIntake(kept).ready(at: noonish).isEmpty)
+  }
+}
+
 struct RunsToLogTests {
   @Test func `what Log a run shows follows from what was asked and what is ready`() {
     var intake = HealthIntake()

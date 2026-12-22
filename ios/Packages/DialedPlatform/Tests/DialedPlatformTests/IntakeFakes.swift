@@ -15,6 +15,7 @@ actor FakePhone {
     case saved
     case posted(LocalNotification)
     case withdrew(LocalNotification)
+    case withdrewAll
   }
 
   var permission = HealthSetup.asked
@@ -69,6 +70,10 @@ extension FakePhone: HealthAccess, WorkoutSource, RunIntakeStore, NotificationSc
 
   func withdraw(_ notification: LocalNotification) async {
     events.append(.withdrew(notification))
+  }
+
+  func withdrawAll() async {
+    events.append(.withdrewAll)
   }
 
   func recent() async -> [RunInterval] {

@@ -129,6 +129,40 @@ struct RunIntakeTests {
     #expect(await phone.events.suffix(2) == [.saved, .withdrew(.finishedRun(new.id))])
   }
 
+  @Test func `a run given a kit stays in the list, and its notification is taken back`() async throws {
+    let new = run()
+    await phone.set { $0.batches = [WorkoutBatch(records: [new], next: place(1))] }
+    _ = await intake.check()
+    try await intake.attachedKit(to: new.id)
+    #expect(try await intake.ready().map(\.hasKit) == [true])
+    #expect(await phone.events.suffix(2) == [.saved, .withdrew(.finishedRun(new.id))])
+  }
+
+  @Test func `forgetting a runner leaves nothing for the next one`() async throws {
+    await phone.set { $0.batches = [WorkoutBatch(records: [run()], next: place(1))] }
+    _ = await intake.check()
+    try await intake.forgetAll()
+    #expect(await phone.kept == HealthIntake())
+    #expect(await phone.events.suffix(2) == [.withdrewAll, .saved])
+  }
+
+  @Test func `a look under way when a runner is forgotten does not bring their runs back`() async throws {
+    await phone.set { $0.batches = [WorkoutBatch(records: [run()], next: place(1))] }
+    let check = Task { await intake.check() }
+    while await phone.events.isEmpty {
+      await Task.yield()
+    }
+    try await intake.forgetAll()
+    _ = await check.value
+    #expect(await phone.kept == HealthIntake())
+  }
+
+  @Test func `runs that could not be forgotten are said so, and none is left on show`() async {
+    await phone.set { $0.canSave = false }
+    await #expect(throws: Failed.self) { try await intake.forgetAll() }
+    #expect(await phone.events == [.withdrewAll])
+  }
+
   @Test func `a log that could not be kept says so, and the notification stays`() async {
     await phone.set { $0.canSave = false }
     await #expect(throws: Failed.self) { try await intake.logged(UUID()) }

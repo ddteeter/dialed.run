@@ -7,6 +7,8 @@ public protocol NotificationScheduler: Sendable {
   func post(_ notification: LocalNotification) async
   /// Takes it off the lock screen.
   func withdraw(_ notification: LocalNotification) async
+  /// Takes all of the app's own off the lock screen.
+  func withdrawAll() async
 }
 
 /// The runner's permission to show notifications.

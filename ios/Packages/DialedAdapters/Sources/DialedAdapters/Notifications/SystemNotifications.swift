@@ -43,6 +43,10 @@ public final class SystemNotifications: NSObject, NotificationScheduler, Notific
       .removeDeliveredNotifications(withIdentifiers: [notification.id])
   }
 
+  public func withdrawAll() async {
+    UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+  }
+
   public func permission() async -> NotificationPermission {
     switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
     case .notDetermined: .notAsked
