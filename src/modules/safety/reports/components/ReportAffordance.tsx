@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { ReportSheet, type ReportSubject } from "./ReportSheet";
 
@@ -74,7 +74,17 @@ export function ReportAffordance({
 }>): JSX.Element | undefined {
   const [isOpen, setIsOpen] = useState(isAsked);
   const owedRef = useRef(isAsked);
-  const linkRef = useRef<HTMLButtonElement>(null);
+  // New on every close, so each one moves focus. A sent report closes
+  // twice: once from the form, with the sheet still over the page and the
+  // link unable to take focus, and once when the sheet has shut.
+  const [lastClose, setLastClose] = useState<object>();
+  const linkRef = useCallback(
+    (node: HTMLButtonElement | null) => {
+      // The page stays where it was, rather than scrolling to its foot.
+      if (lastClose !== undefined) node?.focus({ preventScroll: true });
+    },
+    [lastClose],
+  );
   // Flips on every opening, and keys the sheet by it: every report starts
   // from an empty sheet, so ✕ really is "discard" (round 22, item 21)
   // rather than "hide what you had chosen until next time". A flip is
@@ -94,14 +104,14 @@ export function ReportAffordance({
   if (viewerId === undefined || subject.authorId === viewerId) return undefined;
 
   function close(): void {
+    if (owedRef.current) {
+      owedRef.current = false;
+      onAnswered?.();
+    }
     setIsOpen(false);
     // A sheet the link opened gives focus back to it. One open on arrival
-    // has nowhere to give it back to, so the link gets it either way, and
-    // the page stays where it was.
-    linkRef.current?.focus({ preventScroll: true });
-    if (!owedRef.current) return;
-    owedRef.current = false;
-    onAnswered?.();
+    // has nowhere to give it back to, so the link gets it either way.
+    setLastClose({});
   }
 
   return (
