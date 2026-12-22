@@ -33,8 +33,7 @@ function hasProperties(lines: readonly string[], start: number): boolean {
   const keyDepth = indentOf(block[0] ?? "");
   return (end === -1 ? block : block.slice(0, end)).some(
     (next) =>
-      indentOf(next) === keyDepth &&
-      next.trimStart().startsWith("properties:"),
+      indentOf(next) === keyDepth && next.trimStart().startsWith("properties:"),
   );
 }
 
