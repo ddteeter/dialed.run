@@ -9,7 +9,6 @@ import {
 } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { ONLY_THEIRS_GONE, seedAthleteGaveUp } from "../gave-up-rows";
-import { coreDb } from "../../src/modules/runs/core-db";
 import type {
   ExchangedTokens,
   StravaApi,
@@ -23,6 +22,7 @@ import {
   isCapacityRefusal,
   isStravaConnected,
   readStateCookie,
+  REVOKE_LEASE_SECONDS,
   STRAVA_EXCHANGES_PER_HOUR,
   STRAVA_STATE_COOKIE,
   STRAVA_STATE_COOKIE_CLEAR,
@@ -123,11 +123,17 @@ describe("stravaAuthorizeUrl", () => {
 });
 
 async function owedFor(token: string): Promise<number[]> {
-  const rows = await coreDb()
+  const rows = await primaryCoreDb()
     .select({ createdAt: stravaRevocations.createdAt })
     .from(stravaRevocations)
     .where(eq(stravaRevocations.refreshToken, token));
   return rows.map((row) => row.createdAt);
+}
+
+async function owedRevoke(token: string, claimedAt?: number): Promise<void> {
+  await primaryCoreDb()
+    .insert(stravaRevocations)
+    .values({ id: newUlid(), createdAt: 1, refreshToken: token, claimedAt });
 }
 
 function exchanging(athleteId: string, refreshToken: string): StravaApi {
@@ -138,7 +144,7 @@ function exchanging(athleteId: string, refreshToken: string): StravaApi {
 
 describe("completeStravaConnect (102 §6)", () => {
   it("inserts a connection row from the exchanged tokens", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const athleteId = newUlid();
     await completeStravaConnect(
@@ -164,7 +170,7 @@ describe("completeStravaConnect (102 §6)", () => {
   });
 
   it("reconnecting replaces the existing row rather than erroring", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await completeStravaConnect(
       db,
@@ -193,7 +199,7 @@ describe("completeStravaConnect (102 §6)", () => {
   });
 
   it("owes a revoke for the grant a different athlete replaces (SA-L17)", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const first = newUlid();
     const oldToken = `refresh-old-${first}`;
@@ -226,7 +232,7 @@ describe("completeStravaConnect (102 §6)", () => {
   });
 
   it("owes none when the same athlete reconnects", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const athleteId = newUlid();
     const oldToken = `refresh-old-${athleteId}`;
@@ -249,7 +255,7 @@ describe("completeStravaConnect (102 §6)", () => {
   });
 
   it("owes none for another runner's connection", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const otherToken = `refresh-other-${newUlid()}`;
     await completeStravaConnect(
       db,
@@ -447,7 +453,7 @@ describe("stravaAuthorizeUrl carries every parameter Strava needs", () => {
 
 describe("completeStravaConnect stores only what a revoke needs (D-54)", () => {
   it("stores the athlete and the refresh token, and nothing else", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const athleteId = `athlete-${newUlid()}`;
     const before = nowS();
@@ -646,7 +652,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   const GOOD = { expectedState: "s-1", state: "s-1", code: "code-1" };
 
   it("exchanges at most five codes a runner an hour, and reports at most five refusals", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const exchangeCode = vi.fn(() =>
       Promise.reject(
@@ -686,7 +692,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   });
 
   it("keeps the count under the runner's id, as strava-connect-runner", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await connectFromCallback(
       db,
@@ -705,7 +711,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   });
 
   it("counts no exchange for a callback refused before it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     for (let call = 0; call < STRAVA_EXCHANGES_PER_HOUR + 1; call += 1) {
       await connectFromCallback(
@@ -726,12 +732,130 @@ describe("connectFromCallback (the callback, as one decision)", () => {
     expect(result).toStrictEqual({ ok: true });
   });
 
+  it("doesn't connect while a revoke of the same grant is on its way (#1834)", async () => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    await owedRevoke(token, nowSeconds() - REVOKE_LEASE_SECONDS + 5);
+    const spy = captureExceptionSpy();
+
+    const result = await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      spy.captureException,
+    );
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: "Strava didn't connect.",
+      full: false,
+    });
+    expect(await getStravaConnection(db, userId)).toBeUndefined();
+    expect(await owedFor(token)).toHaveLength(1);
+    expect(spy.reports).toStrictEqual([]);
+  });
+
+  it("leaves the connection it would have replaced when a revoke is on its way", async () => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const [held, token] = [`refresh-held-${userId}`, `refresh-new-${userId}`];
+    await completeStravaConnect(
+      db,
+      uncounted(),
+      exchanging(newUlid(), held),
+      userId,
+      "c1",
+    );
+    await owedRevoke(token, nowSeconds());
+
+    await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    const connection = await getStravaConnection(db, userId);
+    expect(connection?.refreshToken).toBe(held);
+    expect(await owedFor(held)).toStrictEqual([]);
+  });
+
+  it.each([
+    { which: "no job has taken", unmarked: true },
+    { which: "a job took a whole lease ago", unmarked: false },
+  ])("connects and cancels a revoke $which", async ({ unmarked }) => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    const aLeaseAgo = nowSeconds() - REVOKE_LEASE_SECONDS;
+    await (unmarked ? owedRevoke(token) : owedRevoke(token, aLeaseAgo));
+
+    const result = await connectFromCallback(
+      db,
+      exchanging(newUlid(), token),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(await owedFor(token)).toStrictEqual([]);
+  });
+
+  it("doesn't connect when the revoke lands while Strava is answering", async () => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const token = `refresh-${userId}`;
+    await owedRevoke(token, nowSeconds());
+
+    const result = await connectFromCallback(
+      db,
+      fakeApi({
+        exchangeCode: async () => {
+          // The job's call lands, and it settles its row, mid-exchange.
+          await db
+            .delete(stravaRevocations)
+            .where(eq(stravaRevocations.refreshToken, token));
+          return { athleteId: newUlid(), refreshToken: token };
+        },
+      }),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toMatchObject({ ok: false, full: false });
+    expect(await getStravaConnection(db, userId)).toBeUndefined();
+  });
+
+  it("connects while another grant's revoke is on its way", async () => {
+    const userId = newUlid();
+    await owedRevoke(`refresh-other-${userId}`, nowSeconds());
+
+    const result = await connectFromCallback(
+      primaryCoreDb(),
+      exchanging(newUlid(), `refresh-${userId}`),
+      userId,
+      GOOD,
+      captureExceptionSpy().captureException,
+    );
+
+    expect(result).toStrictEqual({ ok: true });
+  });
+
+  it("gives a revoke a minute, well past the ten seconds its call may take", () => {
+    expect(REVOKE_LEASE_SECONDS).toBe(60);
+  });
+
   it("is five an hour", () => {
     expect(STRAVA_EXCHANGES_PER_HOUR).toBe(5);
   });
 
   it("connects a callback whose state matches", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
 
     const result = await connectFromCallback(
@@ -748,7 +872,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   });
 
   it("refuses a forged callback without calling Strava", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const exchangeCode = vi.fn(() =>
       Promise.reject(new Error("must not be called")),
@@ -773,7 +897,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
 
   it("says Strava is not configured when there is no api", async () => {
     const result = await connectFromCallback(
-      coreDb(),
+      primaryCoreDb(),
       undefined,
       newUlid(),
       GOOD,
@@ -788,7 +912,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   });
 
   it("tells the eleventh athlete the app is full, and reports nothing", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const full = fakeApi({
       exchangeCode: () =>
@@ -821,7 +945,7 @@ describe("connectFromCallback (the callback, as one decision)", () => {
   });
 
   it("answers any other exchange failure as a result, and reports it", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const down = fakeApi({
       exchangeCode: () =>
@@ -1010,13 +1134,13 @@ describe("the trip's origin, beside the nonce (round 39 #66, design 172)", () =>
 
 describe("stravaStatusOf (T1 and T3a)", () => {
   it("is not connected for a runner who never connected", async () => {
-    expect(await stravaStatusOf(coreDb(), newUlid())).toStrictEqual({
+    expect(await stravaStatusOf(primaryCoreDb(), newUlid())).toStrictEqual({
       connected: false,
     });
   });
 
   it("is connected once the grant is made, and says nothing of reminders", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     await completeStravaConnect(db, uncounted(), fakeApi(), userId, "code");
 
@@ -1032,7 +1156,7 @@ describe("stravaStatusOf (T1 and T3a)", () => {
 
 describe("completeStravaConnect: a grant made now", () => {
   it("stamps when the grant was made", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const before = nowS();
 
@@ -1046,7 +1170,7 @@ describe("completeStravaConnect: a grant made now", () => {
   it("cancels a revocation still owed for the grant it reconnects", async () => {
     // Strava may return the refresh token it issued before; a stale
     // revocation would then revoke the grant just made.
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const refreshToken = `refresh-${newUlid()}`;
     const otherToken = `refresh-${newUlid()}`;
@@ -1119,7 +1243,7 @@ describe("a revoke is of the grant the batch removes", () => {
   });
 
   it("revokes the grant a connect overwrites, when another connect landed first", async () => {
-    const db = coreDb();
+    const db = primaryCoreDb();
     const userId = newUlid();
     const first = `refresh-first-${userId}`;
     const between = `refresh-between-${userId}`;

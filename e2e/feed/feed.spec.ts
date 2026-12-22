@@ -40,6 +40,23 @@ import { RUNNER_PLACE, seedFollowedPost } from "./followed-runner";
 test.use({ storageState: storageStateFor("feed") });
 
 /**
+ * What the running test seeded. Removed in a hook, not in the test's own
+ * `finally`: a test that times out is never resumed, so its `finally` never
+ * runs, and "Show more"'s 21 kits once broke the three tests after it.
+ */
+const toRemove: Seeded[] = [];
+
+function seededHere(): Seeded {
+  const rows = seeded();
+  toRemove.push(rows);
+  return rows;
+}
+
+test.afterEach(async () => {
+  for (const rows of toRemove.splice(0)) await removeSeeded(rows);
+});
+
+/**
  * The feed runner's own shared entry with two photos, in storage as well
  * as in the table, so the card has a "1 / 2" and D has two to take back.
  */
@@ -78,90 +95,84 @@ async function seedOwnEntry(
 test("your own entry under review is marked to you: on the card, on G, on D", async ({
   page,
 }) => {
-  const rows = seeded();
+  const rows = seededHere();
   const viewerId = await feedUserId();
-  try {
-    await seedFollowedPost(rows, viewerId);
-    // D-67: reports have hidden it pending review. Nobody else can see it
-    // now — but its author still does, marked, on the card and on D.
-    const ownEntryId = await seedOwnEntry(rows, viewerId, {
-      isUnderReview: true,
-    });
-    await page.goto("/feed");
-    await hydrated(page);
-    // R55·205: posts are split by an 8 --tint band, edge to edge, and each
-    // post keeps SPACE[4] above and below. Read as the browser drew it,
-    // so a class Tailwind did not generate fails here.
-    const posts = page.locator('[data-part="posts"] > [data-part="post"]');
-    await expect(posts.nth(1)).toBeVisible();
-    await posts.nth(1).scrollIntoViewIfNeeded();
-    // The rule is drawn under every post but the last (`divide-y`).
-    const drawn = await posts.first().evaluate((post) => {
-      const style = getComputedStyle(post);
-      return {
-        rule: `${style.borderBottomWidth} ${style.borderBottomStyle}`,
-        padding: `${style.paddingTop} ${style.paddingBottom}`,
-      };
-    });
-    expect(drawn).toEqual({ rule: "8px solid", padding: "16px 16px" });
-    // Found by its link: the caption that named it is cut (D-167).
-    const ownCard = page.locator('[data-part="post"]').filter({
-      has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
-    });
-    // Round 29 #4: in the author row, before the badge, in ink — and said
-    // aloud as the board's sentence. The card also says YOU, and its photo
-    // carries 1 / 2.
-    const tag = ownCard.locator(
-      '[data-part="author"] [data-part="review-tag"]',
-    );
-    await expect(tag.locator(':scope > [aria-hidden="true"]')).toHaveText(
-      "[Under review]",
-      { ignoreCase: true },
-    );
-    await expect(
-      ownCard.locator('a[href^="/feed/entry/"]'),
-    ).toHaveAccessibleName(/Under review, other runners can't see this/u);
-    // "· You" drawn after its time, the dot said as a comma (#1639 A10).
-    const you = ownCard.getByText(/You$/u);
-    await expect(you).toBeVisible();
-    expect(await drawnTextsOf(you)).toEqual([
-      expect.stringMatching(/\u{A0}· You$/u),
-    ]);
-    await expect(ownCard.getByText("1 / 2")).toBeVisible();
+  await seedFollowedPost(rows, viewerId);
+  // D-67: reports have hidden it pending review. Nobody else can see it
+  // now — but its author still does, marked, on the card and on D.
+  const ownEntryId = await seedOwnEntry(rows, viewerId, {
+    isUnderReview: true,
+  });
+  await page.goto("/feed");
+  await hydrated(page);
+  // R55·205: posts are split by an 8 --tint band, edge to edge, and each
+  // post keeps SPACE[4] above and below. Read as the browser drew it,
+  // so a class Tailwind did not generate fails here.
+  const posts = page.locator('[data-part="posts"] > [data-part="post"]');
+  await expect(posts.nth(1)).toBeVisible();
+  await posts.nth(1).scrollIntoViewIfNeeded();
+  // The rule is drawn under every post but the last (`divide-y`).
+  const drawn = await posts.first().evaluate((post) => {
+    const style = getComputedStyle(post);
+    return {
+      rule: `${style.borderBottomWidth} ${style.borderBottomStyle}`,
+      padding: `${style.paddingTop} ${style.paddingBottom}`,
+    };
+  });
+  expect(drawn).toEqual({ rule: "8px solid", padding: "16px 16px" });
+  // Found by its link: the caption that named it is cut (D-167).
+  const ownCard = page.locator('[data-part="post"]').filter({
+    has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
+  });
+  // Round 29 #4: in the author row, before the badge, in ink — and said
+  // aloud as the board's sentence. The card also says YOU, and its photo
+  // carries 1 / 2.
+  const tag = ownCard.locator('[data-part="author"] [data-part="review-tag"]');
+  await expect(tag.locator(':scope > [aria-hidden="true"]')).toHaveText(
+    "[Under review]",
+    { ignoreCase: true },
+  );
+  await expect(ownCard.locator('a[href^="/feed/entry/"]')).toHaveAccessibleName(
+    /Under review, other runners can't see this/u,
+  );
+  // "· You" drawn after its time, the dot said as a comma (#1639 A10).
+  const you = ownCard.getByText(/You$/u);
+  await expect(you).toBeVisible();
+  expect(await drawnTextsOf(you)).toEqual([
+    expect.stringMatching(/\u{A0}· You$/u),
+  ]);
+  await expect(ownCard.getByText("1 / 2")).toBeVisible();
 
-    // G's Recent entries (R55·210): the link names the run's day, and
-    // the meta line under it carries the tag.
-    await page.goto("/feed/me");
-    await hydrated(page);
-    await expect(
-      page.getByRole("heading", { name: "Recent entries" }),
-    ).toBeVisible();
-    const ownRow = page.locator("li").filter({
-      has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
-    });
-    // R55·210: the date is the link, "Sat, Aug 29"; the meta line under
-    // it ends on the card's tag, outside the link.
-    await expect(ownRow.getByRole("link")).toHaveAccessibleName(
-      /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/u,
-    );
-    await expect(
-      ownRow.locator('[data-part="run-meta"] [data-part="review-tag"]'),
-    ).toHaveCount(1);
+  // G's Recent entries (R55·210): the link names the run's day, and
+  // the meta line under it carries the tag.
+  await page.goto("/feed/me");
+  await hydrated(page);
+  await expect(
+    page.getByRole("heading", { name: "Recent entries" }),
+  ).toBeVisible();
+  const ownRow = page.locator("li").filter({
+    has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
+  });
+  // R55·210: the date is the link, "Sat, Aug 29"; the meta line under
+  // it ends on the card's tag, outside the link.
+  await expect(ownRow.getByRole("link")).toHaveAccessibleName(
+    /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/u,
+  );
+  await expect(
+    ownRow.locator('[data-part="run-meta"] [data-part="review-tag"]'),
+  ).toHaveCount(1);
 
-    // D · HIDDEN WHILE WE CHECK, at the top.
-    await page.goto("/feed");
-    await hydrated(page);
-    await ownCard.locator('[data-part="run-strip"]').click();
-    await hydrated(page);
-    const hiddenBand = page.locator('[data-part="notice-band"]');
-    await expect(hiddenBand).toContainText(
-      "Other runners can't see this while we look at it.",
-    );
-    await expect(hiddenBand).toContainText("You can still delete it.");
-    await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
-  } finally {
-    await removeSeeded(rows);
-  }
+  // D · HIDDEN WHILE WE CHECK, at the top.
+  await page.goto("/feed");
+  await hydrated(page);
+  await ownCard.locator('[data-part="run-strip"]').click();
+  await hydrated(page);
+  const hiddenBand = page.locator('[data-part="notice-band"]');
+  await expect(hiddenBand).toContainText(
+    "Other runners can't see this while we look at it.",
+  );
+  await expect(hiddenBand).toContainText("You can still delete it.");
+  await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });
 
 /**
@@ -182,117 +193,104 @@ function noonZoneAt(epochSeconds: number): string {
 test("Show more reaches the kits past the first page (#1355)", async ({
   page,
 }) => {
-  const rows = seeded();
+  const rows = seededHere();
   const viewerId = await feedUserId();
-  try {
-    const runnerId = await seedRunner(
-      rows,
-      `pages_${String(Date.now()).slice(-8)}`,
-      noonZoneAt(nowSeconds()),
-    );
-    await seedFollow(viewerId, runnerId);
-    // One more than a page, a minute apart and newer than anything else
-    // the feed holds, so the oldest is the one the first page leaves out.
-    const entryIds: string[] = [];
-    for (let minute = 1; minute <= 21; minute += 1) {
-      const { entryId } = await seedEntry(rows, {
-        userId: runnerId,
-        place: RUNNER_PLACE,
-        startedAt: nowSeconds() - minute * 60,
-        verdict: 0,
-      });
-      entryIds.push(entryId);
-    }
-    const cardOf = (entryId: string) =>
-      page.locator('[data-part="posts"] > [data-part="post"]').filter({
-        has: page.locator(`a[href="/feed/entry/${entryId}"]`),
-      });
-    const [newest] = entryIds;
-    const oldest = entryIds.at(-1);
-    if (newest === undefined || oldest === undefined) {
-      throw new Error("no kits seeded");
-    }
-
-    await page.goto("/feed");
-    await hydrated(page);
-    await expect(cardOf(newest)).toBeVisible();
-    await expect(cardOf(oldest)).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Show more" }).click();
-
-    await expect(cardOf(oldest)).toBeVisible();
-    // That was the last page: the feed's end takes the pill's place and
-    // its focus (R65·384).
-    await expect(page.getByText("That's everyone you follow")).toBeFocused();
-  } finally {
-    await removeSeeded(rows);
+  const runnerId = await seedRunner(
+    rows,
+    `pages_${String(Date.now()).slice(-8)}`,
+    noonZoneAt(nowSeconds()),
+  );
+  await seedFollow(viewerId, runnerId);
+  // One more than a page, a minute apart and newer than anything else
+  // the feed holds, so the oldest is the one the first page leaves out.
+  const entryIds: string[] = [];
+  for (let minute = 1; minute <= 21; minute += 1) {
+    const { entryId } = await seedEntry(rows, {
+      userId: runnerId,
+      place: RUNNER_PLACE,
+      startedAt: nowSeconds() - minute * 60,
+      verdict: 0,
+    });
+    entryIds.push(entryId);
   }
+  const cardOf = (entryId: string) =>
+    page.locator('[data-part="posts"] > [data-part="post"]').filter({
+      has: page.locator(`a[href="/feed/entry/${entryId}"]`),
+    });
+  const [newest] = entryIds;
+  const oldest = entryIds.at(-1);
+  if (newest === undefined || oldest === undefined) {
+    throw new Error("no kits seeded");
+  }
+
+  await page.goto("/feed");
+  await hydrated(page);
+  await expect(cardOf(newest)).toBeVisible();
+  await expect(cardOf(oldest)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Show more" }).click();
+
+  await expect(cardOf(oldest)).toBeVisible();
+  // That was the last page: the feed's end takes the pill's place and
+  // its focus (R65·384).
+  await expect(page.getByText("That's everyone you follow")).toBeFocused();
 });
 
 test("your own entry: take back one photo, then the whole entry", async ({
   page,
 }) => {
-  const rows = seeded();
+  const rows = seededHere();
   const viewerId = await feedUserId();
-  try {
-    const ownEntryId = await seedOwnEntry(rows, viewerId, {
-      isUnderReview: false,
-    });
-    await page.goto(`/feed/entry/${ownEntryId}`);
-    await hydrated(page);
-    await page.getByRole("button", { name: "Delete photo 2" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Delete photo 2?" }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Delete photo", exact: true })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "Delete photo 2" }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Delete photo 1" }),
-    ).toBeVisible();
-    // Said in D's own region, and focus lands on the photo left
-    // (#1633 A3).
-    await expect(
-      page.getByRole("status").getByText("Photo deleted."),
-    ).toBeAttached();
-    await expect(
-      page.getByRole("button", { name: "Delete photo 1" }),
-    ).toBeFocused();
+  const ownEntryId = await seedOwnEntry(rows, viewerId, {
+    isUnderReview: false,
+  });
+  await page.goto(`/feed/entry/${ownEntryId}`);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Delete photo 2" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Delete photo 2?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Delete photo", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Delete photo 2" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Delete photo 1" }),
+  ).toBeVisible();
+  // Said in D's own region, and focus lands on the photo left
+  // (#1633 A3).
+  await expect(
+    page.getByRole("status").getByText("Photo deleted."),
+  ).toBeAttached();
+  await expect(
+    page.getByRole("button", { name: "Delete photo 1" }),
+  ).toBeFocused();
 
-    // …or the whole entry, from the foot under YOURS.
-    await page.getByRole("button", { name: "Delete this entry" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Delete this entry?" }),
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Delete entry", exact: true })
-      .click();
-    await expect(page).not.toHaveURL(new RegExp(ownEntryId));
-    // The feed says so in its region (#1633 A3).
-    await expect(page).toHaveURL(/\/feed\?deleted=true$/u);
-    await expect(
-      page.getByRole("status").getByText("Entry deleted."),
-    ).toBeAttached();
-    await page.goto(`/feed/entry/${ownEntryId}`);
-    await expect(page).not.toHaveURL(new RegExp(ownEntryId));
-    // It lands on the feed, whose weather is still being found: the
-    // transcript is read when the test ends, so let that settle first.
-    await expect(page.locator("[aria-busy='true']")).toHaveCount(0, {
-      timeout: 20_000,
-    });
-  } finally {
-    // Only what the deletes above did not reach, if a step failed first.
-    await removeSeeded(rows);
-  }
+  // …or the whole entry, from the foot under YOURS.
+  await page.getByRole("button", { name: "Delete this entry" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Delete this entry?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Delete entry", exact: true }).click();
+  await expect(page).not.toHaveURL(new RegExp(ownEntryId));
+  // The feed says so in its region (#1633 A3).
+  await expect(page).toHaveURL(/\/feed\?deleted=true$/u);
+  await expect(
+    page.getByRole("status").getByText("Entry deleted."),
+  ).toBeAttached();
+  await page.goto(`/feed/entry/${ownEntryId}`);
+  await expect(page).not.toHaveURL(new RegExp(ownEntryId));
+  // It lands on the feed, whose weather is still being found: the
+  // transcript is read when the test ends, so let that settle first.
+  await expect(page.locator("[aria-busy='true']")).toHaveCount(0, {
+    timeout: 20_000,
+  });
 });
 
 test("an old handle says the runner moved on; a never-held one, nobody is here", async ({
   page,
 }) => {
-  const rows = seeded();
+  const rows = seededHere();
   const username = `trail_${String(Date.now()).slice(-8)}`;
   // A handle the same runner used to hold (FEED-10): `/feed/u/old` says
   // they changed their name, and never who they are now (D-56).
@@ -325,7 +323,6 @@ test("an old handle says the runner moved on; a never-held one, nobody is here",
         .delete(usernameHistory)
         .where(eq(usernameHistory.username, oldUsername)),
     );
-    await removeSeeded(rows);
   }
 });
 

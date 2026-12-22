@@ -191,7 +191,9 @@ describe("searchRunners", () => {
 
     expect(one.result).toHaveLength(1);
     expect(many.result).toHaveLength(PAGE);
-    expect(many.result.filter((row) => row.following)).toHaveLength(PAGE / 2);
+    expect(
+      many.result.filter((row) => row.followedAt !== undefined),
+    ).toHaveLength(PAGE / 2);
     expectFlat(one.counts, many.counts);
     expect(many.counts.weather).toBe(0);
   });

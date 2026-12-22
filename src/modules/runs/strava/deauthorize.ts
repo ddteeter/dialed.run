@@ -212,6 +212,7 @@ export function revocationOf(
       id: sql<string>`${id}`.as(stravaRevocations.id.name),
       createdAt: sql<number>`${createdAt}`.as(stravaRevocations.createdAt.name),
       refreshToken: stravaConnections.refreshToken,
+      claimedAt: sql<null>`null`.as(stravaRevocations.claimedAt.name),
     })
     .from(stravaConnections)
     .where(which);

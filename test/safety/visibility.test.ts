@@ -15,7 +15,10 @@ import { newUlid } from "../../src/lib/ids";
 import { recentPublicEntriesStatement } from "../../src/modules/feed/consensus/consensus";
 import { entryDetailForViewer } from "../../src/modules/feed/entries/entries";
 import { followingFeed } from "../../src/modules/feed/following/feed";
-import { follow, isFollowing } from "../../src/modules/feed/following/follows";
+import {
+  follow,
+  followedSince,
+} from "../../src/modules/feed/following/follows";
 import {
   isPhotoVisible,
   photoResponse,
@@ -358,7 +361,7 @@ describe("a block (SAF-12)", () => {
 
     await follow(follower, posted.author);
     expect(isBlockedFirst).toBe(true);
-    expect(await isFollowing(follower, posted.author)).toBe(false);
+    expect(await followedSince(follower, posted.author)).toBeUndefined();
   });
 
   it("answers a blocked runner's take-back with no count", async () => {

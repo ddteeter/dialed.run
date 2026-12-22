@@ -40,7 +40,7 @@ describe("searchRunners", () => {
       {
         userId,
         username: "tracksmith_runner",
-        following: false,
+        followedAt: undefined,
         sharedRuns: 0,
         sharedSince: undefined,
       },
@@ -67,14 +67,15 @@ describe("searchRunners", () => {
     const someoneElse = await makeVerifiedUser();
     const followed = await makeVerifiedUser({ username: "ana_followed" });
     const notYet = await makeVerifiedUser({ username: "ana_stranger" });
-    await follow(viewer, followed);
+    const at = await follow(viewer, followed);
     await follow(someoneElse, notYet);
 
     const results = await searchRunners(viewer, "ana");
-    const byId = new Map(results.map((row) => [row.userId, row.following]));
+    const byId = new Map(results.map((row) => [row.userId, row.followedAt]));
 
-    expect(byId.get(followed)).toBe(true);
-    expect(byId.get(notYet)).toBe(false);
+    expect(byId.get(followed)).toBe(at);
+    expect(byId.get(notYet)).toBeUndefined();
+    expect(byId.has(notYet)).toBe(true);
   });
 
   it("leaves out a profile that has no handle", async () => {
@@ -126,7 +127,7 @@ describe("searchRunners", () => {
       {
         userId: maya,
         username: "maya",
-        following: false,
+        followedAt: undefined,
         sharedRuns: 0,
         sharedSince: undefined,
       },

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { OtherProfile as OtherProfileData } from "../profiles";
 import type { ProfileAtHandle } from "../profiles";
-import type { FollowAction } from "./Follow";
+import type { FollowAction, UnfollowAction } from "./Follow";
 import { OtherProfile } from "./OtherProfile";
 import { NoRunnerHere, RUNNER_GONE } from "./NoRunnerHere";
 
@@ -26,7 +26,7 @@ export function RunnerAtHandle({
 }: Readonly<{
   found: Exclude<ProfileAtHandle, { kind: "own" }>;
   follow: FollowAction;
-  unfollow: FollowAction;
+  unfollow: UnfollowAction;
   /**
    * W1's report control for the runner shown, composed by the route for
    * the reason `OtherProfile` gives — this module may not reach
@@ -43,7 +43,7 @@ export function RunnerAtHandle({
   return (
     <OtherProfile
       profile={found.profile}
-      isFollowing={found.isFollowing}
+      followedAt={found.followedAt}
       follow={follow}
       unfollow={unfollow}
       reportAffordance={reportAffordanceFor(found.profile)}

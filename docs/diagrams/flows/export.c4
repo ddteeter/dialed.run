@@ -18,17 +18,17 @@ views {
     // source: src/modules/account/functions.ts requestExportFn, requireUserIdBeforeTerms; src/modules/account/data/data-exports.ts requestExport, canRequest, exportHistory, FAILED_EXPORTS_PER_DAY; src/lib/contracts/data-export.ts EXPORT_EVERY_S
     runner -> cf.app.account.request 'asks for a copy, with an idempotency key' {
       notes '''
-        **Guard: the idempotency key.** A repeat of the key answers what the first request made.
+        **Guard: the idempotency key.** A repeat of the key answers what the first request made, and builds nothing even after that export was swept: the key has a row of its own.
 
         Signed in, but before the terms (D-95): a copy of their data never waits on new terms.
 
         One export a day: after a failure, one more at once; after a second failure in a day, the next waits for the day. Never while one is under way, and otherwise a day after the last.
       '''
     }
-    // source: src/modules/account/data/data-exports.ts requestExport, newLinkToken; src/db/schema-core.ts dataExports, data_exports_idempotency, data_exports_in_flight; src/modules/account/data/components/ExportRow.tsx ExportRow, useControlAction, rotate (Not started)
-    cf.app.account.request -> cf.coreDb 'inserts the export row: pending, with its link token' {
+    // source: src/modules/account/data/data-exports.ts requestExport, newLinkToken; src/modules/ops/create-keys/create-keys.ts keyRow; src/db/schema-core.ts dataExports, data_exports_idempotency, data_exports_in_flight, idempotencyKeys; src/modules/account/data/components/ExportRow.tsx ExportRow, useControlAction, rotate (Not started)
+    cf.app.account.request -> cf.coreDb 'inserts the export row, pending, with its link token, and the press\'s key, in one batch' {
       notes '''
-        **Guard: two unique indexes**, the key and one export in flight a runner. Two requests that race past the reads make one row, and the second reads back the first\'s.
+        **Guard: unique indexes**, on the key and on one export in flight a runner. A key already kept stops the batch. Two requests that race past the reads make one row, and the second reads back the first\'s.
 
         **This row is the recovery marker.** From here on, `pending` means the export is still owed.
 
@@ -49,7 +49,7 @@ views {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.
 
-        A repeat of the key, or a request the daily limit refuses, writes nothing and answers the export as it stands: ready with its link, failed and waiting, too large, or preparing.
+        A repeat of the key, or a request the daily limit refuses, makes no export and answers it as it stands, and a refused request\'s key is kept too: ready with its link, failed and waiting, too large, or preparing.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch; src/modules/account/data/export-queue.ts exportConsumers; src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size (1), max_retries (3)

@@ -5,8 +5,8 @@ import config from "../../vitest.config.ts?raw";
 /**
  * A hook gets the same deadline as a test, in every vitest project.
  *
- * `vitest.config.ts` raises `testTimeout` for the starved harness (20s,
- * and a minute under Stryker's dry run); a project that sets it without
+ * `vitest.config.ts` raises `testTimeout` to a minute for the starved
+ * harness; a project that sets it without
  * `hookTimeout` leaves its `beforeEach` on vitest's own 10s, which is how
  * a mutation shard's dry run failed on a table reset that takes
  * milliseconds (#566, design 199). Read as text: the config cannot be

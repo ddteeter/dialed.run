@@ -4,7 +4,11 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { env } from "../../src/env";
-import { heldDelete, didTakeAsShown } from "../../src/lib/sql/held-delete";
+import {
+  didTakeAsShown,
+  heldDelete,
+  takeBackAsShown,
+} from "../../src/lib/sql/held-delete";
 
 /**
  * Designs 321 and 324: an undo held to what the screen saw. A table of
@@ -72,5 +76,42 @@ describe("didTakeAsShown", () => {
     expect(() => didTakeAsShown("changed")).toThrow(
       "This changed since the page loaded.",
     );
+  });
+});
+
+/**
+A press that takes row a back, from a page that read its time as `shown`.
+*/
+function takeBack(shown: number): Promise<void> {
+  return takeBackAsShown(db(), rows, eq(rows.id, "a"), {
+    at: rows.createdAt,
+    shown,
+  });
+}
+
+describe("takeBackAsShown", () => {
+  it("takes the row the page showed, and only that one", async () => {
+    await db().insert(rows).values({ id: "b", createdAt: 100 });
+
+    await takeBack(100);
+
+    expect(await db().select().from(rows)).toStrictEqual([
+      { id: "b", createdAt: 100 },
+    ]);
+  });
+
+  it("is done when an earlier press took it", async () => {
+    await takeBack(100);
+
+    await expect(takeBack(100)).resolves.toBeUndefined();
+  });
+
+  it("refuses a row made again since, and leaves it", async () => {
+    await expect(takeBack(50)).rejects.toThrow(
+      "This changed since the page loaded.",
+    );
+    expect(await db().select().from(rows)).toStrictEqual([
+      { id: "a", createdAt: 100 },
+    ]);
   });
 });

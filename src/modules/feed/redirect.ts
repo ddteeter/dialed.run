@@ -117,6 +117,9 @@ export function toHandlePage(
  * runner's handle (`handleOf`, the caller's server function) and sent on
  * to it. Anything else is a handle, and left for the page. A handle is
  * lowercase and at most 20 characters, so it is never read as an id.
+ *
+ * An id has one of two shapes: Better Auth's 32 letters and digits, which
+ * every account made by signing up has (#2144), or a ULID.
  */
 export async function toHandleWhenId(
   segment: string,
@@ -124,6 +127,7 @@ export async function toHandleWhenId(
     userId: string,
   ) => Promise<{ username: string | null } | undefined>,
 ): Promise<void> {
-  const id = ulidSchema.safeParse(segment);
-  if (id.success) toHandlePage(await handleOf(id.data));
+  const isId =
+    /^[\dA-Za-z]{32}$/u.test(segment) || ulidSchema.safeParse(segment).success;
+  if (isId) toHandlePage(await handleOf(segment));
 }

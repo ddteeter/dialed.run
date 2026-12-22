@@ -654,7 +654,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   },
   "feed/functions.ts followAction": "claim",
   "feed/functions.ts unfollowAction": {
-    idempotent: "deletes the runner's own follow, which they can make again",
+    seen: ["unfollowInput", "followedAt"],
   },
   "feed/functions.ts uploadPhotoAction": { key: "uploadPhotoFields" },
   "feed/functions.ts retractEntryAction": {
@@ -812,8 +812,7 @@ const REPLAYS: Readonly<Record<string, Replay>> = {
   "runs/functions.ts didSetRunConditionsFn": "claim",
   "runs/functions.ts didRetryRunWeatherFn": "claim",
   "runs/functions.ts retimeRunFn": {
-    idempotent:
-      "the runner's own run's start, set to the time sent and held to its day",
+    seen: ["retimeRunInput", "shownStartedAt"],
   },
   "runs/functions.ts completeStravaConnectFn": "claim",
   "runs/functions.ts disconnectStravaFn": {

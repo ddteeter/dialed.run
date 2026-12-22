@@ -66,9 +66,9 @@ function clockAt(seconds: number): void {
 async function refollowRungAt(rungAt: number): Promise<number> {
   const you = await makeVerifiedUser();
   const ada = await makeUser();
-  await follow(ada, you);
+  const followedAt = await follow(ada, you);
   await markRead(you);
-  await unfollow(ada, you);
+  await unfollow(ada, { userId: you, followedAt });
   await core()
     .update(followNotices)
     .set({ rungAt })
@@ -148,9 +148,9 @@ describe("following rings the bell (D-168)", () => {
   it("does not ring twice for an unfollow and refollow within 30 days (R48·131e)", async () => {
     const you = await makeVerifiedUser();
     const ada = await makeUser({ username: "ada" });
-    await follow(ada, you);
+    const followedAt = await follow(ada, you);
     await markRead(you);
-    await unfollow(ada, you);
+    await unfollow(ada, { userId: you, followedAt });
     await follow(ada, you);
     expect(await bellOf(you)).toHaveLength(1);
   });
@@ -158,9 +158,9 @@ describe("following rings the bell (D-168)", () => {
   it("rings again for a refollow 30 days on", async () => {
     const you = await makeVerifiedUser();
     const ada = await makeUser({ username: "ada" });
-    await follow(ada, you);
+    const followedAt = await follow(ada, you);
     await markRead(you);
-    await unfollow(ada, you);
+    await unfollow(ada, { userId: you, followedAt });
     await core()
       .update(followNotices)
       .set({ rungAt: nowSeconds() - RING_QUIET_SECONDS - 1 })
@@ -174,9 +174,9 @@ describe("following rings the bell (D-168)", () => {
   it("stays quiet a moment short of 30 days", async () => {
     const you = await makeVerifiedUser();
     const ada = await makeUser({ username: "ada" });
-    await follow(ada, you);
+    const followedAt = await follow(ada, you);
     await markRead(you);
-    await unfollow(ada, you);
+    await unfollow(ada, { userId: you, followedAt });
     await core()
       .update(followNotices)
       .set({ rungAt: nowSeconds() - RING_QUIET_SECONDS + 60 })

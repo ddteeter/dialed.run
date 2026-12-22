@@ -18,7 +18,7 @@ import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
 import { Handle, handleText } from "./Handle";
 import { FollowBand, FollowPill, useFollowToggle } from "./Follow";
-import type { FollowAction } from "./Follow";
+import type { FollowAction, UnfollowAction } from "./Follow";
 
 /**
  * Find a runner — round 22's item 15 ruling, until round 23 draws it.
@@ -79,7 +79,7 @@ export function RunnerSearch({
 }: Readonly<{
   search: (input: { data: { prefix: string } }) => Promise<SearchResult[]>;
   follow: FollowAction;
-  unfollow: FollowAction;
+  unfollow: UnfollowAction;
 }>) {
   const [prefix, setPrefix] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -228,12 +228,12 @@ function ResultRow({
 }: Readonly<{
   result: SearchResult;
   follow: FollowAction;
-  unfollow: FollowAction;
+  unfollow: UnfollowAction;
   onStatus: (status: string) => void;
 }>) {
   const toggle = useFollowToggle({
     runner: { userId: result.userId, name: handleText(result.username) },
-    isFollowing: result.following,
+    followedAt: result.followedAt,
     follow,
     unfollow,
     onStatus,

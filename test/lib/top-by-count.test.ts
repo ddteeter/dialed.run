@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { topByCount } from "../../src/lib/top-by-count";
+import { tallyOf, topByCount } from "../../src/lib/top-by-count";
 
 /**
  * The selection behind the closet's "pairs with" and the profile's "most
@@ -8,6 +8,20 @@ import { topByCount } from "../../src/lib/top-by-count";
  * and between them they carried twenty-odd surviving mutants in two
  * nested loops of index arithmetic.
  */
+
+describe("tallyOf", () => {
+  it("counts each id, in the order each first appears", () => {
+    expect([...tallyOf(["b", "a", "b", "c", "b", "a"])]).toStrictEqual([
+      ["b", 3],
+      ["a", 2],
+      ["c", 1],
+    ]);
+  });
+
+  it("counts nothing for no ids", () => {
+    expect(tallyOf([]).size).toBe(0);
+  });
+});
 
 describe("topByCount", () => {
   it("takes the highest counts, highest first", () => {

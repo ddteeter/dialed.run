@@ -20,7 +20,6 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { follows, outfitEntries, userProfiles } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { canStartAHandle, normalizeUsername } from "../../../lib/contracts";
-import { columnWhere } from "../../../lib/sql/keyed-read";
 import { publiclyVisibleEntry } from "../../safety/rules";
 import { runnersVisibleTo } from "../conditions";
 
@@ -40,7 +39,11 @@ function likePrefix(typed: string): string {
 export interface SearchResult {
   userId: string;
   username: string;
-  following: boolean;
+  /**
+  When the viewer followed them, which their Unfollow is held to (#1831);
+  nothing while they don't.
+  */
+  followedAt: number | undefined;
   /**
    * R55·217's second line, "41 RUNS · SINCE OCT 2026": the runner's
    * shared runs this viewer may see, and when the first of them was. Only
@@ -94,14 +97,11 @@ export async function searchRunners(
     eq(follows.followerId, viewerId),
     inArray(follows.followeeId, found),
   );
-  const followed = new Set(
-    await columnWhere(
-      database,
-      follows,
-      follows.followeeId,
-      followedAmongFound,
-    ),
-  );
+  const followed = await database
+    .select({ userId: follows.followeeId, at: follows.createdAt })
+    .from(follows)
+    .where(followedAmongFound);
+  const followedAt = new Map(followed.map((row) => [row.userId, row.at]));
   // Equivalent mutants, both on the same idea: a `LIKE` never matches
   // NULL, so the filter cannot drop a row and the raw rows already have
   // the shape below. It is here because the column is nullable and the
@@ -119,7 +119,7 @@ export async function searchRunners(
   return rows.filter(isNamed).map((r) => ({
     userId: r.userId,
     username: r.username,
-    following: followed.has(r.userId),
+    followedAt: followedAt.get(r.userId),
     sharedRuns: tallies.get(r.userId)?.runs ?? 0,
     sharedSince: tallies.get(r.userId)?.first ?? undefined,
   }));

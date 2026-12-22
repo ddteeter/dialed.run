@@ -19,7 +19,7 @@ import {
 import { rowIdSchema, ulidSchema } from "../../lib/ids";
 import { celsius, LAST_SECOND } from "../../lib/sized";
 import { allowedPhotoTypes } from "../../lib/photo-constraints";
-import { seenRevisionSchema } from "../../lib/seen-revision";
+import { seenRevisionSchema, seenTimeSchema } from "../../lib/seen-revision";
 
 /**
  * The most pieces a kit holds: the picker's cap, and so the most item
@@ -193,7 +193,19 @@ export const publicProfileSearch = z.object({
  */
 export const usefulInput = entryIdInput.extend({ useful: z.boolean() });
 
-export const userIdInput = z.object({ userId: ulidSchema });
+/**
+ * A runner, by the id sign-up gave them: Better Auth's, so not a ULID
+ * (#2144).
+ */
+export const userIdInput = z.object({ userId: rowIdSchema });
+
+/**
+ * Unfollow: the runner, and when they were followed as the page showed it,
+ * so a late duplicate after a second follow is refused (#1831).
+ */
+export const unfollowInput = userIdInput.extend({
+  followedAt: seenTimeSchema,
+});
 
 export const feedInput = z.object({
   cursor: z

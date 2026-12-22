@@ -12,8 +12,18 @@ import {
 } from "../../../../ui";
 import type { ControlAction } from "../../../../ui";
 
+/**
+Follow, answered with when it was made.
+*/
 export type FollowAction = (input: {
   data: { userId: string };
+}) => Promise<number>;
+
+/**
+Unfollow, held to the follow the pill showed (#1831).
+*/
+export type UnfollowAction = (input: {
+  data: { userId: string; followedAt: number };
 }) => Promise<unknown>;
 
 export interface FollowToggle {
@@ -42,7 +52,7 @@ export interface FollowToggle {
  */
 export function useFollowToggle({
   runner,
-  isFollowing: initiallyFollowing,
+  followedAt: initiallyFollowedAt,
   follow,
   unfollow,
   onStatus,
@@ -52,21 +62,36 @@ export function useFollowToggle({
    * handle as `handleText` draws it, "@ravi_k".
    */
   runner: Readonly<{ userId: string; name: string }>;
-  isFollowing: boolean;
+  /**
+  When the page showed them followed, or nothing while they are not.
+  */
+  followedAt: number | undefined;
   follow: FollowAction;
-  unfollow: FollowAction;
+  unfollow: UnfollowAction;
   onStatus: (status: string) => void;
 }>): FollowToggle {
-  const [isFollowing, setIsFollowing] = useState(initiallyFollowing);
+  const [followedAt, setFollowedAt] = useState(initiallyFollowedAt);
+  // A fresh read of the page is newer than what the pill held (#1831): a
+  // follow made again in another tab has another time, and Unfollow names
+  // it. Set during render, as React asks for state that follows a prop.
+  const [shownAt, setShownAt] = useState(initiallyFollowedAt);
+  if (shownAt !== initiallyFollowedAt) {
+    setShownAt(initiallyFollowedAt);
+    setFollowedAt(initiallyFollowedAt);
+  }
+  const isFollowing = followedAt !== undefined;
   const control = useControlAction<[]>({
     // The call and the flip are paired per direction: they are two
     // endpoints, and crossing them would leave the label saying the
     // opposite of the truth.
     action: async () => {
-      await (isFollowing ? unfollow : follow)({
-        data: { userId: runner.userId },
-      });
-      setIsFollowing(!isFollowing);
+      const { userId } = runner;
+      if (followedAt === undefined) {
+        setFollowedAt(await follow({ data: { userId } }));
+        return;
+      }
+      await unfollow({ data: { userId, followedAt } });
+      setFollowedAt(undefined);
     },
     kicker: isFollowing ? "Still following" : "Not following",
     // "Following" is the in-flight word and also the result, so the pill

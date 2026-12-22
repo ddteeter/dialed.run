@@ -104,6 +104,9 @@ export function retimeRunInput() {
     // second move. How far it may be from the old one is the service's rule,
     // because only the service knows the old one.
     startedAt: typedStart(),
+    // The start the card showed, which the move is held to (#1832): a late
+    // duplicate, after the runner corrected it again, is refused.
+    shownStartedAt: seenTimeSchema,
   });
 }
 

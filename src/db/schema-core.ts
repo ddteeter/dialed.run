@@ -1533,6 +1533,9 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         "run_import",
         // An account deletion's press; its target is the day it ends.
         "deletion",
+        // A data export's press; its target is the export, which the hourly
+        // sweep deletes (design 380).
+        "export",
         // A read token's Create; its target is the token (design 346).
         "api_token",
         // A takedown press; its target is the subject. Kept only for a
@@ -1797,6 +1800,11 @@ export const stravaRevocations = /*#__PURE__*/ sqliteTable(
     // refresh token does not expire until it is rotated — which nothing
     // does once the connection row is gone.
     refreshToken: text("refresh_token").notNull(),
+    // When a revoke job last set out to call Strava with this row (#1834,
+    // design 380), so a reconnect handed the same token knows one may be on
+    // its way. Never cleared: it ages out (`REVOKE_LEASE_SECONDS`), and it
+    // stops no other delivery. NULL until a job takes the row.
+    claimedAt: integer("claimed_at"),
   },
 );
 

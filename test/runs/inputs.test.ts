@@ -194,29 +194,38 @@ describe("retimeRunInput: no zone", () => {
       retimeRunInput().parse({
         runId,
         startedAt: 1,
+        shownStartedAt: 2,
         timeZone: "Pacific/Kiritimati",
       }),
-    ).toStrictEqual({ runId, startedAt: 1 });
+    ).toStrictEqual({ runId, startedAt: 1, shownStartedAt: 2 });
   });
 });
 
 describe("retimeRunInput", () => {
   it("takes the new start itself, in whole seconds, never a shift", () => {
-    const runId = newUlid();
+    const shown = { runId: newUlid(), shownStartedAt: 1_755_000_600 };
     expect(
-      retimeRunInput().parse({ runId, startedAt: 1_755_000_000 }).startedAt,
+      retimeRunInput().parse({ ...shown, startedAt: 1_755_000_000 }).startedAt,
     ).toBe(1_755_000_000);
     // A run's start, as runDraftSchema takes it: positive.
-    expect(retimeRunInput().parse({ runId, startedAt: 1 }).startedAt).toBe(1);
-    expect(retimeRunInput().safeParse({ runId, startedAt: 0 }).success).toBe(
-      false,
+    expect(retimeRunInput().parse({ ...shown, startedAt: 1 }).startedAt).toBe(
+      1,
     );
-    expect(retimeRunInput().safeParse({ runId, startedAt: 1.5 }).success).toBe(
-      false,
-    );
-    expect(retimeRunInput().safeParse({ runId, shiftS: 600 }).success).toBe(
-      false,
-    );
+    for (const refused of [
+      { startedAt: 0 },
+      { startedAt: 1.5 },
+      { shiftS: 600 },
+    ]) {
+      expect(retimeRunInput().safeParse({ ...shown, ...refused }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("needs the start the card showed (#1832)", () => {
+    expect(
+      retimeRunInput().safeParse({ runId: newUlid(), startedAt: 1 }).success,
+    ).toBe(false);
   });
 });
 

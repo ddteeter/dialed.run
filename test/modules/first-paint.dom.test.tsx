@@ -16,6 +16,7 @@ import { feedItem, firstPaintOf, MILES, NOW } from "./feed-fixtures";
  */
 const NOTHING = z.null().parse(JSON.parse("null"));
 const done = () => Promise.resolve();
+const followed = () => Promise.resolve(1_755_000_000);
 const EMPTY_REGION = /<div role="status"[^>]*><\/div>/u;
 
 describe("the status region on first paint", () => {
@@ -109,8 +110,8 @@ describe("the status region on first paint", () => {
           recentPublicEntries: [],
           units: { temp: "f", distance: "mi" },
         }}
-        isFollowing={false}
-        follow={done}
+        followedAt={undefined}
+        follow={followed}
         unfollow={done}
       />,
     );

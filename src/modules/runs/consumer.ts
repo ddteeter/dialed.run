@@ -838,13 +838,16 @@ async function processRevokeJob(
 
   // The outbox row is the source of truth; the message is only a pointer to
   // it. A duplicate delivery finds nothing and stops, and a lost one is
-  // picked up by the digest.
+  // picked up by the digest. The mark says a revoke with this token is on
+  // its way, in the statement that reads it, so a reconnect handed the same
+  // token either took the row first or sees the mark (#1834). It stops no
+  // other delivery: revoking twice is the same as once.
   const [pending] = await deps.db
-    .select()
-    .from(stravaRevocations)
+    .update(stravaRevocations)
+    .set({ claimedAt: nowSeconds() })
     .where(eq(stravaRevocations.id, job.revocationId))
-    .limit(1);
-  if (pending === undefined) return; // already revoked
+    .returning({ refreshToken: stravaRevocations.refreshToken });
+  if (pending === undefined) return; // already revoked, or cancelled
 
   await deps.stravaApi.revoke(pending.refreshToken);
   // Only after Strava confirms. A failure above throws, the queue retries,

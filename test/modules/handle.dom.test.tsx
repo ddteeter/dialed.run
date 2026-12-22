@@ -32,6 +32,7 @@ import { expectTheColumn } from "../ui/the-column";
  */
 const NOTHING = z.null().parse(JSON.parse("null"));
 const done = () => Promise.resolve();
+const followed = () => Promise.resolve(1_755_000_000);
 
 describe("Handle", () => {
   it("is the handle with its @, in Archivo 600 and never mono", () => {
@@ -99,8 +100,8 @@ describe("RunnerAtHandle", () => {
     ));
     await renderFeedScreen(
       <RunnerAtHandle
-        found={{ kind: "runner", profile: ravi, isFollowing: true }}
-        follow={done}
+        found={{ kind: "runner", profile: ravi, followedAt: 1_755_000_000 }}
+        follow={followed}
         unfollow={done}
         reportAffordanceFor={reportFor}
       />,
@@ -119,7 +120,7 @@ describe("RunnerAtHandle", () => {
     const follow = vi.fn(unconfirmed);
     await renderFeedScreen(
       <RunnerAtHandle
-        found={{ kind: "runner", profile: ravi, isFollowing: false }}
+        found={{ kind: "runner", profile: ravi, followedAt: undefined }}
         follow={follow}
         unfollow={done}
         reportAffordanceFor={() => NOTHING}
@@ -144,7 +145,7 @@ describe("RunnerAtHandle", () => {
     await renderFeedScreen(
       <RunnerAtHandle
         found={{ kind: "changed" }}
-        follow={done}
+        follow={followed}
         unfollow={done}
         reportAffordanceFor={reportFor}
       />,
@@ -175,7 +176,7 @@ describe("RunnerAtHandle", () => {
     await renderFeedScreen(
       <RunnerAtHandle
         found={{ kind: "gone" }}
-        follow={done}
+        follow={followed}
         unfollow={done}
         reportAffordanceFor={reportFor}
       />,
@@ -285,7 +286,7 @@ describe("RunnerAtHandle: the phone's bell (Design 169.1)", () => {
       withBell(
         <RunnerAtHandle
           found={{ kind: "gone" }}
-          follow={done}
+          follow={followed}
           unfollow={done}
           reportAffordanceFor={() => NOTHING}
         />,
