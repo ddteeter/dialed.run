@@ -58,6 +58,8 @@ packages:
     path: Packages/Dependencies
   DialedClosetStore:
     path: Packages/DialedClosetStore
+  DialedTestSupport:
+    path: Packages/DialedTestSupport
   DialedMedia:
     path: Packages/DialedMedia
   Auth:
@@ -164,18 +166,30 @@ targets:
         # A test bundle is signed, so it needs an Info.plist; Xcode writes it.
         GENERATE_INFOPLIST_FILE: YES
     sources: [AppTests]
+    # The tests run inside the app and take these from it. Linked twice, each
+    # package becomes a framework, and DialedAPI's lacks the OpenAPI runtime.
     dependencies:
       - target: Dialed
       - package: DialedAdapters
+        link: false
       - package: DialedDebugHooks
+        link: false
       - package: DialedDesignCore
+        link: false
       - package: DialedDesignSystem
+        link: false
       - package: DialedDomain
+        link: false
       - package: DialedPlatform
+        link: false
       - package: Shell
+        link: false
       - package: Auth
+        link: false
       - package: Gates
+        link: false
       - package: Closet
+        link: false
   DialedUITests:
     type: bundle.ui-testing
     platform: iOS
