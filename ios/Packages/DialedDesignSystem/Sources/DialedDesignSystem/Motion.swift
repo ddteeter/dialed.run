@@ -15,6 +15,12 @@ public extension View {
     modifier(Moves(move: move, value: value))
   }
 
+  /// A number turns over to its new value, as a meter does. With Reduce Motion
+  /// on it swaps at once (iOS-1 item 7h).
+  func rolls(with value: Int) -> some View {
+    modifier(Rolls(value: value))
+  }
+
   /// The one waiting device: brackets fading there and back. The label beside
   /// them holds still.
   func breathes(_ isWaiting: Bool = true) -> some View {
@@ -84,6 +90,17 @@ private struct Moves<Value: Equatable>: ViewModifier {
         // It is gone at once in its old place, and fades in at its new one.
         opacity == 0 ? nil : Animation(plan)
       }
+  }
+}
+
+private struct Rolls: ViewModifier {
+  @Environment(\.accessibilityReduceMotion) private var isReduced
+  let value: Int
+
+  func body(content: Content) -> some View {
+    content
+      .contentTransition(isReduced ? .identity : .numericText(value: Double(value)))
+      .animation(isReduced ? nil : Animation(MotionPlan(.flip, isReduced: false)), value: value)
   }
 }
 

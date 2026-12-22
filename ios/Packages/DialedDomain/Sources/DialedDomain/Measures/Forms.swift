@@ -3,6 +3,16 @@
 public struct Forms: Equatable, Sendable {
   public let shown: String
   public let said: String
+
+  public init(shown: String, said: String) {
+    self.shown = shown
+    self.said = said
+  }
+
+  /// Words that are said as they are drawn.
+  public init(_ words: String) {
+    self.init(shown: words, said: words)
+  }
 }
 
 /// The words and signs every measure shares.

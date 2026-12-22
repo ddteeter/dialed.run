@@ -26,6 +26,7 @@
     case color
     case icon
     case motion
+    case primitives
     case type
   }
 #else

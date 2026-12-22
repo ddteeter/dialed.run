@@ -1,0 +1,65 @@
+import XCTest
+
+/// What VoiceOver finds in each content primitive (DES-11).
+final class PrimitiveSpecimenTests: XCTestCase {
+  @MainActor
+  func testValuesAreSaidAsWordsAndWithoutTheirMarks() {
+    let page = launchSpecimen("primitives", .light)
+    for label in [
+      "dialed.run", "8 minutes 20 seconds per mile", "@Runner", "38 to 46 degrees", "Indoor"
+    ] {
+      XCTAssertTrue(page.text(label).exists, label)
+    }
+    let marked = page.texts.map(\.label).filter {
+      $0.contains("[") || $0.contains("·") || $0 == "INDOOR"
+    }
+    XCTAssertEqual(marked, [])
+  }
+
+  @MainActor
+  func testAScreensOwnIdentifierOutranksTheSignature() {
+    let page = launchSpecimen("primitives", .light)
+    XCTAssertEqual(page.text("specimen.pace").label, "8 minutes 20 seconds per mile")
+    XCTAssertEqual(page.text("38 to 46 degrees").identifier, "dr|mono-lg|ink")
+  }
+
+  @MainActor
+  func testAnEmptySectionIsAbsentUnlessItSaysSo() {
+    let page = launchSpecimen("primitives", .light)
+    XCTAssertEqual(page.texts.count { $0.label == "Kit, 2" }, 3)
+    XCTAssertFalse(page.text("Absent").exists)
+    XCTAssertTrue(page.text("Empty").exists)
+    XCTAssertTrue(page.text("Nobody. That's normal.").exists)
+  }
+
+  @MainActor
+  func testAnIconButtonHasItsNameAndRoomForAThumb() {
+    let page = launchSpecimen("primitives", .light)
+    let button = page.button("dialed.run")
+    XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+    XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+    XCTAssertTrue(page.text("9").exists)
+    button.tap()
+    XCTAssertTrue(page.text("10").waitForExistence(timeout: 2))
+  }
+
+  @MainActor
+  func testASlowLabelHoldsItsPlaceAndItsName() {
+    let page = launchSpecimen("primitives", .light)
+    let label = page.button("2 hours ago")
+    let resting = label.frame
+    label.tap()
+    // Past the 300 ms after which it shows.
+    XCTAssertFalse(page.text("[").waitForExistence(timeout: 1))
+    XCTAssertEqual(label.frame, resting)
+    keepScreenshot(of: page.app, "slow label")
+  }
+
+  @MainActor
+  func testBothThemesAreDrawnUpToTheLargestText() {
+    for theme in [XCUIDevice.Appearance.light, .dark] {
+      _ = launchSpecimen("primitives", theme)
+      _ = launchSpecimen("primitives", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+  }
+}

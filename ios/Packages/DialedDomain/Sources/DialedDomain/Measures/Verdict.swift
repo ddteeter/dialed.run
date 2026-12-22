@@ -28,15 +28,27 @@ public enum Verdict: Int, CaseIterable, Sendable {
 
   /// Three hues for five words: the word carries the degree.
   public var hue: VerdictHue {
-    switch self {
-    case .wayCold, .bitCold:
-      VerdictHue(fill: "action", onFill: "accent-ink", text: "cold-text")
-    case .dialed:
-      VerdictHue(fill: "teal", onFill: "accent-ink", text: "dialed-text")
-    case .bitWarm, .wayWarm:
-      VerdictHue(fill: "quiet", onFill: "ground", text: "quiet")
+    switch side {
+    case .cold: VerdictHue(fill: "action", onFill: "accent-ink", text: "cold-text")
+    case .dialed: VerdictHue(fill: "teal", onFill: "accent-ink", text: "dialed-text")
+    case .warm: VerdictHue(fill: "quiet", onFill: "ground", text: "quiet")
     }
   }
+
+  public var side: VerdictSide {
+    switch self {
+    case .wayCold, .bitCold: .cold
+    case .dialed: .dialed
+    case .bitWarm, .wayWarm: .warm
+    }
+  }
+}
+
+/// Which way a verdict leans, in the order the scale runs.
+public enum VerdictSide: CaseIterable, Sendable {
+  case cold
+  case dialed
+  case warm
 }
 
 /// The colour roles a verdict is drawn in, by their names in the design

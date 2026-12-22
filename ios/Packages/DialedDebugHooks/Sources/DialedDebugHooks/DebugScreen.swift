@@ -1,5 +1,6 @@
 #if DEBUG
   public import SwiftUI
+  import DialedDesignSystem
 
   /// The app, or the specimen a test run asked for in its place.
   public struct DebugScreen<Content: View>: View {
@@ -12,10 +13,15 @@
     }
 
     public var body: some View {
+      screen.environment(\.signsText, true)
+    }
+
+    @ViewBuilder private var screen: some View {
       switch settings.specimen {
       case .color: ColorSpecimen()
       case .icon: IconSpecimen()
       case .motion: MotionSpecimen()
+      case .primitives: PrimitiveSpecimen()
       case .type: TypeSpecimen()
       case nil: content
       }
