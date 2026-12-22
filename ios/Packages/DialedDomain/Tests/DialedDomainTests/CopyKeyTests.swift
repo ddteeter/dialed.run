@@ -5,7 +5,11 @@ struct CopyKeyTests {
   /// One line per set of words.
   static let sets: [[CopyKey]] = [
     ActionCopy.allCases.map(CopyKey.action),
+    AuthCopy.allCases.map(CopyKey.auth),
+    ClosetCopy.allCases.map(CopyKey.closet),
     FormCopy.allCases.map(CopyKey.form),
+    GarmentCopy.allCases.map(CopyKey.garment),
+    GateCopy.allCases.map(CopyKey.gate),
     PhotoCopy.allCases.map(CopyKey.photo),
     ShellCopy.allCases.map(CopyKey.shell)
   ]
@@ -25,6 +29,11 @@ struct CopyKeyTests {
   }
 
   @Test func `screens are named by stable ids`() {
-    #expect(ScreenID.allCases.map(\.rawValue) == ["placeholder"])
+    #expect(ScreenID.allCases.map(\.rawValue) == ["placeholder", "logIn", "finishFirst", "closet"])
+  }
+
+  @Test func `one piece is not counted as pieces`() {
+    #expect(CopyKey.pieces(1) == "1 piece")
+    #expect(CopyKey.pieces(47) == "47 pieces")
   }
 }
