@@ -37,6 +37,7 @@ import {
   type ReceiptFor,
   type SendClaim,
 } from "../ops/limits";
+import { CountFailedError } from "./bounds";
 import type { CountedExtractionModel, ModelTurn } from "./model/counted";
 
 type Db = ReturnType<typeof drizzle>;
@@ -200,14 +201,38 @@ export async function claimModelTurn(
  * first, so a product that has had its call spends nothing shared, then
  * the day's count across everyone, whose receipt the call spends. When
  * the day's count refuses, the product's count is forgotten, so the
- * product has its call still when the day's count has room again.
+ * product has its call still when the day's count has room again. It is
+ * forgotten when the day's count fails too, so the queue's retry has it.
+ *
+ * Throws a `CountFailedError` when the database fails: that is no verdict
+ * on the page, and the queue retries the job (#1883).
  */
 export async function claimProxyFor(
   db: Db,
   productId: string,
 ): Promise<ReceiptFor<"proxy-call"> | undefined> {
-  if (!(await canSpendProductProxyCall(db, productId))) return undefined;
-  const receipt = await claimProxyCall(db);
-  if (receipt === undefined) await forgetProductProxyCall(db, productId);
+  try {
+    return (await canSpendProductProxyCall(db, productId))
+      ? await claimSharedProxyCall(db, productId)
+      : undefined;
+  } catch (error) {
+    throw new CountFailedError(error);
+  }
+}
+
+/**
+One of the day's proxy calls for a product just counted, whose own count is
+forgotten when there is none to have.
+*/
+async function claimSharedProxyCall(
+  db: Db,
+  productId: string,
+): Promise<ReceiptFor<"proxy-call"> | undefined> {
+  let receipt: ReceiptFor<"proxy-call"> | undefined;
+  try {
+    receipt = await claimProxyCall(db);
+  } finally {
+    if (receipt === undefined) await forgetProductProxyCall(db, productId);
+  }
   return receipt;
 }

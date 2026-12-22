@@ -121,14 +121,34 @@ export async function readProductLink(
 }
 
 /**
- * A failed read is asked again only once its first day is over, as a
- * failed product is (`requestEnrichment`). It failed on a page that
+ * A read that gave nothing is asked again only once its first day is over:
+ * one that failed, or one that finished with no name and names no product
+ * (#1896). That one read a page that was not the product's, such as a
+ * holding page, and would answer every later paste of the link with it.
+ *
+ * The day is the wait a failed product is (`requestEnrichment`). It failed on a page that
  * refused or answered nothing readable, or landed somewhere it should not
  * have, so a paste inside the day would only fetch the same page sooner:
  * the queue's retries were its retries, and nothing re-sends it.
  */
 function isOwedAgain(row: ReadRow, now: number): boolean {
-  return row.status === "failed" && row.createdAt <= abandonedBefore(now);
+  return (
+    (row.status === "failed" || isNamelessRead(row)) &&
+    row.createdAt <= abandonedBefore(now)
+  );
+}
+
+/**
+ * A finished read whose own answer has no name, on a link that names no
+ * product: there is nothing for a save to use. The seeded rows, which hold
+ * no answer, always name a product.
+ */
+function isNamelessRead(row: ReadRow): boolean {
+  return (
+    row.status === "done" &&
+    row.productId === null &&
+    storedExtraction(row.extracted).name === undefined
+  );
 }
 
 export async function readRowOf(
@@ -145,8 +165,8 @@ export async function readRowOf(
 
 /**
  * The read's row made `pending` and its id, or nothing when another paste
- * got there first: a new row inserted only if the link has none, or a
- * failed one claimed back.
+ * got there first: a new row inserted only if the link has none, or one
+ * that gave nothing (`isOwedAgain`) claimed back from the status it had.
  */
 async function claimRead(
   db: PrimaryCoreDb,
@@ -160,7 +180,7 @@ async function claimRead(
       linkReads,
       { id: linkReads.id, status: linkReads.status },
       existing.id,
-      ["failed"],
+      [existing.status],
       // A fresh page: the one it failed on may have been the shop's bad
       // day, so it is fetched again rather than read back.
       {
@@ -170,6 +190,8 @@ async function claimRead(
         tries: sql`NULL`,
         snapshotR2Key: sql`NULL`,
         landedUrl: sql`NULL`,
+        extracted: sql`NULL`,
+        rung: sql`NULL`,
       },
     );
     return wasClaimed ? existing.id : undefined;

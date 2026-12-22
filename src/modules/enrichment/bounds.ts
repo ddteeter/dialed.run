@@ -36,6 +36,24 @@ export class PageFetchError extends UpstreamError {
 }
 
 /**
+ * The database failed while a proxy call was being counted (#1883): it
+ * says nothing about the page, so it is no `PageFetchError`. The queue
+ * retries the job, and nothing is recorded against the product or its
+ * link.
+ *
+ * Its message is the failure without its bound values, and it keeps no
+ * cause, since a reporter that follows causes would send them.
+ */
+export class CountFailedError extends UpstreamError {
+  constructor(error: unknown) {
+    super(
+      "CountFailedError",
+      `Counting a proxy call failed: ${String(withoutBoundValues(error))}`,
+    );
+  }
+}
+
+/**
  * Read at most `limit` bytes of a fetched page (`lib/read-capped.ts` says
  * why it has to be a cap), failing as a `PageFetchError`.
  */
@@ -82,7 +100,8 @@ export function pageFailureReason(message: string): string {
 /**
  * `work`, with whatever it throws made a `PageFetchError`: a try that
  * fails before the page is stored is a failed try, so each costs one
- * counted fetch. The new error's message and cause are the thrown one
+ * counted fetch. A count the database failed (`CountFailedError`) is thrown
+ * as itself, for the queue to retry. The new error's message and cause are the thrown one
  * without bound values (`withoutBoundValues`): a failed D1 statement is
  * named by its first words and the database's reason, and anything else
  * as it was thrown.
@@ -91,7 +110,9 @@ export async function beforeStored<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof PageFetchError) throw error;
+    if (error instanceof PageFetchError || error instanceof CountFailedError) {
+      throw error;
+    }
     const scrubbed = withoutBoundValues(error);
     throw new PageFetchError(String(scrubbed), { cause: scrubbed });
   }
