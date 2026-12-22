@@ -105,18 +105,19 @@ Columns: **Id** is the ledger key (FEAT-01); **Screen** is the plan's row name, 
 
 ### Feed and people
 
-| Id                | Screen                                                             | Route                     | Class                           | Package                  | Cut     |
-| ----------------- | ------------------------------------------------------------------ | ------------------------- | ------------------------------- | ------------------------ | ------- |
-| `following`       | E1 Following feed, read-only                                       | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
-| `your-conditions` | E2 Your conditions, for the saved city                             | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
-| `entry`           | D Entry detail, without owner or social actions, with a Report row | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
-| `entry-actions`   | D's Useful, owner actions and share                                | `feed/entry.$entryId.tsx` | native                          | FEAT-07b                 | ios-v1  |
-| `public-kit`      | Public kit                                                         | `kit/$entryId.tsx`        | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
-| `own-profile`     | G Your profile                                                     | `feed/me.tsx`             | native                          | FEAT-07b                 | ios-v1  |
-| `profile`         | H Someone's profile                                                | `feed/u.$handle.tsx`      | native                          | FEAT-07b                 | ios-v1  |
-| `public-profile`  | Public profile                                                     | `@{$handle}.tsx`          | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
-| `search`          | Runner search                                                      | `feed/search.tsx`         | native                          | FEAT-07b                 | ios-v1  |
-| `entry-photo`     | Entry photo GETs                                                   | `feed/photo.$.tsx`        | native (image loading)          | FEAT-05a                 | friends |
+| Id                   | Screen                                                             | Route                     | Class                           | Package                  | Cut     |
+| -------------------- | ------------------------------------------------------------------ | ------------------------- | ------------------------------- | ------------------------ | ------- |
+| `following`          | E1 Following feed, read-only                                       | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
+| `your-conditions`    | E2 Your conditions, for the saved city                             | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
+| `entry`              | D Entry detail, without owner or social actions, with a Report row | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
+| `entry-photo-delete` | D's Delete photo, on the runner's own entry                        | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
+| `entry-actions`      | D's Useful, other owner actions and share                          | `feed/entry.$entryId.tsx` | native                          | FEAT-07b                 | ios-v1  |
+| `public-kit`         | Public kit                                                         | `kit/$entryId.tsx`        | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
+| `own-profile`        | G Your profile                                                     | `feed/me.tsx`             | native                          | FEAT-07b                 | ios-v1  |
+| `profile`            | H Someone's profile                                                | `feed/u.$handle.tsx`      | native                          | FEAT-07b                 | ios-v1  |
+| `public-profile`     | Public profile                                                     | `@{$handle}.tsx`          | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
+| `search`             | Runner search                                                      | `feed/search.tsx`         | native                          | FEAT-07b                 | ios-v1  |
+| `entry-photo`        | Entry photo GETs                                                   | `feed/photo.$.tsx`        | native (image loading)          | FEAT-05a                 | friends |
 
 ### Safety
 
@@ -297,7 +298,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   3. Y, read-only but for its photo: photo, product facts, works-at range, `[UNTESTED]` estimate for a piece with no runs, wear history. Retire, delete and correction open the web.
   4. Add by link, as the web's link-first add: paste, read (`readProductLinkFn`), wait on the read (`linkReadQuery`), show the filled fields, save (`createItemFn`). "Paste several" opens the web's drafts. Validation comes from the generated rules of `garmentSchema` (S-26).
   5. A duplicate gets the web's "already in your closet" answer.
-  6. Last, in a PR of its own, so nothing above waits for it: the piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
+  6. Last, in a PR of its own, so nothing above waits for it: the piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. Remove asks first, which the web does not (round 73, item 10e). A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
 - **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; with step 6, give it a photo from the seeded library and see it on Y; validator fixture corpus; golden vectors for band labels; accessibility audit.
 - **Done when:** every state of C and Y has a screen; a photo added on the phone shows on its piece; `ClosetStore` serves its last read with the network off; no hand-written validation.
 - **Stop and ask:** the Design ruling on filters (#2143). Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
@@ -373,7 +374,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   5. Each of API-12c's refusals in the web's words.
 - **Verification:** screen-model tests at the mutation bar on the send order, the keys and each refusal; a journey that picks a photo added with `simctl addmedia` and one that takes `-fakeCamera`'s; the accessibility audit on each state, camera off and "No face found" included; a check on a device that the real camera's photo arrives blurred.
 - **Done when:** a photo from each source reaches a piece and a kit; a retry after a dropped connection stores one photo; only a `BlurredPhoto` reaches an upload.
-- **Stop and ask:** a package outside the allowlist (D-259); wording round 73 does not give; removing a photo already sent, from a piece or an entry, which is not ruled yet (#2143). Until it is, a piece's follows the web and an entry's opens the web.
+- **Stop and ask:** a package outside the allowlist (D-259); wording round 73 does not give.
 
 ### FEAT-06a Kit and verdict, online
 
@@ -387,7 +388,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
   4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).
-  6. Last, in a PR of its own, so the loop to Noted never waits for it: up to four photos on A2, through FEAT-05c, held on the screen until the kit is attached, as on the web. They go up after the attach, and a failed photo never fails it (round 73, item 10d): the entry stands, and the runner sends the photo again or goes on without it. Removing a photo already sent opens the web's entry page.
+  6. Last, in a PR of its own, so the loop to Noted never waits for it: up to four photos on A2, through FEAT-05c, held on the screen until the kit is attached, as on the web. They go up after the attach, and a failed photo never fails it (round 73, item 10d): the entry stands, and the runner sends the photo again or goes on without it. Taking down a saved one is on D, and FEAT-07a's.
 - **Verification:** a journey on the local Worker from a seeded Health-style run to Noted; with step 6, the same with a photo on the kit, and again with the upload failing, which still reaches Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
 - **Done when:** a run reaches Noted; a retry after a dropped connection makes one entry; the kit's photos show on it, and a failed one leaves the entry standing; the Noted line shows a count only when the server gave one.
 - **Stop and ask:** any change to the prefill rule (X-09). The launcher and haptics are round 72's items 7a and 7d.
@@ -404,22 +405,23 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 ### FEAT-07a Feed, read-only
 
 - **Status:** open. **Cut:** friends. **Phase:** P7.
-- **Goal:** A friend reads the following feed and Your conditions, opens an entry, and can report it through the web.
+- **Goal:** A friend reads the following feed and Your conditions, opens an entry, can report it through the web, and can delete a photo from their own.
 - **Paths:** `ios/Packages/Features/Feed`, `ios/Packages/FeatureUI/Feed` (new).
-- **Depends on:** FEAT-02a (hand-off helper, tab slot); FEAT-05a (image loader, `PhotoPager`); the feed, conditions and entry read operations in `02-api.md` (API-13a); PLAT-14.
+- **Depends on:** FEAT-02a (hand-off helper, tab slot); FEAT-05a (image loader, `PhotoPager`); the feed, conditions and entry read operations in `02-api.md` (API-13a); PLAT-14. For the last step alone: API-12c (deleting an entry's photo).
 - **Steps:**
   1. First PR: `PostCard`.
   2. E1, opening on E2 when the friend follows no one, as on the web. No Useful.
   3. E2 for the saved city, with each state the web has (waiting, no weather, failed with retry, too few runs). With no saved city it hands off to the web. Device location is `ios-v1`.
-  4. D: photos, run strip, note, kit, tags; no Useful, no owner actions, no share. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
-- **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
-- **Done when:** every E2 state has a screen; Report reaches the web form for the right entry.
-- **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change).
+  4. D: photos, run strip, note, kit, tags; no Useful, no share, and no owner action but step 5's. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
+  5. Last, in a PR of its own: on the runner's own entry, the web's Delete photo button on each photo, with its confirm sheet and words (round 73, item 10e). An entry whose audience is `private` is not in the feed, so nothing in the friends build opens it once it is logged.
+- **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; with step 5, delete one of two photos from the runner's own entry and see the other stay; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
+- **Done when:** every E2 state has a screen; Report reaches the web form for the right entry; Delete photo shows only on the runner's own entry.
+- **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change); how a runner reaches their own `private` entry to delete its photo.
 
 ### FEAT-07b Social actions and people
 
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
-- **Goal:** Useful, follow, G and H profiles, search, D's owner actions, share, and the public kit and profile opened natively for a signed-in runner.
+- **Goal:** Useful, follow, G and H profiles, search, D's owner actions beyond Delete photo, share, and the public kit and profile opened natively for a signed-in runner.
 - **Depends on:** FEAT-07a, FEAT-02b (confirm-email sheet), FEAT-08 (report sheet, bands), FEAT-11 (links); the rest of the feed operations in `02-api.md` (API-13b).
 - **Steps that carry decisions:** Follow and Unfollow are never optimistic; strangers see no counts; Copy link becomes the share sheet; E2 adds device location with manual city as the fallback (PLAT-15).
 - **Done when:** the ledger's FEAT-07b rows are shipped with a journey: follow, Useful, search.
