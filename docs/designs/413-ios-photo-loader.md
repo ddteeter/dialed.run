@@ -1,0 +1,71 @@
+# Design: 413 the iOS photo loader
+
+## Problem
+
+The closet, kit and entry screens show photos that only the signed-in runner
+may fetch. They need one way to load a photo with the session, and copies on
+disk so that scrolling back does not fetch it again (FEAT-05a, #1973).
+
+## Approach
+
+**`DialedMedia`** is a logic package with one public type to call:
+
+```swift
+let loader = PhotoLoader(source: client, folder: caches, clock: clock)
+let bytes = try await loader.photo(.piece(id: id, size: .card, version: version))
+try await loader.forgetAll()
+```
+
+- `PhotoAddress` names a piece's photo or a kit's. The server decides which
+  bucket it is in, so the plan's "knows public from private photos" is not
+  needed.
+- `PhotoSource` is what fetches the bytes. The API client becomes one when
+  #1960 merges; tests use their own.
+- It throws `PhotoFailure.missing` when there is no photo or it is not this
+  runner's to see, `.unavailable` when asking again may work, and
+  `CancellationError`.
+
+**How long a copy is shown without asking**
+
+| photo                                    | life                           |
+| ---------------------------------------- | ------------------------------ |
+| a piece's, with its version              | until the version changes      |
+| a piece's, with no version               | never kept                     |
+| a kit's                                  | one hour from when it was read |
+| any, after the server says 403, 404, 410 | dropped at once                |
+
+With no signal, a copy still inside its life is shown. One past it is not. A
+pull to refresh passes `again: true`, which asks the server first.
+
+**Whose copies they are.** `forgetAll()` removes the whole folder. It is called
+on every `SessionState` change (signed in, signed out, ended by the server)
+before the next screen shows. A photo still on its way when that happens is
+neither kept nor shown.
+
+**The folder** is in the app's Caches, which iOS may empty when the phone is
+full, so the loader sets no size limit. It is also marked as left out of
+backups. File names are hashes, so nothing the server sends names a path.
+
+**The views** are a second PR, in `DialedDesignSystem`: the photo view, with its
+waiting and not-found states, and the pager (R56·249).
+
+## Contract touches
+
+- Schema, routes, bindings, queues, crons, `/v1`: **none**. No new third-party
+  package.
+
+## Test plan
+
+- `PhotoLoaderTests` (macOS), on a real folder: each row of the table, on both
+  sides of the hour; a clock that moved back; no signal; everything forgotten,
+  also while a photo is on its way; the backup mark; a full disk.
+- A journey that shows a seeded piece's photo comes with the closet screen.
+
+## Issues
+
+- Part of #1973. The views and the client close it.
+- #1970 calls `forgetAll()`, where it swaps the app's root.
+
+## Open questions
+
+- None.
