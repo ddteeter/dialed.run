@@ -22,7 +22,8 @@ let package = Package(
   products: [.library(name: "Gates", targets: ["Gates"])],
   dependencies: [
     .package(path: "../../DialedDomain"),
-    .package(path: "../../DialedPlatform")
+    .package(path: "../../DialedPlatform"),
+    .package(path: "../../DialedTestSupport")
   ],
   targets: [
     .target(
@@ -35,7 +36,12 @@ let package = Package(
     ),
     .testTarget(
       name: "GatesTests",
-      dependencies: ["Gates"],
+      dependencies: [
+        "Gates",
+        .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedPlatform", package: "DialedPlatform"),
+        .product(name: "DialedTestSupport", package: "DialedTestSupport")
+      ],
       swiftSettings: strict
     )
   ]
