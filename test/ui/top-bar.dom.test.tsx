@@ -6,9 +6,10 @@ import {
 } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ACTION_PILL } from "../../src/ui/form";
+import { bar as barMemory } from "../../src/ui/tabs";
 import { TopBar } from "../../src/ui/TopBar";
 import { drawnText } from "../modules/spoken-text";
 
@@ -34,6 +35,12 @@ async function renderAt(pathname: string, element: ReactElement) {
 }
 
 const bar = () => document.querySelector("[data-slot='top-bar']");
+
+beforeEach(() => {
+  // A fresh document remembers no tab. The memory is the module's, so a
+  // test that ran before in the same process may have left one (#1891).
+  barMemory.lastOnTab = undefined;
+});
 
 describe("TopBar", () => {
   it("is an inverted block, which is what makes the focus ring flip", async () => {
