@@ -378,6 +378,7 @@ model {
   cf.app.enrichment.consumer -> cf.mediaBucket 'stores and reuses the page'
   cf.app.enrichment.consumer -> openai 'asks for the composition'
   cf.app.enrichment.consumer -> cf.coreDb 'writes the specs: done'
+  cf.app.enrichment.consumer -> cf.app.enrichment.request 'asks for a page never read'
   cf.enrichmentDlq -[async]-> cf.app.enrichment.deadLetter 'delivers the dead job'
   cf.app.enrichment.deadLetter -[recovery]-> cf.coreDb 'marks the product failed'
   cf.app.cronHourly30 -[recovery]-> cf.coreDb 'finds pending, re-claims failed'
