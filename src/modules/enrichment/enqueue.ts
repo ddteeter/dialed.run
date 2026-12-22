@@ -58,12 +58,12 @@ export async function enqueueEnrichment(
     // without a link is "undefined" here, which no source (a URL) can be.
     if (String(link) === product.sourceUrl) {
       const read = await readRowOf(db, product.sourceUrl);
-      if ((await useReadOnSave(db, read, productId)) !== "none") {
-        return "skipped";
-      }
+      const used = await useReadOnSave(db, read, productId);
+      if (used === "applied" || used === "waiting") return "skipped";
       // A product read already, whose page is now one it has never read:
-      // a brand's link that arrived after a retailer's (design 364 §3).
-      if (product.extractionStatus === "done") {
+      // a brand's link that arrived after a retailer's (design 364 §3), or
+      // the brand's other link after a page set aside, which left it `done` (#2133).
+      if (used === "apart" || product.extractionStatus === "done") {
         return await rereadOnSave(db, productId, requestedBy, captureException);
       }
     }

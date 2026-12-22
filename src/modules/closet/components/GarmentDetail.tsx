@@ -214,6 +214,12 @@ function outcomeParts(
         clause: outcome.isRetrying ? "Trying again today" : undefined,
       };
     }
+    case "mismatch": {
+      return {
+        statement: "Page doesn't match this piece",
+        clause: "Check the link",
+      };
+    }
     case "reading": {
       return {
         statement: "Reading the page",
@@ -228,6 +234,9 @@ function outcomeParts(
         statement: "Not read yet",
         clause: "Confirm your email to read it",
       };
+    }
+    case "noProduct": {
+      return { statement: "Not read", clause: undefined };
     }
   }
 }

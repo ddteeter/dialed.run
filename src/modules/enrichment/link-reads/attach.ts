@@ -5,6 +5,7 @@ import {
   linkReads,
   productMatchDecisions,
   productSnapshots,
+  products,
 } from "../../../db/schema-core";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { applyExtraction, fillPiecesSavedSince } from "../../products";
@@ -34,7 +35,9 @@ type ReadRow = typeof linkReads.$inferSelect;
  * 2026-12-11; `pageAgreement`): `apart` when it does not, and its link is
  * recorded as read but not this product's (`read_ok` false), so the
  * `reads` pick moves to a link that read OK. No name, fact or code
- * changes.
+ * changes. A product nothing had read is `done` then, as it is when the
+ * queue's own read sets a page aside, so the piece says the page doesn't
+ * match rather than that it is still being read (#2133).
  *
  * **Where the page landed decides what it may say for the brand** (design
  * 364 §3–4): only a landing on the brand's list names the product or maps
@@ -69,6 +72,14 @@ export async function applyReadTo(
   });
   if (!check.agrees) {
     await recordLinkRead(db, check.product, read.url, { ok: false });
+    // Only from `none`: a product already read or being read keeps its
+    // status, which its own read ends.
+    await db
+      .update(products)
+      .set({ extractionStatus: "done" })
+      .where(
+        and(eq(products.id, productId), eq(products.extractionStatus, "none")),
+      );
     return "apart";
   }
   await applyExtraction(db, productId, extracted, rung);
