@@ -19,6 +19,7 @@
     @ViewBuilder private var screen: some View {
       switch settings.specimen {
       case .color: ColorSpecimen()
+      case .form: FormSpecimen()
       case .icon: IconSpecimen()
       case .motion: MotionSpecimen()
       case .primitives: PrimitiveSpecimen()

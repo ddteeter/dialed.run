@@ -24,6 +24,7 @@
   /// A screen that shows every value of one design contract.
   public enum Specimen: String, Sendable {
     case color
+    case form
     case icon
     case motion
     case primitives

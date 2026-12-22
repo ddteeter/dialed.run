@@ -1,0 +1,140 @@
+import XCTest
+
+/// The rules of `docs/product.md`, Forms & failure, on a sample form (DES-12).
+/// Where VoiceOver's own focus goes cannot be read here: design 407 has the
+/// check on an iPhone.
+final class FormSpecimenTests: XCTestCase {
+  @MainActor
+  private func submit(_ answer: String, on page: SpecimenPage) {
+    page.button(answer).tap()
+    page.button("Save").tap()
+  }
+
+  @MainActor
+  private func assertHeard(
+    _ sentences: String, on page: SpecimenPage, line: UInt = #line
+  ) {
+    let heard = page.text("form.heard")
+    let isSaid = heard.wait(for: \.label, toEqual: "Heard: \(sentences)", timeout: 2)
+    XCTAssertTrue(isSaid, heard.label, line: line)
+  }
+
+  @MainActor
+  func testOneFixIsMarkedAndTakesTheKeyboard() {
+    let page = launchSpecimen("form", .light)
+    submit("One fix", on: page)
+    assertHeard("Nothing saved. One field needs a fix.", on: page)
+    XCTAssertTrue(page.text("Check the email.").exists)
+    XCTAssertFalse(page.text("Nothing saved, 1 fields need a fix.").exists)
+    XCTAssertTrue(page.takesKeyboard(page.field("Email")))
+    keepScreenshot(of: page.app, "one fix")
+  }
+
+  @MainActor
+  func testMoreFixesAreListedAndEachGoesToItsField() {
+    let page = launchSpecimen("form", .light)
+    submit("Three fixes", on: page)
+    assertHeard("Nothing saved. 3 fields need a fix.", on: page)
+    keepScreenshot(of: page.app, "three fixes")
+    page.button("Note — Check the note.").tap()
+    XCTAssertTrue(page.takesKeyboard(page.field("Note")))
+    page.field("Note").typeText("a")
+    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: 2))
+    XCTAssertFalse(page.button("Note — Check the note.").exists)
+    XCTAssertTrue(page.text("Check the email.").exists)
+  }
+
+  @MainActor
+  func testAFailureMarksNoFieldAndKeepsWhatWasTyped() {
+    let page = launchSpecimen("form", .light)
+    page.field("Email").tap()
+    page.field("Email").typeText("ab")
+    submit("Dropped", on: page)
+    let failed = "Nothing saved. Your connection dropped."
+    assertHeard(failed, on: page)
+    XCTAssertEqual(page.field("Email").value as? String, "ab")
+    keepScreenshot(of: page.app, "failure band")
+    page.button("Try again").tap()
+    assertHeard("\(failed) | \(failed)", on: page)
+    XCTAssertTrue(page.text("Submits 2").exists)
+  }
+
+  @MainActor
+  func testASuccessIsSaidOnce() {
+    let page = launchSpecimen("form", .light)
+    submit("Saved", on: page)
+    assertHeard("Run logged.", on: page)
+  }
+
+  @MainActor
+  func testReturnGoesOnAndThenSubmits() {
+    let page = launchSpecimen("form", .light)
+    page.field("Email").tap()
+    page.field("Email").typeText("a\n")
+    XCTAssertTrue(page.takesKeyboard(page.secureField("Password")))
+    page.secureField("Password").typeText("b\n")
+    XCTAssertTrue(page.takesKeyboard(page.field("Note")))
+    page.field("Note").typeText("c\n")
+    XCTAssertTrue(page.text("Submits 1").waitForExistence(timeout: 2))
+  }
+
+  @MainActor
+  func testWhileItIsSendingNothingChangesAndNothingIsDisabled() {
+    let page = launchSpecimen("form", .light)
+    page.field("Email").tap()
+    page.field("Email").typeText("ab")
+    let resting = page.button("Save").frame
+    submit("Held", on: page)
+    let button = page.button("Saving")
+    XCTAssertTrue(button.waitForExistence(timeout: 2))
+    XCTAssertEqual(button.frame.size, resting.size)
+    XCTAssertTrue(button.isEnabled)
+    button.tap()
+    XCTAssertTrue(page.text("Submits 1").exists)
+    page.field("Email").tap()
+    page.field("Email").typeText("c")
+    XCTAssertEqual(page.field("Email").value as? String, "ab")
+    XCTAssertTrue(page.field("Email").isEnabled)
+    keepScreenshot(of: page.app, "sending")
+  }
+
+  @MainActor
+  func testAPickIsSaidAsSelected() {
+    let page = launchSpecimen("form", .light)
+    page.button("Navy").tap()
+    XCTAssertTrue(page.button("Navy").wait(for: \.isSelected, toEqual: true, timeout: 2))
+    XCTAssertFalse(page.button("Black").isSelected)
+    page.button("Kilometers").tap()
+    XCTAssertTrue(page.button("Kilometers").wait(for: \.isSelected, toEqual: true, timeout: 2))
+    XCTAssertFalse(page.button("Miles").isSelected)
+  }
+
+  @MainActor
+  func testTheSwitchIsOne() {
+    let page = launchSpecimen("form", .light)
+    let toggle = page.toggle("dialed.run")
+    XCTAssertEqual(toggle.value as? String, "0")
+    toggle.tap()
+    XCTAssertEqual(toggle.value as? String, "1")
+  }
+
+  @MainActor
+  func testAControlSaysWhatIsStillTrueEachTime() {
+    let page = launchSpecimen("form", .light)
+    let failed = "Nothing saved. Our end failed."
+    page.button("Hide").tap()
+    page.app.swipeDown()
+    assertHeard(failed, on: page)
+    page.button("Hide").tap()
+    page.app.swipeDown()
+    assertHeard("\(failed) | \(failed)", on: page)
+  }
+
+  @MainActor
+  func testBothThemesAreDrawnUpToTheLargestText() throws {
+    for theme in [XCUIDevice.Appearance.light, .dark] {
+      try launchSpecimen("form", theme).app.performAccessibilityAudit(for: [.contrast, .hitRegion])
+      _ = launchSpecimen("form", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+  }
+}

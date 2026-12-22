@@ -22,6 +22,26 @@ struct SpecimenPage {
     app.buttons[label]
   }
 
+  func field(_ label: String) -> XCUIElement {
+    app.textFields[label]
+  }
+
+  func secureField(_ label: String) -> XCUIElement {
+    app.secureTextFields[label]
+  }
+
+  /// Whether typing goes to it, or does before long.
+  func takesKeyboard(_ element: XCUIElement) -> Bool {
+    let focused = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
+    )
+    return XCTWaiter().wait(for: [focused], timeout: 3) == .completed
+  }
+
+  func toggle(_ label: String) -> XCUIElement {
+    app.switches[label]
+  }
+
   func tab(_ label: String) -> XCUIElement {
     app.tabBars.buttons[label]
   }

@@ -13,6 +13,10 @@ struct CopyKeyTests {
     #expect(CopyKey.placeholderTitle.rawValue == "placeholder.title")
   }
 
+  @Test func `a key that counts something says how many`() {
+    #expect(CopyKey.formManyFixes.text(3) == "3 fields need a fix.")
+  }
+
   @Test func `screens are named by stable ids`() {
     #expect(ScreenID.allCases.map(\.rawValue) == ["placeholder"])
   }
