@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import * as copy from "../../src/lib/copy";
 
+import { wordProblems } from "./copy-rules";
+
 /**
  * Not a test that each string equals itself — that would restate the
  * constant and catch nothing.
@@ -11,8 +13,6 @@ import * as copy from "../../src/lib/copy";
  * to every user-facing sentence, so this iterates the module rather than
  * naming its exports: a constant added later is covered the day it lands.
  */
-
-const BANNED = /\b(please|invalid|error|oops)\b/i;
 
 describe("shared user-facing copy", () => {
   const entries: [string, string][] = Object.entries(copy).flatMap(
@@ -34,16 +34,29 @@ describe("shared user-facing copy", () => {
     "%s is sentence case and ends in a period",
     (_name, text) => {
       expect(text).toMatch(/[.?]$/);
-      expect(text).not.toMatch(/!/);
       expect(text[0]).toBe(text[0]?.toUpperCase());
     },
   );
 
   it.each(entries)("%s avoids the banned words", (_name, text) => {
-    // "please", "invalid", "error", "oops" — and never "like", which is
-    // "useful" in this product's lexicon.
-    expect(text).not.toMatch(BANNED);
-    expect(text).not.toMatch(/\blike\b/i);
+    expect(wordProblems(text)).toStrictEqual([]);
+  });
+});
+
+describe("the word rules themselves", () => {
+  it.each([
+    ["Please try again.", 'says "Please"'],
+    ["An invalid date.", 'says "invalid"'],
+    ["An error.", 'says "error"'],
+    ["Oops.", 'says "Oops"'],
+    ["Runners like this.", 'says "like"'],
+    ["Saved!", "has an exclamation mark"],
+  ])("refuses %j", (text, problem) => {
+    expect(wordProblems(text)).toStrictEqual([problem]);
+  });
+
+  it("accepts a word that only contains one", () => {
+    expect(wordProblems("Terrors are unlikely.")).toStrictEqual([]);
   });
 });
 
@@ -55,6 +68,6 @@ describe("outboxBehindSentence (design 168)", () => {
     expect(copy.outboxBehindSentence(12)).toBe(
       "12 queued jobs were still due after this morning's run.",
     );
-    expect(copy.outboxBehindSentence(12)).not.toMatch(BANNED);
+    expect(wordProblems(copy.outboxBehindSentence(12))).toStrictEqual([]);
   });
 });

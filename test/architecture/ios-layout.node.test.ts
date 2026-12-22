@@ -25,13 +25,14 @@
  *
  * In the `node` project because it reads the files from disk.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-const IOS = "ios";
+import { IOS, isBuildOutput, walk, type Entry } from "./ios-source";
+
 const SCRIPTS = "ios/scripts";
 const TOOLCHAIN = "ios/toolchain.env";
 const WORKFLOW = ".github/workflows/ios.yml";
@@ -39,13 +40,6 @@ const SETUP = ".github/guardrails/swift-ci-setup.sh";
 const CONFIG = "guardrails.config.json";
 const SOURCE_LINE = '. "$(dirname -- "$0")/lib/toolchain.sh"';
 
-const BUILD_OUTPUT = new Set([
-  ".build",
-  ".derived",
-  ".swiftpm",
-  "DerivedData",
-  "xcuserdata",
-]);
 const WEB_NAMES = new Set(["e2e", "src", "test", "tests"]);
 const WEB_EXTENSIONS = new Set([
   ".cjs",
@@ -57,27 +51,6 @@ const WEB_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
 ]);
-
-interface Entry {
-  readonly path: string;
-  readonly directory: boolean;
-}
-
-function isBuildOutput(name: string): boolean {
-  return BUILD_OUTPUT.has(name) || name.endsWith(".xcodeproj");
-}
-
-function walk(directory: string): readonly Entry[] {
-  return readdirSync(directory, { withFileTypes: true })
-    .filter((dirent) => !isBuildOutput(dirent.name))
-    .flatMap((dirent) => {
-      const entry = {
-        path: path.join(directory, dirent.name),
-        directory: dirent.isDirectory(),
-      };
-      return entry.directory ? [entry, ...walk(entry.path)] : entry;
-    });
-}
 
 function webDirectories(entries: readonly Entry[]): readonly string[] {
   return entries
@@ -442,6 +415,7 @@ describe("ios/", () => {
         "ios/toolchain.env",
         `${SCRIPTS}/lib/toolchain.sh`,
         `${SCRIPTS}/preflight`,
+        `${SCRIPTS}/check`,
       ]),
     );
   });
