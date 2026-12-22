@@ -12,6 +12,7 @@ import {
   requireSignedIn,
   viewerContext,
 } from "../../src/modules/feed/redirect";
+import { account } from "../auth/app-sessions";
 
 /**
  * The one-line wrapper three feed routes send signed-out visitors through.
@@ -215,6 +216,26 @@ describe("toHandleWhenId", () => {
       options: { to: "/feed/u/$handle", params: { handle: "ravi_k" } },
     });
   });
+
+  it("knows the id sign-up gives a runner, which is no ULID (#2144)", async () => {
+    const { userId } = await account();
+    const handleOf = vi.fn(() => Promise.resolve({ username: "ravi_k" }));
+
+    await expect(toHandleWhenId(userId, handleOf)).rejects.toMatchObject({
+      options: { to: "/feed/u/$handle", params: { handle: "ravi_k" } },
+    });
+    expect(handleOf).toHaveBeenCalledWith(userId);
+  });
+
+  it.each(["a".repeat(31), "a".repeat(33), `${"a".repeat(31)}_`])(
+    "leaves %s for the page: neither shape of id",
+    async (segment) => {
+      const handleOf = vi.fn(() => Promise.resolve({ username: "ravi_k" }));
+
+      await expect(toHandleWhenId(segment, handleOf)).resolves.toBeUndefined();
+      expect(handleOf).not.toHaveBeenCalled();
+    },
+  );
 
   it("sends an id the viewer may not see back to the feed", async () => {
     const landed = toHandleWhenId(ID, () => Promise.resolve(void 0));

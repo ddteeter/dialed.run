@@ -193,7 +193,11 @@ export const publicProfileSearch = z.object({
  */
 export const usefulInput = entryIdInput.extend({ useful: z.boolean() });
 
-export const userIdInput = z.object({ userId: ulidSchema });
+/**
+ * A runner, by the id sign-up gave them: Better Auth's, so not a ULID
+ * (#2144).
+ */
+export const userIdInput = z.object({ userId: rowIdSchema });
 
 /**
  * Unfollow: the runner, and when they were followed as the page showed it,

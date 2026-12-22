@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
@@ -46,7 +48,8 @@ export const RUNNER_PLACE = { lat: 45.52, lng: -122.68 };
 export async function seedFollowedRunner(): Promise<FollowedRunner> {
   const suffix = String(Date.now());
   const runner: FollowedRunner = {
-    userId: newUlid(),
+    // The shape sign-up gives a runner's id, which is no ULID (#2144).
+    userId: randomBytes(16).toString("hex"),
     username: `trail_${suffix.slice(-8)}`,
     itemId: newUlid(),
     publicRunId: newUlid(),

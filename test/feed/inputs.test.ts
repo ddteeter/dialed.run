@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { entryTagSchema } from "../../src/lib/contracts";
-import { newUlid } from "../../src/lib/ids";
+import { newUlid, ROW_ID_MAX } from "../../src/lib/ids";
 import { allowedPhotoTypes } from "../../src/lib/photo-constraints";
 import { LAST_SECOND } from "../../src/lib/sized";
 import { bandRunsInput } from "../../src/modules/feed/entries/band-runs";
@@ -26,6 +26,7 @@ import {
   unfollowInput,
   userIdInput,
 } from "../../src/modules/feed/inputs";
+import { account } from "../auth/app-sessions";
 
 /**
  * The feed's input contracts. They lived in `functions.ts`, which no test
@@ -258,11 +259,23 @@ describe("submitVerdictInput", () => {
 });
 
 describe("the id inputs", () => {
-  it("each need a ULID", () => {
+  it("take the id sign-up gives a runner, which is no ULID (#2144)", async () => {
+    const { userId } = await account();
+    // `followAction` and `runnerHandleQuery` read the first, `unfollowAction`
+    // the second.
+    expect(userIdInput.parse({ userId })).toStrictEqual({ userId });
+    const shown = { userId, followedAt: 1_755_000_000 };
+    expect(unfollowInput.parse(shown)).toStrictEqual(shown);
+  });
+
+  it("bound a runner's id, and need a ULID for an entry's", () => {
     expect(entryIdInput.safeParse({ entryId: newUlid() }).success).toBe(true);
     expect(entryIdInput.safeParse({ entryId: "12" }).success).toBe(false);
     expect(userIdInput.safeParse({ userId: newUlid() }).success).toBe(true);
-    expect(userIdInput.safeParse({ userId: "12" }).success).toBe(false);
+    expect(userIdInput.safeParse({ userId: "" }).success).toBe(false);
+    expect(
+      userIdInput.safeParse({ userId: "a".repeat(ROW_ID_MAX + 1) }).success,
+    ).toBe(false);
   });
 });
 
