@@ -48,6 +48,7 @@ describe("isHoldingPage", () => {
 
   it("reads the phrase across tags and line breaks", () => {
     expect(isHolding("<p>System\n   <b>maintenance</b></p>")).toBe(true);
+    expect(isHolding("<h1>System</h1><p>maintenance</p>")).toBe(true);
   });
 
   it("leaves a client-rendered shell alone", () => {

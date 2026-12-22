@@ -1249,7 +1249,7 @@ describe("the read-link job", () => {
 });
 
 describe("a save with a link that was read first", () => {
-  it("applies a finished read to the named product, and queues nothing", async () => {
+  it("applies a finished read to the named product, and queues and counts nothing", async () => {
     const link = aLink();
     const readId = await insertRead({
       url: link,
@@ -1259,10 +1259,11 @@ describe("a save with a link that was read first", () => {
     });
     const productId = await aProduct({ sourceUrl: link });
     const product = await productRow(productId);
+    const runner = newUlid();
 
-    expect(
-      await enqueueEnrichment(db(), product, newUlid(), vi.fn(), link),
-    ).toBe("skipped");
+    expect(await enqueueEnrichment(db(), product, runner, vi.fn(), link)).toBe(
+      "skipped",
+    );
 
     expect(await productRow(productId)).toMatchObject({
       type: "tee",
@@ -1270,6 +1271,12 @@ describe("a save with a link that was read first", () => {
       extractionStatus: "done",
     });
     expect(await readRow(readId)).toMatchObject({ productId });
+    // The answer was in hand, so it costs the runner none of their day.
+    const counted = await db()
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.subject, runner));
+    expect(counted).toStrictEqual([]);
   });
 
   it("applies a read only to the product whose page it is", async () => {
@@ -1894,6 +1901,14 @@ describe("a finished read, applied to the product a save named", () => {
 
   it("uses no read that is not there", async () => {
     expect(await useReadOnSave(db(), undefined, await aProduct())).toBe("none");
+  });
+
+  it("uses no read that finished with nothing found, and does not name the product on it", async () => {
+    const readId = await insertRead({ url: aLink(), status: "done" });
+    const read = await readRow(readId);
+
+    expect(await useReadOnSave(db(), read, await aProduct())).toBe("none");
+    expect(await readRow(readId)).toStrictEqual(read);
   });
 
   it("uses no failed read, and does not name the product on it", async () => {
