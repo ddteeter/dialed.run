@@ -15,7 +15,7 @@ public struct RollingDigits: View {
   }
 
   public var body: some View {
-    Text(verbatim: "\(value)")
+    Text(verbatim: value.description)
       .lettered(step.type, role)
       .rolls(with: value)
   }
