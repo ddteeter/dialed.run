@@ -413,10 +413,10 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   2. E1, opening on E2 when the friend follows no one, as on the web. No Useful.
   3. E2 for the saved city, with each state the web has (waiting, no weather, failed with retry, too few runs). With no saved city it hands off to the web. Device location is `ios-v1`.
   4. D: photos, run strip, note, kit, tags; no Useful, no share, and no owner action but step 5's. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
-  5. Last, in a PR of its own: on the runner's own entry, the web's Delete photo button on each photo, with its confirm sheet and words (round 73, item 10e). An entry whose audience is `private` is not in the feed, so nothing in the friends build opens it once it is logged.
+  5. Last, in a PR of its own: on the runner's own entry, the web's Delete photo button on each photo, with its confirm sheet and words (round 73, item 10e). The button shows on any of the runner's own entries the app opens. A `private` entry is not in the feed: its way in is You, then Your runs, which opens the website's list (round 73, item 11), and its photo comes down there.
 - **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; with step 5, delete one of two photos from the runner's own entry and see the other stay; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
 - **Done when:** every E2 state has a screen; Report reaches the web form for the right entry; Delete photo shows only on the runner's own entry.
-- **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change); how a runner reaches their own `private` entry to delete its photo.
+- **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change).
 
 ### FEAT-07b Social actions and people
 
