@@ -11,28 +11,28 @@ views {
         description 'Each outbox row is a debt still owed'
       }
 
-    // source: src/modules/closet/functions.ts removePhotoFn, requireUserId; src/modules/closet/photos.ts removeItemPhoto, getOwnedItem; src/lib/sql/outbox.ts outboxMessageSchema, outboxKinds, scheduledOutboxKinds; src/modules/dispatch/outbox-handlers.ts outboxHandlers; src/modules/runs/strava/reminder-email.ts owedReminderEmail, REMINDER_EMAIL_DELAY_S
+    // source: src/modules/closet/functions.ts removePhotoFn, requireUserId; src/modules/closet/photos.ts removeItemPhoto, getOwnedItem; src/lib/sql/outbox.ts outboxMessageSchema, outboxKinds, scheduledOutboxKinds; src/modules/dispatch/outbox-handlers.ts outboxHandlers; src/modules/runs/strava/reminder-email.ts owedReminderEmail, REMINDER_EMAIL_DELAY_S; src/modules/runs/strava/deauthorize.ts deauthorizeAthlete, disconnectedEmail; src/modules/feed/moderation/removal-requests.ts outboxInsertWhere; src/modules/safety/functions.ts oweInCoreWhere; src/modules/ops/outbox/owe-in-core.ts oweInCore, oweInCoreWhere
     runner -> cf.app.closet.removePhoto 'removes a garment\'s photo' {
       notes '''
         **Guard: a signed-in runner\'s own garment.** Otherwise nothing is written.
 
-        The worked example. Most writes that owe work to another system have this shape: a deleted kit\'s photos, a run file, a runner\'s email, a deleted run\'s condition band. A few are owed in a batch and paid only by a drain, with no fast path: a failed import\'s file after 30 days, a product link, the operators\' alerts, and a Strava reminder held back 20 minutes.
+        The worked example. Most writes that owe work to another system have this shape: a deleted kit\'s photos, a run file, a runner\'s email, a deleted run\'s condition band. Some are owed in a batch and paid only by a drain, with no fast path, among them a failed import\'s file after 30 days, a product link, the operators\' alerts, a removal request\'s emails to whoever asked, the email that Strava was disconnected, and a Strava reminder held back 20 minutes.
       '''
     }
-    // source: src/modules/closet/photos.ts removeItemPhoto (runGuarded, outboxInsert, changedSinceLoaded); src/modules/safety/screening/screening.ts garmentPhotoForgotten, screeningDeletes, settleOpenReviews; src/modules/safety/review/withdrawn.ts withdrawnGarmentUnderReview, keptGarmentFingerprintWhere; src/modules/closet/inputs.ts photoRemovalInput; src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S; src/modules/closet/components/GarmentDetail.tsx PHOTO_STILL_ON
+    // source: src/modules/closet/photos.ts removeItemPhoto (runGuarded, outboxInsert, changedSinceLoaded); src/modules/safety/screening/screening.ts garmentPhotoForgotten, screeningDeletes, settleOpenReviews; src/modules/safety/review/withdrawn.ts withdrawnGarmentUnderReview, keptGarmentFingerprintWhere; src/modules/closet/inputs.ts photoRemovalInput; src/modules/ops/outbox/outbox.ts oweOutbox, outboxInsert, outboxRow, takeOver, OUTBOX_FAST_PATH_GRACE_S; src/modules/closet/components/GarmentDetail.tsx PHOTO_STILL_ON, whileFresh; src/lib/seen-revision.ts changedSinceLoaded, whileFresh; src/ui/form.tsx ControlFailureBand, isRefused
     cf.app.closet.removePhoto -> cf.coreDb 'clears the photo and owes its delete, in one batch' {
       notes '''
         The same batch forgets what the screener said of the photo and settles its open reviews as removed by its owner. While a fingerprint review is still open on it, it also records the withdrawal and keeps the fingerprint.
 
         **Not atomic with R2.** D1 and the bucket are two systems, so the debt is a row, and the row lands with the change or not at all.
 
-        **Guard: the photo shown.** The press names the stored photo the page showed, and the batch lands only while the piece still holds it: a photo already gone is a Remove done, and one replaced since is refused with nothing written, so a late copy never takes the new photo off.
+        **Guard: the photo shown.** The press names the stored photo the page showed, and the batch lands only while the piece still holds it: a photo already gone is a Remove done, and one replaced since is refused with nothing written, so a late copy never takes the new photo off. On that refusal the runner sees Photo still on, with the reason and no Try again, and the page is read again.
 
-        **Guard: one row a debt.** A second debt for the same work takes the row over with its own id, so the first writer\'s fast path cannot settle the second\'s.
+        **Guard: one row a debt.** A second debt for the same work takes the row over with its own id, so the first writer\'s fast path cannot settle the second\'s. The row keeps the first debt\'s payload and its count of attempts.
 
         **This row is the recovery marker.** No drain may take it for 15 minutes, so the fast path and a drain never work one debt at once.
 
-        **If it fails:** nothing is written and nothing is owed. The runner sees Photo still on, and Try again repeats the call.
+        **If it fails:** nothing is written and nothing is owed. When the batch throws, the runner sees Photo still on, and Try again repeats the call.
       '''
     }
     // source: src/modules/closet/photos.ts removeItemPhoto (settleOutbox); src/modules/ops/outbox/outbox.ts settleOutbox, runToSettle
@@ -47,7 +47,7 @@ views {
       notes '''
         Reconciled against the row, not a list of keys, so a repeat deletes nothing more and an object a row still names is kept.
 
-        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. Past 1,000 pages the listing throws and the row stays owed.
+        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. One caught between storing its files and writing its row can lose them, and that photo shows broken until it is uploaded again: a narrow race, accepted. Past 1,000 pages the listing throws and the row stays owed.
 
         The backup bucket\'s copy is set aside under gone/ at the next daily backup, and deleted 30 days later.
       '''
@@ -107,14 +107,14 @@ views {
       cf.app.ops.outbox -> cf.mediaBucket 'deletes the photo\'s objects'
     }
     catch 'the fast path fails, or the Worker stops before it' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf, handleScheduled; src/server.ts scheduled, captureException; src/modules/ops/outbox/outbox.ts drainOutbox, claimDue, dueRowsOf, backoffSeconds, OUTBOX_DRAIN_CAP (50), OUTBOX_DRAIN_CAPS
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, failuresOf, handleScheduled; src/server.ts scheduled, captureException; src/modules/ops/outbox/outbox.ts drainOutbox, claimDue, dueRowsOf, workRow (sentAt), backoffSeconds, OUTBOX_DRAIN_CAP (50), OUTBOX_DRAIN_CAPS
       cf.app.cronDaily1200 -[recovery]-> cf.coreDb 'claims each kind\'s due rows, oldest first' {
         notes '''
           **Guard: claim, then work.** Each row is claimed on the due time this run read, so an overlapping run claims nothing. The claim counts the attempt and moves the row to its backoff: an hour, doubling, at most a week.
 
           **Bounded.** 50 rows a kind a run, so one kind\'s backlog cannot starve the others; 5 for product links, each of which is many calls.
 
-          **If it fails:** a read or a claim that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: the rows stay due for the next noon.
+          **If it fails:** a read, a claim, or the delete of an email already sent that throws ends the day\'s outbox check. The digest\'s other checks still run, the firing\'s check-in closes as an error, and the error is reported once. Nothing fires it again: rows not yet claimed stay due for the next drain of their kind, and rows claimed but not reached wait their backoff, one attempt spent.
         '''
       }
       // source: src/modules/ops/outbox/outbox.ts workClaimed, workRow, readOutboxRow; src/modules/dispatch/outbox-handlers.ts outboxHandlers
@@ -156,15 +156,15 @@ views {
       // source: src/modules/email/deliver.ts deliverOwedEmail, send, refusedSendSchema; src/modules/ops/outbox/outbox.ts refusedRow, claimDue, settleOutbox, OUTBOX_REFUSED_ATTEMPTS (8)
       cf.app.ops.owedEmail -> cf.emailSending 'sends it' {
         notes '''
-          **If it fails:** a refused address is reported and the row waits its backoff. A refusal on the eighth drain try or later closes a runner\'s email: every drain try counts, refused or not, and a fast path\'s refusal does not. It is deleted unsent, and the run says so once: the one way a debt ends unpaid. Any other failure is reported and waits its backoff.
+          **If it fails:** a refused address is reported and the row waits its backoff. A refusal on the eighth drain try or later closes a runner\'s email: every drain try counts, refused or not, and a fast path\'s refusal does not. It is deleted unsent, and the run says so once: the one debt given up because it kept failing. Any other failure is reported and waits its backoff.
         '''
       }
       // source: src/modules/ops/owed-email/owed-email.ts emailHandler (markSent); src/modules/ops/outbox/outbox.ts workRow (sentAt); src/modules/runs/strava/reminder-email.ts reminderEmailSent, stillOwedWhere
       cf.app.ops.owedEmail -> cf.coreDb 'marks the row sent, with the sender\'s id, and a Strava reminder\'s day emailed, in one batch' {
         notes '''
-          **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. Only a Worker that dies between the send and the mark sends twice.
+          **Guard: the sent mark.** The sender takes no idempotency key, so a row whose Worker died before its delete is deleted by the next drain, not sent again. An email that went but whose mark did not land, because the Worker died or the write failed, is still owed, and is sent again.
 
-          The day\'s mark is what a Strava reminder\'s still-true check reads, so neither a re-firing drain nor a second debt for the same day sends it again.
+          Once it lands, the day\'s mark is what a Strava reminder\'s still-true check reads, so neither a re-firing drain nor a second debt for the same day sends it again.
         '''
       }
       // source: src/modules/dispatch/scheduled.ts runHourly, hourlyReport, drainOwedEmail
@@ -195,14 +195,14 @@ views {
           The drain keeps trying a row past 5 attempts, its backoff still doubling until it reaches a week after the ninth: a runner\'s photo is worth deleting late.
         '''
       }
-      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine, drainOutbox; src/lib/sql/outbox.ts scheduledOutboxKinds; src/modules/dispatch/scheduled.ts runDailyDigest, oweDigestEmail; src/modules/ops/desk/desk.ts outboxBehindOf, todayCounts; src/modules/ops/daily/digest-email.ts digestTemplate (outboxBehind); src/lib/copy.ts outboxBehindSentence
+      // source: src/modules/ops/outbox/outbox.ts stillDueLine, drainLine, drainOutbox; src/lib/sql/outbox.ts scheduledOutboxKinds; src/modules/dispatch/scheduled.ts runDailyDigest, oweDigestEmail, handleScheduled (cronCheckpoints); src/modules/runs/consumer.ts owe; src/modules/ops/desk/desk.ts outboxBehindOf, todayCounts; src/modules/ops/daily/digest-email.ts digestTemplate (outboxBehind); src/lib/copy.ts outboxBehindSentence
       cf.app.cronDaily1200 -> sentry 'puts each in the digest; the still-due line says how long the oldest has waited' {
         notes '''
           No threshold to tune: a healthy drain leaves nothing due, so one row left is the cap at work, and its age says how far behind the drain is.
 
-          The drain also names each kind it found owed, settled or not: every row of a kind with a fast path is one that failed. A kind owed on a schedule (an expired import\'s file, a product link, the operators\' mail) is named only when a row did not settle.
+          The drain also names each kind it found owed, settled or not. A photo, run file or condition band still to delete is one its fast path did not settle; an owed email may also be one that only a drain sends, such as a held reminder. A kind owed on a schedule (an expired import\'s file, a product link, the operators\' mail) is named only when a row did not settle.
 
-          The Desk\'s Today shows, read only, how many rows the last digest\'s drain left due, and since when. The operators\' morning email, owed after the drain, says how many were still due after the run and points to Today.
+          The Desk\'s Today shows, read only, how many rows were due when the last daily firing began and are due still, and since when. The firing records that time, its heartbeat, before any check runs. The operators\' morning email, owed after the drain, says how many were still due after the run and points to Today.
         '''
       }
     }

@@ -209,40 +209,28 @@ and a ruling arrives as a regenerate.
      provisional value and the code before relaying it.
   4. One docs PR lands the imported files and the round's deltas file.
 - **Items, in this order** (each says what is built and the guess, then "Ask:"):
-  1. **Weights and Bold Text.** `WEIGHT` in `design/tokens.js` and `docs/product.md` disagree.
-     Guess: 400/600/700, Bold Text moving each up one; Archivo Black stays. Ask: the weights,
-     the Bold Text map, and correct the file that is wrong.
-  2. **The breathe token.** Ask: add the 900 ms loop to `motion.js` as a token (for example
-     `DURATION.breathe`).
-  3. **Dynamic Type map and caps.** Guess: display → Large Title, title → Title 2, heading →
-     Title 3, lead → Body, field → Callout, body → Subheadline, small → Footnote, micro →
-     Caption 1, `MONO.lg` → Title 2, `MONO.md` → Footnote, `MONO.sm` and `MONO.xs` → Caption 2;
-     display, title and `MONO.lg` stop at xxxLarge; reading text grows to AX5; layouts stack
-     at AX sizes. Ask: the map, the caps, and what rows, chips and the verdict scale do at AX
-     sizes.
-  4. **Smallest mono size** ([typography](https://developer.apple.com/design/human-interface-guidelines/typography)).
-     Guess: `MONO.xs` is 11 pt on iOS. Ask: 11 on iOS, or one value on both platforms.
-  5. **`TYPE.field` on native.** Guess: keep 16. Ask: keep, or fold into body.
-  6. **Navigation model.** Guess: push for every web push; full-screen cover for Log a run and
-     Add a piece; sheet for every web panel; cut for tabs, deep links and notification taps.
-     Ask: the iOS navigation table in `ios.js`, and whether the log flow's steps are pushes
-     inside the cover.
-  7. **Chrome rulings:** the tab bar and the + Add entry point (guess: four system tabs and a
-     separate glass "+" button that opens Log a run; fallback five tabs with Add never
-     current; [tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars));
-     tab bar appearance (system bar and label type, brand glyphs as template images, selected
-     tint `--ink`, no red system badge, no minimise on scroll); the bell (a toolbar button with
-     the brand badge); navigation titles and the h1 (no system title on root tab screens;
-     small system title on pushed screens; no large titles; the wordmark on signed-out
-     screens only); sheets and detents (opaque `--panel`, system grabber, detents per sheet,
-     `RADIUS.sheet` on iOS); confirms against alerts (brand `ConfirmSheet` for destructive
-     actions, a system alert only for "discard what you typed?"); pull to refresh on the feed;
-     context menus and swipe actions (none); keyboard (return moves to the next field);
-     materials; safe areas and edges; the iOS motion addendum (system chrome exempt from
-     `NEVER`; whether digit roll uses the system numeric transition); focus against
-     announcements; never-disabled on iOS; icon export sizes and any allowed system symbols;
-     haptics (guess: selection on each verdict choice, success on verdict lock and on "Run
-     logged", none on navigation); permission primers for Health and notifications.
+  Items 1 to 7 are ruled. The text of record is `docs/design-deltas/round-72.md`, and the values
+  are in `design/ios.js` unless an item says otherwise.
+  1. **Weights and Bold Text** (ruled). Archivo 400/600/700. Bold Text moves each up one, to
+     600/700/800, and Plex Mono 400 to 500; Archivo Black stays (`BOLD_TEXT`).
+  2. **The breathe token** (ruled). `LOOP.breathe` in `design/motion.js`: 900 ms for the whole
+     cycle.
+  3. **Dynamic Type map and caps** (ruled). The map is `DYNAMIC_TYPE`. Display, title and
+     `MONO.lg` stop at AX2; reading text grows to AX5. What stacks from AX1 up is
+     `ACCESSIBILITY_LAYOUT`.
+  4. **Smallest mono size** (ruled). 11 pt on iOS (`MONO_FLOOR`); the web keeps 10.
+  5. **`TYPE.field` on native** (ruled). Stays 16, from `design/tokens.js`.
+  6. **Navigation model** (ruled). `NAVIGATION` and `NAVIGATION_NOTES`: push for every web push;
+     full-screen cover for Log a run and Add a piece, their steps pushed inside; sheet for every
+     web panel; cut for tabs, deep links and notification taps.
+  7. **Chrome** (ruled as round 72's items 7a to 7i; the permission primers for Health and
+     notifications are still open). Four system tabs and a separate glass "+" button for Log a
+     run; our own title on tab roots, a small system title on pushed screens; the brand
+     `ConfirmSheet` for destructive actions and the system action sheet, never an alert, for
+     "Discard what you typed?"; opaque system sheets sized to their content; pull to refresh on
+     the feed only; press-and-hold menus on garments, posts and runs from the friends build, no
+     row swipes; haptics as `HAPTICS` says; and the keyboard, focus, never-disabled, number and
+     icon rules.
   8. **App icon and launch screen** (for DES-16a). Ask: the icon's layers and its default,
      dark, clear and tinted appearances from the "[d]" mark; the launch screen (guess: the
      theme's `--ground` alone).

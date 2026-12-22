@@ -37,6 +37,14 @@ export const EASING = {
   align: 'cubic-bezier(0.6, 0, 0.2, 1)',
 };
 
+/**
+ * LOOP — round 72 (iOS-1 item 2). The one motion that repeats, so it is not a
+ * DURATION: those are budgets for a move that happens once. `duration` is the
+ * whole cycle, `from` to `to` and back to `from`, in opacity. Brackets only;
+ * the label holds still. Under reduced motion the loop holds at `from`.
+ */
+export const LOOP = { breathe: { duration: 900, from: 1, to: 0.35, easing: 'linear' } };
+
 /** Enter/exit travel. Anything larger is a container, not an element. */
 export const TRAVEL = { element: 24, frame: 8 };
 

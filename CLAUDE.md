@@ -32,6 +32,7 @@ appeared yet:
 | skill `crushing-mutants`      | working through surviving mutants                                       | the procedure                                                                                                    |
 | skill `pr-demo-video`         | a user-visible change                                                   | recording the demo                                                                                               |
 | skill `styling-audit`         | a styling audit, or re-capturing a screen to confirm a styling finding  | the screenshot capture (`AUDIT_SHOTS`), the seeded captures, the finding format                                  |
+| skill `apple-standards`       | an iOS design choice for the owner, or a PR that changes an iOS screen  | Apple's guidelines and App Review rules, read live, and the finding format                                       |
 | skill `coordinating-a-wave`   | coordinating a wave of parallel lanes                                   | lane briefs, ownership, owner and Design rounds, merging, the record, traps                                      |
 | skill `diagram-audit`         | auditing a flow's story against the code, in a docs pass or when due    | choosing the flows, the deriving and comparing readers, the record, filing each difference                       |
 | skill `security-audit`        | a whole-app security audit, a round on its gaps, a re-check of findings | pinning code and libraries, the reviewer workflow and second pass, the private home, the index, tracking by id   |
