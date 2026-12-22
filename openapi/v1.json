@@ -4500,7 +4500,8 @@
             "schema": {
               "type": "number",
               "minimum": -90,
-              "maximum": 90
+              "maximum": 90,
+              "multipleOf": 0.01
             }
           },
           {
@@ -4510,7 +4511,8 @@
             "schema": {
               "type": "number",
               "minimum": -180,
-              "maximum": 180
+              "maximum": 180,
+              "multipleOf": 0.01
             }
           }
         ],

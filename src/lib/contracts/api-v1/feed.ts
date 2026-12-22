@@ -8,7 +8,7 @@ import { z } from "zod";
 import { latitudeSchema, longitudeSchema, uiGroups } from "../garments";
 import { PRECIP_LEVELS } from "../temperature";
 import { celsius, textUpTo } from "../../sized";
-import { countSchema } from "./closet";
+import { countSchema, hundredthsQuery } from "./closet";
 import { dataOf } from "./kits";
 import { runCursorSchema } from "./runs";
 
@@ -34,22 +34,13 @@ export function feedQueryShape() {
 }
 
 /**
- * A coordinate as a query gives it, to two decimals: about a kilometre,
- * which is all the weather is asked for, so nothing finer is sent.
+ * A place to two decimals: about a kilometre, which is all the weather is
+ * asked for, so nothing finer is sent.
  */
-function coordinateQuery(range: ReturnType<typeof latitudeSchema>) {
-  return z
-    .string()
-    .max(7)
-    .regex(/^-?\d{1,3}(?:\.\d{1,2})?$/u)
-    .transform(Number)
-    .pipe(range);
-}
-
 export function placeQueryShape() {
   return {
-    lat: coordinateQuery(latitudeSchema()),
-    lng: coordinateQuery(longitudeSchema()),
+    lat: hundredthsQuery(latitudeSchema()),
+    lng: hundredthsQuery(longitudeSchema()),
   };
 }
 

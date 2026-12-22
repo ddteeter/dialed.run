@@ -287,15 +287,24 @@ export function photoSizeSchema() {
 }
 
 /**
- * A temperature as a query gives it: degrees Celsius, to the hundredth,
- * so what the document says a caller may send is all it may send.
+ * A number in `range` as a query gives it, to the hundredth. The document
+ * shows the number and not the text, so it says the step too: what it says
+ * a caller may send is all it may send.
  */
-export function celsiusQuery() {
-  const decimal = z
+export function hundredthsQuery(range: z.ZodNumber) {
+  return z
     .string()
     .max(7)
-    .regex(/^-?\d{1,3}(?:\.\d{1,2})?$/u);
-  return decimal.transform(Number).pipe(celsius().multipleOf(0.01));
+    .regex(/^-?\d{1,3}(?:\.\d{1,2})?$/u)
+    .transform(Number)
+    .pipe(range.multipleOf(0.01));
+}
+
+/**
+A temperature as a query gives it, in degrees Celsius.
+*/
+export function celsiusQuery() {
+  return hundredthsQuery(celsius());
 }
 
 /**
