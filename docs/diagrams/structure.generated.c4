@@ -8,7 +8,7 @@ model {
       description 'Users, closet, runs, products, feed'
     }
     weatherDb = database 'D1: dialed-weather' {
-      description 'The shared observation cache, the readings for now, and the bands runners set by hand'
+      description 'The shared observation cache, the readings for now, the bands runners set by hand, and the cities Find searches'
     }
     opsDb = database 'D1: dialed-ops' {
       description 'Data about the app, never about anyone: the daily speed rollup'
@@ -20,7 +20,7 @@ model {
       description 'A point per product link opened through /out: the garment and its product'
     }
     mediaBucket = bucket 'R2: dialed-media' {
-      description 'Garment and kit photos, and product page snapshots'
+      description 'Garment and kit photos, the copies a quarantine keeps, and product page snapshots'
     }
     importsBucket = bucket 'R2: dialed-imports' {
       description 'Uploaded run files, and data exports'

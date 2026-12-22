@@ -62,7 +62,7 @@ views {
         The weather is in its own database, so the two are joined in code, by each run\'s place and hours. A band the runner set for the run is read by run id and wins over the cache. A run with no band and no observation for its starting hour shows no conditions.
       '''
     }
-    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/modules/feed/following/components/ShowMore.tsx useFeedPages, ShowMore; src/router.tsx defaultErrorComponent; src/modules/auth/components/SystemState.tsx RouteFailed, LoaderFailed, SignInAgain
+    // source: src/modules/feed/following/feed.ts followingFeed (nextCursor); src/modules/feed/following/components/ShowMore.tsx useFeedPages, ShowMore; src/router.tsx defaultErrorComponent; src/modules/auth/components/SystemState.tsx RouteFailed, LoaderFailed, SignInAgain, TermsAgain; src/ui/use-control-action.ts useControlAction, didAnswerRefusal
     runner <- cf.app.feed.followingQuery 'answers with the page and the next cursor' {
       navigateTo feedPhotoStory
       notes '''
@@ -70,7 +70,7 @@ views {
 
         While there is a next cursor, Show more after the last card asks for the page after it, by the same steps, and appends it. A page is appended only while its cursor is still the last on screen; a refreshed first page starts the list again.
 
-        **If it fails:** on opening, the Didn\'t load band takes the feed\'s place, and its Try again runs the loader again. A lapsed session goes to sign in. On Show more, the cards stay, and the band under it says the page did not load, with Try again.
+        **If it fails:** on opening, the Didn\'t load band takes the feed\'s place, and its Try again runs the loader again. A lapsed session goes to sign in. On Show more, the cards stay, and the band under it says the page did not load, with Try again. A runner behind on the published terms gets the terms prompt instead of a band, in both.
       '''
     }
     // source: src/modules/feed/consensus/compact-conditions.ts compactConditions; src/modules/feed/late-line.ts lineOrNothing; src/modules/feed/consensus/components/CompactConditions.tsx useLateLine, isUndisturbed
@@ -170,12 +170,14 @@ views {
         **Bounded.** The call times out after 10 seconds.
       '''
     }
-    // source: src/modules/weather/forecast.ts storeForecast, forecast; src/modules/feed/conditions/conditions.ts currentConditions
+    // source: src/modules/weather/forecast.ts storeForecast, forecast; src/modules/feed/conditions/conditions.ts currentConditions; src/modules/weather/forecast.ts sweepForecasts; src/modules/dispatch/scheduled.ts sweepForecasts
     cf.app.weather -> cf.weatherDb 'stores the reading for the hour' {
       notes '''
         **Guard: the place and hour are the key.** A row already there is replaced only by a newer fetch, so two viewers asking at once leave the fresher reading.
 
         **If the store fails:** the reading is not used, though its call was spent, and the failure goes to Sentry as above.
+
+        The hourly weather-retry cron deletes readings whose hour has ended, in bounded batches. Nothing waits on it.
       '''
     }
     // source: src/modules/feed/consensus/consensus.ts matchingEntriesStatement, bandBuckets, BAND_HALF_WIDTH_C (3), countableEntry, countsInTotals, WINDOW_DAYS (3 first); src/modules/safety/rules/visibility.ts publiclyVisibleEntry
@@ -198,12 +200,14 @@ views {
         '''
       }
     }
-    // source: src/modules/feed/consensus/consensus.ts yourConditionsConsensus, MIN_RUNNERS (5), shownGroups, MIN_GROUP_RUNNERS (2); src/modules/feed/consensus/components/ConditionsTab.tsx lookAt, StateBlock, FailureBand
-    runner <- cf.app.feed.conditionsQuery 'answers with the block, or not enough runs yet' {
+    // source: src/modules/feed/consensus/consensus.ts yourConditionsConsensus, MIN_RUNNERS (5), shownGroups, MIN_GROUP_RUNNERS (2); src/modules/feed/consensus/components/ConditionsTab.tsx lookAt, look, StateBlock, NoWeather, OpenTheCall, FailureBand
+    runner <- cf.app.feed.conditionsQuery 'answers with the block, not enough runs yet, or nothing' {
       notes '''
         **Timing boundary: the request ends here.** The tab asks after the page renders, not in the route\'s loader.
 
         **If it fails:** the tab shows a Didn\'t load band, and its Try again asks again from the place. Only the runner re-drives it.
+
+        **With no reading,** the answer is nothing: the tab says No weather yet, and offers the Call and no Try again. It asks again only when the tab or the page is opened again.
 
         Five runners or no block, and a row of what was worn needs two runners: a privacy floor, so no one runner can be read out of it. Five entries by one runner are one runner.
       '''
@@ -222,12 +226,12 @@ views {
         description 'The profile\'s place, and a NULL zone beside its coordinates as the marker'
       }
 
-    // source: src/modules/onboarding/functions.ts lookUpCityFn, requireUserId; src/modules/onboarding/place.ts lookUpCity, stamped; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm
+    // source: src/modules/onboarding/functions.ts lookUpCityFn, requireUserId; src/modules/onboarding/place.ts lookUpCity, stamped; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm; src/ui/CityFinder.tsx LOOKUP_FAILED, cityNotFound
     runner -> cf.app.onboarding.findCity 'finds a city by its name' {
       notes '''
         **Guard: it is a read.** Find saves nothing. Each place it finds carries Find\'s stamp, so only a place Find found can be saved.
 
-        **If it fails:** the failure is reported with the runner, never the name typed, and the search says it is unavailable.
+        **If it fails:** a failed read is reported with the runner, never the name typed. The search shows a Not found yet band, whose Try again runs Find again. A name no city has is not a failure: it is a message on the field.
       '''
     }
     // source: src/modules/weather/cities.ts findCities
@@ -246,7 +250,7 @@ views {
         Every place written clears the zone, so a changed place can never keep the old city\'s. A NULL zone beside coordinates is the marker that the zone is still owed.
       '''
     }
-    // source: src/modules/onboarding/profile.ts saveFoundPlace; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm, look
+    // source: src/modules/onboarding/profile.ts saveFoundPlace; src/modules/feed/consensus/components/ConditionsTab.tsx CityForm, ConditionsTab, onSaved, lookAt
     runner <- cf.app.onboarding.saveCity 'answers with the place saved' {
       notes '''
         **Timing boundary: the request ends here.** The tab says it saved, and looks at the weather there.

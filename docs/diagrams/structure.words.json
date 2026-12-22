@@ -1,10 +1,10 @@
 {
   "cf.coreDb": "Users, closet, runs, products, feed",
-  "cf.weatherDb": "The shared observation cache, the readings for now, and the bands runners set by hand",
+  "cf.weatherDb": "The shared observation cache, the readings for now, the bands runners set by hand, and the cities Find searches",
   "cf.opsDb": "Data about the app, never about anyone: the daily speed rollup",
   "cf.vitalsDataset": "The speed beacon's readings",
   "cf.linkOpensDataset": "A point per product link opened through /out: the garment and its product",
-  "cf.mediaBucket": "Garment and kit photos, and product page snapshots",
+  "cf.mediaBucket": "Garment and kit photos, the copies a quarantine keeps, and product page snapshots",
   "cf.importsBucket": "Uploaded run files, and data exports",
   "cf.publicPhotosBucket": "Copies of screened photos on public kits",
   "cf.mediaBackupBucket": "The daily copy of garment and kit photos",
