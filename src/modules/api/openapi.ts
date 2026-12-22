@@ -27,8 +27,10 @@
  *   answer holds it.
  * - A row documents the problems its scheme's frame can answer (for a
  *   session's row, those its gate can: `sessionGateRefusals()`), a body's
- *   ceiling when it takes one, and those it names as its own (its
- *   `problems`), by status, each a `Problem`. A 429 carries `Retry-After`.
+ *   ceiling when it takes one, NOT_FOUND when its path names a thing (an
+ *   id no thing could have matches no row), and those it names as its own
+ *   (its `problems`), by status, each a `Problem`. A 429 carries
+ *   `Retry-After`.
  * - A token's row, and a row that answers bytes (a stored photo), answer
  *   their 200 with an `ETag`, and a 304 with none of the body to a request
  *   whose `If-None-Match` names it (`./etag`, R2's own). Bytes are of the
@@ -633,7 +635,7 @@ function isTagged(row: DocumentedRow, answer: Answer): boolean {
 /**
  * A row's responses: its 200, with the headers it carries, its 304 if
  * its answer is tagged, and one problem response per status its frame,
- * its body or the row itself can answer, described by that status's
+ * its body, its path or the row itself can answer, described by that status's
  * codes, each once.
  */
 function responsesOf(
@@ -643,6 +645,7 @@ function responsesOf(
   const codes = new Set([
     ...frameProblems(row),
     ...(row.body === undefined ? [] : (["PAYLOAD_TOO_LARGE"] as const)),
+    ...(row.path.includes(":") ? (["NOT_FOUND"] as const) : []),
     ...row.problems,
   ]);
   const byStatus = Map.groupBy(codes, (code) => API_PROBLEMS[code].status);

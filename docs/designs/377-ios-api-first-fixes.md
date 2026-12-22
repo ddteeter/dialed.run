@@ -24,8 +24,8 @@ read as in use when it is retired.
   `endApiSessionOf` in `auth/api-sessions` does the delete.
 - **#2071.** The closet's shared history read takes `runs.startedAt`. Every
   entry has a run (`run_id` is NOT NULL and the read inner-joins it), so there
-  is no log-time fallback. **The web changes too**: an old run imported today
-  no longer keeps a piece out of the retire suggestions.
+  is no log-time fallback. Only the API answers the time and the retire
+  candidates it decides, so no web screen changes.
 - **#2072.** `retired` moves into `pieceCoreShape()`, so a token's piece, the
   app's piece and a paired piece all say it. Additive under D-255, so it is
   optional on a token's piece and a paired piece, and always sent.

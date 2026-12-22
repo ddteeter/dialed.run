@@ -436,6 +436,22 @@ describe("a token's row", () => {
     });
   });
 
+  it("answers NOT_FOUND where its path names a thing, though the row says none", () => {
+    const poll: DocumentedRow = {
+      ...pieces,
+      id: "poll",
+      path: "/v1/polls/:pollId",
+      params: z.strictObject({ pollId: z.string().max(26) }),
+    };
+    const { responses } =
+      documentOf([poll]).paths["/v1/polls/{pollId}"]?.get ?? {};
+
+    expect(responses?.["404"]).toStrictEqual({
+      description: "NOT_FOUND",
+      content: PROBLEM,
+    });
+  });
+
   it("answers one component per scope, told apart by the scope each says, or a later scope's", () => {
     const document = documentOf([pieceRuns]);
 
