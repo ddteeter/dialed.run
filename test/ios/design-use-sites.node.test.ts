@@ -8,7 +8,7 @@
  * in the change that first uses it.
  *
  * A use names its type (`Role.ink`, `TypeStep.body`), or is handed to what
- * draws it: `.typeStep(.body`, `Icon(.feed`, `Icon(name: .feed`. A bare
+ * draws it: `.role(.ink`, `.typeStep(.body`, `Icon(.feed`, `Icon(name: .feed`. A bare
  * `.close` is not counted: it could be anything's. Nor is a debug specimen,
  * which draws every name.
  */
@@ -44,9 +44,11 @@ function usesIn(swift: string): readonly string[] {
     .join("\n");
   const typed = code.match(/\b(?:Role|TypeStep|Glyph)\.\w+/gu) ?? [];
   const drawn = code.matchAll(/\bIcon(?:Button)?\(\s*(?:name:\s*)?\.(\w+)/gu);
+  const roles = code.matchAll(/\.role\(\s*\.(\w+)/gu);
   const steps = code.matchAll(/\.typeStep\(\s*\.(\w+)/gu);
   return [
     ...typed,
+    ...Array.from(roles, ([, name]) => `Role.${String(name)}`),
     ...Array.from(steps, ([, name]) => `TypeStep.${String(name)}`),
     ...Array.from(drawn, ([, name]) => `Glyph.${String(name)}`),
   ];
@@ -83,11 +85,13 @@ describe("the design contract's names", () => {
       "IconButton(name: .close, label: .closeSheet)",
       "text.style(TypeStep.body)",
       "text.typeStep(.title, .bold)",
+      "text.foregroundStyle(.role(.muted))",
       "sheet.close",
     ].join("\n");
     expect(usesIn(swift)).toStrictEqual([
       "Role.ink",
       "TypeStep.body",
+      "Role.muted",
       "TypeStep.title",
       "Glyph.feed",
       "Glyph.close",

@@ -79,16 +79,30 @@ export function contractText(contract: object): string {
 export const GENERATED =
   "ios/Packages/DialedDesignCore/Sources/DialedDesignCore/Generated";
 
+function filesIn(folder: string): readonly string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(folder, path.join(entry.parentPath, entry.name)),
+    );
+}
+
 /**
- * Each Swift file that is not what the contract gives now: changed, missing,
- * or in the folder with nothing that writes it.
+ * The colours iOS itself draws with, which only an asset catalog can hold.
  */
-export function swiftDifferences(
+export const COLOR_ASSETS = "ios/App/Resources/Colors.xcassets";
+
+/**
+ * Each generated file that is not what the contract gives now: changed,
+ * missing, or in the folder with nothing that writes it.
+ */
+export function generatedDifferences(
   root: string,
+  generated: string,
   expected: ReadonlyMap<string, string>,
 ): readonly string[] {
-  const folder = path.join(root, GENERATED);
-  const names = new Set([...expected.keys(), ...readdirSync(folder)]);
+  const folder = path.join(root, generated);
+  const names = new Set([...expected.keys(), ...filesIn(folder)]);
   return Array.from(names, (name) => {
     const text = expected.get(name);
     if (text === undefined) return `${name} is not generated: delete it`;

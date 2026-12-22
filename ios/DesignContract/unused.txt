@@ -1,7 +1,5 @@
 # Names of the iOS design contract no screen draws yet, in the contract's order.
 # test/ios/design-use-sites.node.test.ts reads this: take a name out when you use it.
-Role.ground
-Role.ink
 Role.panel
 Role.tint
 Role.hairline

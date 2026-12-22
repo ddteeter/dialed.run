@@ -87,7 +87,7 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 | ----- | -------------------------------------------------------------------------------------------------------------- | ------------ |
 | #1945 | (built) `TypeStep`, `Role`, `Shadow`, `Curve`, `Breathe`, `Glyph`, `HapticEvent`, and generated tables of them | core         |
 | #1946 | `Typography`: one modifier a step                                                                              | system       |
-| #1947 | `Ground`, `Palette.color(_:scheme:ground:)`; `.ground(_:)`, `Theme`                                            | core; system |
+| #1947 | `Theme`, `Ground`, `Surface`; `.role(_:)`, `.ground(_:)`, `.lifted(in:)`                                       | core; system |
 | #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                 | core; system |
 | #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                           | core; system |
 
@@ -120,10 +120,22 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 - **Fonts are upstream's static files**, unmodified, with their licences
   beside them (`ios/App/Resources/Fonts/SOURCES.md`). The owner confirmed
   bundling them on 2026-12-21. Where a person reads those licences is #2141.
-- **`Palette` answers a colour and the edge it needs.** An inverted block is
-  the other column on a light page. On a dark one it keeps the dark column,
-  moves its ground to `panel` and takes a hairline (R50·143.1), which the
-  workplan's "`data-ground="ink"` inverts" leaves out.
+- **A `Ground` on a page gives a `Surface`**, which answers every role's colour,
+  the edge the block needs, and how it lifts. An inverted block is the other
+  column on a light page. On a dark one it keeps the dark column, moves its
+  ground to `panel` and takes a hairline (R50·143.1), which the workplan's
+  "`data-ground="ink"` inverts" leaves out.
+- **Four grounds: page, ink, press and paper.** `night` is the Desk's, which
+  the app does not have.
+- **A role is a `ShapeStyle`**, `.foregroundStyle(.role(.muted))`, that reads
+  the ground and the theme where it is drawn, so no view picks a colour.
+- **`Colors.xcassets` holds only what iOS draws without our views**: the launch
+  screen, which is `ground`, and the accent of its own controls, which is
+  `ink` (item 7a). `design-gen` writes it, and `--check` holds it.
+- **No theme preference yet.** The friends build follows the device
+  (`08-screens.md`); the setting is FEAT-09b's, with the screen that sets it.
+- **`mono-xs` is drawn at 11 points**, the iOS floor (item 4). The generator
+  applies it; `contract.json` keeps the web's 10 beside the floor.
 - **Reduce Motion is decided in core**, so the 90 ms rule is tested on macOS
   and the view only plays the plan.
 - **Stroke width** follows `src/ui/icons.tsx`: 2 from 28, 1.75 from 20, else
@@ -133,7 +145,7 @@ Tests, all Swift Testing on macOS unless named:
 
 - #1946: every step's scaled size at each Dynamic Type size follows the map
   and stops at its cap. On a simulator: every font name resolves.
-- #1947: every role in both columns, inverted and night; the WCAG ratios of
+- #1947: every role on every ground in both themes; the WCAG ratios of
   `contrast.dom.test.tsx`.
 - #1948: each path command, absolute and relative; compact arc flags; a bad
   path is an error with its position; every glyph parses and stays in 3 to 21.

@@ -82,7 +82,9 @@ targets:
           - IBMPlexMono-Regular.ttf
           - IBMPlexMono-Medium.ttf
         UIBackgroundModes: [fetch, processing]
-        UILaunchScreen: {}
+        # Colors.xcassets, written by design-gen (DES-07).
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     entitlements:
@@ -98,6 +100,7 @@ targets:
         # place, which a sandboxed script cannot: Xcode refuses an output that
         # is also an input. Off for this target only.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
     postBuildScripts:

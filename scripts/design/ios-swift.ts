@@ -351,6 +351,51 @@ function iosFile({ haptics, feed, iPadOnly }: Contract): string {
 }
 
 /**
+ * The two colours iOS draws before or outside our views: the launch screen's
+ * ground, and the accent of its own controls, which is ink (iOS-1 item 7a).
+ */
+const ASSET_ROLES = { AccentColor: "ink", LaunchBackground: "ground" };
+
+function assetColor(color: string): object {
+  const [red, green, blue] = [1, 3, 5].map(
+    (at) => `0x${color.slice(at, at + 2).toUpperCase()}`,
+  );
+  return {
+    "color-space": "srgb",
+    components: { alpha: "1.000", blue, green, red },
+  };
+}
+
+function assetText(contents: object): string {
+  const info = { author: "xcode", version: 1 };
+  return `${JSON.stringify({ ...contents, info }, undefined, 2)}\n`;
+}
+
+/**
+ * The asset catalog's files, by their path in it.
+ */
+export function colorAssets(contract: unknown): ReadonlyMap<string, string> {
+  const { palette } = contractSchema.parse(contract);
+  const colors = Object.entries(ASSET_ROLES).map(([name, role]) => {
+    const value = palette[role];
+    if (value === undefined) throw new Error(`the palette has no ${role}`);
+    const dark = [{ appearance: "luminosity", value: "dark" }];
+    const contents = {
+      colors: [
+        { color: assetColor(value.light), idiom: "universal" },
+        {
+          appearances: dark,
+          color: assetColor(value.dark),
+          idiom: "universal",
+        },
+      ],
+    };
+    return [`${name}.colorset/Contents.json`, assetText(contents)] as const;
+  });
+  return new Map([["Contents.json", assetText({})], ...colors]);
+}
+
+/**
  * Every generated Swift file by its name.
  */
 export function swiftFiles(contract: unknown): ReadonlyMap<string, string> {

@@ -25,14 +25,15 @@ import {
 } from "../../scripts/design/ios-contract";
 import {
   CONTRACT,
+  COLOR_ASSETS,
   contractText,
   GENERATED,
+  generatedDifferences,
   PROVISIONAL,
   readContract,
   readJson,
-  swiftDifferences,
 } from "../../scripts/design/ios-contract-files";
-import { swiftFiles } from "../../scripts/design/ios-swift";
+import { colorAssets, swiftFiles } from "../../scripts/design/ios-swift";
 import { GOLDEN_FOLDER } from "../../scripts/ios/golden-vectors";
 
 const hues = z.object({ fill: z.string(), onFill: z.string(), text: z.string() });
@@ -181,11 +182,18 @@ describe("the committed contract", () => {
   });
 });
 
+/**
+ * The committed contract with some of it changed.
+ */
+function contractWith(changes: object): object {
+  return Object.assign({}, readJson(CONTRACT), changes);
+}
+
 describe("the generated Swift", () => {
   it("is what the contract gives", () => {
     const swift = swiftFiles(readJson(CONTRACT));
     expect(
-      swiftDifferences(".", swift),
+      generatedDifferences(".", GENERATED, swift),
       "Run ios/scripts/design-gen.",
     ).toStrictEqual([]);
   });
@@ -199,12 +207,27 @@ describe("the generated Swift", () => {
     writeFileSync(path.join(folder, "Extra.swift"), "");
     rmSync(path.join(folder, "Type.swift"));
     const swift = swiftFiles(readJson(CONTRACT));
-    expect(new Set(swiftDifferences(root, swift))).toStrictEqual(
+    expect(new Set(generatedDifferences(root, GENERATED, swift))).toStrictEqual(
       new Set([
         "Extra.swift is not generated: delete it",
         "Space.swift is not what the contract gives",
         "Type.swift is not what the contract gives",
       ]),
+    );
+  });
+
+  it("has the app's launch and accent colours as the contract gives them", () => {
+    const assets = colorAssets(readJson(CONTRACT));
+    expect(generatedDifferences(".", COLOR_ASSETS, assets)).toStrictEqual([]);
+    // The launch screen is `--ground`, #F4F3EF, and a wrong value is no
+    // build error, so the format is pinned once by hand.
+    expect(assets.get("LaunchBackground.colorset/Contents.json")).toContain(
+      `"blue": "0xEF",
+          "green": "0xF3",
+          "red": "0xF4"`,
+    );
+    expect(() => colorAssets(contractWith({ palette: {} }))).toThrow(
+      "the palette has no ink",
     );
   });
 

@@ -10,7 +10,7 @@ final class TypeSpecimenTests: XCTestCase {
   @MainActor
   func testTheAuditFindsOnlyTheRuledCaps() throws {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launch(theme, size: "UICTContentSizeCategoryL")
+      let app = launchSpecimen("type", theme, size: "UICTContentSizeCategoryL")
       var found: Set<String> = []
       try app.performAccessibilityAudit(for: [.dynamicType, .textClipped]) { issue in
         let step = issue.element?.label.split(separator: " ").first ?? "no element"
@@ -25,7 +25,7 @@ final class TypeSpecimenTests: XCTestCase {
   @MainActor
   func testNothingIsCutOffAtTheLargestSize() {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launch(theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
+      let app = launchSpecimen("type", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
       let window = app.windows.firstMatch.frame
       let texts = app.staticTexts.allElementsBoundByIndex
       XCTAssertEqual(texts.count, 14)
@@ -40,26 +40,5 @@ final class TypeSpecimenTests: XCTestCase {
       XCTAssertEqual(texts.last?.isHittable, true)
       app.terminate()
     }
-  }
-
-  @MainActor
-  private func launch(_ theme: XCUIDevice.Appearance, size: String) -> XCUIApplication {
-    XCUIDevice.shared.appearance = theme
-    let app = XCUIApplication()
-    app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
-    app.launchEnvironment["DIALED_SPECIMEN"] = "type"
-    app.launch()
-    let name = theme == .dark ? "type.dark" : "type.light"
-    XCTAssertTrue(app.scrollViews[name].waitForExistence(timeout: 10), name)
-    keepScreenshot(of: app, "\(name) \(size)")
-    return app
-  }
-
-  @MainActor
-  private func keepScreenshot(of app: XCUIApplication, _ name: String) {
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = name
-    shot.lifetime = .keepAlways
-    add(shot)
   }
 }
