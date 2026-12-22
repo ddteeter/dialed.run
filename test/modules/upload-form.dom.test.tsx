@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   configure,
+  getConfig,
   fireEvent,
   screen,
   waitFor,
@@ -9,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  afterAll,
   afterEach,
   beforeEach,
   describe,
@@ -255,6 +257,17 @@ function move(by: Owner, work: () => unknown): Promise<void> {
   clock.moving = step;
   return step;
 }
+
+/**
+ * Testing Library's own way to move a fake clock, put back once this file
+ * is done. Its setting is the process's, and `move` waits forever for a
+ * test it does not own: with isolation off, every fake-clock `waitFor` in
+ * the files after this one hung on it (#1891).
+ */
+const originalConfig = { ...getConfig() };
+afterAll(() => {
+  configure({ ...originalConfig });
+});
 
 beforeEach(() => {
   const test: Owner = { isOpen: true };
