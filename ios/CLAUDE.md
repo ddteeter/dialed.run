@@ -33,3 +33,8 @@ run it for you.
 - **Owner's call**: `guardrails.config.json`, the SwiftLint, SwiftFormat,
   ast-grep and import-rule files, and any third-party package. Fix the code,
   not the rule, and never add a `swiftlint:disable`.
+
+## Before you ship
+
+Run `ios/scripts/check`, or `ios/scripts/check --ui` when a screen changed.
+It and every other command: `docs/ios/testing.md`.

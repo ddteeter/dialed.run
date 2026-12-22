@@ -144,6 +144,7 @@ require("node:http")
 const PREFLIGHT = `#!/bin/sh
 echo preflight >>"$MACHINE/calls"
 [ ! -e "$MACHINE/no-preflight" ] || { echo "FAIL xcode: a stub"; exit 3; }
+echo "RESULT preflight passed"
 `;
 
 /**

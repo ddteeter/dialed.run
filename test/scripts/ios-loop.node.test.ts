@@ -1,7 +1,7 @@
 /**
  * The iOS loop's commands (design 392, TEST-03): `sim`, `build`,
  * `test-logic`, `test-hosted`, `test-screens`, `journeys`, `results`,
- * `shot` and `video` in `ios/scripts/`. They run on a throwaway machine
+ * `shot` and `video`, and `check` (REPO-13), which calls them, in `ios/scripts/`. They run on a throwaway machine
  * (`ios-machine.ts`) whose tools answer with output Xcode 26.6 and Swift
  * 6.3.3 really gave (`test/fixtures/ios-results/`), except where a test
  * builds its own and says so.
@@ -755,5 +755,88 @@ describe("shot and video", () => {
     expect(readdirSync(path.join(machine.repo, "ios/.derived"))).not.toContain(
       "recording",
     );
+  });
+});
+
+/**
+A lane whose package B changed since main, and whose tests all pass.
+*/
+function machineWithChange(): Machine {
+  const machine = machineWithPackages();
+  machine.script(machine.repo, "lane-up", "a");
+  machine.write("repo/ios/Packages/B/Sources/B.swift", "");
+  machine.write("B.events", PASSING_EVENTS);
+  machine.write("bundle/tests.json", PASSING);
+  return machine;
+}
+
+/**
+The commands whose RESULT lines it printed, in order.
+*/
+function stepsOf(run: Run): readonly string[] {
+  return linesOf(run)
+    .filter((line) => line.startsWith("RESULT "))
+    .map((line) => line.split(" ", 3).slice(1).join(" "));
+}
+
+describe("check", () => {
+  it("runs preflight, the changed logic tests and the build, in that order", () => {
+    const machine = machineWithChange();
+    const run = command(machine, "check");
+    expect(run.status).toBe(0);
+    expect(stepsOf(run)).toStrictEqual([
+      "preflight passed",
+      "test-logic passed",
+      "build passed",
+      "check passed",
+    ]);
+    expect(tested(machine)).toStrictEqual(["B"]);
+    expect(testRuns(machine)).toStrictEqual([]);
+  });
+
+  it("--ui adds the changed screen tests", () => {
+    const machine = machineWithChange();
+    machine.write("repo/ios/Packages/DialedDesignSystem/a.swift", "");
+    const run = command(machine, "check", ["--ui"]);
+    expect(run.status).toBe(0);
+    expect(stepsOf(run).slice(-2)).toStrictEqual([
+      "test-screens passed",
+      "check passed",
+    ]);
+    expect(testRuns(machine)).toHaveLength(1);
+  });
+
+  it("stops at a failing test, with its line and exit code", () => {
+    const machine = machineWithChange();
+    machine.write("B.events", fixture(EVENTS));
+    machine.write("B.exit", "1");
+    const run = command(machine, "check");
+    expect(run.status).toBe(1);
+    expect(run.out).toContain("FAIL Bronze/bronze() TierTests.swift:11");
+    expect(linesOf(run).at(-1)).toContain("RESULT check failed at=test-logic");
+    expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+  });
+
+  it("stays within 20 lines, and exits with the build's code", () => {
+    const machine = machineWithChange();
+    const errors = Array.from({ length: 40 }, (_, index) => ({
+      message: `error ${String(index)}`,
+    }));
+    machine.write(
+      "bundle/build-results.json",
+      JSON.stringify({ status: "failed", errors }),
+    );
+    machine.write("xcode-exit", "65");
+    const run = command(machine, "check");
+    expect(run.status).toBe(2);
+    expect(run.out).toContain("… more in ");
+    expect(stepsOf(run).slice(-2)).toStrictEqual([
+      "build failed",
+      "check failed",
+    ]);
+  });
+
+  it("refuses an option it does not know", () => {
+    expect(command(newMachine(), "check", ["--all"]).status).toBe(3);
   });
 });

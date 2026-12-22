@@ -22,7 +22,7 @@ share one machine, iOS CI, the tracker, and the release path to TestFlight
 | REPO-10 | Land the plan in public docs             | done   | –       | –     |
 | REPO-11 | Release script and runbook               | open   | friends | P6    |
 | REPO-12 | CI release workflow                      | open   | later   | P8    |
-| REPO-13 | The `check` command                      | open   | friends | P3    |
+| REPO-13 | The `check` command                      | partly | friends | P3    |
 
 ## Design
 
@@ -599,7 +599,9 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
 
 ### REPO-13 The `check` command
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: partly. **Cut**: friends. **Phase**: P3. Built, and tested
+  against stub tools; not yet run against the real app. The brief template
+  names it when REPO-06 writes that template.
 - **Goal**: one pre-ship command for iOS lanes.
 - **Paths**: `ios/scripts/check` (new); one paragraph in
   `docs/ios/testing.md`; its line in `ios-layout.test.ts`.

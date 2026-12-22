@@ -41,6 +41,14 @@ They build first when a source is newer than the last build. A device
 `sim boot` left booted stays booted, which saves the boot on every run; one
 booted for a run is shut down after it.
 
+## Before you ship
+
+`ios/scripts/check` runs `preflight`, `test-logic --changed` and `build`, and
+with `--ui` also `test-screens --changed`. It prints each command's `RESULT`
+line and stops at the first that fails, with its findings and its exit code.
+Use `--ui` when a screen changed; it takes a simulator slot. The push gate
+does not run the simulator tests, and CI runs all of them.
+
 ## What a run prints
 
 At most 20 lines, one per finding, then `RESULT <command> passed|failed …`.

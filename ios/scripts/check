@@ -1,0 +1,48 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# The one command to run before shipping iOS work (REPO-13):
+#   check        preflight, the logic tests of what changed since main and of
+#                what depends on it, then the build
+#   check --ui   and the screen tests of what changed
+# Prints each command's RESULT line and stops at the first that fails, with
+# its findings and its exit code: 1 a test or check, 2 the build, 3 the
+# environment. At most 20 lines.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+case "${1:-}" in
+"") ui="" ;;
+--ui) ui=1 ;;
+*) usage "check [--ui]" ;;
+esac
+run_begin check
+
+# step <command> <options>...: its RESULT line when it passes; when it does
+# not, up to 15 lines of what it found, and the end of the run.
+step() {
+  name=$1
+  shift
+  out="$RUN_DIR/$name.txt"
+  "$IOS_DIR/scripts/$name" "$@" >"$out" 2>&1 && {
+    tail -n 1 "$out"
+    return 0
+  }
+  code=$?
+  if [ "$(wc -l <"$out")" -gt 15 ]; then
+    head -n 13 "$out"
+    echo "… more in $out"
+    tail -n 1 "$out"
+  else
+    cat "$out"
+  fi
+  run_end "$code" "at=$name"
+}
+
+step preflight
+step test-logic --changed
+step build
+[ -z "$ui" ] || step test-screens --changed
+run_end 0
