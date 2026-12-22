@@ -42,12 +42,14 @@ views {
       '''
       navigateTo outboxRecovery
     }
-    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
+    // source: src/modules/ops/outbox/storage-handlers.ts photoDeleteHandler, reconcileItemPhotos, photosOnTheirWay, UPLOAD_ENDS_WITHIN_S (1 hour), forEachPage, isLiveObject, MAX_LIST_PAGES (1,000); src/modules/ops/create-keys/create-keys.ts storedTargets; src/modules/ops/daily/media-backup.ts GONE_PREFIX, GONE_RETENTION_S (30 days)
     cf.app.ops.outbox -> cf.mediaBucket 'deletes what the photo\'s prefix holds beyond what its row names' {
       notes '''
         Reconciled against the row, not a list of keys, so a repeat deletes nothing more and an object a row still names is kept.
 
-        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. One caught between storing its files and writing its row can lose them, and that photo shows broken until it is uploaded again: a narrow race, accepted. Past 1,000 pages the listing throws and the row stays owed.
+        **Guard: a photo still uploading is kept.** A file put within the hour that no upload\'s key names yet may be between its files and its row, so it stays while the garment is there. A photo that was stored has its key\'s row, so one just removed or replaced still goes at once.
+
+        **Bounded.** The row is read after each page is listed, so an upload that finished meanwhile is kept. Past 1,000 pages the listing throws and the row stays owed.
 
         The backup bucket\'s copy is set aside under gone/ at the next daily backup, and deleted 30 days later.
       '''
