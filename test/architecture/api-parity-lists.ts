@@ -120,14 +120,11 @@ export const PLACES: Readonly<Record<string, Place>> = {
   // ---- feed
   "feed/functions.ts caseOverDeleteAction": "desk",
   "feed/functions.ts changePiecesAction": "pending",
-  "feed/functions.ts compactConditionsQuery": "pending",
   "feed/functions.ts decideGarmentMatchAction": "desk",
   "feed/functions.ts decideRemovalRequestAction": "desk",
   "feed/functions.ts decideReviewAction": "desk",
   "feed/functions.ts deleteEntryPhotoAction": "pending",
-  "feed/functions.ts feedConditionsQuery": "pending",
   "feed/functions.ts followAction": "pending",
-  "feed/functions.ts followingFeedQuery": "pending",
   "feed/functions.ts judgeBacklogKitAction": "pending",
   "feed/functions.ts ownProfileQuery": "pending",
   "feed/functions.ts piecesContextQuery": "pending",
@@ -146,7 +143,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "feed/functions.ts unjudgedRunCountQuery": "pending",
   "feed/functions.ts uploadPhotoAction": "pending",
   "feed/functions.ts verdictBacklogQuery": "pending",
-  "feed/functions.ts yourConditionsQuery": "pending",
   // ---- notifications
   "notifications/functions.ts bellStateFn": "pending",
   "notifications/functions.ts listNotificationsFn": "pending",
@@ -239,7 +235,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "routes/api/strava.$key.ts POST": { webOnly: STRAVA_WEBHOOK },
   "routes/api/vitals.ts POST": { replaced: APP_METRICS },
   "routes/desk/review-photo.$.tsx GET": "desk",
-  "routes/feed/photo.$.tsx GET": "pending",
   "routes/og/default.ts GET": { webOnly: LINK_PREVIEW },
   "routes/og/kit.$entryId.ts GET": { webOnly: LINK_PREVIEW },
   "routes/out/$ref.ts GET": { webOnly: SHOP_LINK },
@@ -328,6 +323,11 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bandVerdicts: { mirrors: ["feed/functions.ts verdictBandCountsQuery"] },
   closetPieceWear: { mirrors: ["feed/functions.ts itemBandWearStatQuery"] },
   accountTotals: { mirrors: ["onboarding/functions.ts countInTotalsQuery"] },
+  feed: { mirrors: ["feed/functions.ts followingFeedQuery"] },
+  feedPlace: { mirrors: ["feed/functions.ts feedConditionsQuery"] },
+  feedConditions: { mirrors: ["feed/functions.ts yourConditionsQuery"] },
+  savedConditions: { mirrors: ["feed/functions.ts compactConditionsQuery"] },
+  kitPhoto: { mirrors: ["routes/feed/photo.$.tsx GET"] },
   session: {
     mirrors: [
       "auth/functions.ts getSession",

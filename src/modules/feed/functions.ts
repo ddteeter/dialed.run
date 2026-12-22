@@ -37,12 +37,7 @@ import {
   unjudgedRunCount,
   verdictBacklog,
 } from "./attach";
-import {
-  compactConditions,
-  conditionsHome,
-  consensusAt,
-  garmentBandsInput,
-} from "./consensus";
+import { garmentBandsInput } from "./consensus";
 import {
   judgeKit,
   recordVerdictPrompted,
@@ -56,7 +51,6 @@ import {
   setUsefulReaction,
 } from "./entries";
 import {
-  followingFeed,
   follow,
   unfollow,
   ownProfile,
@@ -83,7 +77,11 @@ import {
   attachContext,
   attachKit,
   bandSignalsForEntry,
+  compactConditions,
+  conditionsHome,
+  consensusAt,
   entryDetailForViewer,
+  followingFeed,
   garmentBandCountOrNone,
   itemBandWearStat,
   prefillForRun,

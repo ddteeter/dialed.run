@@ -44,15 +44,18 @@ import {
   bandSignalsForEntry,
   entryDetailForViewer,
   itemBandWearStat,
+  kitPhotoKey,
+  photoResponse,
   prefillForRun,
   recentRunsInBand,
   saveVerdict,
   UnusablePieceError,
   verdictBandCounts,
   type AttachContext,
+  type FeedEntry,
 } from "../feed/ops";
 import { removalNotice, removalsOnRun } from "../safety/ops";
-import { Created } from "./answers";
+import { Created, Served } from "./answers";
 import { photoPathsOf } from "./closet";
 
 type Schemas = ReturnType<typeof kitSchemas>;
@@ -186,6 +189,7 @@ async function unlessNotTheirs<T>(
     if (error instanceof NotFoundError || error instanceof ForbiddenError) {
       return undefined;
     }
+    // fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer
     throw error;
   }
 }
@@ -291,6 +295,39 @@ export async function addKit({
 }
 
 /**
+What a kit says on its own or in the feed, as `viewerId` sees it.
+*/
+export function kitCardOf(
+  id: string,
+  entry: Omit<FeedEntry, "entryId" | "itemNames" | "isOwn">,
+  viewerId: string,
+) {
+  const { runId, distanceM, durationS, indoor, conditions, verdict } = entry;
+  return {
+    id,
+    runId,
+    runner: { id: entry.userId, handle: entry.authorUsername },
+    own: entry.userId === viewerId,
+    createdAt: apiInstant(entry.createdAt),
+    ...startOf(entry.startedAt, conditions, entry.runnerZone),
+    distanceM,
+    durationS,
+    indoor,
+    device: entry.deviceName,
+    conditions: conditions && conditionsOf(conditions),
+    verdict: verdict === undefined ? undefined : verdictWordOf(verdict),
+    // A tag the app does not know is left out, as D leaves it out.
+    tags: entryTags.filter((tag) => entry.tags.includes(tag)),
+    photos: entry.photoKeys.map(
+      (key) => `/v1/kits/${id}/photos/${entryPhotoIdOf(key)}`,
+    ),
+    usefulCount: entry.usefulCount,
+    markedUseful: entry.viewerHasReacted,
+    underReview: entry.underReview,
+  };
+}
+
+/**
 `GET /v1/kits/{kitId}`: the kit, as this runner may see it.
 */
 export async function oneKit({
@@ -299,41 +336,39 @@ export async function oneKit({
 }: InSession & OfKit): Promise<WireKit | undefined> {
   const kit = await entryDetailForViewer(params.kitId, session.userId);
   if (kit === undefined) return undefined;
-  const { id, runId, distanceM, durationS, indoor, conditions } = kit;
   return {
     data: {
-      id,
-      runId,
-      runner: { id: kit.userId, handle: kit.authorUsername },
-      own: kit.userId === session.userId,
+      ...kitCardOf(kit.id, kit, session.userId),
       visibility: visibilityOf(kit.audience),
-      createdAt: apiInstant(kit.createdAt),
-      ...startOf(kit.startedAt, conditions, kit.runnerZone),
-      distanceM,
-      durationS,
-      indoor,
-      device: kit.deviceName,
-      conditions: conditions && conditionsOf(conditions),
-      verdict:
-        kit.verdict === undefined ? undefined : verdictWordOf(kit.verdict),
       pieces: kit.items.map(({ itemId, ...piece }) => ({
         ...piece,
         id: itemId,
         category: garmentCategorySchema.parse(piece.category),
         layer: layerSchema.optional().parse(piece.layer),
       })),
-      // A tag the app does not know is left out, as D leaves it out.
-      tags: entryTags.filter((tag) => kit.tags.includes(tag)),
-      photos: kit.photoKeys.map(
-        (key) => `/v1/kits/${id}/photos/${entryPhotoIdOf(key)}`,
-      ),
-      usefulCount: kit.usefulCount,
-      markedUseful: kit.viewerHasReacted,
-      underReview: kit.underReview,
       effort: kit.effort,
       revision: kit.revision,
     },
   };
+}
+
+/**
+ * `GET /v1/kits/{kitId}/photos/{photoId}`: the photo as the web's route
+ * serves it, or nothing when there is none or it is not this runner's to
+ * see.
+ */
+export async function kitPhoto({
+  session,
+  params,
+}: InSession & {
+  readonly params: { readonly kitId: string; readonly photoId: string };
+}): Promise<Served | undefined> {
+  const key = await kitPhotoKey(params.kitId, params.photoId);
+  const response = await photoResponse(key, session.userId);
+  if (!response.ok) return undefined;
+  // One copy per bearer, as the closet's photo is kept (`./closet`).
+  response.headers.set("vary", "Authorization");
+  return new Served(response);
 }
 
 /**

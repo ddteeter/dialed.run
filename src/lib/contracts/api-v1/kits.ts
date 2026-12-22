@@ -37,9 +37,10 @@ import {
   apiSchemaNames,
   instantSchema,
   named,
+  PAGE_MAX,
   type ApiSchemaNames,
 } from "./reads";
-import { KIT_MAX, verdictWords, whenSchema } from "./runs";
+import { KIT_MAX, RUN_CURSOR_LENGTH, verdictWords, whenSchema } from "./runs";
 
 /**
 A sentence or a provider's words for the sky, at its longest.
@@ -164,6 +165,36 @@ function suggestedKitSchema(conditions: ConditionsSchema) {
 }
 
 /**
+ * What a kit says wherever it is drawn, on its own or in the feed.
+ * `runner.id` is the account's, which is not a ULID.
+ */
+function kitCardShape(conditions: ConditionsSchema) {
+  const photo = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/kits/");
+  return {
+    id: apiIdSchema(),
+    runId: apiIdSchema(),
+    runner: z.strictObject({
+      id: rowIdSchema,
+      handle: textUpTo(LABEL_MAX).optional(),
+    }),
+    own: z.boolean(),
+    createdAt: instantSchema(),
+    ...startShape(),
+    distanceM: z.number().min(0).max(RUN_METERS_MAX),
+    durationS: z.number().int().min(0).max(RUN_SECONDS_MAX),
+    indoor: z.boolean(),
+    device: textUpTo(LABEL_MAX).optional(),
+    conditions: conditions.optional(),
+    verdict: verdictSchema().optional(),
+    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
+    photos: listUpTo(photo, LISTED_MAX),
+    usefulCount: countSchema(),
+    markedUseful: z.boolean(),
+    underReview: z.boolean(),
+  };
+}
+
+/**
  * A kit as this runner may see it. `effort`, `revision` and each piece's
  * `flag` are its own runner's alone, and left out for anyone else.
  * `revision` is what a verdict sends back as the state it saw.
@@ -178,37 +209,33 @@ function kitSchema(conditions: ConditionsSchema) {
     flag: itemFlagSchema.optional(),
     url: textUpTo(LINK_MAX).optional(),
   });
-  const photo = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/kits/");
+  const effort = z.strictObject({
+    chosen: effortSchema.optional(),
+    watchRpe: rpeSchema.optional(),
+  });
   return z.strictObject({
-    id: apiIdSchema(),
-    runId: apiIdSchema(),
-    runner: z.strictObject({
-      id: rowIdSchema,
-      handle: textUpTo(LABEL_MAX).optional(),
-    }),
-    own: z.boolean(),
+    ...kitCardShape(conditions),
     visibility: z.enum(kitVisibilities),
-    createdAt: instantSchema(),
-    ...startShape(),
-    distanceM: z.number().min(0).max(RUN_METERS_MAX),
-    durationS: z.number().int().min(0).max(RUN_SECONDS_MAX),
-    indoor: z.boolean(),
-    device: textUpTo(LABEL_MAX).optional(),
-    conditions: conditions.optional(),
-    verdict: verdictSchema().optional(),
     pieces: listUpTo(piece, KIT_MAX),
-    tags: listUpTo(entryTagSchema, entryTagSchema.options.length),
-    photos: listUpTo(photo, LISTED_MAX),
-    usefulCount: countSchema(),
-    markedUseful: z.boolean(),
-    underReview: z.boolean(),
-    effort: z
-      .strictObject({
-        chosen: effortSchema.optional(),
-        watchRpe: rpeSchema.optional(),
-      })
-      .optional(),
+    effort: effort.optional(),
     revision: countSchema().optional(),
+  });
+}
+
+/**
+ * A page of the Following feed, newest first: `next` is the following
+ * page's cursor, absent on the last. `following` is how many runners the
+ * viewer follows, which tells an empty feed from one with nobody in it.
+ */
+function feedSchema(conditions: ConditionsSchema) {
+  const card = z.strictObject({
+    ...kitCardShape(conditions),
+    pieceNames: listUpTo(textUpTo(GARMENT_NAME_MAX), KIT_MAX),
+  });
+  return z.strictObject({
+    data: listUpTo(card, PAGE_MAX),
+    next: textUpTo(RUN_CURSOR_LENGTH).optional(),
+    following: countSchema(),
   });
 }
 
@@ -227,7 +254,7 @@ function bandRunSchema(conditions: ConditionsSchema) {
   });
 }
 
-function dataOf<Data extends z.ZodType>(data: Data) {
+export function dataOf<Data extends z.ZodType>(data: Data) {
   return z.strictObject({ data });
 }
 
@@ -245,6 +272,7 @@ export function kitSchemas(names: ApiSchemaNames = apiSchemaNames()) {
     suggested: dataOf(suggested),
     one: dataOf(kitSchema(conditions)),
     bandRuns: dataOf(listUpTo(bandRunSchema(conditions), LISTED_MAX)),
+    feed: feedSchema(conditions),
   };
 }
 

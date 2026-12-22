@@ -561,6 +561,23 @@ export function photoUploadFrom(
 }
 
 /**
+ * Where a kit's photo is stored, by the two ids the app's address for it
+ * holds, or nothing when the kit has no such photo. It says nothing of
+ * who may see it: `photoResponse` does.
+ */
+export function kitPhotoKey(
+  kitId: string,
+  photoId: string,
+): Promise<string | undefined> {
+  return firstColumnWhere(
+    db(),
+    entryPhotos,
+    entryPhotos.photoKey,
+    and(eq(entryPhotos.id, photoId), eq(entryPhotos.entryId, kitId)),
+  );
+}
+
+/**
  * The cached GET for an entry photo, as one function.
  *
  * It was the body of `routes/feed/photo.$.tsx` — three refusals and a set

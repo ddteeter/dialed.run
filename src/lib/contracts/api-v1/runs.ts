@@ -130,7 +130,7 @@ export function runCursorOf(startedAt: number, id: string): string {
  * A `cursor` as a run query gives it, as the sort key it names. One the
  * API did not make is refused as `cursor` (a 400).
  */
-function runCursorSchema() {
+export function runCursorSchema() {
   return z
     .string()
     .length(RUN_CURSOR_LENGTH)

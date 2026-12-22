@@ -4,14 +4,25 @@
  */
 export { attachContext, prefillForRun, type AttachContext } from "../attach";
 export { unitsFor } from "../conditions";
-export { garmentBandCountOrNone } from "../consensus";
+export {
+  compactConditions,
+  conditionsHome,
+  type ConsensusResult,
+  consensusAt,
+  garmentBandCountOrNone,
+  summarySentence,
+  withShares,
+} from "../consensus";
 export {
   attachKit,
   bandSignalsForEntry,
   entryDetailForViewer,
   itemBandWearStat,
+  kitPhotoKey,
+  photoResponse,
   recentRunsInBand,
   UnusablePieceError,
   verdictBandCounts,
 } from "../entries";
+export { followingFeed, type FeedItem as FeedEntry } from "../following";
 export { saveVerdict } from "./verdict";

@@ -41,6 +41,12 @@ import {
   runRemovalsSchema,
   verdictBodySchema,
 } from "../../lib/contracts/api-v1/kits";
+import {
+  feedPlaceSchema,
+  feedQueryShape,
+  placeQueryShape,
+  wornNowSchema,
+} from "../../lib/contracts/api-v1/feed";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import {
   addedPieceSchema,
@@ -81,12 +87,14 @@ import {
   bandVerdicts,
   closetPieceWear,
   kitOptions,
+  kitPhoto,
   kitSignals,
   oneKit,
   runRemovals,
   submitVerdict,
   suggestedKit,
 } from "./kits";
+import { feedConditions, feedPage, feedPlace, savedConditions } from "./feed";
 import { linkRead, startLinkRead } from "./links";
 import { apiMeta } from "./meta";
 import { forwardSignIn } from "./auth-forward";
@@ -432,6 +440,43 @@ export function operationRows(
       ...ownRead(),
       response: apiAccountTotalsSchema(),
       run: accountTotals,
+    }),
+    // The feed (design 383 §D).
+    sessionOperation({
+      id: "feed",
+      path: "/v1/feed",
+      ...signedInRead({}, feedQueryShape()),
+      response: kits.feed,
+      run: feedPage,
+    }),
+    sessionOperation({
+      id: "feedPlace",
+      path: "/v1/feed/place",
+      ...ownRead(),
+      response: feedPlaceSchema(),
+      run: feedPlace,
+    }),
+    sessionOperation({
+      id: "feedConditions",
+      path: "/v1/feed/conditions",
+      ...signedInRead({}, placeQueryShape()),
+      response: wornNowSchema(),
+      run: feedConditions,
+    }),
+    sessionOperation({
+      id: "savedConditions",
+      path: "/v1/feed/conditions/saved",
+      ...ownRead(),
+      response: wornNowSchema(),
+      run: savedConditions,
+    }),
+    sessionOperation({
+      id: "kitPhoto",
+      path: "/v1/kits/:kitId/photos/:photoId",
+      ...signedInRead({ kitId: apiIdSchema(), photoId: apiIdSchema() }, {}),
+      problems: ["NOT_FOUND"],
+      response: photoBytesSchema("image/jpeg"),
+      run: async (input) => (await kitPhoto(input)) ?? NOT_FOUND,
     }),
   ];
 }

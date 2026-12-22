@@ -50,7 +50,7 @@ const ANSWERS_APART_PIN = 1;
 
 /**
  * What a mirrored function may call besides its one shared call: its
- * gate, the D1 handle, the server function's own builder and validator,
+ * gate, the D1 handle, the clock, the server function's own builder and validator,
  * and a route's request: its header, its address (`URL`), and its
  * `Response`.
  */
@@ -62,6 +62,7 @@ const PLUMBING = new Set([
   "db",
   "coreDb",
   "primaryCoreDb",
+  "nowSeconds",
   "optionalUserId",
   "requireUserId",
   "verifiedUserId",

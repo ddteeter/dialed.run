@@ -81,6 +81,11 @@ describe("the operation table", () => {
       ["bandVerdicts", "/v1/band-verdicts", "session"],
       ["closetPieceWear", "/v1/closet/pieces/:pieceId/wear", "session"],
       ["accountTotals", "/v1/account/totals", "session"],
+      ["feed", "/v1/feed", "session"],
+      ["feedPlace", "/v1/feed/place", "session"],
+      ["feedConditions", "/v1/feed/conditions", "session"],
+      ["savedConditions", "/v1/feed/conditions/saved", "session"],
+      ["kitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
     ]);
   });
 
@@ -123,6 +128,11 @@ describe("the operation table", () => {
       ["bandVerdicts", []],
       ["closetPieceWear", []],
       ["accountTotals", []],
+      ["feed", []],
+      ["feedPlace", []],
+      ["feedConditions", []],
+      ["savedConditions", []],
+      ["kitPhoto", ["NOT_FOUND"]],
     ]);
     // Those that name a thing and never say it is missing: a poll of no
     // read is a miss, and a run, a kit or a piece not the runner's has

@@ -323,14 +323,16 @@ export function closetQueryShape() {
 }
 
 /**
- * What the closet photo's row answers: the stored image's bytes, as the
- * web's photo route serves them. Never parsed: the frame sends the
+ * What a photo's row answers: the stored image's bytes, as the
+ * web's photo route serves them, a closet piece's or a kit's. Never parsed: the frame sends the
  * object as it is, and the OpenAPI document writes it as binary.
  */
-export function photoBytesSchema() {
+export function photoBytesSchema(
+  mediaType: "image/webp" | "image/jpeg" = "image/webp",
+) {
   return z.string().max(maxPhotoBytes).meta({
     format: "binary",
-    contentMediaType: "image/webp",
+    contentMediaType: mediaType,
   });
 }
 

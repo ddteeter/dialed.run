@@ -4310,6 +4310,417 @@
           }
         }
       }
+    },
+    "/v1/feed": {
+      "get": {
+        "operationId": "feed",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 50,
+              "maxLength": 50,
+              "pattern": "^[A-Za-z\\d]+$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feed/place": {
+      "get": {
+        "operationId": "feedPlace",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedPlace"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feed/conditions": {
+      "get": {
+        "operationId": "feedConditions",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedConditions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/feed/conditions/saved": {
+      "get": {
+        "operationId": "savedConditions",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedConditions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/kits/{kitId}/photos/{photoId}": {
+      "get": {
+        "operationId": "kitPhoto",
+        "parameters": [
+          {
+            "name": "kitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 26,
+              "maxLength": 26,
+              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 26,
+              "maxLength": 26,
+              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The answer's tag, to send back in If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 10485760,
+                  "format": "binary",
+                  "contentMediaType": "image/jpeg"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified: If-None-Match names this answer",
+            "headers": {
+              "ETag": {
+                "description": "The answer's tag, to send back in If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8011,21 +8422,6 @@
               "own": {
                 "type": "boolean"
               },
-              "visibility": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "private",
-                      "shared",
-                      "public"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
               "createdAt": {
                 "type": "string",
                 "maxLength": 24,
@@ -8072,6 +8468,67 @@
                       "way_warm",
                       "way_cold",
                       "a_bit_cold"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "tags": {
+                "maxItems": 9,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "cold_first_mile",
+                        "cold_throughout",
+                        "overheated_late",
+                        "sleeves_damp",
+                        "chafed",
+                        "perfect_warmup",
+                        "wind_cut_through",
+                        "hands_cold",
+                        "hands_sweaty"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "photos": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "format": "starts_with",
+                  "pattern": "^\\/v1\\/kits\\/.*"
+                }
+              },
+              "usefulCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "markedUseful": {
+                "type": "boolean"
+              },
+              "underReview": {
+                "type": "boolean"
+              },
+              "visibility": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "shared",
+                      "public"
                     ]
                   },
                   {
@@ -8164,52 +8621,6 @@
                   ]
                 }
               },
-              "tags": {
-                "maxItems": 9,
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "cold_first_mile",
-                        "cold_throughout",
-                        "overheated_late",
-                        "sleeves_damp",
-                        "chafed",
-                        "perfect_warmup",
-                        "wind_cut_through",
-                        "hands_cold",
-                        "hands_sweaty"
-                      ]
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                }
-              },
-              "photos": {
-                "maxItems": 200,
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "maxLength": 120,
-                  "format": "starts_with",
-                  "pattern": "^\\/v1\\/kits\\/.*"
-                }
-              },
-              "usefulCount": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000000000
-              },
-              "markedUseful": {
-                "type": "boolean"
-              },
-              "underReview": {
-                "type": "boolean"
-              },
               "effort": {
                 "type": "object",
                 "properties": {
@@ -8247,18 +8658,18 @@
               "runId",
               "runner",
               "own",
-              "visibility",
               "createdAt",
               "startedAt",
               "distanceM",
               "durationS",
               "indoor",
-              "pieces",
               "tags",
               "photos",
               "usefulCount",
               "markedUseful",
-              "underReview"
+              "underReview",
+              "visibility",
+              "pieces"
             ]
           }
         },
@@ -8555,6 +8966,485 @@
         "required": [
           "countInTotals",
           "revision"
+        ]
+      },
+      "Feed": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 26,
+                  "maxLength": 26,
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+                },
+                "runId": {
+                  "type": "string",
+                  "minLength": 26,
+                  "maxLength": 26,
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+                },
+                "runner": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "handle": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                },
+                "own": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "maxLength": 24,
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "maxLength": 25,
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "timeZone": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "distanceM": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100000000
+                },
+                "durationS": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 31622400
+                },
+                "indoor": {
+                  "type": "boolean"
+                },
+                "device": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "conditions": {
+                  "$ref": "#/components/schemas/RunConditions"
+                },
+                "verdict": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "dialed",
+                        "a_bit_warm",
+                        "way_warm",
+                        "way_cold",
+                        "a_bit_cold"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "tags": {
+                  "maxItems": 9,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "cold_first_mile",
+                          "cold_throughout",
+                          "overheated_late",
+                          "sleeves_damp",
+                          "chafed",
+                          "perfect_warmup",
+                          "wind_cut_through",
+                          "hands_cold",
+                          "hands_sweaty"
+                        ]
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "photos": {
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "starts_with",
+                    "pattern": "^\\/v1\\/kits\\/.*"
+                  }
+                },
+                "usefulCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "markedUseful": {
+                  "type": "boolean"
+                },
+                "underReview": {
+                  "type": "boolean"
+                },
+                "pieceNames": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "runId",
+                "runner",
+                "own",
+                "createdAt",
+                "startedAt",
+                "distanceM",
+                "durationS",
+                "indoor",
+                "tags",
+                "photos",
+                "usefulCount",
+                "markedUseful",
+                "underReview",
+                "pieceNames"
+              ]
+            }
+          },
+          "next": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "following": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": [
+          "data",
+          "following"
+        ]
+      },
+      "FeedPlace": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "place": {
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng"
+                ]
+              },
+              "city": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FeedConditions": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "conditions": {
+                "type": "object",
+                "properties": {
+                  "feelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "minFeelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "maxFeelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "precip": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "dry",
+                          "damp",
+                          "wet"
+                        ]
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "windowDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "matched": {
+                    "type": "object",
+                    "properties": {
+                      "runners": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "groups": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "group": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "tops",
+                                    "bottoms",
+                                    "outer",
+                                    "hands_head",
+                                    "shoes",
+                                    "socks_extras"
+                                  ]
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "runners": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
+                            "share": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "all",
+                                    "most",
+                                    "some"
+                                  ]
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "group",
+                            "runners",
+                            "share"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "runners",
+                      "groups"
+                    ]
+                  }
+                },
+                "required": [
+                  "feelsLikeC",
+                  "minFeelsLikeC",
+                  "maxFeelsLikeC",
+                  "precip",
+                  "windowDays"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SavedConditions": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "conditions": {
+                "type": "object",
+                "properties": {
+                  "feelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "minFeelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "maxFeelsLikeC": {
+                    "type": "number",
+                    "minimum": -150,
+                    "maximum": 150
+                  },
+                  "precip": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "dry",
+                          "damp",
+                          "wet"
+                        ]
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "windowDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "matched": {
+                    "type": "object",
+                    "properties": {
+                      "runners": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "groups": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "group": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "tops",
+                                    "bottoms",
+                                    "outer",
+                                    "hands_head",
+                                    "shoes",
+                                    "socks_extras"
+                                  ]
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "runners": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
+                            "share": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "all",
+                                    "most",
+                                    "some"
+                                  ]
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "group",
+                            "runners",
+                            "share"
+                          ]
+                        }
+                      },
+                      "summary": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "runners",
+                      "groups"
+                    ]
+                  }
+                },
+                "required": [
+                  "feelsLikeC",
+                  "minFeelsLikeC",
+                  "maxFeelsLikeC",
+                  "precip",
+                  "windowDays"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     },

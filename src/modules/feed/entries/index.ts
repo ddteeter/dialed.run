@@ -37,4 +37,4 @@ export {
   type Report,
   type Statements,
 } from "./retract";
-export { photoResponse, reviewerPhotoResponse } from "./photos";
+export { kitPhotoKey, photoResponse, reviewerPhotoResponse } from "./photos";

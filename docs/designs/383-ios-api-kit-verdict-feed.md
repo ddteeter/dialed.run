@@ -84,12 +84,27 @@ band reads take the band's floor in Celsius as a query value.
   removals, the signals, the wear) answer nothing for a run, a kit or a piece
   that is not theirs, as the web's do. The rest answer 404.
 
-### D. PR 3b: the feed (paths settled when 3a is built)
+### D. PR 3b: the feed
 
-`followingFeedQuery` (its cursor opaque on the wire), `feedConditionsQuery`,
-`yourConditionsQuery`, `compactConditionsQuery`, and the feed photo with a
-bearer. `fileReportAction` stays pending (API-14b): the friends build opens the
-web's report form.
+| id                | method and path                         | mirrors                       |
+| ----------------- | --------------------------------------- | ----------------------------- |
+| `feed`            | `GET /v1/feed`                          | `followingFeedQuery`          |
+| `feedPlace`       | `GET /v1/feed/place`                    | `feedConditionsQuery`         |
+| `feedConditions`  | `GET /v1/feed/conditions`               | `yourConditionsQuery`         |
+| `savedConditions` | `GET /v1/feed/conditions/saved`         | `compactConditionsQuery`      |
+| `kitPhoto`        | `GET /v1/kits/{kitId}/photos/{photoId}` | `routes/feed/photo.$.tsx` GET |
+
+- A feed card and the kit read share one shape; the card adds `pieceNames`. The
+  page's cursor is opaque, in the run cursor's form (a time, then an id).
+- `lat` and `lng` take two decimals at most: nothing finer is sent.
+- The conditions are left out when the reading is not known, and `matched` below
+  the privacy floor. The summary comes as the web's sentence, and each group with
+  its share (`all`, `most`, `some`), so the app holds no wording rule.
+- The photo is found by its two ids, then `photoResponse` decides who sees it. No
+  photo, another kit's and one not the viewer's to see are the same 404.
+
+`fileReportAction` stays pending (API-14b): the friends build opens the web's
+report form.
 
 ## Contract touches
 

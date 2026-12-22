@@ -181,18 +181,18 @@ export async function runIdsOf(path: string, token: string): Promise<string[]> {
 }
 
 /**
- * `path` as the app asks it, through the real frame: a `GET` with
+ * What `path` answers the app, through the real frame: a `GET` with
  * `bearer`, or a `POST` of `sent.body` under `sent.key`.
  */
-export async function call(
+export async function responseOf(
   path: string,
   bearer: string,
   sent?: { body: unknown; key?: string },
-) {
+): Promise<Response> {
   const headers = new Headers({ authorization: `Bearer ${bearer}` });
   if (sent !== undefined) headers.set("content-type", "application/json");
   if (sent?.key !== undefined) headers.set("idempotency-key", sent.key);
-  const response = await serveApi(
+  return serveApi(
     new Request(`${API_ORIGIN}${path}`, {
       headers,
       ...(sent !== undefined && {
@@ -202,6 +202,13 @@ export async function call(
     }),
     { ...apiDeps(), keepAlive: vi.fn() },
   );
+}
+
+/**
+`responseOf`, with its JSON body read.
+*/
+export async function call(...asked: Parameters<typeof responseOf>) {
+  const response = await responseOf(...asked);
   const body: unknown = await response.json();
   return { status: response.status, headers: response.headers, body };
 }

@@ -441,6 +441,7 @@ model {
   cf.app.feed.ops -[imports]-> cf.app.feed.conditions
   cf.app.feed.ops -[imports]-> cf.app.feed.consensus
   cf.app.feed.ops -[imports]-> cf.app.feed.entries
+  cf.app.feed.ops -[imports]-> cf.app.feed.following
   cf.app.feed.ops -[imports]-> cf.app.ops.publicWeb
   cf.app.feed.publicWeb -[imports]-> cf.app.account.handles
   cf.app.feed.publicWeb -[imports]-> cf.app.closet
