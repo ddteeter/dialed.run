@@ -6,9 +6,10 @@
  * It is e2e because its subject is the running Worker: every scenario is
  * made by calling it, and what the runner then sees is its answer.
  */
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 
+import { test as base } from "./csp-violations";
 import { startSeedServer } from "./seed-server";
 
 const accountSchema = z.object({
