@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { coreDb } from "../../env";
 import { sessionFromRequest } from "../../modules/auth";
-import { NotFoundError, getItemPhotoObject } from "../../modules/closet";
+import { itemPhotoResponse } from "../../modules/closet/ops";
 
 /**
  * Owner-scoped cached photo GET (packet §5 + design doc open question #3:
@@ -15,32 +15,15 @@ export const Route = createFileRoute("/closet/photo/$itemId/$size")({
       GET: async ({ request, params }) => {
         const session = await sessionFromRequest(request);
         if (!session) return new Response("Unauthorized", { status: 401 });
-
-        const db = coreDb();
-        try {
-          const object = await getItemPhotoObject(
-            db,
-            session.user.id,
-            params.itemId,
-            params.size,
-            request.headers.get("if-none-match"),
-          );
-          if (!object) return new Response("Not found", { status: 404 });
-          const headers = new Headers();
-          object.writeHttpMetadata(headers);
-          headers.set("etag", object.httpEtag);
-          headers.set("cache-control", "private, max-age=31536000, immutable");
-          // R2 returns no body when the caller's etag still matches, so the
-          // bytes are never read or streamed — a 304 instead of the image.
-          return "body" in object
-            ? new Response(object.body, { headers })
-            : new Response(undefined, { status: 304, headers });
-        } catch (error) {
-          if (error instanceof NotFoundError) {
-            return new Response("Not found", { status: 404 });
-          }
-          throw error;
-        }
+        const served = await itemPhotoResponse(
+          coreDb(),
+          session.user.id,
+          params.itemId,
+          params.size,
+          request.headers.get("if-none-match"),
+          new URL(request.url).searchParams.get("v"),
+        );
+        return served ?? new Response("Not found", { status: 404 });
       },
     },
   },

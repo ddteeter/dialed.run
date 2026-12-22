@@ -53,3 +53,27 @@ export type SessionAnswer =
       readonly refusal: SessionRefusal;
       readonly hasCredentials: boolean;
     };
+
+/**
+ * What each gate can refuse, in the order it asks (`modules/auth`'s
+ * request gates): the OpenAPI document's word for a session row's 401s
+ * and 403s. Built on call. `test/api/session-gate-refusals.test.ts`
+ * drives every gate through every refusal and holds this to what each
+ * one answered.
+ */
+export function sessionGateRefusals(): Readonly<
+  Record<SessionGateName, readonly SessionRefusal[]>
+> {
+  const held = ["AUTH_REQUIRED", "ACCOUNT_LEAVING"] as const;
+  return {
+    requireUserId: [...held, "TERMS_NOT_ACCEPTED"],
+    verifiedUserId: [
+      ...held,
+      "TERMS_NOT_ACCEPTED",
+      "EMAIL_UNCONFIRMED",
+      "FORBIDDEN",
+    ],
+    requireUserIdBeforeTerms: held,
+    requireUserIdWhileLeaving: ["AUTH_REQUIRED"],
+  };
+}

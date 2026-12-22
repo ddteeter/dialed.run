@@ -1,8 +1,9 @@
 /**
  * What a row's `run` may answer besides a body and `NOT_FOUND` (design
- * 370 §A3): a forwarded sign-in's refusal, and a body with the session's
- * bearer beside it. Apart from `./operations`, which turns them into
- * results, so the forwarder that makes them imports no table.
+ * 370 §A3): a forwarded sign-in's refusal, a body with the session's
+ * bearer beside it, and a response a module made whole (design 374).
+ * Apart from `./operations`, which turns them into results, so the
+ * forwarder that makes them imports no table.
  */
 import type { ApiProblemCode } from "../../lib/contracts/api-v1/problems";
 
@@ -24,6 +25,19 @@ export class Refused {
 
   constructor(code: ForwardRefusal) {
     this.code = code;
+  }
+}
+
+/**
+ * What a row's `run` answers for a response a module made whole (the
+ * closet photo, design 374): bytes and headers the web serves the same
+ * way, sent as they are and never parsed as JSON.
+ */
+export class Served {
+  readonly response: Response;
+
+  constructor(response: Response) {
+    this.response = response;
   }
 }
 

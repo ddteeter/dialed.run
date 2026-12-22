@@ -6,7 +6,8 @@ import { primaryCoreDb } from "../../src/env";
 import { READ_DEADLINE_S } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { createItem, listItems } from "../../src/modules/closet/service";
+import { createItem } from "../../src/modules/closet/service";
+import { listItems } from "../../src/modules/closet/ops";
 import { readingProductIds } from "../../src/modules/enrichment/link-reads";
 import {
   createOrGetBrand,

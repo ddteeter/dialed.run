@@ -1,0 +1,100 @@
+name: API contract
+
+# Design 374 (B4): Schemathesis drives every operation in openapi/v1.json
+# against the app, started as CI's e2e job starts it, and fails on any
+# answer the document does not say (`npm run api:contract`,
+# scripts/api-contract.sh). The committed document is the operation
+# table's own (test/api/openapi-drift.test.ts), so this holds what the
+# API answers to what its rows say.
+#
+# Only when something the API is made of changed: its source, the
+# document, the runner, the lockfile, or this file.
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "openapi/**"
+      - "scripts/api-contract.sh"
+      - "scripts/api-contract/**"
+      - "package-lock.json"
+      - ".github/workflows/api-contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "openapi/**"
+      - "scripts/api-contract.sh"
+      - "scripts/api-contract/**"
+      - "package-lock.json"
+      - ".github/workflows/api-contract.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-contract-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  schemathesis:
+    name: Schemathesis over /v1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Audit, as ci.yml's jobs: reports the hosts this job reaches.
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          check-latest: true
+          cache: npm
+      - run: npm ci
+
+      # uv runs the pinned Schemathesis (scripts/api-contract.sh). From
+      # the image's own pipx, pinned, so no third-party action is added.
+      - name: Install uv
+        run: pipx install uv==0.11.7
+
+      # The CI-only values ci.yml's e2e job writes, none a real secret:
+      # sign-up's always-pass Turnstile pair, and the three auth secrets
+      # the API's sessions and tokens need (design 370).
+      - name: Write the local .dev.vars
+        run: |
+          {
+            echo "BETTER_AUTH_SECRET=ci-only-secret"
+            echo "UNSUBSCRIBE_SECRET=ci-only-unsubscribe-secret"
+            echo "API_TOKEN_SECRET=ci-only-api-token-secret"
+            echo "API_SESSION_SECRET=ci-only-api-session-secret-not-a-real-key"
+            echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
+            echo "TURNSTILE_SITE_KEY=1x00000000000000000000AA"
+            echo "BETTER_AUTH_URL=http://localhost:3000"
+          } > .dev.vars
+      - run: npx wrangler d1 migrations apply dialed-core --local
+      - run: npx wrangler d1 migrations apply dialed-weather --local
+      - run: npx wrangler d1 migrations apply dialed-ops --local
+
+      # The dev server, as the e2e job's dev leg serves the app, left
+      # running for the next step; ready once /v1/meta answers.
+      - name: Start the app
+        run: |
+          nohup npm run dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3000/v1/meta > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/dev.log"
+          exit 1
+
+      - name: Run Schemathesis
+        run: npm run api:contract
+        env:
+          API_CONTRACT_ORIGIN: http://localhost:3000
+          API_CONTRACT_REPORTS: ${{ runner.temp }}/schemathesis

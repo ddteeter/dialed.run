@@ -59,9 +59,9 @@
             "required": false,
             "schema": {
               "type": "string",
-              "minLength": 26,
-              "maxLength": 26,
-              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+              "minLength": 35,
+              "maxLength": 35,
+              "pattern": "^[A-Za-z\\d]+$"
             }
           },
           {
@@ -853,6 +853,615 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/sign-in/email": {
+      "post": {
+        "operationId": "sign-in",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "set-auth-token": {
+                "description": "The session's bearer, sent back as `Authorization: Bearer` on a session's rows.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CREDENTIALS_REFUSED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_UNAVAILABLE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/sign-out": {
+      "post": {
+        "operationId": "sign-out",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/session": {
+      "get": {
+        "operationId": "session",
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/closet/pieces": {
+      "get": {
+        "operationId": "closet",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "headwear",
+                "neckwear",
+                "gloves",
+                "socks",
+                "shoes",
+                "accessory"
+              ]
+            }
+          },
+          {
+            "name": "minTempC",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -150,
+              "maximum": 150,
+              "multipleOf": 0.01
+            }
+          },
+          {
+            "name": "maxTempC",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -150,
+              "maximum": 150,
+              "multipleOf": 0.01
+            }
+          },
+          {
+            "name": "windResistant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "waterResistant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "performance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "most_dialed",
+                "never_worked",
+                "untested",
+                "retire_candidate"
+              ]
+            }
+          },
+          {
+            "name": "includeRetired",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Closet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/closet/pieces/{pieceId}": {
+      "get": {
+        "operationId": "closetPiece",
+        "parameters": [
+          {
+            "name": "pieceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 26,
+              "maxLength": 26,
+              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosetPiece"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/closet/pieces/{pieceId}/photos/{size}": {
+      "get": {
+        "operationId": "closetPhoto",
+        "parameters": [
+          {
+            "name": "pieceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 26,
+              "maxLength": 26,
+              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            }
+          },
+          {
+            "name": "size",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb",
+                "card",
+                "full"
+              ]
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The answer's tag, to send back in If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 10485760,
+                  "format": "binary",
+                  "contentMediaType": "image/webp"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified: If-None-Match names this answer",
+            "headers": {
+              "ETag": {
+                "description": "The answer's tag, to send back in If-None-Match.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_LEAVING, TERMS_NOT_ACCEPTED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1920,12 +2529,1359 @@
           "data",
           "scope"
         ]
+      },
+      "SignIn": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 254
+              },
+              "emailConfirmed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "emailConfirmed"
+            ]
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "SignOut": {
+        "type": "object",
+        "properties": {
+          "signedOut": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "signedOut"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "email": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 254
+              },
+              "emailConfirmed": {
+                "type": "boolean"
+              },
+              "hasPassword": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "emailConfirmed",
+              "hasPassword"
+            ]
+          }
+        },
+        "required": [
+          "user"
+        ]
+      },
+      "ClosetPieceSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26,
+            "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "headwear",
+                  "neckwear",
+                  "gloves",
+                  "socks",
+                  "shoes",
+                  "accessory"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "retiredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24,
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "addedAt": {
+            "type": "string",
+            "maxLength": 24,
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "retired": {
+            "type": "boolean"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tops",
+                  "bottoms",
+                  "outer",
+                  "hands_head",
+                  "shoes",
+                  "socks_extras"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "generic": {
+            "type": "boolean"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "base",
+                      "mid",
+                      "outer"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "colorName": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "black",
+                      "white",
+                      "grey",
+                      "navy",
+                      "brown",
+                      "beige",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "blue",
+                      "purple",
+                      "pink"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colorHex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 7,
+            "maxLength": 7
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "reflective",
+                      "hi_viz"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "men",
+                      "women",
+                      "unisex",
+                      "kids"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stated": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "mid",
+                      "heavy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "merino",
+                      "cotton",
+                      "blend",
+                      "down"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "windResistant": {
+                "type": "boolean"
+              },
+              "waterResistant": {
+                "type": "boolean"
+              }
+            }
+          },
+          "effective": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "mid",
+                      "heavy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "merino",
+                      "cotton",
+                      "blend",
+                      "down"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "windResistant": {
+                "type": "boolean"
+              },
+              "waterResistant": {
+                "type": "boolean"
+              }
+            }
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "lowC": {
+                "type": "number",
+                "minimum": -150,
+                "maximum": 150
+              },
+              "highC": {
+                "type": "number",
+                "minimum": -150,
+                "maximum": 150
+              }
+            }
+          },
+          "record": {
+            "type": "object",
+            "properties": {
+              "runCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "verdictCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "dialedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "warmCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "coldCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "lastWornAt": {
+                "type": "string",
+                "maxLength": 24,
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "mileageM": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000000000000000
+              },
+              "buckets": {
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "most_dialed",
+                        "never_worked",
+                        "untested",
+                        "retire_candidate"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "pairsWith": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pieceId": {
+                      "type": "string",
+                      "minLength": 26,
+                      "maxLength": 26,
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000000
+                    }
+                  },
+                  "required": [
+                    "pieceId",
+                    "count"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "runCount",
+              "verdictCount",
+              "dialedCount",
+              "warmCount",
+              "coldCount",
+              "mileageM",
+              "buckets",
+              "pairsWith"
+            ]
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ClosetPhoto"
+          },
+          "reading": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "category",
+          "type",
+          "retiredAt",
+          "addedAt",
+          "retired",
+          "group",
+          "generic",
+          "layer",
+          "size",
+          "color",
+          "colorName",
+          "colorHex",
+          "visibility",
+          "gender",
+          "stated",
+          "effective",
+          "reading"
+        ]
+      },
+      "ClosetPhoto": {
+        "type": "object",
+        "properties": {
+          "thumb": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "starts_with",
+            "pattern": "^\\/v1\\/closet\\/pieces\\/.*"
+          },
+          "card": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "starts_with",
+            "pattern": "^\\/v1\\/closet\\/pieces\\/.*"
+          },
+          "full": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "starts_with",
+            "pattern": "^\\/v1\\/closet\\/pieces\\/.*"
+          },
+          "checking": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "thumb",
+          "card",
+          "full",
+          "checking"
+        ]
+      },
+      "Closet": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "maxItems": 1000000000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClosetPieceSummary"
+            }
+          },
+          "totalCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": [
+          "data",
+          "totalCount"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeFound": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "found"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeNothing": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "nothing"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeUnread": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unread"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "retrying": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "retrying"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeReading": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "reading"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeNoIdentity": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "noIdentity"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeUnconfirmed": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unconfirmed"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26,
+            "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "headwear",
+                  "neckwear",
+                  "gloves",
+                  "socks",
+                  "shoes",
+                  "accessory"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "retiredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 24,
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "addedAt": {
+            "type": "string",
+            "maxLength": 24,
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "retired": {
+            "type": "boolean"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "tops",
+                  "bottoms",
+                  "outer",
+                  "hands_head",
+                  "shoes",
+                  "socks_extras"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "generic": {
+            "type": "boolean"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "base",
+                      "mid",
+                      "outer"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "colorName": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "black",
+                      "white",
+                      "grey",
+                      "navy",
+                      "brown",
+                      "beige",
+                      "red",
+                      "orange",
+                      "yellow",
+                      "green",
+                      "blue",
+                      "purple",
+                      "pink"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colorHex": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 7,
+            "maxLength": 7
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "plain",
+                      "reflective",
+                      "hi_viz"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "men",
+                      "women",
+                      "unisex",
+                      "kids"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stated": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "mid",
+                      "heavy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "merino",
+                      "cotton",
+                      "blend",
+                      "down"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "windResistant": {
+                "type": "boolean"
+              },
+              "waterResistant": {
+                "type": "boolean"
+              }
+            }
+          },
+          "effective": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "mid",
+                      "heavy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "merino",
+                      "cotton",
+                      "blend",
+                      "down"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "windResistant": {
+                "type": "boolean"
+              },
+              "waterResistant": {
+                "type": "boolean"
+              }
+            }
+          },
+          "range": {
+            "type": "object",
+            "properties": {
+              "lowC": {
+                "type": "number",
+                "minimum": -150,
+                "maximum": 150
+              },
+              "highC": {
+                "type": "number",
+                "minimum": -150,
+                "maximum": 150
+              }
+            }
+          },
+          "record": {
+            "type": "object",
+            "properties": {
+              "runCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "verdictCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "dialedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "warmCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "coldCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "lastWornAt": {
+                "type": "string",
+                "maxLength": 24,
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "mileageM": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000000000000000
+              },
+              "buckets": {
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "most_dialed",
+                        "never_worked",
+                        "untested",
+                        "retire_candidate"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "pairsWith": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pieceId": {
+                      "type": "string",
+                      "minLength": 26,
+                      "maxLength": 26,
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000000
+                    }
+                  },
+                  "required": [
+                    "pieceId",
+                    "count"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "runCount",
+              "verdictCount",
+              "dialedCount",
+              "warmCount",
+              "coldCount",
+              "mileageM",
+              "buckets",
+              "pairsWith"
+            ]
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ClosetPhoto"
+          },
+          "defaults": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "mid",
+                      "heavy"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fabric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "synthetic",
+                      "merino",
+                      "cotton",
+                      "blend",
+                      "down"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "windResistant": {
+                "type": "boolean"
+              },
+              "waterResistant": {
+                "type": "boolean"
+              },
+              "categoryHint": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "categoryHint"
+            ]
+          },
+          "composition": {
+            "type": "object",
+            "properties": {
+              "verbatim": {
+                "type": "string",
+                "maxLength": 8192
+              },
+              "parts": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "part": {
+                      "type": "string",
+                      "maxLength": 8192
+                    },
+                    "materials": {
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "material": {
+                            "type": "string",
+                            "maxLength": 8192
+                          },
+                          "pct": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "material"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "materials"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "parts"
+            ]
+          },
+          "link": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeFound"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeNothing"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnread"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeReading"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeNoIdentity"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnconfirmed"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind",
+                      "mapping": {
+                        "found": "#/components/schemas/ClosetPieceDetailLinkOutcomeFound",
+                        "nothing": "#/components/schemas/ClosetPieceDetailLinkOutcomeNothing",
+                        "unread": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnread",
+                        "reading": "#/components/schemas/ClosetPieceDetailLinkOutcomeReading",
+                        "noIdentity": "#/components/schemas/ClosetPieceDetailLinkOutcomeNoIdentity",
+                        "unconfirmed": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnconfirmed"
+                      }
+                    }
+                  },
+                  {}
+                ]
+              },
+              "specSource": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            }
+          },
+          "pairs": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "piece": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 26,
+                      "maxLength": 26,
+                      "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "brand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 60
+                    },
+                    "category": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "top",
+                            "bottom",
+                            "headwear",
+                            "neckwear",
+                            "gloves",
+                            "socks",
+                            "shoes",
+                            "accessory"
+                          ]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 40
+                    },
+                    "retiredAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 24,
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "addedAt": {
+                      "type": "string",
+                      "maxLength": 24,
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "photo": {
+                      "$ref": "#/components/schemas/ClosetPhoto"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "brand",
+                    "category",
+                    "type",
+                    "retiredAt",
+                    "addedAt"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                }
+              },
+              "required": [
+                "piece",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "category",
+          "type",
+          "retiredAt",
+          "addedAt",
+          "retired",
+          "group",
+          "generic",
+          "layer",
+          "size",
+          "color",
+          "colorName",
+          "colorHex",
+          "visibility",
+          "gender",
+          "stated",
+          "effective",
+          "link",
+          "pairs"
+        ]
+      },
+      "ClosetPiece": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClosetPieceDetail"
+          }
+        },
+        "required": [
+          "data"
+        ]
       }
     },
     "securitySchemes": {
       "apiToken": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "session": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The bearer sign-in answers in `set-auth-token`."
       }
     }
   }

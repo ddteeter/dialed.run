@@ -8,7 +8,8 @@
  * from Change email while unconfirmed (round 29 #11–12), Settings › Account ›
  * API tokens (Round 30 #6, design 346: make one, see it once, read the
  * closet with it through the local mount, revoke it, and be refused; and
- * with no password, email a link that opens Create),
+ * with no password, email a link that opens Create), the app's session
+ * reading the closet and a photo on its own rows (design 374),
  * and O0's re-pick after a
  * moderator's rename (ACC-12; round 27 #16) — one journey, one video.
  *
@@ -23,7 +24,10 @@ import {
   passwordAttempts,
   userProfiles,
   usernameHistory,
+  wardrobeItems,
 } from "../../src/db/schema-core";
+import { garmentSizeKey, photoKeyFor } from "../../src/lib/garment-photo-key";
+import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { expect, scene, test } from "../support/demo";
 import {
@@ -33,6 +37,7 @@ import {
 } from "../support/email-links";
 import { ensureInviteCode, turnstileAnswered } from "../support/invites";
 import { withLocalDb } from "../support/local-db";
+import { putSamplePhotos } from "../support/media";
 
 /**
  * The purge's claim on the demo runner's deletion, as the daily firing
@@ -237,6 +242,49 @@ test("account settings -> change password -> reminder emails off and on -> sign 
     headers: { authorization: `Bearer ${appBearer}` },
   });
   expect(new URL(asApp.url()).pathname).toBe("/auth/login");
+
+  // Design 374: the same bearer reads the runner's closet on the app's
+  // own rows, and its photo at the path the closet names, through the
+  // real dispatch and R2.
+  const itemId = newUlid();
+  const photoKey = await withLocalDb(async ({ core }) => {
+    const [runner] = await core
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, email));
+    const userId = runner?.id ?? "";
+    const key = `${photoKeyFor(userId, itemId)}/${newUlid()}`;
+    await core.insert(wardrobeItems).values({
+      id: itemId,
+      userId,
+      name: "Journey shell",
+      category: "top",
+      photoKey: key,
+      createdAt: nowSeconds(),
+    });
+    return key;
+  });
+  await putSamplePhotos([garmentSizeKey(photoKey, "card")]);
+  const appHeaders = { authorization: `Bearer ${appBearer}` };
+  const closet = await request.get(`${origin}/v1/closet/pieces`, {
+    headers: appHeaders,
+  });
+  expect(closet.status()).toBe(200);
+  const listed: unknown = await closet.json();
+  expect(listed).toMatchObject({
+    data: [{ id: itemId, name: "Journey shell" }],
+    totalCount: 1,
+  });
+  const card = await request.get(
+    `${origin}/v1/closet/pieces/${itemId}/photos/card?v=${photoKey.slice(-26)}`,
+    { headers: appHeaders },
+  );
+  expect(card.status()).toBe(200);
+  expect(card.headers()["cache-control"]).toBe(
+    "private, max-age=31536000, immutable",
+  );
+  const cardBytes = await card.body();
+  expect(cardBytes.byteLength).toBeGreaterThan(0);
 
   // Round 29 #11–12: unconfirmed, Change email is refused into "Confirm
   // your email first", which leads with the email change's own sentence

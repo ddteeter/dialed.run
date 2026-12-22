@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
-import { Refused } from "../../src/modules/api/answers";
+import { Refused, WithBearer } from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import {
   NOT_FOUND,
@@ -40,6 +40,9 @@ describe("the operation table", () => {
       ["sign-in", "/v1/auth/sign-in/email", "none"],
       ["sign-out", "/v1/auth/sign-out", "session"],
       ["session", "/v1/session", "session"],
+      ["closet", "/v1/closet/pieces", "session"],
+      ["closetPiece", "/v1/closet/pieces/:pieceId", "session"],
+      ["closetPhoto", "/v1/closet/pieces/:pieceId/photos/:size", "session"],
     ]);
   });
 
@@ -59,6 +62,9 @@ describe("the operation table", () => {
       ],
       ["sign-out", []],
       ["session", []],
+      ["closet", []],
+      ["closetPiece", ["NOT_FOUND"]],
+      ["closetPhoto", ["NOT_FOUND"]],
     ]);
     for (const row of operationRows()) {
       expect(row.problems.includes("NOT_FOUND"), row.id).toBe(
@@ -144,6 +150,7 @@ describe("the operation table", () => {
             readBody: UNREAD,
             bodyType: undefined,
             connectingIp: undefined,
+            ifNoneMatch: undefined,
             params: {},
             query: {},
           })
@@ -176,6 +183,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: { n: "2", extra: "x" },
       }),
@@ -191,6 +199,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: { n: "1" },
       }),
@@ -213,6 +222,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: { n: ["1", "2"] },
       }),
@@ -239,12 +249,18 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: { a: "x%20y%2F" },
         query: {},
       }),
     ).resolves.toStrictEqual({
       answer: "body",
-      body: { params: { a: "x y/" }, query: {}, connectingIp: undefined },
+      body: {
+        params: { a: "x y/" },
+        query: {},
+        connectingIp: undefined,
+        ifNoneMatch: undefined,
+      },
     });
     for (const a of ["%zz", "%E0%A4%A", "%"]) {
       await expect(
@@ -252,6 +268,7 @@ describe("the operation table", () => {
           readBody: UNREAD,
           bodyType: undefined,
           connectingIp: undefined,
+          ifNoneMatch: undefined,
           params: { a },
           query: {},
         }),
@@ -273,6 +290,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: {},
       }),
@@ -282,6 +300,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: { a: "%zz" },
         query: {},
       }),
@@ -292,6 +311,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: { a: "x", b: "y" },
         query: {},
       }),
@@ -310,6 +330,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: { n: "1" },
       }),
@@ -320,6 +341,7 @@ describe("the operation table", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: { a: "2" },
         query: { n: "2" },
       }),
@@ -348,6 +370,7 @@ describe("a row's answer", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: {},
       }),
@@ -371,6 +394,7 @@ describe("a row's answer", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: {},
         ...holder("everything"),
@@ -381,6 +405,7 @@ describe("a row's answer", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: {},
         ...holder("shared_and_public"),
@@ -407,6 +432,7 @@ describe("a row's answer", () => {
         readBody: UNREAD,
         bodyType: undefined,
         connectingIp: undefined,
+        ifNoneMatch: undefined,
         params: {},
         query: {},
         ...holder("everything"),
@@ -474,6 +500,31 @@ describe("a row's answer", () => {
     await expect(
       openOperation({ ...spec, problems: ["RATE_LIMITED"] }).handle(input),
     ).resolves.toStrictEqual({ answer: "refused", code: "RATE_LIMITED" });
+  });
+
+  it("throws for a bearer its row does not name, and answers one it does", async () => {
+    const spec = {
+      id: "door",
+      method: "POST",
+      path: "/v1/door",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => new WithBearer("in", "the-bearer"),
+    } as const;
+    const input = { ...BARE, params: {}, query: {} };
+    const unnamed = openOperation(spec);
+    expect(unnamed.answersBearer).toBe(false);
+    await expect(unnamed.handle(input)).rejects.toThrow(
+      "door answered a bearer it does not name",
+    );
+    const named = openOperation({ ...spec, answersBearer: true });
+    expect(named.answersBearer).toBe(true);
+    await expect(named.handle(input)).resolves.toStrictEqual({
+      answer: "body",
+      body: "in",
+      token: "the-bearer",
+    });
   });
 });
 

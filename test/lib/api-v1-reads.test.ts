@@ -5,6 +5,7 @@ import { GARMENT_BRAND_MAX, GARMENT_NAME_MAX } from "../../src/lib/contracts";
 import {
   apiIdSchema,
   apiInstant,
+  apiInstantIfAny,
   apiNull,
   apiSchemaNames,
   CURSOR_MAX,
@@ -244,6 +245,11 @@ describe("the page query", () => {
 describe("an instant", () => {
   it("is unix seconds as ISO 8601, to the millisecond", () => {
     expect(apiInstant(1_768_464_000)).toBe("2026-01-15T08:00:00.000Z");
+  });
+
+  it("is written when there is one, and left out when there is none", () => {
+    expect(apiInstantIfAny(1_768_464_000)).toBe("2026-01-15T08:00:00.000Z");
+    expect(apiInstantIfAny(undefined)).toBeUndefined();
   });
 });
 

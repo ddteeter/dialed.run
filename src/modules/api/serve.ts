@@ -126,6 +126,9 @@ function responseOf(result: OperationResult): Response {
     case "too-large": {
       return problemResponse("PAYLOAD_TOO_LARGE");
     }
+    case "served": {
+      return result.response;
+    }
   }
 }
 
@@ -262,6 +265,7 @@ export async function serveApi(
           readBody: () => apiRequestBody(request),
           bodyType: request.headers.get("content-type") ?? undefined,
           connectingIp: request.headers.get("cf-connecting-ip") ?? undefined,
+          ifNoneMatch: request.headers.get("if-none-match") ?? undefined,
         },
         request.headers,
         deps,

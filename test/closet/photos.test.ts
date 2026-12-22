@@ -1,6 +1,5 @@
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 // A 4000x3000 (12 MP) synthetic JPEG, named `.bin` so wrangler/vite's
 // default module rules load it as raw bytes (an ArrayBuffer) rather than
@@ -29,22 +28,25 @@ import {
   PHOTOS_STILL_HELD,
   maxPhotoBytes,
 } from "../../src/lib/photo-constraints";
-import { photoSizes } from "../../src/lib/garment-photo-key";
+import {
+  garmentSizeKey,
+  photoKeyFor,
+  photoSizes,
+} from "../../src/lib/garment-photo-key";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
 import {
-  getItemPhotoObject,
   isHeldPhotosRefusal,
   isPhotoSize,
+  photoConditions,
   PhotoValidationError,
   reasonFrom,
   removeItemPhoto,
-  unquoteEtag,
   uploadItemPhoto,
   uploadPhotoFromForm,
   validatePhoto,
 } from "../../src/modules/closet/photos";
-import { photoKeyFor } from "../../src/lib/garment-photo-key";
+import { getItemPhotoObject } from "../../src/modules/closet/ops/photo";
 import { nowSeconds } from "../../src/lib/now";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import {
@@ -285,47 +287,22 @@ describe("fitWithin", () => {
   });
 });
 
-/**
-`Headers#get` answers null when the header is absent; parsed, not written.
-*/
-function noHeader(): string | null {
-  return z.null().parse(JSON.parse("null"));
-}
-
-describe("unquoteEtag", () => {
-  it("passes nothing through when there is no header", () => {
-    // Both absences: the parameter is optional and the route hands
-    // `request.headers.get(...)`, which answers null.
-    expect(unquoteEtag(undefined)).toBeUndefined();
-    expect(unquoteEtag(noHeader())).toBeUndefined();
+describe("photoConditions", () => {
+  it("hands R2 the request's If-None-Match as it came", () => {
+    expect(photoConditions('W/"a", "b"').get("if-none-match")).toBe(
+      'W/"a", "b"',
+    );
   });
 
-  it("strips the quotes R2 refuses", () => {
-    // `httpEtag` is quoted and so is every browser's If-None-Match, and
-    // R2's `onlyIf` rejects a quoted value outright — so this runs on
-    // exactly the requests the conditional GET exists for.
-    expect(unquoteEtag('"abc123"')).toBe("abc123");
-    expect(unquoteEtag('  "abc123"  ')).toBe("abc123");
-  });
-
-  it("strips the weak-comparison prefix, and only from the front", () => {
-    expect(unquoteEtag('W/"abc123"')).toBe("abc123");
-    // An etag is opaque: "W/" inside one is part of the value.
-    expect(unquoteEtag('"aW/b"')).toBe("aW/b");
-  });
-
-  it("strips only the outer quotes", () => {
-    // An unanchored strip would rewrite the value itself.
-    expect(unquoteEtag('"a"b"')).toBe('a"b');
-  });
-
-  it("gives up rather than guessing at a list or a wildcard", () => {
-    // R2 takes one value. Picking one out of `a, b` would answer a
-    // question the client did not ask.
-    expect(unquoteEtag('"a", "b"')).toBeUndefined();
-    expect(unquoteEtag("*")).toBeUndefined();
-    expect(unquoteEtag("")).toBeUndefined();
-    expect(unquoteEtag('""')).toBeUndefined();
+  it("hands R2 no condition for a request that sent none", () => {
+    // Both absences: the app's row has `undefined`, and the web's route
+    // `headers.get(...)`, which answers null.
+    const unsent = new Headers().get("if-none-match");
+    for (const absent of [undefined, unsent]) {
+      expect(photoConditions(absent).has("if-none-match"), String(absent)).toBe(
+        false,
+      );
+    }
   });
 });
 
@@ -469,18 +446,26 @@ describe("what the pipeline stores and refuses", () => {
     ).toBeUndefined();
   });
 
-  it("ignores a malformed If-None-Match rather than failing the request", async () => {
-    // R2 rejects a quoted etag, and a list of them has no single answer —
-    // either way the right outcome is a normal, unconditional hit.
+  it("reads If-None-Match as HTTP does: a list, a wildcard, a weak tag", async () => {
     const { client, userId, itemId } = await itemWithPhoto();
-    const object = await getItemPhotoObject(
-      client,
-      userId,
-      itemId,
-      "thumb",
-      '"a", "b"',
-    );
-    expect(object !== undefined && "body" in object).toBe(true);
+    const ask = (ifNoneMatch?: string | null) =>
+      getItemPhotoObject(client, userId, itemId, "thumb", ifNoneMatch);
+    const first = await ask();
+    if (first === undefined) throw new Error("expected an object");
+    const hasBody = (object: Awaited<ReturnType<typeof ask>>) =>
+      object !== undefined && "body" in object;
+    // None, or tags that are not this photo's: the bytes.
+    expect(hasBody(first)).toBe(true);
+    expect(hasBody(await ask('"a", "b"'))).toBe(true);
+    // The photo's own tag, however it is sent: no bytes read.
+    for (const header of [
+      first.httpEtag,
+      `W/${first.httpEtag}`,
+      `"a", ${first.httpEtag}`,
+      "*",
+    ]) {
+      expect(hasBody(await ask(header)), header).toBe(false);
+    }
   });
 });
 
@@ -555,6 +540,36 @@ describe("keys are built from real values, never from a null", () => {
     expect(
       await getItemPhotoObject(client, userId, item.id, "original"),
     ).toBeUndefined();
+  });
+
+  it("serves nothing for a size whose bytes are gone from storage", async () => {
+    // The row still names the photo, but the object was removed, as a
+    // cleanup between two deploys can leave it.
+    const { client, userId, itemId, photoKey } = await itemWithPhoto();
+    await env.MEDIA.delete(garmentSizeKey(photoKey, "card"));
+    expect(
+      await getItemPhotoObject(client, userId, itemId, "card"),
+    ).toBeUndefined();
+  });
+
+  it("serves nothing for a piece with no photo, even if bytes sit where its key would name", async () => {
+    // A key built from no version reads `null/card.webp`; a read that
+    // took the missing photo for one would find these.
+    const client = db();
+    const userId = newUlid();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Never photographed",
+    });
+    for (const size of photoSizes) {
+      await env.MEDIA.put(`null/${size}.webp`, new Uint8Array([1, 2, 3]));
+    }
+    for (const size of photoSizes) {
+      expect(
+        await getItemPhotoObject(client, userId, item.id, size),
+        size,
+      ).toBeUndefined();
+    }
   });
 });
 

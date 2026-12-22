@@ -83,7 +83,7 @@ export function apiIdSchema() {
   return z.string().min(ID_LENGTH).max(ID_LENGTH).regex(ULID);
 }
 
-function instantSchema() {
+export function instantSchema() {
   return z.iso.datetime().max(INSTANT_LENGTH);
 }
 
@@ -92,6 +92,15 @@ An instant in unix seconds, as the API writes it.
 */
 export function apiInstant(seconds: number): string {
   return new Date(seconds * 1000).toISOString();
+}
+
+/**
+An instant that may not be there: the API's instant, or nothing.
+*/
+export function apiInstantIfAny(
+  seconds: number | undefined,
+): string | undefined {
+  return seconds === undefined ? undefined : apiInstant(seconds);
 }
 
 /**
@@ -235,20 +244,36 @@ export function pagesByScope<
 }
 
 /**
- * A piece (design 130 §Pieces, design 346's indicators): the closet's
- * facts, and whether it is on a shared run, on a public run, and whether
- * its runner's closet is public on the web.
+ * What every piece the API answers holds, whoever reads it (design 374,
+ * the owner's ruling 2): a token's piece here, and the app's closet
+ * piece (`./closet.ts`), which extends it.
  */
-function pieceShape() {
+export function pieceCoreShape() {
   return {
     id: apiIdSchema(),
     name: z.string().max(GARMENT_NAME_MAX),
     brand: z.string().max(GARMENT_BRAND_MAX).nullable(),
-    model: z.string().max(MODEL_MAX).nullable(),
     category: z.enum(garmentCategories),
     type: z.string().max(TYPE_MAX).nullable(),
     retiredAt: instantSchema().nullable(),
     addedAt: instantSchema(),
+  };
+}
+
+/**
+ * A piece (design 130 §Pieces, design 346's indicators): the closet's
+ * facts, and whether it is on a shared run, on a public run, and whether
+ * its runner's closet is public on the web. Its model follows its brand,
+ * as it always has on the wire.
+ */
+function pieceShape() {
+  const { id, name, brand, ...core } = pieceCoreShape();
+  return {
+    id,
+    name,
+    brand,
+    model: z.string().max(MODEL_MAX).nullable(),
+    ...core,
     onSharedRun: z.boolean(),
     onPublicRun: z.boolean(),
     closetPublic: z.boolean(),

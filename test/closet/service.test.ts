@@ -19,14 +19,16 @@ import {
   createItem,
   deleteItem,
   getItemDetail,
-  getItemDetailWithPairs,
   getOwnedItem,
-  listItems,
   NotFoundError,
   retireItem,
   unretireItem,
   updateItem,
 } from "../../src/modules/closet/service";
+import {
+  getItemDetailWithPairs,
+  listItems,
+} from "../../src/modules/closet/ops";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import { nowSeconds } from "../../src/lib/now";
 

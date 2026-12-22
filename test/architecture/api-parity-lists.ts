@@ -34,9 +34,21 @@ const STRAVA = "Strava is connected and disconnected on the web";
 const GARMIN = "Garmin import is on the web";
 const TAKEDOWN = "the takedown form is for anyone, account or not, on the web";
 const APP_ATTEST = "the app proves itself with App Attest, not Turnstile";
+const EXPORT = "the data export downloads in the browser, from a signed link";
+const ACCESS_REQUEST =
+  "the marketing site's request-access form, for someone with no account";
+const APP_AUTH = "the app signs in through /v1/auth/*, on its own instance";
+const BROWSER_REPORT = "a browser's report of its own CSP; the app has none";
+const STRAVA_WEBHOOK =
+  "Strava's handshake and webhook: a machine, not a runner";
+const APP_METRICS =
+  "the app hands MetricKit's summaries to POST /v1/metrics (API-11b)";
+const LINK_PREVIEW = "a link preview's card, fetched by whoever unfurls a link";
+const SHOP_LINK = "a shop link, which the app opens in the browser";
 
 /**
- * One row per server function no operation mirrors yet. The `pending`
+ * One row per server function, and per route handler, no operation
+ * mirrors yet. The `pending`
  * rows only shrink: a row leaves when an operation mirrors its function,
  * and the test pins their count.
  */
@@ -93,9 +105,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "closet/functions.ts createItemFn": "pending",
   "closet/functions.ts deleteItemFn": "pending",
   "closet/functions.ts getDraftFn": "pending",
-  "closet/functions.ts getItemFn": "pending",
   "closet/functions.ts listDraftsFn": "pending",
-  "closet/functions.ts listItemsFn": "pending",
   "closet/functions.ts pasteDraftsFn": "pending",
   "closet/functions.ts readWaitingDraftsFn": "pending",
   "closet/functions.ts removeDraftFn": "pending",
@@ -237,6 +247,24 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "safety/functions.ts unblockRunnerAction": "pending",
   "safety/functions.ts unblockTakedownRequesterAction": "desk",
   "safety/functions.ts undenyDomainAction": "desk",
+
+  // ---- route handlers (design 374 §B1): `verification-class`'s names
+  "routes/account/export.$token.ts GET": { webOnly: EXPORT },
+  "routes/account/unsubscribe.tsx POST": { webOnly: EMAIL_LINK },
+  "routes/api/access-requests.ts POST": { webOnly: ACCESS_REQUEST },
+  "routes/api/auth/$.ts GET": { replaced: APP_AUTH },
+  "routes/api/auth/$.ts POST": { replaced: APP_AUTH },
+  "routes/api/csp-report.ts POST": { webOnly: BROWSER_REPORT },
+  "routes/api/health.ts GET": "desk",
+  "routes/api/strava.$key.ts GET": { webOnly: STRAVA_WEBHOOK },
+  "routes/api/strava.$key.ts POST": { webOnly: STRAVA_WEBHOOK },
+  "routes/api/vitals.ts POST": { replaced: APP_METRICS },
+  "routes/desk/review-photo.$.tsx GET": "desk",
+  "routes/feed/photo.$.tsx GET": "pending",
+  "routes/og/default.ts GET": { webOnly: LINK_PREVIEW },
+  "routes/og/kit.$entryId.ts GET": { webOnly: LINK_PREVIEW },
+  "routes/out/$ref.ts GET": { webOnly: SHOP_LINK },
+  "routes/runs/strava-connect.ts GET": { webOnly: STRAVA },
 };
 
 /**
@@ -252,7 +280,15 @@ export const IS_PARITY_COMPLETE = false;
  * it (#765).
  */
 export type Mirror =
-  | { readonly mirrors: readonly [string, ...string[]] }
+  | {
+      readonly mirrors: readonly [string, ...string[]];
+      /**
+       * Why its functions cannot share a body with the row, which
+       * `ops-are-shared` otherwise holds them to (design 374 §B2). Only
+       * shrinks.
+       */
+      readonly answersApart?: string;
+    }
   | { readonly mirrorsNone: string };
 
 /**
@@ -279,11 +315,17 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   bands: { mirrorsNone: TOKEN_READ },
   "sign-in": { mirrorsNone: BETTER_AUTH_DIRECT },
   "sign-out": { mirrorsNone: BETTER_AUTH_DIRECT },
+  // The app's closet (design 374), through `closet/ops`.
+  closet: { mirrors: ["closet/functions.ts listItemsFn"] },
+  closetPiece: { mirrors: ["closet/functions.ts getItemFn"] },
+  closetPhoto: { mirrors: ["routes/closet/photo.$itemId.$size.ts GET"] },
   session: {
     mirrors: [
       "auth/functions.ts getSession",
       "auth/functions.ts signedInQuery",
       "account/functions.ts optionalAccountQuery",
     ],
+    answersApart:
+      "the web's read the session from its cookie, the app's from its bearer",
   },
 };

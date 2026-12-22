@@ -11,21 +11,31 @@
  * `openapi/v1.json`.
  *
  * - A path's `:pieceId` is written `{pieceId}`; a row's `id` is its
- *   `operationId`.
- * - A parameter is written from its schema's output side where zod can
- *   represent it (a digit string piped to a number is an integer with
- *   its bounds: what a caller means), and from its input side where it
- *   cannot (a cursor's decode: what a caller sends).
+ *   `operationId`, under its method. A row's body is written from its
+ *   schema's input side, closed, as JSON.
+ * - A parameter is written from its schema's input side, what a caller
+ *   sends, unless zod reads that text as a number or a boolean: then from
+ *   its output side, where zod can represent it (a digit string piped to
+ *   a number is an integer with its bounds: what a caller means). A
+ *   string read as another string (a cursor, decoded to an id) is the
+ *   text a caller sends.
  * - A row's answer is a component named for the row. A token's row
  *   answers one schema per scope, each a component, told apart by the
  *   `scope` member each must carry.
  * - A schema the table names (`apiSchemaNames()`, design 346) is a
  *   component of that name, written once and referenced wherever an
  *   answer holds it.
- * - A row documents the problems its scheme's frame can answer and those
- *   it names as its own (its `problems`), by status, each a `Problem`.
- * - A token's row answers its 200 with an `ETag`, and a 304 with none of
- *   its body to a request whose `If-None-Match` names it (`./etag`).
+ * - A row documents the problems its scheme's frame can answer (for a
+ *   session's row, those its gate can: `sessionGateRefusals()`), a body's
+ *   ceiling when it takes one, and those it names as its own (its
+ *   `problems`), by status, each a `Problem`.
+ * - A token's row, and a row that answers bytes (a stored photo), answer
+ *   their 200 with an `ETag`, and a 304 with none of the body to a request
+ *   whose `If-None-Match` names it (`./etag`, R2's own). Bytes are of the
+ *   media type their schema says (`contentMediaType`), and never a
+ *   component.
+ * - A row that answers a session's bearer says so in its 200's
+ *   `set-auth-token` header.
  * - What the API answers is written open, for a client built today to
  *   read an answer a later deploy extends: an object takes members it
  *   does not name, an enum any value of its type, a `oneOf` anything
@@ -53,6 +63,10 @@ import {
   apiSchemaNames,
   type ApiSchemaNames,
 } from "../../lib/contracts/api-v1/reads";
+import {
+  sessionGateRefusals,
+  type SessionGateName,
+} from "../../lib/contracts/api-v1/sessions";
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
 
@@ -66,15 +80,24 @@ What the assembler reads of any row.
 */
 interface Documented {
   readonly id: string;
+  /**
+  `GET` when left out.
+  */
+  readonly method?: "GET" | "POST";
   readonly path: string;
   readonly params: z.ZodType;
   readonly query: z.ZodType;
+  /**
+  The JSON body the row takes; none when left out.
+  */
+  readonly body?: z.ZodType | undefined;
   readonly problems: readonly ApiProblemCode[];
+  readonly answersBearer?: boolean;
 }
 
 /**
  * A row as the document needs it: the table's rows, less their handlers.
- * A row with no token answers one schema; a token's row, one per scope.
+ * A token's row answers one schema per scope; any other row, one.
  */
 export type DocumentedRow =
   | (Documented & {
@@ -84,6 +107,11 @@ export type DocumentedRow =
   | (Documented & {
       readonly scheme: "apiToken";
       readonly response: Readonly<Record<ApiTokenScope, z.ZodType>>;
+    })
+  | (Documented & {
+      readonly scheme: "session";
+      readonly gate: SessionGateName;
+      readonly response: z.ZodType;
     });
 
 interface Reference {
@@ -131,11 +159,25 @@ const IF_NONE_MATCH: Parameter = {
 };
 
 /**
-`shared_and_public` → `SharedAndPublic`; `pieceRuns` → `PieceRuns`.
+What sign-in answers beside its body: the session's bearer.
+*/
+const BEARER_HEADERS = {
+  "set-auth-token": {
+    description:
+      "The session's bearer, sent back as `Authorization: Bearer` on a session's rows.",
+    required: true,
+    schema: { type: "string" },
+  },
+};
+
+const JSON_TYPE = "application/json";
+
+/**
+`shared_and_public` → `SharedAndPublic`; `pieceRuns` → `PieceRuns`; `sign-in` → `SignIn`.
 */
 function pascal(word: string): string {
   return word
-    .split("_")
+    .split(/[_-]/u)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
 }
@@ -163,6 +205,11 @@ function membersOf(
 }
 
 /**
+The longest name JSON Schema gives a type (`boolean`, `integer`), with room.
+*/
+const TYPE_NAME_MAX = 16;
+
+/**
  * A row's path parameters or its query, one parameter per member of its
  * strict object. A path's are always required; a query's when its schema
  * says so.
@@ -185,23 +232,29 @@ function parametersOf(
   });
   const sides = { sent: membersOf(sent, what), read: membersOf(read, what) };
   const required = new Set(sent.required);
-  return Object.entries(sides.sent).map(([name, sentSide]) => ({
-    name,
-    in: place,
-    required: place === "path" || required.has(name),
-    schema: unwritable.has(name) ? sentSide : sides.read[name],
-  }));
+  return Object.entries(sides.sent).map(([name, sentSide]) => {
+    const readSide = sides.read[name];
+    const readType = z
+      .object({ type: z.string().max(TYPE_NAME_MAX) })
+      .safeParse(readSide).data?.type;
+    return {
+      name,
+      in: place,
+      required: place === "path" || required.has(name),
+      schema:
+        readType === "string" || unwritable.has(name) ? sentSide : readSide,
+    };
+  });
 }
 
 /**
- * The problems a scheme's frame can answer for any of its rows: an
- * exhaustive switch with no default, so a new scheme does not compile
- * until it says. A row's own are its `problems`.
+ * The problems a scheme's frame can answer for any of its rows, and a
+ * session row's gate for it: an exhaustive switch with no default, so a
+ * new scheme does not compile until it says. A row's own are its
+ * `problems`.
  */
-function frameProblems(
-  scheme: DocumentedRow["scheme"],
-): readonly ApiProblemCode[] {
-  switch (scheme) {
+function frameProblems(row: DocumentedRow): readonly ApiProblemCode[] {
+  switch (row.scheme) {
     case "none": {
       return ["INVALID_REQUEST", "INTERNAL"];
     }
@@ -216,11 +269,18 @@ function frameProblems(
         "INTERNAL",
       ];
     }
+    case "session": {
+      return [
+        "INVALID_REQUEST",
+        ...sessionGateRefusals()[row.gate],
+        "INTERNAL",
+      ];
+    }
   }
 }
 
 /**
-What a row's operation asks for: nothing, or a bearer token.
+What a row's operation asks for: nothing, a personal token, or a session's bearer.
 */
 function securityOf(
   scheme: DocumentedRow["scheme"],
@@ -232,36 +292,35 @@ function securityOf(
     case "apiToken": {
       return [{ apiToken: [] }];
     }
+    case "session": {
+      return [{ session: [] }];
+    }
   }
 }
 
 /**
- * What a row's scheme adds for a caller that keeps an answer: for a
- * token's row, the header that sends its tag back, the tag on its 200,
- * and the 304. A row with no token has none.
+ * What a tagged answer adds for a caller that keeps it: the header that
+ * sends its tag back, the tag on its 200, and the 304. An untagged
+ * answer has none.
  */
-function conditionalOf(scheme: DocumentedRow["scheme"]): {
+function conditionalOf(isTagged: boolean): {
   readonly parameters: readonly Parameter[];
   readonly tagged: Readonly<Record<string, unknown>>;
   readonly notModified: Readonly<Record<string, unknown>>;
 } {
-  switch (scheme) {
-    case "none": {
-      return { parameters: [], tagged: {}, notModified: {} };
-    }
-    case "apiToken": {
-      return {
-        parameters: [IF_NONE_MATCH],
-        tagged: { headers: ETAG_HEADERS },
-        notModified: {
-          "304": {
-            description: "Not Modified: If-None-Match names this answer",
-            headers: ETAG_HEADERS,
-          },
-        },
-      };
-    }
+  if (!isTagged) {
+    return { parameters: [], tagged: {}, notModified: {} };
   }
+  return {
+    parameters: [IF_NONE_MATCH],
+    tagged: ETAG_HEADERS,
+    notModified: {
+      "304": {
+        description: "Not Modified: If-None-Match names this answer",
+        headers: ETAG_HEADERS,
+      },
+    },
+  };
 }
 
 /**
@@ -463,16 +522,34 @@ function component(name: string, schema: z.ZodType, into: Into): Reference {
 }
 
 /**
- * A row's 200: its answer as a component; or, for a token's row, each
+A row's 200 body: its media type and its schema.
+*/
+interface Answer {
+  readonly mediaType: string;
+  readonly schema: unknown;
+}
+
+/**
+ * A row's 200: its answer as a component, or bytes of the media type
+ * their schema says, as zod writes them; or, for a token's row, each
  * scope's answer as a component and the 200 as whichever its `scope`
  * names. A scope's schema that does not say that scope is refused: the
  * document would tell two answers apart by a member one of them lacks.
  */
-function answerOf(row: DocumentedRow, into: Into): unknown {
+function answerOf(row: DocumentedRow, into: Into): Answer {
   const name = pascal(row.id);
   switch (row.scheme) {
-    case "none": {
-      return component(name, row.response, into);
+    case "none":
+    case "session": {
+      const written = into.answer(row.response);
+      const { contentMediaType } = written;
+      if (typeof contentMediaType === "string") {
+        return { mediaType: contentMediaType, schema: written };
+      }
+      return {
+        mediaType: JSON_TYPE,
+        schema: into.define(name, opened(written, name, into.define)),
+      };
     }
     case "apiToken": {
       const members = apiTokenScopes.map((scope) => {
@@ -485,32 +562,51 @@ function answerOf(row: DocumentedRow, into: Into): unknown {
         }
         return schema;
       });
-      return opened(
-        { oneOf: members, discriminator: { propertyName: "scope" } },
-        name,
-        into.define,
-      );
+      return {
+        mediaType: JSON_TYPE,
+        schema: opened(
+          { oneOf: members, discriminator: { propertyName: "scope" } },
+          name,
+          into.define,
+        ),
+      };
     }
   }
 }
 
 /**
- * A row's responses: its 200, its 304 if its scheme answers one, and
- * one problem response per status its frame or the row itself can
- * answer, described by that status's codes, each once.
+Whether a row's answer carries its tag: a token's, or bytes.
+*/
+function isTagged(row: DocumentedRow, answer: Answer): boolean {
+  return row.scheme === "apiToken" || answer.mediaType !== JSON_TYPE;
+}
+
+/**
+ * A row's responses: its 200, with the headers it carries, its 304 if
+ * its answer is tagged, and one problem response per status its frame,
+ * its body or the row itself can answer, described by that status's
+ * codes, each once.
  */
 function responsesOf(
   row: DocumentedRow,
-  into: Into,
+  answer: Answer,
 ): Readonly<Record<string, unknown>> {
-  const codes = new Set([...frameProblems(row.scheme), ...row.problems]);
+  const codes = new Set([
+    ...frameProblems(row),
+    ...(row.body === undefined ? [] : (["PAYLOAD_TOO_LARGE"] as const)),
+    ...row.problems,
+  ]);
   const byStatus = Map.groupBy(codes, (code) => API_PROBLEMS[code].status);
-  const { tagged, notModified } = conditionalOf(row.scheme);
+  const { tagged, notModified } = conditionalOf(isTagged(row, answer));
+  const headers = {
+    ...tagged,
+    ...(row.answersBearer === true && BEARER_HEADERS),
+  };
   return {
     "200": {
       description: "OK",
-      ...tagged,
-      content: { "application/json": { schema: answerOf(row, into) } },
+      ...(Object.keys(headers).length > 0 && { headers }),
+      content: { [answer.mediaType]: { schema: answer.schema } },
     },
     ...notModified,
     ...Object.fromEntries(
@@ -529,17 +625,56 @@ function responsesOf(
   };
 }
 
+/**
+A row's body as a caller sends it: JSON, its schema's input side, closed.
+*/
+function requestBodyOf(row: DocumentedRow): Readonly<Record<string, unknown>> {
+  if (row.body === undefined) {
+    return {};
+  }
+  const schema = bare(z.toJSONSchema(row.body, { io: "input" }));
+  return {
+    requestBody: { required: true, content: { [JSON_TYPE]: { schema } } },
+  };
+}
+
 function operationOf(row: DocumentedRow, into: Into): unknown {
+  const answer = answerOf(row, into);
   return {
     operationId: row.id,
     parameters: [
       ...parametersOf(row, "path"),
       ...parametersOf(row, "query"),
-      ...conditionalOf(row.scheme).parameters,
+      ...conditionalOf(isTagged(row, answer)).parameters,
     ],
+    ...requestBodyOf(row),
     security: securityOf(row.scheme),
-    responses: responsesOf(row, into),
+    responses: responsesOf(row, answer),
   };
+}
+
+/**
+ * Each path's operations, by method, in the rows' order. Two rows of one
+ * path and method are refused, never the second written over the first.
+ */
+function pathsOf(
+  rows: readonly DocumentedRow[],
+  into: Into,
+): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+  const paths = new Map<string, Map<string, unknown>>();
+  for (const row of rows) {
+    const path = row.path.replaceAll(/:(\w+)/gu, "{$1}");
+    const methods = paths.get(path) ?? new Map<string, unknown>();
+    const method = (row.method ?? "GET").toLowerCase();
+    if (methods.has(method)) {
+      throw new Error(`two rows answer ${method} ${path}`);
+    }
+    methods.set(method, operationOf(row, into));
+    paths.set(path, methods);
+  }
+  return Object.fromEntries(
+    [...paths].map(([path, methods]) => [path, Object.fromEntries(methods)]),
+  );
 }
 
 /**
@@ -577,12 +712,7 @@ export function openApiDocument(
   };
   const into: Into = { define, answer };
   component("Problem", apiProblemSchema, into);
-  const paths = Object.fromEntries(
-    rows.map((row) => [
-      row.path.replaceAll(/:(\w+)/gu, "{$1}"),
-      { get: operationOf(row, into) },
-    ]),
-  );
+  const paths = pathsOf(rows, into);
   return {
     openapi: "3.1.0",
     info: { title: "dialed.run API", version: String(API_VERSION) },
@@ -590,7 +720,14 @@ export function openApiDocument(
     paths,
     components: {
       schemas: Object.fromEntries(schemas),
-      securitySchemes: { apiToken: { type: "http", scheme: "bearer" } },
+      securitySchemes: {
+        apiToken: { type: "http", scheme: "bearer" },
+        session: {
+          type: "http",
+          scheme: "bearer",
+          description: "The bearer sign-in answers in `set-auth-token`.",
+        },
+      },
     },
   };
 }

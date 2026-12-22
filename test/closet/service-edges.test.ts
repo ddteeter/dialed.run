@@ -22,11 +22,11 @@ import {
   getItemDetail,
   getItemsByIds,
   getOwnedItem,
-  listItems,
   retireItem,
   unretireItem,
   withResolvedProduct,
 } from "../../src/modules/closet/service";
+import { listItems } from "../../src/modules/closet/ops";
 
 import { nowSeconds } from "../../src/lib/now";
 import { uniqueName } from "../unique-name";

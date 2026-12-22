@@ -13,7 +13,8 @@
  */
 import { attempt, type ClosetPort, type PieceView } from "../../dsl";
 import { coreDb, primaryCoreDb } from "../../../src/env";
-import { type ClosetItemView, listItems } from "../../../src/modules/closet";
+import { type ClosetItemView } from "../../../src/modules/closet";
+import { listItems } from "../../../src/modules/closet/ops";
 import {
   closetFiltersInput,
   itemIdInput,

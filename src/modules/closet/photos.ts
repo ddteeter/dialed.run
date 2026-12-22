@@ -582,57 +582,16 @@ export function reasonFrom(error: unknown): string {
  * answers 404) rather than throwing when there's simply no photo yet.
  */
 /**
- * R2's `onlyIf` rejects a quoted etag outright — but `httpEtag` is quoted,
- * and so is every browser's If-None-Match, so passing one straight through
- * throws on exactly the requests this optimisation exists for. Strips the
- * quotes and the weak-comparison prefix, and gives up on the multi-etag
- * form (`a, b`) rather than guessing, since R2 takes a single value.
+ * The conditions R2 reads a photo under: the request's If-None-Match as
+ * it came, so a list, `*` and a weak tag answer as HTTP says, or none
+ * when the request sent none.
  */
-export function unquoteEtag(
-  value: string | null | undefined,
-): string | undefined {
-  if (value === null || value === undefined) return undefined;
-  const trimmed = value.trim().replace(/^W\//, "");
-  // No empty check here: an empty value falls through to the one at the
-  // bottom, which has to exist anyway for `""`. Mutation testing found the
-  // first one unkillable, which is what a redundant condition looks like.
-  if (trimmed === "*" || trimmed.includes(",")) return undefined;
-  const unquoted = trimmed.replaceAll(/^"|"$/g, "");
-  return unquoted === "" ? undefined : unquoted;
-}
-
-/**
- * The stored object, or a bodyless hit when the caller already has this
- * exact version.
- *
- * `onlyIf` hands the conditional request to R2 itself: on an etag match it
- * returns metadata with no `body`, so the bytes are never read out of
- * storage or streamed back. Repeat views of a wardrobe grid are the common
- * case — several photos, revisited constantly — and this is what makes
- * serving them through the Worker cheap rather than merely correct.
- */
-export async function getItemPhotoObject(
-  db: Db,
-  userId: string,
-  itemId: string,
-  size: string,
-  ifNoneMatch?: string | null,
-): Promise<R2Object | R2ObjectBody | undefined> {
-  const item = await getOwnedItem(db, userId, itemId);
-  if (item.photoKey === null || !isPhotoSize(size)) return undefined;
-  const key = garmentSizeKey(item.photoKey, size);
-  const conditionalEtag = unquoteEtag(ifNoneMatch);
-  const object =
-    // Equivalent mutant: R2 treats `etagDoesNotMatch: undefined` as no
-    // condition at all, so both arms answer the same for a caller that
-    // sent no usable header. The branch is here to say so out loud.
-    // Stryker disable next-line ConditionalExpression
-    conditionalEtag === undefined
-      ? await env.MEDIA.get(key)
-      : await env.MEDIA.get(key, {
-          onlyIf: { etagDoesNotMatch: conditionalEtag },
-        });
-  return object ?? undefined;
+export function photoConditions(ifNoneMatch: string | null | undefined) {
+  const conditions = new Headers();
+  if (ifNoneMatch !== null && ifNoneMatch !== undefined) {
+    conditions.set("if-none-match", ifNoneMatch);
+  }
+  return conditions;
 }
 
 /**

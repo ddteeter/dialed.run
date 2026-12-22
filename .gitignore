@@ -77,3 +77,6 @@ ios/**/Secrets.xcconfig
 *.certSigningRequest
 *.ips
 *.crash
+
+# Schemathesis's cache, from `npm run api:contract`.
+.schemathesis/

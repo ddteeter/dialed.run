@@ -284,7 +284,8 @@ describe("a row's method", () => {
       expect(row.method, row.id).toBe("GET");
       expect(row.body, row.id).toBeUndefined();
     }
-    // A token's rows read; the app's session rows sign in and out.
+    // A token's rows read; the app's session rows sign in and out, and
+    // read the closet.
     expect(table.map(({ id, method }) => [id, method])).toStrictEqual([
       ["meta", "GET"],
       ["pieces", "GET"],
@@ -295,6 +296,9 @@ describe("a row's method", () => {
       ["sign-in", "POST"],
       ["sign-out", "POST"],
       ["session", "GET"],
+      ["closet", "GET"],
+      ["closetPiece", "GET"],
+      ["closetPhoto", "GET"],
     ]);
     const refused = await serveApi(
       request("/v1/pieces", { method: "POST", body: "{}" }),
