@@ -18,12 +18,13 @@ The commands an agent works with (design 392). Each is a script in
 | `test-logic [<package>… \| --changed]`       | the logic packages' tests, on the Mac: no simulator, no slot                                   |
 | `test-hosted`                                | `AppTests/`, inside the app                                                                    |
 | `test-screens`                               | the screen tests                                                                               |
-| `journeys`                                   | the journeys, one at a time                                                                    |
+| `journeys`                                   | the journeys, one at a time, against the lane's Worker, which it starts                        |
+| `test-api`                                   | `DialedAPI`'s tests on the Mac against the lane's Worker, which it starts                      |
 | `results <xcresult>… [--coverage] [--json]`  | reads result bundles again                                                                     |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
-| `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker                                           |
+| `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker and seed server                           |
 
 `test-hosted`, `test-screens` and `journeys` take:
 
@@ -43,6 +44,24 @@ booted for a run is shut down after it.
 
 Each boot switches the simulator to dark and back once. A new or erased one
 ignores a test's own switch to dark until that is done (#2194).
+
+## Against the real Worker
+
+`journeys` and `test-api` start the lane's Worker and seed server when they
+are not up (design 411), and leave them up. `lane-env stop` or `lane-down`
+stops them. Their logs are `ios/.derived/worker/log` and `seed/log`; one that
+would not start leaves `worker-failed.log` or `seed-failed.log`, and the run
+ends `RESULT journeys failed at=lane-env`, exit 3.
+
+A journey makes its own account through `SeedClient` in
+`ios/UITests/Support/`, which reads `SEED_URL`, then launches the app with
+`API_BASE_URL` and `DIALED_TEST_SESSION`. The scenarios it can ask for are in
+`docs/designs/410-seed-scenarios.md`. A journey goes in
+`ios/UITests/Journeys/`, and its class name in `Screens.xctestplan`'s
+`skippedTests`; a screen test's class name goes in `Journeys.xctestplan`'s.
+A test in `DialedAPI` that needs the
+Worker is skipped when `DIALED_API_URL` is unset, as it is under
+`test-logic`.
 
 ## Before you ship
 

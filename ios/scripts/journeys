@@ -1,8 +1,9 @@
 #!/bin/sh
 # shellcheck source-path=SCRIPTDIR
 # Runs the journeys, one at a time, because a lane's Worker writes one local
-# database (design 392). TEST-08 makes this start the Worker.
-# It builds first when the last build is older than the sources, and waits
+# database (design 392). It starts the Worker and the seed server first, so
+# one that will not start fails before a build or a simulator, and tells the
+# tests where the seed server is, as SEED_URL (design 411). It builds when the last build is older than the sources, and waits
 # for a simulator slot. Exit 0, 1 when a test fails, 2 when the app does not
 # build, 3 on an environment failure. The options are in lib/plan.sh.
 set -u
@@ -10,5 +11,9 @@ set -u
 . "$(dirname -- "$0")/lib/toolchain.sh"
 # shellcheck source=lib/plan.sh
 . "$IOS_DIR/scripts/lib/plan.sh"
+# shellcheck source=lib/servers.sh
+. "$IOS_DIR/scripts/lib/servers.sh"
 
+servers_start journeys
+export TEST_RUNNER_SEED_URL="$SEED_URL" TEST_RUNNER_API_BASE_URL="$API_BASE_URL"
 run_plan journeys Journeys DialedUITests "$@"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Runs DialedAPI's tests on the Mac with the lane's real Worker up
+# (design 411): no simulator, no slot. test-logic runs the same tests with
+# no Worker, and the ones that need it are skipped. The RESULT line, the
+# run's folder and the exit codes are test-logic's; a server that will not
+# start is an environment failure, 3.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/servers.sh
+. "$IOS_DIR/scripts/lib/servers.sh"
+
+servers_start test-api
+export TEST_RUNNER_DIALED_API_URL="$API_BASE_URL" TEST_RUNNER_SEED_URL="$SEED_URL"
+exec "$IOS_DIR/scripts/test-logic" DialedAPI

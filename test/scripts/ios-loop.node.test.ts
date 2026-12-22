@@ -39,6 +39,15 @@ function machineWithLane(): Machine {
   return machine;
 }
 
+/**
+The same, able to start its servers: `lane-env` wants an install.
+*/
+function machineWithServers(): Machine {
+  const machine = machineWithLane();
+  mkdirSync(path.join(machine.repo, "node_modules"));
+  return machine;
+}
+
 function command(
   machine: Machine,
   name: string,
@@ -417,7 +426,7 @@ describe("the simulator tiers", () => {
     ["test-screens", "Screens", ""],
     ["journeys", "Journeys", " -parallel-testing-enabled NO"],
   ])("%s runs the %s plan on the lane's device", (name, plan, extra) => {
-    const machine = machineWithLane();
+    const machine = machineWithServers();
     machine.write("bundle/tests.json", PASSING);
     const run = command(machine, name);
     expect(run.status).toBe(0);
@@ -939,5 +948,54 @@ describe("check", () => {
 
   it("refuses an option it does not know", () => {
     expect(command(newMachine(), "check", ["--all"]).status).toBe(3);
+  });
+});
+
+describe("the commands that test against the real Worker", () => {
+  it("journeys tells the tests where the lane's servers are", () => {
+    const machine = machineWithServers();
+    machine.write("bundle/tests.json", PASSING);
+    expect(command(machine, "journeys").status).toBe(0);
+    expect(callsOf(machine, "runner")).toStrictEqual(
+      expect.arrayContaining([
+        `runner TEST_RUNNER_API_BASE_URL=http://localhost:${String(machine.portBase + 1)}`,
+        `runner TEST_RUNNER_SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
+      ]),
+    );
+  }, 60_000);
+
+  it("journeys fails before a build or a simulator when a server will not start", () => {
+    const machine = machineWithServers();
+    machine.flag("no-seed", true);
+    const run = command(machine, "journeys");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)).toContain("RESULT journeys failed at=lane-env");
+    expect(run.out).toContain("seed: broken");
+    expect(run.out).not.toContain("RESULT lane-env");
+    expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+    expect(run.out).not.toContain("SLOT");
+  }, 60_000);
+
+  it("test-api runs DialedAPI's tests with both servers up", () => {
+    const machine = machineWithServers();
+    machine.write(
+      "repo/ios/Packages/DialedAPI/Package.swift",
+      "// swift-tools-version: 6.2\n",
+    );
+    machine.write("repo/ios/Packages/DialedAPI/Tests/T.swift", "");
+    machine.write("DialedAPI.events", PASSING_EVENTS);
+    const run = command(machine, "test-api");
+    expect(run.status).toBe(0);
+    expect(linesOf(run).at(-1)).toContain("RESULT test-logic passed tests=1");
+    expect(callsOf(machine, "api")).toStrictEqual([
+      `api DIALED_API_URL=http://localhost:${String(machine.portBase + 1)} SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
+    ]);
+  }, 60_000);
+
+  it("test-api says no lane is up", () => {
+    const run = command(newMachine(), "test-api");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("fix: run ios/scripts/lane-up <lane>");
+    expect(linesOf(run).at(-1)).toBe("RESULT test-api failed at=lane-env");
   });
 });
