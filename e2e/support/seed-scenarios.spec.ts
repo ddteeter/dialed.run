@@ -66,8 +66,8 @@ function seedsAt(origin: string): Seeds {
 }
 
 const test = base.extend<{ seeds: Seeds }>({
-  seeds: async ({ baseURL = "" }, use) => {
-    const server = await startSeedServer(Number(new URL(baseURL).port));
+  seeds: async ({ baseURL: appURL = "" }, use) => {
+    const server = await startSeedServer(Number(new URL(appURL).port));
     await use(seedsAt(server.origin));
     await server.close();
   },
