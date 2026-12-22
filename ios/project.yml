@@ -103,6 +103,10 @@ targets:
   DialedAppTests:
     type: bundle.unit-test
     platform: iOS
+    settings:
+      base:
+        # A test bundle is signed, so it needs an Info.plist; Xcode writes it.
+        GENERATE_INFOPLIST_FILE: YES
     sources: [AppTests]
     dependencies:
       - target: Dialed
@@ -117,6 +121,7 @@ targets:
         # XCTestCase's initialisers are nonisolated, so a main-actor default
         # cannot override them. Each UI test marks itself @MainActor.
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        GENERATE_INFOPLIST_FILE: YES
     sources:
       - path: UITests
         excludes:
