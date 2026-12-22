@@ -210,10 +210,10 @@ views {
       }
     }
     opt 'the failed mark does not land' {
-      // source: src/lib/sql/queue-batch.ts deadLetterEach; src/server.ts queue (surface queue); wrangler.jsonc queues.consumers, max_retries (1 for dialed-exports-dlq, no dead_letter_queue)
+      // source: src/lib/sql/queue-batch.ts deadLetterEach; wrangler.jsonc queues.consumers, max_retries (1 for dialed-exports-dlq, no dead_letter_queue)
       cf.app.account.exportBuild.deadLetter -> sentry 'reports the throw, and the dead letter is retried once, then dropped' {
         notes '''
-          **If it fails:** a throwing failed mark never reaches the acknowledgement. The error is reported and rethrown, the dead-letter queue retries it once, and with no dead-letter queue of its own the message is then dropped.
+          **If it fails:** a throwing failed mark never reaches the acknowledgement. The error is reported, that message alone is retried once, and with no dead-letter queue of its own it is then dropped. The other dead letters in its delivery are handled as usual.
         '''
       }
       // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S, EXPORT_STALL_S; src/modules/account/export-build/export-build.ts buildExport (claimId, IN_FLIGHT)

@@ -60,11 +60,18 @@ hand, moves the run again.
 
 ## Approach (PR 2)
 
-- **#1835.** `fileReport` passes the subject's first at-once time, and owes
-  no alert when the subject's removal is already queued and undecided.
-- **#1836.** `removal_due` and `removal_requested` carry the `removal`
-  reference `removal_reminder` does, and take its `isRemovalOwed` check. A
-  row owed before the deploy has none and goes as owed (law 9).
+- **#1835.** The first at-once report in a Review row's opening owes the
+  alert. A later one owes none while that removal is queued and undecided,
+  and owes it with the first one's deadline when the first one's hide never
+  landed. "First" is by report id, a total order, so two filed at once
+  never leave the operators untold.
+- **#1836.** `removal_requested` carries the `removal` reference
+  `removal_reminder` does, and takes its check. `removal_due` names its
+  subject in a field of its own (`reported`): its Review row is made in the
+  alert's own batch, so the row's id is not known when the payload is
+  built, and an older deploy drops an unknown field where it would refuse
+  an unknown kind of `removal`. A row owed before the deploy has neither
+  and goes as owed (law 9).
 - **#1812.** `deadLetterEach` catches per message, reports and retries that
   one, and goes on, as `consumeEach` does.
 - **#1813.** `conditionsForRuns` applies a band to every run in the batch,
@@ -73,8 +80,8 @@ hand, moves the run again.
 ## Contract touches
 
 - Schema: **`strava_revocations.claimed_at`, a nullable integer (#1834).
-  STOP: asked of the owner before it is built.** Migration
-  `add_strava_revocation_claim`, numbered with the coordinator.
+  Approved by the owner, 2026-12-21.** Migration
+  `0016_add_strava_revocation_claim`.
 - Routes, bindings, queues, crons: **none**. Screens: none redrawn.
 - An open tab across the deploy sends no shown state: its Unfollow or
   retime is refused at the parse, and a reload fixes it (as design 325).
@@ -103,4 +110,5 @@ All vitest, `worker` unless marked. Each fix starts with its replay failing.
 
 ## Open questions
 
-- #1834's column, above.
+- None. The owner approved #1834's column and two duplication grants
+  (#1831: `follows.ts`, `OtherProfile`) on 2026-12-21.

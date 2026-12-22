@@ -376,6 +376,15 @@ export interface QueueRow {
 }
 
 /**
+ * A Review row no person has decided: still waiting, or claimed. What the
+ * removal reminder and the Removal due alert read, when they owe and again
+ * when they send (#1419, #1836). Built on call, not at module scope.
+ */
+export function reviewUndecided(): SQL {
+  return inArray(reviewQueue.status, ["pending", "reviewing"]);
+}
+
+/**
  * The first report of a reason that hides at once (design 136), as an
  * aggregate over a subject's reports; NULL when there is none. Both the
  * review row's clock and the reconcile sweep's second way over the bar

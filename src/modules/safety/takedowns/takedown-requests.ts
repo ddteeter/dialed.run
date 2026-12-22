@@ -712,6 +712,8 @@ function operatorAlerts(
           },
         },
         `removal_requested:${request.id}:${userId}`,
+        // Checked again at the send (#1836): decided since, it goes unsent.
+        { removal: { kind: "request", id: request.id } },
       ),
       onlyIf,
     ),

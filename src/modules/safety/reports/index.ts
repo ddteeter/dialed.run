@@ -1,6 +1,7 @@
 export { followBetween } from "./blocks";
 export {
   isRemovalUndecided,
+  isReportUndecided,
   REMOVAL_REMINDER_LEAD_SECONDS,
   undecidedRemovalsDue,
   undecidedRequestCount,

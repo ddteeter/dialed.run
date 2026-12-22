@@ -1,3 +1,4 @@
+export { inThisOpening } from "./at-once";
 export { photosHeldBelowLimit } from "./held-photos";
 export { type OtherPhotos, otherPhotosOf } from "./other-photos";
 export { type PhotoMatches, photoMatchesOf } from "./photo-matches";
@@ -17,6 +18,7 @@ export {
   type ResolveOutcome,
   resolveReview,
   reviewResolution,
+  reviewUndecided,
   type ReviewSubjectType,
   settledHere,
   settleOpenReviews,

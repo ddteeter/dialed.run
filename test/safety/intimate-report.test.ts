@@ -105,6 +105,9 @@ const dueOf = z.object({ email: z.object({ template: dueTemplate }) });
 function alert(admin: string, subjectId: string, dueAt: number) {
   return {
     dedupeKey: `removal_due:entry:${subjectId}:${admin}`,
+    // What the send asks after (#1836): the subject, whose Review row the
+    // alert's own batch makes.
+    reported: { subjectType: "entry", subjectId },
     email: {
       to: { userId: admin },
       template: { kind: "removal_due", subject: "entry", dueAt },
@@ -278,6 +281,133 @@ describe("one report of an intimate image", () => {
         .from(notifications)
         .where(eq(notifications.userId, author)),
     ).toHaveLength(1);
+  });
+});
+
+function intimate(reporterId: string, subjectId: string) {
+  return fileReport(
+    { reporterId, subjectType: "entry", subjectId, reason: "intimate" },
+    oweInCore,
+    noPurge,
+  );
+}
+
+/**
+An intimate report filed `ago` seconds ago whose hide never landed.
+*/
+async function stranded(subjectId: string, ago: number): Promise<number> {
+  const createdAt = nowSeconds() - ago;
+  await core()
+    .insert(reports)
+    .values({
+      id: newUlid(),
+      reporterId: await makeUser(),
+      subjectType: "entry",
+      subjectId,
+      reason: "intimate",
+      createdAt,
+    });
+  return createdAt;
+}
+
+/**
+Shown again, so another runner can report it, with its Review row as it was.
+*/
+async function shownAgain(entryId: string): Promise<void> {
+  await core()
+    .update(outfitEntries)
+    .set({ moderationStatus: "ok" })
+    .where(eq(outfitEntries.id, entryId));
+}
+
+describe("a later report of an intimate image (#1835)", () => {
+  beforeEach(() => {
+    Reflect.set(env, "ADMIN_USER_IDS", "op-one");
+  });
+
+  it.each(["pending", "reviewing"] as const)(
+    "sends no second alert once the first was sent and the removal is %s",
+    async (status) => {
+      const entryId = await entry();
+      await intimate(await makeUser(), entryId);
+      expect(await owedEmails()).toHaveLength(1);
+      // The drain sent it, and its row is gone.
+      await core().delete(outbox);
+      await core().update(reviewQueue).set({ status });
+      await shownAgain(entryId);
+
+      expect(await intimate(await makeUser(), entryId)).toMatchObject({
+        status: "filed",
+        reporterCount: 2,
+      });
+
+      expect(await owedEmails()).toStrictEqual([]);
+    },
+  );
+
+  it("alerts with the first report's deadline when that one's hide never landed", async () => {
+    const entryId = await entry();
+    const first = await stranded(entryId, 7200);
+    await stranded(entryId, 3600);
+
+    await intimate(await makeUser(), entryId);
+
+    expect(await owedEmails()).toStrictEqual([
+      alert("op-one", entryId, first + 2 * DAY_S),
+    ]);
+  });
+
+  it("alerts for the first one on a subject already queued for an ordinary reason", async () => {
+    const entryId = await entry();
+    for (let n = 0; n < 3; n += 1) {
+      await fileReport(
+        {
+          reporterId: await makeUser(),
+          subjectType: "entry",
+          subjectId: entryId,
+          reason: "spam",
+        },
+        oweInCore,
+        noPurge,
+      );
+    }
+    expect(await owedEmails()).toStrictEqual([]);
+    await shownAgain(entryId);
+
+    await intimate(await makeUser(), entryId);
+
+    expect(await owedEmails()).toHaveLength(1);
+  });
+
+  it("alerts for a new removal after a person approved the last one", async () => {
+    const entryId = await entry();
+    await stranded(entryId, 60 * 3600);
+    await reconcileUnhiddenReports(oweInCore, noPurge);
+    await core().delete(outbox);
+    await core()
+      .update(reviewQueue)
+      .set({ status: "approved", approvedAt: nowSeconds() - 3600 });
+    await shownAgain(entryId);
+    const before = nowSeconds();
+
+    await intimate(await makeUser(), entryId);
+
+    const owed = await owedEmails();
+    expect(owed).toHaveLength(1);
+    expect(dueOf.parse(owed[0]).email.template.dueAt).toBeGreaterThanOrEqual(
+      before + 2 * DAY_S,
+    );
+  });
+
+  it("alerts whatever was reported on another subject", async () => {
+    const other = await entry();
+    await intimate(await makeUser(), other);
+    await core().delete(outbox);
+    const entryId = await entry();
+
+    await intimate(await makeUser(), entryId);
+
+    expect(await owedEmails()).toHaveLength(1);
   });
 });
 

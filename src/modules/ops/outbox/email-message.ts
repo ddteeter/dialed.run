@@ -16,6 +16,7 @@ import type {
   OutboxMessage,
   PayloadOf,
   RemovalRef,
+  ReportedRef,
 } from "../../../lib/sql/outbox";
 import { checkReceipt, type ReceiptFor } from "../limits";
 
@@ -92,8 +93,9 @@ export type OwableMessageOf<K extends OutboxKind> = Extract<
  * An email owed to an operator, as an outbox message (design 232): the
  * `operator_email` kind, drained ahead of every other email. `dedupeKey`
  * names "the same email", as `email`'s does; `about` what the send checks
- * again: for a reminder, the removal it is about (#1419), and for a
- * reminder summary, the requests it counts (#1467). `receipt` is what
+ * again: for a reminder or a request's alert, the removal it is about
+ * (#1419, #1836), for a report's alert, the subject, and for a reminder
+ * summary, the requests it counts (#1467). `receipt` is what
  * bounds it, as the email table's row says.
  */
 export function operatorEmailMessage<E extends OperatorEmail>(
@@ -102,14 +104,16 @@ export function operatorEmailMessage<E extends OperatorEmail>(
   dedupeKey: string,
   about: {
     readonly removal?: RemovalRef;
+    readonly reported?: ReportedRef;
     readonly requests?: readonly string[];
   } = {},
 ): BuiltEmailMessage<"operator_email"> {
-  const { removal, requests } = about;
+  const { removal, reported, requests } = about;
   return BuiltEmailMessage.forOperators(receipt, {
     dedupeKey,
     email,
     ...(removal !== undefined && { removal }),
+    ...(reported !== undefined && { reported }),
     ...(requests !== undefined && { requests: [...requests] }),
   });
 }

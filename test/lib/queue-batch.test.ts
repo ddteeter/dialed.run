@@ -164,4 +164,31 @@ describe("deadLetterEach", () => {
       expect(message.ack).toHaveBeenCalledTimes(1);
     }
   });
+
+  it("keeps going after a handler that threw, and tries that one again (#1812)", async () => {
+    const h = {
+      ...dlq(),
+      onJob: vi.fn((job: { id: string }) =>
+        job.id === "bad"
+          ? Promise.reject(new Error("D1 is away"))
+          : Promise.resolve(),
+      ),
+    };
+    const bad = fakeMessage("d5", { type: "job", id: "bad" });
+    const good = fakeMessage("d6", { type: "job", id: "good" });
+
+    await deadLetterEach(batchOf("q-dlq", [bad, good]), jobSchema, h);
+
+    expect(bad.retry).toHaveBeenCalledTimes(1);
+    expect(bad.ack).not.toHaveBeenCalled();
+    expect(good.ack).toHaveBeenCalledTimes(1);
+    expect(good.retry).not.toHaveBeenCalled();
+    expect(h.captureException.mock.calls).toStrictEqual([
+      [new Error("D1 is away"), { queue: "q-dlq", messageId: "d5" }],
+      [
+        new Error("dead-lettered test message"),
+        { queue: "q-dlq", messageId: "d6" },
+      ],
+    ]);
+  });
 });

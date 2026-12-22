@@ -100,6 +100,10 @@ export interface DeadLetterHandlers<Job> extends Reporter {
  * Law 6: a dead-lettered job lands where a human sees it. Every message is
  * reported and acked, whether or not it parses — the DLQ is the end of the
  * line, and leaving a message there is a silent permanent failure.
+ *
+ * A handler that throws (D1 away as it marks a row failed) is reported and
+ * its message tried again, that one alone (#1812): the dead letters behind
+ * it in the delivery are still handled.
  */
 export function deadLetterEach<Job>(
   batch: MessageBatch,
@@ -107,7 +111,13 @@ export function deadLetterEach<Job>(
   handlers: DeadLetterHandlers<Job>,
 ): Promise<void> {
   return eachParsed(batch, schema, async (message, job) => {
-    if (job !== undefined) await handlers.onJob(job);
+    try {
+      if (job !== undefined) await handlers.onJob(job);
+    } catch (error) {
+      report(handlers, batch, message, error);
+      message.retry();
+      return;
+    }
     report(handlers, batch, message, new Error(handlers.deadLettered));
     message.ack();
   });

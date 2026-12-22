@@ -37,11 +37,11 @@ import {
 } from "../../../db/schema-core";
 import { inJsonList } from "../../../lib/sql/json-list";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
-import type { RemovalRef } from "../../../lib/sql/outbox";
+import type { RemovalRef, ReportedRef } from "../../../lib/sql/outbox";
 import { counted } from "../limits";
 import { REMOVAL_DUE_SECONDS } from "../rules";
 import { reportsOnQueueRow } from "./reports";
-import { firstReportHidingAtOnce } from "../review";
+import { firstReportHidingAtOnce, reviewUndecided } from "../review";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -52,12 +52,11 @@ type Db = ReturnType<typeof drizzle>;
 export const REMOVAL_REMINDER_LEAD_SECONDS = 8 * 60 * 60;
 
 /**
- * Undecided: a request still `pending`; a report's Review row still
- * waiting or claimed. What the reminder reads when it owes, and checks
+ * Undecided: a request still `pending`; for a report, its Review row
+ * (`reviewUndecided`). What the reminder reads when it owes, and checks
  * again when it sends (`isRemovalUndecided`).
  */
 const REQUEST_UNDECIDED = eq(takedownRequests.status, "pending");
-const REVIEW_UNDECIDED = inArray(reviewQueue.status, ["pending", "reviewing"]);
 
 /**
  * One undecided removal: `kind` says whether a `/takedown` request or a
@@ -123,7 +122,7 @@ export async function undecidedRemovalsDue(
     })
     .from(reviewQueue)
     .innerJoin(reports, reportsOnQueueRow())
-    .where(REVIEW_UNDECIDED)
+    .where(reviewUndecided())
     .groupBy(reviewQueue.id)
     .having(
       and(
@@ -174,7 +173,26 @@ export function isRemovalUndecided(db: Db, ref: RemovalRef): Promise<boolean> {
     db,
     reviewQueue,
     reviewQueue.id,
-    and(eq(reviewQueue.id, ref.id), REVIEW_UNDECIDED, sameOpening),
+    and(eq(reviewQueue.id, ref.id), reviewUndecided(), sameOpening),
+  );
+}
+
+/**
+ * Whether the removal a Removal due alert is about is still undecided
+ * (#1836), by its subject, on the Review queue's own unique index. Any
+ * opening of the row counts: an alert still owed when its subject was
+ * approved and reported again is the new removal's too, under one key.
+ */
+export function isReportUndecided(db: Db, ref: ReportedRef): Promise<boolean> {
+  return hasRowWhere(
+    db,
+    reviewQueue,
+    reviewQueue.id,
+    and(
+      eq(reviewQueue.subjectType, ref.subjectType),
+      eq(reviewQueue.subjectId, ref.subjectId),
+      reviewUndecided(),
+    ),
   );
 }
 
