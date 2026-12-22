@@ -818,7 +818,9 @@ describe("a garment photo quarantined as suspected CSAM (design 157, D-70)", () 
     const { itemId, photoKey } = await garmentPhoto(owner);
     // A replaced version not yet cleaned up, and another runner's photo:
     // neither is the photo being quarantined.
-    await env.MEDIA.put(`items/${owner}/${itemId}/older/card.webp`, BYTES);
+    const older = `items/${owner}/${itemId}/older`;
+    await env.MEDIA.put(`${older}/card.webp`, BYTES);
+    await storedByAPress(owner, "garment_photo", older);
     await garmentPhoto(await makeUser());
     await screen("garment", itemId, explicit);
     const queueId = await queued(itemId);

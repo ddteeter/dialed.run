@@ -144,7 +144,7 @@ export async function uploadItemPhoto(
    * a form sends (`garmentPhotoFields`). Its row is also what tells this
    * photo, once replaced or removed, from one still uploading (#2161): a
    * photo stored with no key, taken off within the hour, stays in storage
-   * until the piece is next cleaned up.
+   * until a later daily drain.
    */
   idempotencyKey?: string,
 ): Promise<PhotoUploadResult> {

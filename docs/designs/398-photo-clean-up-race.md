@@ -32,8 +32,14 @@ back every recent file: a photo just taken off would stay until the next clean-u
 
 ## What is left
 
-An upload that dies between its steps leaves its files, as it did (R-27). A clean-up
-of that kit or piece within the hour now leaves them too; a later one takes them.
+A clean-up that leaves a file is not finished: it answers `OWED_AGAIN`, so its debt
+stays and the daily drain takes the file once the hour is up, if nothing names it.
+Without that, two files of a removed photo could have stayed: a second copy of its
+upload that died before clearing itself, and one with no key's row (stored before
+2026-12-01) put back from the backup within the hour. Those go at that drain, not at
+once.
+
+An upload that dies with no clean-up after it leaves its files, as it did (R-27).
 
 ## Contract touches
 
@@ -47,7 +53,10 @@ All vitest, `worker`.
 - `test/feed/photos.test.ts`, `test/closet/photos.test.ts`: the race made on purpose,
   by taking a photo off (or sending a second) from inside the upload's own put. Each
   fails without the fix. A kit retracted mid-upload still leaves no file.
-- `test/ops/outbox.test.ts`: each of the three conditions alone, for both.
+- `test/ops/outbox.test.ts`: each of the three conditions alone, for both; a debt that
+  left a file stays, and the drain settles it.
+- `test/safety/files-left-for-the-drain.test.ts`: both files above go at a later drain
+  after the Desk's Remove or Quarantine, and one whose upload finished is kept.
 - Fixtures that store a photo by hand now write its key too, as an upload does.
 
 ## Issues

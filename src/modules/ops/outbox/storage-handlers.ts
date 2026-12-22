@@ -23,7 +23,12 @@ import {
 } from "../../../lib/garment-photo-key";
 import { nowSeconds } from "../../../lib/now";
 import { storedTargets, type CreateKind } from "../create-keys";
-import type { OutboxHandler, OutboxHandlers, PayloadOf } from "./handler";
+import {
+  OWED_AGAIN,
+  type OutboxHandler,
+  type OutboxHandlers,
+  type PayloadOf,
+} from "./handler";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -75,20 +80,32 @@ export function isLiveObject(key: string, live: string | undefined): boolean {
 const MAX_LIST_PAGES = 1000;
 
 /**
- * Hands each page of `MEDIA`'s listing to `handle`, following the cursor.
+ * What a clean-up answers: nothing when it is done, or `OWED_AGAIN` when it
+ * left a file that may still be uploading. Its debt then stays, and the
+ * daily drain takes the file once no upload could still be running, if
+ * nothing names it by then: a second copy of an upload that died, say, of
+ * a photo the Desk has since removed.
+ */
+type Outcome = typeof OWED_AGAIN | undefined;
+
+/**
+ * Hands each page of `MEDIA`'s listing to `didLeaveAny`, following the cursor.
+ * It clears the page and says whether it left a file for later; one that did
+ * leaves the whole debt owed.
  * Past `maxPages` it throws, so the outbox row stays owed and the drain
  * reports it (its retry and Sentry) rather than looping on.
  */
 async function forEachPage(
   options: R2ListOptions,
   maxPages: number,
-  handle: (page: R2Objects) => Promise<void>,
-): Promise<void> {
+  didLeaveAny: (page: R2Objects) => Promise<boolean>,
+): Promise<Outcome> {
   const listing: R2ListOptions = { ...options };
+  let outcome: Outcome;
   for (let pages = 0; pages < maxPages; pages += 1) {
     const page = await env.MEDIA.list(listing);
-    await handle(page);
-    if (!page.truncated) return;
+    if (await didLeaveAny(page)) outcome = OWED_AGAIN;
+    if (!page.truncated) return outcome;
     listing.cursor = page.cursor;
   }
   throw new Error(
@@ -169,29 +186,34 @@ export async function reconcileItemPhotos(
   itemId: string | undefined,
   pageSize = 1000,
   maxPages = MAX_LIST_PAGES,
-): Promise<void> {
+): Promise<Outcome> {
   const prefix =
     itemId === undefined
       ? garmentPhotoPrefix(userId)
       : `${photoKeyFor(userId, itemId)}/`;
-  await forEachPage({ prefix, limit: pageSize }, maxPages, async (page) => {
-    const onTheirWay = await photosOnTheirWay(
-      db,
-      userId,
-      "garment_photo",
-      page.objects,
-      versionOf,
-    );
-    const live = await livePhotoKeys(db, userId, itemId);
-    const isGarmentThere = itemId !== undefined && live.length > 0;
-    await deleteKeys(
-      env.MEDIA,
-      page.objects
+  return await forEachPage(
+    { prefix, limit: pageSize },
+    maxPages,
+    async (page) => {
+      const onTheirWay = await photosOnTheirWay(
+        db,
+        userId,
+        "garment_photo",
+        page.objects,
+        versionOf,
+      );
+      const live = await livePhotoKeys(db, userId, itemId);
+      const isGarmentThere = itemId !== undefined && live.length > 0;
+      const unnamed = page.objects
         .map((object) => object.key)
-        .filter((key) => live.every((photo) => !isLiveObject(key, photo)))
-        .filter((key) => !(isGarmentThere && onTheirWay.has(versionOf(key)))),
-    );
-  });
+        .filter((key) => live.every((photo) => !isLiveObject(key, photo)));
+      const going = isGarmentThere
+        ? unnamed.filter((key) => !onTheirWay.has(versionOf(key)))
+        : unnamed;
+      await deleteKeys(env.MEDIA, going);
+      return going.length < unnamed.length;
+    },
+  );
 }
 
 /**
@@ -253,27 +275,32 @@ export async function reconcileEntryPhotos(
   entryId: string | undefined,
   pageSize = 1000,
   maxPages = MAX_LIST_PAGES,
-): Promise<void> {
+): Promise<Outcome> {
   const prefix = entryPhotoPrefix(userId, entryId);
-  await forEachPage({ prefix, limit: pageSize }, maxPages, async (page) => {
-    const keys = page.objects.map((object) => object.key);
-    const onTheirWay = await photosOnTheirWay(
-      db,
-      userId,
-      "entry_photo",
-      page.objects,
-      (key) => key,
-    );
-    const live = await liveEntryPhotoKeys(db, keys);
-    const unnamed = keys.filter((key) => !live.has(key));
-    const isKept =
-      unnamed.some((key) => onTheirWay.has(key)) &&
-      (await isEntryThere(db, userId, entryId));
-    await deleteKeys(
-      env.MEDIA,
-      unnamed.filter((key) => !(isKept && onTheirWay.has(key))),
-    );
-  });
+  return await forEachPage(
+    { prefix, limit: pageSize },
+    maxPages,
+    async (page) => {
+      const keys = page.objects.map((object) => object.key);
+      const onTheirWay = await photosOnTheirWay(
+        db,
+        userId,
+        "entry_photo",
+        page.objects,
+        (key) => key,
+      );
+      const live = await liveEntryPhotoKeys(db, keys);
+      const unnamed = keys.filter((key) => !live.has(key));
+      const isKept =
+        unnamed.some((key) => onTheirWay.has(key)) &&
+        (await isEntryThere(db, userId, entryId));
+      const going = isKept
+        ? unnamed.filter((key) => !onTheirWay.has(key))
+        : unnamed;
+      await deleteKeys(env.MEDIA, going);
+      return isKept;
+    },
+  );
 }
 
 /**
@@ -295,7 +322,11 @@ const importFileDeleteHandler: OutboxHandler<"import_file_delete"> = {
  * names the id, or `*` for every one.
  */
 function prefixHandler<P extends { readonly userId: string }>(
-  reconcile: (db: Db, userId: string, id: string | undefined) => Promise<void>,
+  reconcile: (
+    db: Db,
+    userId: string,
+    id: string | undefined,
+  ) => Promise<Outcome>,
   idOf: (payload: P) => string | undefined,
   idName: string,
 ) {

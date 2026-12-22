@@ -51,6 +51,7 @@ import {
   reconcileItemPhotos,
   UPLOAD_ENDS_WITHIN_S,
 } from "../../src/modules/ops/outbox/storage-handlers";
+import { OWED_AGAIN } from "../../src/modules/ops/outbox/handler";
 import { Uncounted } from "../../src/modules/ops/limits";
 import { storedByAPress } from "../stored-by-a-press";
 
@@ -1492,6 +1493,8 @@ async function kitFile() {
   const key = entryPhotoKeyFor(userId, entryId, newUlid());
   await env.MEDIA.put(key, new Uint8Array([1]));
   return {
+    userId,
+    entryId,
     key,
     press: () => storedByAPress(userId, "entry_photo", key),
     pressOf: (runner: string) => storedByAPress(runner, "entry_photo", key),
@@ -1509,10 +1512,10 @@ describe("a file no row names, on a piece or kit still there (#2161)", () => {
     ["a piece", pieceFile],
     ["a kit", kitFile],
   ])("%s", (_what, made) => {
-    it("is kept while its upload may still be running", async () => {
+    it("is kept while its upload may still be running, and stays owed", async () => {
       const file = await made();
 
-      await file.clear();
+      expect(await file.clear()).toBe(OWED_AGAIN);
 
       expect(await stored(file.key)).toStrictEqual([file.key]);
       await env.MEDIA.delete(file.key);
@@ -1522,7 +1525,7 @@ describe("a file no row names, on a piece or kit still there (#2161)", () => {
       const file = await made();
       await file.press();
 
-      await file.clear();
+      expect(await file.clear()).toBeUndefined();
 
       expect(await stored(file.key)).toStrictEqual([]);
     });
@@ -1541,7 +1544,7 @@ describe("a file no row names, on a piece or kit still there (#2161)", () => {
       const file = await made();
       secondsLater(UPLOAD_ENDS_WITHIN_S + 5);
 
-      await file.clear();
+      expect(await file.clear()).toBeUndefined();
 
       expect(await stored(file.key)).toStrictEqual([]);
     });
@@ -1549,10 +1552,49 @@ describe("a file no row names, on a piece or kit still there (#2161)", () => {
     it("goes with the account, however new", async () => {
       const file = await made();
 
-      await file.clearAll();
+      expect(await file.clearAll()).toBeUndefined();
 
       expect(await stored(file.key)).toStrictEqual([]);
     });
+  });
+
+  it("stays owed for a file left on any page, not only the last", async () => {
+    const { userId, entryId, key } = await kitFile();
+    // Named after it in the listing, and stored by a press.
+    const later = `${key}~`;
+    await env.MEDIA.put(later, new Uint8Array([1]));
+    await storedByAPress(userId, "entry_photo", later);
+
+    expect(await reconcileEntryPhotos(db(), userId, entryId, 1)).toBe(
+      OWED_AGAIN,
+    );
+
+    expect(await stored(key)).toStrictEqual([key]);
+    await env.MEDIA.delete(key);
+  });
+
+  it("leaves the debt on the fast path, and the drain takes the file once its hour is up", async () => {
+    // A second copy of an upload that died before clearing its own file:
+    // the photo it copied is taken off, and nothing else comes back for it.
+    const { userId, entryId, key } = await kitFile();
+    const debt = oweOutbox({
+      kind: "entry_media_delete",
+      payload: { userId, entryId },
+    });
+    await db().batch([outboxInsert(db(), debt)]);
+    const report = vi.fn();
+    await settleOutbox(db(), debt, outboxHandlers(), report);
+    expect(await stored(key)).toStrictEqual([key]);
+    expect(report).not.toHaveBeenCalled();
+
+    secondsLater(UPLOAD_ENDS_WITHIN_S + 5);
+    await drainOutbox(db(), [], { report, handlers: outboxHandlers() });
+
+    expect(await stored(key)).toStrictEqual([]);
+    expect(
+      await db().select().from(outbox).where(eq(outbox.id, debt.id)),
+    ).toStrictEqual([]);
+    expect(report).not.toHaveBeenCalled();
   });
 
   it("holds a file on its last second", async () => {
