@@ -102,6 +102,7 @@ function sources(
         body: { relativeTo: "subheadline", largest: "accessibility5" },
         "mono-xs": { relativeTo: "caption2", largest: "accessibility5" },
       },
+      ICON_SCALING: "with-adjacent-text",
       ACCESSIBILITY_LAYOUT: ["Chips wrap."],
       MONO_FLOOR: 11,
       NAVIGATION: { push: "push" },
@@ -253,6 +254,11 @@ describe("buildContract", () => {
       what: "an iOS ruling it does not read yet",
       change: { ios: { DETENTS: { panel: "large" } } },
       error: "DETENTS",
+    },
+    {
+      what: "another rule for how an icon grows",
+      change: { ios: { ICON_SCALING: "fixed" } },
+      error: "with-adjacent-text",
     },
     {
       what: "a motion contract with no breathe loop",

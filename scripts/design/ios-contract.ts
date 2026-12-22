@@ -121,6 +121,8 @@ const note = z.strictObject({
 const iosSchema = z.strictObject({
   BOLD_TEXT: boldText,
   DYNAMIC_TYPE: scalings,
+  // The app's `Icon` is written to this rule, so another one stops here.
+  ICON_SCALING: z.literal("with-adjacent-text"),
   ACCESSIBILITY_LAYOUT: z.array(z.string()),
   MONO_FLOOR: positive,
   NAVIGATION: presentations,
