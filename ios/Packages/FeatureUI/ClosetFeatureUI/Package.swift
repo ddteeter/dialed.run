@@ -24,6 +24,8 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "ClosetFeatureUI", targets: ["ClosetFeatureUI"])],
   dependencies: [
+    .package(path: "../../DialedDomain"),
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDesignSystem"),
     .package(path: "../../Features/Closet")
   ],
@@ -31,6 +33,8 @@ let package = Package(
     .target(
       name: "ClosetFeatureUI",
       dependencies: [
+        .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "Closet", package: "Closet"),
         .product(name: "DialedDesignSystem", package: "DialedDesignSystem")
       ],

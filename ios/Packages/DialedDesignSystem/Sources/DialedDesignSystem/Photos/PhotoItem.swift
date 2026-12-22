@@ -59,13 +59,20 @@ extension View {
   }
 }
 
-/// What stands where a photo did not load: the hatch, and the words at the
-/// bottom left. It is drawn only; the photo's own label says it.
-struct FailedPhoto: View {
+/// The hatch that means there is no photo to see.
+struct Hatched: View {
   var body: some View {
     Rectangle()
       .fill(.role(.photo))
       .overlay { Hatch().stroke(.role(.hairline), lineWidth: Stripes.width) }
+  }
+}
+
+/// What stands where a photo did not load: the hatch, and the words at the
+/// bottom left. It is drawn only; the photo's own label says it.
+struct FailedPhoto: View {
+  var body: some View {
+    Hatched()
       .overlay(alignment: .bottomLeading) {
         MonoText(Forms(CopyKey.photo(.failed).text), .extraSmall, in: .muted)
           .padding(Space.step3)

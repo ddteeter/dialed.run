@@ -73,7 +73,7 @@ struct WorkingLabel: View {
   }
 }
 
-private struct ToneStyle: ButtonStyle {
+struct ToneStyle: ButtonStyle {
   let tone: ButtonTone
 
   func makeBody(configuration: Configuration) -> some View {

@@ -7,7 +7,6 @@ Role.hivizText
 Role.dialedTint
 Role.teal
 TypeStep.display
-TypeStep.lead
 Glyph.log
 Glyph.singlet
 Glyph.tee
