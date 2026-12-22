@@ -32,7 +32,8 @@ two finishes it.
   still answers 200.
 - **Written straight to the local databases**, because no endpoint makes them
   here: past weather and the forecast (there is no provider key), the saved
-  city's time zone (the same provider), a photo that has passed the screening,
+  city's name and time zone (one needs the Worker's own secret, the other the
+  same provider), a photo that has passed the screening,
   and a shop link already read.
 - **Each journey counts its own five runners.** The crowd of an earlier
   `your-conditions` is taken out of the totals first.

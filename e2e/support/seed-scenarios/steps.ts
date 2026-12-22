@@ -12,8 +12,6 @@ import type { Garment, WritableAudience } from "../../../src/lib/contracts";
 import { newUlid } from "../../../src/lib/ids";
 import { nowSeconds } from "../../../src/lib/now";
 import { firstColumnWhere } from "../../../src/lib/sql/keyed-read";
-import { placeStamps } from "../../../src/modules/onboarding/place-stamp";
-import { devVar } from "../dev-vars";
 import { withLocalDb } from "../local-db";
 import type { RunnerSession } from "../seed-accounts";
 import { SEED_HOME, seedPastWeather } from "./weather";
@@ -67,17 +65,11 @@ export async function onboard(
   { atHome }: Readonly<{ atHome: boolean }>,
 ): Promise<void> {
   const { address, lat, lng, timeZone } = SEED_HOME;
-  // Find's own stamp, as `answerFind` makes it: only a stamped city is saved.
-  const stamp = await placeStamps(devVar("BETTER_AUTH_SECRET")).stamp({
-    address,
-    lat,
-    lng,
-  });
   await runner.act(ONBOARDING, "saveCalibrationFn", {
     thermalLevel: 0,
     tempUnit: "f",
     distanceUnit: "mi",
-    ...(atHome && { cityLabel: address, lat, lng, stamp }),
+    ...(atHome && { lat, lng }),
   });
   await runner.act(ONBOARDING, "completeOnboardingFn", {});
   const mine = eq(userProfiles.userId, runner.userId);
@@ -88,10 +80,11 @@ export async function onboard(
     and(mine, eq(userProfiles.onboardingComplete, true)),
   );
   if (!atHome) return;
-  await made("the saved city", userProfiles, userProfiles.lat, mine);
-  // The city's zone comes from the weather provider, which is not there.
+  await made("the saved place", userProfiles, userProfiles.lat, mine);
+  // The app takes the name only with Find's stamp, whose secret is the
+  // Worker's, and the zone from the weather provider, which is not there.
   await withLocalDb(({ core }) =>
-    core.update(userProfiles).set({ timeZone }).where(mine),
+    core.update(userProfiles).set({ cityLabel: address, timeZone }).where(mine),
   );
 }
 
