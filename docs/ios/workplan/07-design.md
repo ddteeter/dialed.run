@@ -209,7 +209,7 @@ and a ruling arrives as a regenerate.
      provisional value and the code before relaying it.
   4. One docs PR lands the imported files and the round's deltas file.
 - **Items, in this order** (each says what is built and the guess, then "Ask:"):
-  Items 1 to 7 are ruled. The text of record is `docs/design-deltas/round-72.md`, and the values
+  Every item is ruled except the boards of item 10 that show the website's content. The text of record is `docs/design-deltas/round-72.md`, and the values
   are in `design/ios.js` unless an item says otherwise.
   1. **Weights and Bold Text** (ruled). Archivo 400/600/700. Bold Text moves each up one, to
      600/700/800, and Plex Mono 400 to 500; Archivo Black stays (`BOLD_TEXT`).
@@ -223,24 +223,21 @@ and a ruling arrives as a regenerate.
   6. **Navigation model** (ruled). `NAVIGATION` and `NAVIGATION_NOTES`: push for every web push;
      full-screen cover for Log a run and Add a piece, their steps pushed inside; sheet for every
      web panel; cut for tabs, deep links and notification taps.
-  7. **Chrome** (ruled as round 72's items 7a to 7i; the permission primers for Health and
-     notifications are still open). Four system tabs and a separate glass "+" button for Log a
-     run; our own title on tab roots, a small system title on pushed screens; the brand
+  7. **Chrome** (ruled as round 72's items 7a to 7i; the permission primers are 10f). Four
+     system tabs and a separate glass "+" button for Log a run; our own title on tab roots, a small system title on pushed screens; the brand
      `ConfirmSheet` for destructive actions and the system action sheet, never an alert, for
      "Discard what you typed?"; opaque system sheets sized to their content; pull to refresh on
      the feed only; press-and-hold menus on garments, posts and runs from the friends build, no
      row swipes; haptics as `HAPTICS` says; and the keyboard, focus, never-disabled, number and
      icon rules.
-  8. **App icon and launch screen** (for DES-16a). Ask: the icon's layers and its default,
-     dark, clear and tinted appearances from the "[d]" mark; the launch screen (guess: the
-     theme's `--ground` alone).
-  9. **The Health run prompt's notification.** Guess: a title and a body, no action buttons (S-15), with
-     generic text on the lock screen. Ask: the copy table.
-  10. **Boards (402 wide, light and dark):** the device frame with the system tab bar labelled
-      as system; the app shell and tab bar; sign in (email and password; sign-up opens the
-      web); the closet grid and piece detail; add a piece by link; the Health run prompt and
-      the kit picker; the verdict; the Call; the read-only feed and entry detail with its
-      Report row; the "opens the web" hand-off row; the verdict and one closet row at AX5.
+  8. **App icon and launch screen** (ruled; for DES-16a). The website's [d] on ink, in both the
+     default and dark appearances, as three layers from `public/favicon.svg`; iOS makes the clear
+     and tinted ones. The launch screen is `--ground` alone.
+  9. **The Health run prompt's notification** (ruled). "What did you wear?" / "Your run is ready
+     to log."; "Run ready to log" with previews hidden. No action buttons (S-15), standard sound.
+  10. **Boards.** `design/iOS Screens.dc.html`, 402 wide, light and dark. What is particular to
+      the iPhone is ruled (round 72's items 10a to 10l). The closet, piece, kit, verdict, Call,
+      feed and entry boards are still being ruled; until then the website is the truth (S-37).
 - Screens outside the friends cut go to later rounds.
 - **Verification:** the round's rulings file parses into item, verdict and answer for every
   item; once DES-05 exists, `ios/scripts/design-gen --check` fails until regenerated and then
@@ -499,7 +496,11 @@ DialedDesignCoreTests` passes on macOS.
 - **Goal:** round iOS-2 is answered and imported, and no provisional value remains.
 - **Paths:** as DES-03.
 - **Depends on:** DES-03, and the build's questions from DES-05 to DES-13 so far.
-- **Steps:** as DES-03. Its content is the questions the friends screens raised while being
+- **Steps:** as DES-03, with one step first: **capture the website's live screen before drawing
+  it.** Run the specs that reach the screen with `AUDIT_SHOTS` set (skill `styling-audit`), on
+  current `main`, and draw from those shots. A board in `design/` shows what was ruled at the
+  time, not what ships now. In round iOS-1 some screens were drawn from old boards and had to be
+  ruled twice. The round's content is the questions the friends screens raised while being
   built, filed as `platform:ios` issues. The `ios-v1` screens (onboarding, settings, sign-up,
   account deletion, blocking, the notifications list and the rest) get later rounds, one per
   `ios-v1` wave.

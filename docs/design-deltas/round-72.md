@@ -91,5 +91,74 @@ work order in `docs/ios/workplan/07-design.md` §DES-03.
     screens gain no red.
   - The grabber shows only on a sheet that can be resized.
   - The return key reads Next, then the form's action on the last field.
-- **Still open in item 7:** the permission primers for Health and
-  notifications, drawn with item 10's Health boards.
+- The permission primers for Health and notifications are item 10f.
+
+**The friends screens: what is particular to the iPhone** (`design/iOS Screens.dc.html`)
+
+These rulings are about how the iPhone app behaves. The content of the
+closet, piece, kit, verdict, Call, feed and entry screens is the website's,
+and their boards are still being ruled (#1943). Until then the website is the
+truth for them (S-37).
+
+- **iOS-1 item 10a · ruled (owner, 2026-12-21).** Log in has one line under
+  the wordmark: "Log what you wore. Know what to wear next." "Privacy
+  policy" is at the foot, and again as the last row of the You tab. Both
+  open the web. The friends build has no Google button.
+- **iOS-1 item 10b · ruled (owner, 2026-12-21).** On the Closet, "Add a
+  piece" is a text link on the line that counts the pieces, always at the
+  top. The web's dashed tile is not used, and the round "+" keeps meaning
+  Log a run.
+- **iOS-1 item 10d · ruled (owner, 2026-12-21).** Add a piece is full screen
+  with Close: paste a link, then check what the page filled, set size and
+  colour, and save. "Add by hand" and "Paste several links" open the web. If
+  the page can't be read, the app says "We couldn't read that page. Fill in
+  what you know." and opens the same form empty, with the link kept.
+- **iOS-1 item 10e · ruled (owner, 2026-12-21).** Whatever opens the web
+  carries a small diagonal arrow (`openWeb` in `design/icons.js`, a new
+  glyph) at the end of its row or beside its link, and VoiceOver adds "opens
+  the web". The one exception is the Visual Crossing credit, which has an
+  underline and no arrow; VoiceOver still says it.
+- **iOS-1 item 10f · ruled (owner, 2026-12-21).** The "+" opens Log a run.
+  Before Health is set up it offers "Get your runs from Apple Health", with
+  Set it up. A page of ours comes before Health's sheet, and another before
+  the notification question. Each has one button, Continue, and no way to
+  skip, which is Apple's rule for a screen before a permission request.
+  Health's page says that a logged run's time, distance and effort are saved
+  to dialed.run and that the runner chooses who sees it. It keeps its list
+  of what is read, although Apple's sheet lists the same types, because ours
+  gives the reasons. After that, the screen lists the runs ready to log, or
+  says "No runs to log yet" and where to check the Health setting, since iOS
+  never says that reading was refused, with an Open Settings button beside
+  the words. Where that button lands, and the path in the words, must be
+  checked on a real iPhone. "Enter a run by hand" opens the web. The board
+  has the words.
+- **iOS-1 item 10g · ruled (owner, 2026-12-21).** A waiting Health run shows
+  as one line at the top of the Feed, such as "6.2 mi today is ready to
+  log", until it is logged or 12 hours have passed.
+- **iOS-1 item 10h · ruled (owner, 2026-12-21).** Kit and verdict each have
+  Close at the top right as well as Back, so the runner can leave from any
+  step.
+- **iOS-1 item 10i · ruled (owner, 2026-12-21).** Noted gains a Done button,
+  because the flow covers the tabs that end it on the web. Done and Close
+  both return to the tab the runner came from, and Noted never closes by
+  itself.
+- **iOS-1 item 10k · ruled (owner, 2026-12-21).** The feed and an entry are
+  read-only in the friends build, with no Useful button. "Report this entry"
+  is the last row and opens the web.
+- **iOS-1 item 10l · ruled (owner, 2026-12-21).** An icon that carries
+  meaning, such as the arrow, grows with the text beside it (`ICON_SCALING`
+  in `design/ios.js`).
+
+**Icon, launch screen and notification** (`design/iOS Screens.dc.html`)
+
+- **iOS-1 item 8 · ruled (owner, 2026-12-21).** The app icon is the
+  website's [d] on ink, in both the default and dark appearances. Its layers
+  are the ground, the brackets and the letter, from `public/favicon.svg`;
+  iOS makes the clear and tinted ones. The launch screen is `--ground`
+  alone, following light and dark.
+- **iOS-1 item 9 · ruled (owner, 2026-12-21).** The notification after a run
+  is titled "What did you wear?", with "Your run is ready to log." below. With
+  previews hidden it says "Run ready to log". It has no buttons, plays the
+  standard sound, and names nothing about the run. The title keeps its
+  sentence case and question mark, against Apple's advice, to match the
+  screen it opens.
