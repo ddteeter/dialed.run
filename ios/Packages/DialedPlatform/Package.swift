@@ -31,7 +31,10 @@ let package = Package(
     ),
     .testTarget(
       name: "DialedPlatformTests",
-      dependencies: ["DialedPlatform"],
+      dependencies: [
+        "DialedPlatform",
+        .product(name: "DialedDomain", package: "DialedDomain")
+      ],
       swiftSettings: strict
     )
   ]

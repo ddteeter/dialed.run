@@ -24,6 +24,9 @@ public enum CopyKey: String, CaseIterable, Sendable {
   case tabCloset = "tab.closet"
   case tabCall = "tab.call"
   case tabYou = "tab.you"
+  case runFinishedTitle = "runFinished.title"
+  case runFinishedBody = "runFinished.body"
+  case runFinishedHidden = "runFinished.hidden"
 
   /// The English text for this key.
   public var text: String {
@@ -51,6 +54,9 @@ public enum CopyKey: String, CaseIterable, Sendable {
     case .tabCloset: "Closet"
     case .tabCall: "Call"
     case .tabYou: "You"
+    case .runFinishedTitle: "What did you wear?"
+    case .runFinishedBody: "Your run is ready to log."
+    case .runFinishedHidden: "Run ready to log"
     }
   }
 

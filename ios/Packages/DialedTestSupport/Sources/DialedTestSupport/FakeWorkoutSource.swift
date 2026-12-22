@@ -1,6 +1,6 @@
 public import DialedDomain
 public import DialedPlatform
-import Foundation
+public import Foundation
 
 /// What a pretend Apple Health holds. The raw value is what `-FakeHealth`
 /// takes.
@@ -39,6 +39,10 @@ public struct FakeWorkoutSource: WorkoutSource {
     case Self.ready: WorkoutBatch(records: records, next: Self.done)
     case .after: WorkoutBatch(records: [], next: Self.done)
     }
+  }
+
+  public func workout(_ id: UUID) async -> WorkoutRecord? {
+    records.first { $0.id == id }
   }
 
   private var records: [WorkoutRecord] {

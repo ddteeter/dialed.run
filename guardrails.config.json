@@ -1086,6 +1086,14 @@
     {
       "key": "ios/sgconfig.yml|tool-config-escape|- ast-grep/rules",
       "reason": "Owner, 2026-12-21 (#1918, design 375): points ast-grep at the repo's own Swift rules. A new file, which loosens nothing."
+    },
+    {
+      "key": "ios/Packages/DialedAdapters/Sources/DialedAdapters/Health/HealthKitWorkoutAlerts.swift|unsafe-isolation|nonisolated(unsafe) let finished = finished",
+      "reason": "Owner, 2026-12-22 (#1958, design 404): HealthKit's observer hands over a completion handler that must be called after the new run is read, or iOS stops waking the app. The SDK does not mark it Sendable, so it cannot cross into the task that reads. It is called once, by that task alone. Tried first: a @preconcurrency import, which is wider and does not compile."
+    },
+    {
+      "key": "ios/Packages/DialedAdapters/Sources/DialedAdapters/Health/HealthKitWorkoutAlerts.swift|unsafe-expression|unsafe finished()",
+      "reason": "Owner, 2026-12-22 (#1958, design 404): the one call of the handler above. Strict memory safety refuses the nonisolated(unsafe) constant without this mark."
     }
   ]
 }

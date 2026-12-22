@@ -1,0 +1,119 @@
+public import DialedDomain
+public import Foundation
+
+/// Notices finished runs: reads what is new in Apple Health, keeps it, and
+/// asks about it. It sends nothing. A run leaves the phone only through
+/// `Outbox`, when the runner logs it.
+public actor RunIntake {
+  /// What came of a look at Apple Health.
+  public enum Check: Sendable {
+    case done
+    /// The runner has not been asked for their runs, so nothing was read.
+    case notSetUp
+    /// Health or the store could not be read or written, as when the phone
+    /// is locked. Nothing is lost: the next look starts from the same place.
+    case tryAgain
+  }
+
+  private let source: any WorkoutSource
+  private let access: any HealthAccess
+  private let store: any RunIntakeStore
+  private let prompts: any NotificationScheduler
+  private let known: any KnownRuns
+  private let clock: any Clock
+  private var last: Task<Void, Never>?
+
+  public init(
+    source: any WorkoutSource, access: any HealthAccess, store: any RunIntakeStore,
+    prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock
+  ) {
+    self.source = source
+    self.access = access
+    self.store = store
+    self.prompts = prompts
+    self.known = known
+    self.clock = clock
+  }
+
+  /// Looks for new runs and asks about each. Call it whenever there may be
+  /// one: at launch, on an alert, when the phone is unlocked, when the app
+  /// comes to the front.
+  public func check() async -> Check {
+    await inTurn { await $0.readNew() }
+  }
+
+  /// The runs ready to log, the latest first.
+  public func ready() async throws -> [WaitingRun] {
+    try await store.load().ready(at: clock.now())
+  }
+
+  /// The run the runner opened, with what Health has learned of it since; or
+  /// nothing when it is no longer waiting. When Health cannot be read, the
+  /// run is as it was first read.
+  public func open(_ workout: UUID) async throws -> WaitingRun? {
+    try await inTurn { try await $0.reread(workout) }
+  }
+
+  /// The runner logged it.
+  public func logged(_ workout: UUID) async throws {
+    try await inTurn { try await $0.settle(workout) }
+  }
+
+  private func readNew() async -> Check {
+    do {
+      guard try await access.setup() == .asked else { return .notSetUp }
+      var intake = try await store.load()
+      let batch = try await source.workouts(after: intake.anchor)
+      let recent = await known.recent()
+      let now = clock.now()
+      var generator = SystemRandomNumberGenerator()
+      let found = intake.take(batch, now: now, known: recent) {
+        RunID(at: now, using: &generator)
+      }
+      // Kept before it is asked about, so a notification never opens on a
+      // run the list does not have.
+      try await store.save(intake)
+      for run in found {
+        await prompts.post(.finishedRun(run.candidate.id))
+      }
+      return .done
+    } catch {
+      return .tryAgain
+    }
+  }
+
+  private func reread(_ workout: UUID) async throws -> WaitingRun? {
+    var intake = try await store.load()
+    if let record = try? await source.workout(workout) {
+      intake.reread(record, now: clock.now())
+      try await store.save(intake)
+    }
+    return intake.ready(at: clock.now()).first { $0.candidate.id == workout }
+  }
+
+  private func settle(_ workout: UUID) async throws {
+    var intake = try await store.load()
+    intake.logged(workout)
+    try await store.save(intake)
+    await prompts.withdraw(.finishedRun(workout))
+  }
+
+  /// Runs `work` after whatever was asked before it. An actor lets another
+  /// call in at every `await`, and two that loaded the same intake would each
+  /// save over the other.
+  private func inTurn<Answer: Sendable, Failure: Error>(
+    _ work: @escaping @Sendable (isolated RunIntake) async throws(Failure) -> Answer
+  ) async throws(Failure) -> Answer {
+    let before = last
+    let mine = Task { () async -> Result<Answer, Failure> in
+      await before?.value
+      do throws(Failure) {
+        return try await .success(work(self))
+      } catch {
+        return .failure(error)
+      }
+    }
+    last = Task { _ = await mine.value }
+    return try await mine.value.get()
+  }
+}
