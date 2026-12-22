@@ -59,6 +59,7 @@ import { apiCallSchema, callQueryShape } from "../../lib/contracts/api-v1/call";
 import {
   apiLinkReadSchema,
   linkReadBodySchema,
+  linkReadIdSchema,
 } from "../../lib/contracts/api-v1/links";
 import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import type {
@@ -1080,7 +1081,7 @@ export function operationRows(
       method: "GET",
       path: "/v1/link-reads/:readId",
       gate: "requireUserId",
-      params: z.strictObject({ readId: apiIdSchema() }),
+      params: z.strictObject({ readId: linkReadIdSchema() }),
       query: z.strictObject({}),
       response: apiLinkReadSchema(),
       run: linkRead,

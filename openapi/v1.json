@@ -1542,9 +1542,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 26,
-              "maxLength": 26,
-              "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+              "minLength": 1,
+              "maxLength": 64
             }
           }
         ],
@@ -3392,7 +3391,6 @@
           "model",
           "category",
           "type",
-          "retired",
           "retiredAt",
           "addedAt",
           "onSharedRun",
@@ -3489,7 +3487,6 @@
           "model",
           "category",
           "type",
-          "retired",
           "retiredAt",
           "addedAt",
           "onSharedRun",
@@ -4445,9 +4442,8 @@
         "properties": {
           "readId": {
             "type": "string",
-            "minLength": 26,
-            "maxLength": 26,
-            "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            "minLength": 1,
+            "maxLength": 64
           },
           "state": {
             "anyOf": [
@@ -4593,9 +4589,8 @@
         "properties": {
           "readId": {
             "type": "string",
-            "minLength": 26,
-            "maxLength": 26,
-            "pattern": "^[0-9A-HJKMNP-TV-Z]+$"
+            "minLength": 1,
+            "maxLength": 64
           },
           "state": {
             "anyOf": [
@@ -4918,7 +4913,7 @@
                 },
                 "name": {
                   "type": "string",
-                  "maxLength": 80
+                  "maxLength": 141
                 },
                 "line": {
                   "type": "object",
@@ -6392,7 +6387,6 @@
                     "brand",
                     "category",
                     "type",
-                    "retired",
                     "retiredAt",
                     "addedAt"
                   ]

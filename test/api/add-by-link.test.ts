@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 
-import { wardrobeItems } from "../../src/db/schema-core";
+import { linkReads, wardrobeItems } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { API_ORIGIN } from "../../src/lib/api-origin";
 import type { linkValuesSchema } from "../../src/lib/contracts/api-v1/links";
@@ -90,6 +90,22 @@ describe("POST /v1/link-reads", () => {
     const polled = await call(`/v1/link-reads/${readId}`, bearer);
     expect(polled.body).toStrictEqual(started.body);
     send.mockRestore();
+  });
+
+  it("answers a link the catalogue had before reads were kept, whose id is no ULID", async () => {
+    const { bearer } = await signedIn();
+    // As core migration 0006 wrote one for each product with a link.
+    const readId = crypto.randomUUID().replaceAll("-", "");
+    const url = `https://shop.example.com/${readId}`;
+    await db
+      .insert(linkReads)
+      .values({ id: readId, url, status: "done", createdAt: 1 });
+    const read = { readId, state: "missed", values: {} };
+    const started = await call("/v1/link-reads", bearer, { body: { url } });
+    expect(started).toMatchObject({ status: 200, body: read });
+    expect(await bodyOf(`/v1/link-reads/${readId}`, bearer)).toStrictEqual(
+      read,
+    );
   });
 
   it("refuses text that is no link by its member, and a denied link", async () => {

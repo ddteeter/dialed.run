@@ -159,6 +159,7 @@ function closetPieceShape<Photo extends z.ZodType>(photo: Photo) {
   const label = z.string().max(LABEL_MAX).nullable();
   return {
     ...pieceCoreShape(),
+    retired: z.boolean(),
     group: z.enum(uiGroups),
     generic: z.boolean(),
     layer: z.enum(garmentLayers).nullable(),

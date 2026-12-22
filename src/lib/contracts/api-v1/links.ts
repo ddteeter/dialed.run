@@ -9,8 +9,8 @@ import { MAX_PRODUCT_LINK_LENGTH } from "../common";
 import { allGarmentTypes } from "../garment-fields";
 import { garmentCategories, layeredAttributes } from "../garments";
 import { EXTRACTED_TEXT_MAX } from "../products";
+import { rowIdSchema } from "../../ids";
 import { textUpTo } from "../../sized";
-import { apiIdSchema } from "./reads";
 
 /**
 The link as pasted: whether it is one is the read's to say.
@@ -34,12 +34,20 @@ export function linkValuesSchema() {
 }
 
 /**
+ * A read's id. The migration that made the catalogue's links gave each a
+ * hex id, so it is not always a ULID.
+ */
+export function linkReadIdSchema() {
+  return rowIdSchema;
+}
+
+/**
  * A read: `pending` while it may still fill more, `filled` when it has
  * something to show, `missed` when it has nothing and will not.
  */
 export function apiLinkReadSchema() {
   return z.strictObject({
-    readId: apiIdSchema(),
+    readId: linkReadIdSchema(),
     state: z.enum(["pending", "filled", "missed"]),
     values: linkValuesSchema(),
   });

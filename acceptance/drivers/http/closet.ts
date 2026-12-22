@@ -45,14 +45,22 @@ export function httpCloset(read: Read, inProcess: ClosetPort): ClosetPort {
         inProcessPieces.map((piece) => [piece.pieceId, piece]),
       );
       const overHttp = await listed(read);
-      return overHttp.map((piece): PieceView => ({
-        pieceId: piece.id,
-        name: piece.name,
-        category: piece.category,
-        retired: piece.retired,
-        runCount: counted.get(piece.id)?.runCount ?? 0,
-        distanceKm: counted.get(piece.id)?.distanceKm ?? 0,
-      }));
+      return overHttp.map((piece): PieceView => {
+        const { retired } = piece;
+        if (retired === undefined) {
+          throw new Error(
+            `/v1/pieces did not say whether ${piece.id} is retired`,
+          );
+        }
+        return {
+          pieceId: piece.id,
+          name: piece.name,
+          category: piece.category,
+          retired,
+          runCount: counted.get(piece.id)?.runCount ?? 0,
+          distanceKm: counted.get(piece.id)?.distanceKm ?? 0,
+        };
+      });
     },
   };
 }

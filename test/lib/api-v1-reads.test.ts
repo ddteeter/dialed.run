@@ -73,6 +73,11 @@ describe("a piece", () => {
         "closetPublic",
       ]);
       expect(schema.parse(PIECE)).toStrictEqual(PIECE);
+      // Added within /v1/, so a reader may not count on it.
+      const before = Object.fromEntries(
+        Object.entries(PIECE).filter(([key]) => key !== "retired"),
+      );
+      expect(schema.parse(before)).toStrictEqual(before);
       expect(schema.safeParse({ ...PIECE, notes: "x" }).success).toBe(false);
     },
   );

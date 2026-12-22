@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-import { GARMENT_NAME_MAX } from "../garments";
+import { GARMENT_BRAND_MAX, GARMENT_NAME_MAX } from "../garments";
 import { tempUnitSchema } from "../profile";
 import { effortSchema } from "../runs";
 import { celsius, COUNT_MAX, listUpTo, textUpTo } from "../../sized";
@@ -16,6 +16,11 @@ import { apiIdSchema } from "./reads";
 The longest sentence the engine writes, a piece's name or two in it, with room.
 */
 const SENTENCE_MAX = 1000;
+
+/**
+A piece as the closet names it: its brand, a space and its name.
+*/
+const PIECE_LABEL_MAX = GARMENT_BRAND_MAX + 1 + GARMENT_NAME_MAX;
 
 /**
 A clock time's length, "06:15".
@@ -89,7 +94,7 @@ One piece of the kit, and the evidence it is worn on.
 function kitPieceSchema() {
   return z.strictObject({
     pieceId: apiIdSchema(),
-    name: textUpTo(GARMENT_NAME_MAX).optional(),
+    name: textUpTo(PIECE_LABEL_MAX).optional(),
     line: lineSchema(),
   });
 }

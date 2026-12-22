@@ -71,8 +71,10 @@ interface Credentials {
  */
 const upstreamSignedIn = z.object({
   user: z.object({
-    id: textUpTo(ROW_ID_MAX),
-    email: textUpTo(EMAIL_MAX_LENGTH),
+    // Neither empty, as `apiSignedInSchema` has them: an answer it would
+    // refuse is refused here, where the session can still be ended.
+    id: textUpTo(ROW_ID_MAX).min(1),
+    email: textUpTo(EMAIL_MAX_LENGTH).min(1),
     emailVerified: z.boolean(),
   }),
 });

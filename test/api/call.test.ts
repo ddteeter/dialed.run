@@ -6,6 +6,10 @@ import {
   apiCallSchema,
   callQueryShape,
 } from "../../src/lib/contracts/api-v1/call";
+import {
+  GARMENT_BRAND_MAX,
+  GARMENT_NAME_MAX,
+} from "../../src/lib/contracts/garments";
 import { apiDeps, serveApi } from "../../src/modules/api";
 import { callOf } from "../../src/modules/api/call";
 import { CALL_DAYS, callAskSchema } from "../../src/modules/call/ask";
@@ -119,6 +123,23 @@ describe("the Call on the wire", () => {
       },
     });
     expect(apiCallSchema().parse(wire)).toStrictEqual(wire);
+  });
+
+  it("names a piece by its brand and name, each at its longest", () => {
+    const tab = callTab();
+    const name = `${"b".repeat(GARMENT_BRAND_MAX)} ${"n".repeat(GARMENT_NAME_MAX)}`;
+    const isNamed = (label: string) =>
+      apiCallSchema().safeParse(
+        callOf({
+          ...tab,
+          view: {
+            ...tab.view,
+            pieces: [{ pieceId, name: label, line: line("dialed twice") }],
+          },
+        }),
+      ).success;
+    expect(isNamed(name)).toBe(true);
+    expect(isNamed(`${name}n`)).toBe(false);
   });
 
   it("leaves out the runners when none matched", () => {

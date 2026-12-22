@@ -607,6 +607,18 @@ describe("the forwarder", () => {
       headers: { "set-auth-token": "raw-token.sig" },
       thrown: "user",
     },
+    {
+      what: "a user with no id",
+      body: { user: { id: "", email: "a@example.test", emailVerified: true } },
+      headers: { "set-auth-token": "raw-token.sig" },
+      thrown: "id",
+    },
+    {
+      what: "a user with no address",
+      body: { user: { id: "u1", email: "", emailVerified: true } },
+      headers: { "set-auth-token": "raw-token.sig" },
+      thrown: "email",
+    },
   ])("ends the session of $what, then throws", async (answer) => {
     const endSession = vi.fn<(token: string) => Promise<void>>(ended);
     await expect(

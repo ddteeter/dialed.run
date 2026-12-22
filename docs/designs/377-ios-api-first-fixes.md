@@ -27,7 +27,8 @@ read as in use when it is retired.
   is no log-time fallback. **The web changes too**: an old run imported today
   no longer keeps a piece out of the retire suggestions.
 - **#2072.** `retired` moves into `pieceCoreShape()`, so a token's piece, the
-  app's piece and a paired piece all say it. Additive under D-255.
+  app's piece and a paired piece all say it. Additive under D-255, so it is
+  optional on a token's piece and a paired piece, and always sent.
 
 ## Contract touches
 
