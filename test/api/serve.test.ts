@@ -16,10 +16,10 @@ import {
   tokenHolder,
   type TokenHolder,
 } from "../../src/modules/auth/api-tokens";
+import { operations } from "../../src/modules/api/operation-table";
 import {
   ISSUES_MAX,
   NOT_FOUND,
-  operations,
   openOperation,
   tokenOperation,
   type Operation,

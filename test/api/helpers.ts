@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import { API_ORIGIN } from "../../src/lib/api-origin";
 import type { Audience } from "../../src/lib/contracts/audience";
 import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
 import { runsPageSchemas } from "../../src/lib/contracts/api-v1/runs";
@@ -177,4 +178,38 @@ The ids on the page of runs `path` answers an `everything` token.
 export async function runIdsOf(path: string, token: string): Promise<string[]> {
   const { data } = await runsPageOf(path, token, "everything");
   return data.map(({ id }) => id);
+}
+
+/**
+ * `path` as the app asks it, through the real frame: a `GET` with
+ * `bearer`, or a `POST` of `sent.body` under `sent.key`.
+ */
+export async function call(
+  path: string,
+  bearer: string,
+  sent?: { body: unknown; key?: string },
+) {
+  const headers = new Headers({ authorization: `Bearer ${bearer}` });
+  if (sent !== undefined) headers.set("content-type", "application/json");
+  if (sent?.key !== undefined) headers.set("idempotency-key", sent.key);
+  const response = await serveApi(
+    new Request(`${API_ORIGIN}${path}`, {
+      headers,
+      ...(sent !== undefined && {
+        method: "POST",
+        body: JSON.stringify(sent.body),
+      }),
+    }),
+    { ...apiDeps(), keepAlive: vi.fn() },
+  );
+  const body: unknown = await response.json();
+  return { status: response.status, headers: response.headers, body };
+}
+
+/**
+What a `GET` of `path` answers, whatever its status.
+*/
+export async function bodyOf(path: string, bearer: string): Promise<unknown> {
+  const { body } = await call(path, bearer);
+  return body;
 }

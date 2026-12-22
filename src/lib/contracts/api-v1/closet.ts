@@ -52,7 +52,7 @@ const LABEL_MAX = 40;
 /**
 A link, or the name of the site a link was read from.
 */
-const LINK_MAX = 2048;
+export const LINK_MAX = 2048;
 
 /**
 `#rrggbb`.
@@ -60,9 +60,10 @@ const LINK_MAX = 2048;
 const HEX_LENGTH = 7;
 
 /**
-A photo's API path: `/v1/closet/pieces/{id}/photos/{size}?v={version}`.
+A photo's API path: `/v1/closet/pieces/{id}/photos/{size}?v={version}`, or a
+kit's, which is shorter.
 */
-const PHOTO_PATH_MAX = 120;
+export const PHOTO_PATH_MAX = 120;
 
 /**
 A composition's text, as `products` holds it.
@@ -79,7 +80,7 @@ The pieces a "pairs with" row names at most (`closet/service.ts`' limit).
 */
 const PAIRS_MAX = 3;
 
-function countSchema() {
+export function countSchema() {
   return z.number().int().min(0).max(COUNT_MAX);
 }
 
@@ -289,7 +290,7 @@ export function photoSizeSchema() {
  * A temperature as a query gives it: degrees Celsius, to the hundredth,
  * so what the document says a caller may send is all it may send.
  */
-function celsiusQuery() {
+export function celsiusQuery() {
   const decimal = z
     .string()
     .max(7)

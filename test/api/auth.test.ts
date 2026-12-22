@@ -16,11 +16,8 @@ import {
   type ForwardTarget,
 } from "../../src/modules/api/auth-forward";
 import { Refused, WithBearer } from "../../src/modules/api/answers";
-import {
-  isJsonType,
-  openOperation,
-  operationRows,
-} from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
+import { isJsonType, openOperation } from "../../src/modules/api/operations";
 import type { ApiDeps } from "../../src/modules/api/serve";
 import { sessionView } from "../../src/modules/api/session-view";
 import { apiSignedOutSchema } from "../../src/lib/contracts/api-v1/auth";

@@ -15,9 +15,9 @@ import type {
   SessionRefusal,
 } from "../../src/lib/contracts/api-v1/sessions";
 import { apiDeps } from "../../src/modules/api/deps";
+import { operations } from "../../src/modules/api/operation-table";
 import {
   openOperation,
-  operations,
   sessionOperation,
   tokenOperation,
   type Operation,
@@ -308,6 +308,17 @@ describe("a row's method", () => {
       ["closet", "GET"],
       ["closetPiece", "GET"],
       ["closetPhoto", "GET"],
+      ["kitOptions", "GET"],
+      ["suggestedKit", "GET"],
+      ["runRemovals", "GET"],
+      ["attachKit", "POST"],
+      ["kit", "GET"],
+      ["submitVerdict", "POST"],
+      ["kitSignals", "GET"],
+      ["bandRuns", "GET"],
+      ["bandVerdicts", "GET"],
+      ["closetPieceWear", "GET"],
+      ["accountTotals", "GET"],
     ]);
     const refused = await serveApi(
       request("/v1/pieces", { method: "POST", body: "{}" }),

@@ -274,7 +274,7 @@ function realSharing(): Sharing {
         opsImportsOf(source),
       ]),
     ),
-    rows: rowsIn(apiSources["../../src/modules/api/operations.ts"] ?? ""),
+    rows: rowsIn(apiSources["../../src/modules/api/operation-rows.ts"] ?? ""),
     declarations: new Map(
       declarationsIn(apiSources).map(({ name, body }) => [
         name.slice(name.lastIndexOf(" ") + 1),

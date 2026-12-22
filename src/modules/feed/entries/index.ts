@@ -15,6 +15,7 @@ export {
   recordVerdictPrompted,
   shouldPromptForVerdict,
   submitVerdict,
+  UnusablePieceError,
   type EntryRunFields,
   verdictBandCounts,
 } from "./entries";

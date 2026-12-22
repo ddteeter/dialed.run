@@ -74,7 +74,7 @@
     "src/modules/safety/rules/**/*.ts,src/modules/safety/limits/**/*.ts,src/modules/safety/notices/**/*.ts",
     "src/modules/safety/screening/**/*.ts",
     "src/modules/safety/blur/**/*.ts,src/modules/safety/review/**/*.ts",
-    "src/modules/safety/reports/**/*.ts,src/modules/safety/takedowns/**/*.ts,src/modules/safety/runners/**/*.ts",
+    "src/modules/safety/reports/**/*.ts,src/modules/safety/takedowns/**/*.ts,src/modules/safety/runners/**/*.ts,src/modules/safety/ops/**/*.ts",
     "src/modules/weather/**/*.ts",
     "e2e/audit/shot-plan.ts,e2e/audit/dense-seed.ts,e2e/audit/gaps-plan.ts",
     "e2e/support/caption.ts,e2e/support/caption-strip.ts,e2e/support/speech.ts,e2e/support/voice.ts,scripts/diagrams/record.ts",

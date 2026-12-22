@@ -75,6 +75,15 @@ band reads take the band's floor in Celsius as a query value.
   its way.
 - `suggestedKit` answers `{ data: {} }` with no `kit` when there is nothing near.
 
+- The verdict and the audience take the read API's words (`a_bit_cold`,
+  `shared`), in what the app sends too.
+- A removal comes as the one sentence its author is told, so the app words
+  nothing itself.
+- A runner's id is Better Auth's, not a ULID.
+- The reads that only count or list the runner's own (the suggestion, the
+  removals, the signals, the wear) answer nothing for a run, a kit or a piece
+  that is not theirs, as the web's do. The rest answer 404.
+
 ### D. PR 3b: the feed (paths settled when 3a is built)
 
 `followingFeedQuery` (its cursor opaque on the wire), `feedConditionsQuery`,

@@ -14,7 +14,7 @@ import { closetSchemas } from "../../src/lib/contracts/api-v1/closet";
 import { garmentVersionId } from "../../src/lib/garment-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { apiDeps, serveApi } from "../../src/modules/api";
-import { operationRows } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
 import { createItem, retireItem } from "../../src/modules/closet/service";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
 import type { Classify } from "../../src/modules/safety/screening";

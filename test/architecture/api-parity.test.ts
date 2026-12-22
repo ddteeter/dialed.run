@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SessionGateName } from "../../src/lib/contracts/api-v1/sessions";
-import { operations } from "../../src/modules/api/operations";
+import { operations } from "../../src/modules/api/operation-table";
 import {
   IS_PARITY_COMPLETE,
   OPERATION_MIRRORS,
@@ -59,7 +59,7 @@ const routeSources: Record<string, string> = import.meta.glob(
 /**
 How many rows are `pending`. Lower it as operations land.
 */
-const PENDING_PIN = 106;
+const PENDING_PIN = 95;
 
 interface ServerFunction {
   readonly name: string;

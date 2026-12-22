@@ -98,7 +98,7 @@ import {
   reportersInput,
 } from "./inputs";
 import { reportersFor } from "./review/review-audit";
-import { removalsOnRun } from "./takedowns/run-removals";
+import { removalsOnRun } from "./ops";
 import { burstsToRelease, releaseHolds } from "./review/release";
 import { fileReport } from "./reports/reports";
 import { pendingReviewQueue } from "./review/review";

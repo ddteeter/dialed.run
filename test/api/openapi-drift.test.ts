@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { apiProblemCodes } from "../../src/lib/contracts/api-v1/problems";
 import { apiSchemaNames } from "../../src/lib/contracts/api-v1/reads";
-import { operationRows } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
 import { openApiDocument } from "../../src/modules/api/openapi";
 
 import { closedPlaces, documentOf } from "./openapi-document";

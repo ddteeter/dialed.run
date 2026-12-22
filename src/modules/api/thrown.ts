@@ -6,6 +6,7 @@
  */
 import { ControlRefusal } from "../../lib/control-refusal";
 import { DeniedLinkError } from "../closet/ops";
+import { UnusablePieceError } from "../feed/ops";
 import type { RowRefusal } from "./answers";
 
 /**
@@ -14,7 +15,9 @@ What a row answers for `error`; nothing for one that is no refusal.
 export function refusalOf(error: unknown): RowRefusal | undefined {
   if (error instanceof DeniedLinkError) return "LINK_DENIED";
   // A press its fact has moved on from: a save repeated after its piece
-  // was deleted.
-  if (error instanceof ControlRefusal) return "CONFLICT";
+  // was deleted, or a kit from a picker its closet has moved on from.
+  if (error instanceof ControlRefusal || error instanceof UnusablePieceError) {
+    return "CONFLICT";
+  }
   return undefined;
 }
