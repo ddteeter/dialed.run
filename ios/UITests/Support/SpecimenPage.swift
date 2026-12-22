@@ -65,6 +65,10 @@ struct SpecimenPage {
     app.navigationBars.buttons[label]
   }
 
+  func barTitle(_ label: String) -> XCUIElement {
+    app.navigationBars[label]
+  }
+
   func content(_ identifier: String) -> XCUIElement {
     app.scrollViews[identifier]
   }

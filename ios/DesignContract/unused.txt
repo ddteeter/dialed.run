@@ -9,11 +9,7 @@ Role.dialedTint
 Role.teal
 TypeStep.display
 TypeStep.lead
-Glyph.feed
-Glyph.closet
 Glyph.log
-Glyph.profile
-Glyph.call
 Glyph.singlet
 Glyph.tee
 Glyph.longSleeve
@@ -49,7 +45,6 @@ Glyph.verdictCold
 Glyph.verdictWarm
 Glyph.verdictMixed
 Glyph.verdictPending
-Glyph.add
 Glyph.camera
 Glyph.edit
 Glyph.remove

@@ -12,6 +12,11 @@ public enum CopyKey: String, CaseIterable, Sendable {
   case formTryAgain = "form.tryAgain"
   case formShow = "form.show"
   case formHide = "form.hide"
+  case logARun = "action.logARun"
+  case tabFeed = "tab.feed"
+  case tabCloset = "tab.closet"
+  case tabCall = "tab.call"
+  case tabYou = "tab.you"
 
   /// The English text for this key.
   public var text: String {
@@ -27,6 +32,11 @@ public enum CopyKey: String, CaseIterable, Sendable {
     case .formTryAgain: "Try again"
     case .formShow: "Show"
     case .formHide: "Hide"
+    case .logARun: "Log a run"
+    case .tabFeed: "Feed"
+    case .tabCloset: "Closet"
+    case .tabCall: "Call"
+    case .tabYou: "You"
     }
   }
 
