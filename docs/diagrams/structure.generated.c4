@@ -87,7 +87,6 @@ model {
     }
     closet = module 'closet' {
       drafts = module 'closet/drafts'
-      genders = module 'closet/genders'
       ops = module 'closet/ops'
       out = module 'closet/out'
       pieces = module 'closet/pieces'
@@ -128,7 +127,6 @@ model {
       speed = module 'ops/speed'
     }
     products = module 'products' {
-      genders = module 'products/genders'
       links = module 'products/links'
       matching = module 'products/matching'
     }
@@ -325,7 +323,6 @@ model {
   cf.app.closet.drafts -[imports]-> cf.app.enrichment.linkReads
   cf.app.closet.drafts -[imports]-> cf.app.ops.createKeys
   cf.app.closet.drafts -[imports]-> cf.app.safety.rules
-  cf.app.closet.genders -[imports]-> cf.app.products.genders
   cf.app.closet.out -[imports]-> cf.app.ops.sentry
   cf.app.closet.out -[imports]-> cf.app.products.links
   cf.app.closet.out -[imports]-> cf.app.safety.rules
@@ -336,7 +333,6 @@ model {
   cf.app.dispatch -[imports]-> cf.app.account.purge
   cf.app.dispatch -[imports]-> cf.app.auth.expiredRows
   cf.app.dispatch -[imports]-> cf.app.closet
-  cf.app.dispatch -[imports]-> cf.app.closet.genders
   cf.app.dispatch -[imports]-> cf.app.enrichment
   cf.app.dispatch -[imports]-> cf.app.feed.moderation
   cf.app.dispatch -[imports]-> cf.app.onboarding

@@ -291,7 +291,7 @@ brand_domains            -- a brand's own sites; subdomains are the brand's
 product_match_decisions  -- one row per match decision (§7); no user id
   id, created_at, brand_id
   path        text     -- enum: read | save | backfill (the gender
-                       -- backfill logs only the products it leaves)
+                       -- backfill's, now gone: the products it left)
   facts       text     -- JSON: what came in
   candidates  text     -- JSON: [{ id, name, score? }]
   rule        text     -- enum: code | exact | far | model | fallback |
