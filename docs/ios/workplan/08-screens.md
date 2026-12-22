@@ -290,15 +290,15 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Status:** open. **Cut:** friends. **Phase:** P7.
 - **Goal:** A friend browses the closet, opens a piece, adds one piece by pasting its link, and adds, replaces or removes a piece's photo.
 - **Paths:** `ios/Packages/DialedClosetStore`, `ios/Packages/Features/Closet`, `ios/Packages/FeatureUI/Closet` (new).
-- **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; the piece's photo operations (API-12c); FEAT-05a (image loader, through its protocol); FEAT-05c (photo pick and blur editor); PLAT-14 (band labels); DES-11 to DES-13.
+- **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; FEAT-05a (image loader, through its protocol); PLAT-14 (band labels); DES-11 to DES-13. For the last step alone: API-12c (the piece's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
   1. First PR: the `ClosetStore` read interface and an in-memory fake.
   2. C: the grid, active pieces first then retired; the group, works-at and coverage filters; the empty and generic-pieces states.
   3. Y, read-only but for its photo: photo, product facts, works-at range, `[UNTESTED]` estimate for a piece with no runs, wear history. Retire, delete and correction open the web.
   4. Add by link, as the web's link-first add: paste, read (`readProductLinkFn`), wait on the read (`linkReadQuery`), show the filled fields, save (`createItemFn`). "Paste several" opens the web's drafts. Validation comes from the generated rules of `garmentSchema` (S-26).
   5. A duplicate gets the web's "already in your closet" answer.
-  6. The piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
-- **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it, give it a photo from the seeded library and see it on Y; validator fixture corpus; golden vectors for band labels; accessibility audit.
+  6. Last, in a PR of its own, so nothing above waits for it: the piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
+- **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; with step 6, give it a photo from the seeded library and see it on Y; validator fixture corpus; golden vectors for band labels; accessibility audit.
 - **Done when:** every state of C and Y has a screen; a photo added on the phone shows on its piece; `ClosetStore` serves its last read with the network off; no hand-written validation.
 - **Stop and ask:** the Design ruling on filters (#2143). Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
 
@@ -380,14 +380,15 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Status:** open. **Cut:** friends. **Phase:** P7.
 - **Goal:** From a run, a friend attaches a kit with up to four photos, gives a verdict and sees Noted.
 - **Paths:** `ios/Packages/Features/Log`, `ios/Packages/FeatureUI/Log` (new).
-- **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader), FEAT-05c (photo pick and blur editor); PLAT-04 (the `Outbox` pass-through); the attach, verdict and photo operations in `02-api.md` (API-13a, API-12c); DES-11, DES-12 (verdict selector, brackets).
+- **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets). For the last step alone: API-12c (the kit's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
   1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a).
-  2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. Up to four photos, held on the screen until the kit is attached, as on the web.
+  2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece.
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
-  4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap. Photos go up after the attach, and a failed photo never fails it (round 73, item 10d): the entry stands, and the runner sends the photo again or goes on without it. Removing a photo already sent opens the web's entry page.
+  4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).
-- **Verification:** a journey on the local Worker from a seeded Health-style run, with a photo on the kit, to Noted; the same with the upload failing, which still reaches Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
+  6. Last, in a PR of its own, so the loop to Noted never waits for it: up to four photos on A2, through FEAT-05c, held on the screen until the kit is attached, as on the web. They go up after the attach, and a failed photo never fails it (round 73, item 10d): the entry stands, and the runner sends the photo again or goes on without it. Removing a photo already sent opens the web's entry page.
+- **Verification:** a journey on the local Worker from a seeded Health-style run to Noted; with step 6, the same with a photo on the kit, and again with the upload failing, which still reaches Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
 - **Done when:** a run reaches Noted; a retry after a dropped connection makes one entry; the kit's photos show on it, and a failed one leaves the entry standing; the Noted line shows a count only when the server gave one.
 - **Stop and ask:** any change to the prefill rule (X-09). The launcher and haptics are round 72's items 7a and 7d.
 

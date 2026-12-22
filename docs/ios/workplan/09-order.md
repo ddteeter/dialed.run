@@ -83,9 +83,12 @@ Developer account (organisation enrolment).
 ### Step 5: the friends features
 
 FEAT-01; then FEAT-02a, FEAT-03a, FEAT-05a and FEAT-05c (each lands its
-interface first); then FEAT-04a, FEAT-06a, FEAT-07a and FEAT-09a. FEAT-03a's
-photo step and FEAT-06a's photos wait for FEAT-05c's screens; the rest of both
-does not.
+interface first); then FEAT-04a, FEAT-06a, FEAT-07a and FEAT-09a.
+
+Photos run beside the loop and join at the end. In FEAT-03a and FEAT-06a they are
+the last step, in a PR of its own, so the rest of both is built, tested and put on
+a phone while API-12c, PLAT-06 and FEAT-05c are still going. The friends build
+needs all of it before it goes out.
 
 ### After the friends build: `ios-v1`
 
@@ -112,8 +115,9 @@ Four things run beside it, and any of them can become the path:
 
 - the API's friends operations, starting with the two open questions for
   API-10;
-- photos: API-12c → PLAT-06 → FEAT-05c, which FEAT-03a and FEAT-06a need to
-  finish;
+- photos: API-12c → PLAT-06 → FEAT-05c → the last step of FEAT-03a and of
+  FEAT-06a. They join before PLAT-12a, and the first run to Noted does not wait
+  for them;
 - round iOS-1 (DES-13 needs its rulings);
 - step 4's packages, which need the paid Apple Developer account
   (organisation enrolment).
