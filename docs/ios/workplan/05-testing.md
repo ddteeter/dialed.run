@@ -6,8 +6,8 @@ This file covers how the iOS app is tested and how a coding agent builds, runs, 
 
 | id       | title                                              | status            | cut     | phase |
 | -------- | -------------------------------------------------- | ----------------- | ------- | ----- |
-| TEST-01  | Loop prerequisites in preflight                    | open              | friends | P3    |
-| TEST-02  | Package layout, templates and screen-model pattern | open              | friends | P3    |
+| TEST-01  | Loop prerequisites in preflight                    | done              | –       | –     |
+| TEST-02  | Package layout, templates and screen-model pattern | done              | –       | –     |
 | TEST-03  | Agent loop scripts and result reader               | open              | friends | P3    |
 | TEST-04  | Testing architecture rules                         | open              | friends | P3    |
 | TEST-05  | UI harness and accessibility tier                  | open              | friends | P3    |
@@ -197,7 +197,7 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 ### TEST-01 Loop prerequisites in preflight
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: done.
 - **Goal**: `ios/scripts/preflight` refuses to start the loop on a known environment fault, each with a one-line fix hint.
 - **Paths**: `ios/scripts/preflight` (REPO-03's script), `test/architecture/ios-project-yml.test.ts` (new).
 - **Depends on**: REPO-03. Part of the skeleton with PLAT-01 and TEST-02: it does not merge to main until GR-13's stop and commit gates run on it (see TEST-02).
@@ -212,7 +212,7 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 ### TEST-02 Package layout, templates and screen-model pattern
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: done.
 - **Goal**: the tree in Design section 2 exists with a placeholder target per package, two templates, and one example screen model with tests that prove section 3's pattern.
 - **Paths** (all new): `ios/Packages/{DialedDomain,DialedPlatform,DialedOutbox,DialedAPI,DialedTestSupport,DialedDesignCore,DialedDesignSystem,DialedAdapters,DialedDebugHooks,Dependencies}/Package.swift`, `ios/Packages/Features/Shell/`, `ios/Packages/_template-logic/`, `ios/Packages/_template-ios/`, the `AppTests` and `UITests` targets and `TestPlans/` in `ios/project.yml`, `ios/App/CompositionRoot.swift`, `ios/Config/Debug-Info.plist`, `docs/ios/architecture.md` (layout section).
 - **Depends on**: TEST-01; PLAT-01 (creates `ios/project.yml` and the app target). Sequenced with GR-13 (`04-swift-gates.md`): this skeleton, with PLAT-01 and TEST-01, is the only Swift written before the Swift gates run, and it does not merge to main until GR-13's stop and commit gates run on it, in one PR with GR-13 or after GR-13 lands on a one-package skeleton.
@@ -457,4 +457,17 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
 
 ## Done
 
-None yet.
+- **TEST-01 and TEST-02**: design 375 (wave 32, lane 32b). Differs from the
+  sections below:
+  - A feature's view package is `FeatureUI/<Feature>FeatureUI`, because
+    SwiftPM names a local package after its folder and two may not share a
+    name.
+  - `import SwiftUI` in a logic package does not fail its `swift test`:
+    SwiftUI exists on macOS. GR-13's import rule `domain-has-no-ui` refuses
+    it at commit instead.
+  - The UI test target's default isolation is `nonisolated`, because
+    XCTestCase's initialisers are.
+  - The Debug-only Info.plist step runs with script sandboxing off for the
+    app target: it edits the built file in place.
+  - The scan is `test/architecture/ios-project-yml.node.test.ts` (the
+    `node` project reads the disk).

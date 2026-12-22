@@ -109,12 +109,19 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
   analyzer; the TypeScript verdict diff before and after the `stacks` block;
   REPO-08's throwaway PRs (iOS-only, web-only, both).
 
+**Measured, 2026-12-21** (guardrails-core 0.27.1, load about 4). The Swift
+ci gate: 112 s in a fresh worktree, 46 s warm. The Stop gate on a
+one-package change: 84 s cold, 34 s warm, of its 240 s; at a load of 67 it
+timed out, and the turn then ends unchecked. The seeded violations and the
+TypeScript verdict diff are in `docs/ios/workplan/04-swift-gates.md`, "Done".
+
 ## Issues
 
 - Closes: PR 1 #1932, #1934, #1938. PR 2 #1922, #1923, #1924, #1939, #1918.
 - Defers: the `Team` configuration's half of PLAT-01's "done when" to
   PLAT-09a (#1963), which already covers it.
-- Opens: the `journeys` job (REPO-05, TEST-07).
+- The `journeys` job (REPO-05, TEST-07) needs no issue of its own: TEST-11
+  (#1929) puts it in `ios.yml`.
 
 ## Open questions (proceeding on the marked guesses)
 
