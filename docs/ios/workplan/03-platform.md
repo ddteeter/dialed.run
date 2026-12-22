@@ -12,7 +12,7 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | PLAT-03b | Bell-kind routes, badge and per-kind switches               | open   | ios-v1  | P8    |
 | PLAT-04  | HealthKit adapter, run-finished prompt and device proof     | open   | friends | P5    |
 | PLAT-05  | Offline outbox and read cache                               | open   | ios-v1  | P8    |
-| PLAT-06  | Photo pipeline and on-device blur                           | open   | ios-v1  | P8    |
+| PLAT-06  | Photo pipeline and on-device blur                           | open   | friends | P5    |
 | PLAT-07a | Sentry crash and error reporting                            | open   | friends | P5    |
 | PLAT-07b | MetricKit forwarding                                        | open   | ios-v1  | P8    |
 | PLAT-08  | Later-wave seams                                            | open   | ios-v1  | P8    |
@@ -129,9 +129,9 @@ Behaviour rules:
 - One category registry exists with no categories, so quick actions are a later addition.
 - `xcrun simctl push` delivers a payload to the simulator without APNs. Tokens and the sandbox and production split need a device.
 
-### Photos and on-device blur (`ios-v1`)
+### Photos and on-device blur
 
-Photos on entries and closet pieces. Pipeline: pick (`PhotosPicker`) or capture; decode with ImageIO thumbnail-at-size and bake in EXIF orientation; detect faces with Vision's [`DetectFaceRectanglesRequest`](https://developer.apple.com/documentation/vision/detectfacerectanglesrequest) behind `FaceDetector`; pad each box by `DETECTION_PADDING` and clamp, ported from `src/modules/safety/blur/regions.ts`; tap-to-blur regions; blur behind `BlurRenderer`; cap the long edge at `photoLongEdge` (`src/lib/photo-pipeline.ts`); encode JPEG and step quality down until under `maxPhotoBytes` (`src/lib/photo-constraints.ts`). Limits come from the generated API contract, never copied. The picker and camera may return HEIC and the server accepts only the types in `allowedPhotoTypes`, so the pipeline always emits JPEG. "Unavailable" and "no face found" stay distinct, as on the web.
+Photos on entries and closet pieces, from the friends build on. There an upload needs a connection and goes through the `Outbox` pass-through; `ios-v1` puts the queue behind it. Pipeline: pick (`PhotosPicker`) or capture; decode with ImageIO thumbnail-at-size and bake in EXIF orientation; detect faces with Vision's [`DetectFaceRectanglesRequest`](https://developer.apple.com/documentation/vision/detectfacerectanglesrequest) behind `FaceDetector`; pad each box by `DETECTION_PADDING` and clamp, ported from `src/modules/safety/blur/regions.ts`; tap-to-blur regions; blur behind `BlurRenderer`; cap the long edge at `photoLongEdge` (`src/lib/photo-pipeline.ts`); encode JPEG and step quality down until under `maxPhotoBytes` (`src/lib/photo-constraints.ts`). Limits come from the generated API contract (API-12c), never copied. The picker and camera may return HEIC and the server accepts only the types in `allowedPhotoTypes`, so the pipeline always emits JPEG. "Unavailable" and "no face found" stay distinct, as on the web.
 
 The unblurred image never leaves the device:
 
@@ -139,7 +139,7 @@ The unblurred image never leaves the device:
 - The original is held in memory or re-fetched from the library. It is never written to the container, the outbox, a cache, a log or a Sentry attachment.
 - The re-encode writes a pixel buffer with no source properties, so EXIF, GPS and TIFF data are dropped by construction.
 
-Camera denied falls back to the picker. `PhotosPicker` needs no library permission.
+Capture is Apple's own camera screen. The camera permission is asked for when the runner first picks Take Photo; when it is off, the screen says so and offers Settings or the library (round 73, item 10c). `PhotosPicker` needs no library permission, so the app never asks for one. The simulator has no camera, so capture sits behind a protocol with a fake, and the real one is checked on a device.
 
 ### Universal links (`ios-v1`)
 
@@ -153,7 +153,7 @@ Sentry Cocoa at an exact pin (D-259), with its privacy manifest in the built app
 
 These are product requirements, each with Apple's page. The owner holds the readiness checklist; PLAT-12a and PLAT-12b turn its mechanical items into a gate.
 
-- A purpose string for each permission the app asks for, each describing a feature that exists: Health share, Camera (with PLAT-06), Location When In Use (only with PLAT-15). See [Requesting access to protected resources](https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources).
+- A purpose string for each permission the app asks for, each describing a feature that exists: Health share, Camera (friends, with PLAT-06), Location When In Use (only with PLAT-15). See [Requesting access to protected resources](https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources).
 - A privacy manifest (`PrivacyInfo.xcprivacy`) with `NSPrivacyTracking` false, the collected data types and the reasons for required-reason APIs; Sentry's manifest merged. See [Privacy manifest files](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files).
 - A privacy policy reachable from the app, covering Health data. See [Protecting user privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy) and [App privacy details](https://developer.apple.com/app-store/app-privacy-details/).
 - A demo account and a working backend for review, and a way to log a run with no workouts in Health. See [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) and [TestFlight](https://developer.apple.com/testflight/).
@@ -202,7 +202,7 @@ These are product requirements, each with Apple's page. The owner holds the read
 **Steps:**
 
 1. Add the xcconfigs and entitlement files per "Signing and capabilities". `Team.xcconfig` holds placeholders until PLAT-09a.
-2. Info.plist keys: `NSHealthShareUsageDescription` (wording from the owner), `NSCameraUsageDescription` and `NSLocationWhenInUseUsageDescription` only when PLAT-06 and PLAT-15 land, and `ITSAppUsesNonExemptEncryption` with the value the owner gives.
+2. Info.plist keys: `NSHealthShareUsageDescription` (wording from the owner), `NSCameraUsageDescription` (PLAT-06 has the approved text) and `NSLocationWhenInUseUsageDescription` only when PLAT-06 and PLAT-15 land, and `ITSAppUsesNonExemptEncryption` with the value the owner gives.
 3. iPhone only, iOS 26 minimum, portrait only (S-17), set in one place.
 4. Reserve the App Group and Keychain access group ids.
 5. Write `check-entitlements` with a negative test.
@@ -334,21 +334,21 @@ These are product requirements, each with Apple's page. The owner holds the read
 
 ### PLAT-06 Photo pipeline and on-device blur
 
-**Status:** open. **Cut:** ios-v1. **Phase:** P8.
+**Status:** open. **Cut:** friends. **Phase:** P5.
 
 **Goal:** a photo picked or captured for an entry or a closet piece becomes a `BlurredPhoto` within the server's limits, with no unblurred copy kept.
 
 **Paths (new):** `ios/Packages/DialedDomain/Photo/` (geometry port of `src/modules/safety/blur/regions.ts`), `ios/Packages/DialedAdapters/Photo/`, `ios/Fixtures/Faces/` with `SOURCES.md`.
 
-**Depends on:** PLAT-01, TEST-02; the photo limits in the generated contract (API-12b, `02-api.md`).
+**Depends on:** PLAT-01, TEST-02; the photo limits in the generated contract (API-12c, `02-api.md`).
 
-**Steps:** port the blur geometry (padding, clamping, ordering, tap-to-blur regions); `FaceDetector` and `BlurRenderer` with Vision and Core Image adapters; decode, orient, cap, encode, size-step; `BlurredPhoto` and its type gate; camera capture wrapper with picker fallback; the "unavailable" and "no face found" states.
+**Steps:** port the blur geometry (padding, clamping, ordering, tap-to-blur regions); `FaceDetector` and `BlurRenderer` with Vision and Core Image adapters; decode, orient, cap, encode, size-step; `BlurredPhoto` and its type gate; camera capture behind a protocol, with a fake for the simulator and the picker when the camera is off or missing; `NSCameraUsageDescription`, whose approved text is "Take photos of your kit and your closet pieces." (round 73, item 10c); the "unavailable" and "no face found" states.
 
-**Verification:** geometry tests at the bar; the metadata test; HEIC and very large fixtures come out under the limits; a recall run over a face corpus that is synthetic or openly licensed, each file's source and licence in `SOURCES.md` (Q-07: no photo of an identifiable private person enters the repo); an on-device spot check with photos that are never committed.
+**Verification:** geometry tests at the bar; the metadata test; HEIC and very large fixtures come out under the limits; a recall run over a face corpus that is synthetic or openly licensed, each file's source and licence in `SOURCES.md` (Q-07: no photo of an identifiable private person enters the repo); an on-device spot check, camera capture included, with photos that are never committed.
 
 **Done when:** a gate test shows no code path writes an unblurred image to disk or sends it.
 
-**Stop and ask:** Vision detection clearly worse than the web's detector; the camera purpose-string wording.
+**Stop and ask:** Vision detection clearly worse than the web's detector; any change to the approved camera purpose string.
 
 ### PLAT-07a Sentry crash and error reporting
 
@@ -476,13 +476,13 @@ These are product requirements, each with Apple's page. The owner holds the read
 
 **Paths (new):** the demo-account seed, `ios/Config/ReviewNotes.md` (a template; credentials are never committed), the Info.plist and manifest gate script under `ios/scripts/`.
 
-**Depends on:** PLAT-01, PLAT-04, PLAT-07a, PLAT-09a; REPO-11 (the release script); the friends screens; needs the paid Apple Developer account (organisation enrolment) and the App Store Connect record.
+**Depends on:** PLAT-01, PLAT-04, PLAT-06, PLAT-07a, PLAT-09a; REPO-11 (the release script); the friends screens; needs the paid Apple Developer account (organisation enrolment) and the App Store Connect record.
 
 **Steps:**
 
 1. Seed a demo account: email and password, email confirmed, terms accepted, with a closet, a few runs, a followed runner and a feed, and a way to log a run with no Health workouts.
 2. Write the review notes so a fresh agent can follow them alone; dry-run them.
-3. The Info.plist and manifest gate (purpose strings, `PrivacyInfo.xcprivacy`, no App Transport Security exceptions, no unused background modes, the archive privacy report).
+3. The Info.plist and manifest gate (purpose strings for Health and the camera, `PrivacyInfo.xcprivacy` with photos among the collected data types, no App Transport Security exceptions, no unused background modes, the archive privacy report).
 4. Re-read [Upcoming requirements](https://developer.apple.com/support/upcoming-requirements/) before the upload.
 5. Upload the first build with REPO-11's release script.
 

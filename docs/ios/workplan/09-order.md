@@ -40,7 +40,7 @@ not a calendar.
 
 | track       | packages, in order                                                                                                                                              | waits on                                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| API         | merge the two branches; API-06a's route handlers; API-10; API-12a; API-15a with API-14a; API-13a; API-11a; TEST-07; API-07d; API-09b; API-06b                   | two open questions for API-10 (`00-decisions.md`, Open); the schema stop for API-15a; workflow and binding grants |
+| API         | merge the two branches; API-06a's route handlers; API-10; API-12a; API-15a with API-14a; API-13a; API-12c; API-11a; TEST-07; API-07d; API-09b; API-06b          | two open questions for API-10 (`00-decisions.md`, Open); the schema stop for API-15a; workflow and binding grants |
 | Swift gates | in the guardrails repo: GR-21, GR-22, GR-25, GR-26, GR-16. Here: REPO-01, REPO-03, REPO-07, PLAT-01, TEST-01, TEST-02, REPO-08, GR-13, then GR-18's enable step | grants for `guardrails.config.json` and the workflow; REPO-07's approval; a macOS runner                          |
 | Design      | DES-03 (round iOS-1), DES-04                                                                                                                                    | the round                                                                                                         |
 
@@ -48,8 +48,8 @@ In the Swift gates track, PLAT-01, TEST-01 and TEST-02 are written before
 GR-13 but merge only under its gates, as rule 1 says.
 
 The API track is the longest. The friends loop needs session operations for
-the closet, add by link, the Health run, the kit, the verdict, the Call and
-the feed, and none of the writes exists yet.
+the closet, add by link, the Health run, the kit, the verdict, photos, the Call
+and the feed, and none of the writes exists yet.
 
 ### Step 2: the loop, the design system, the platform (after GR-13)
 
@@ -63,7 +63,8 @@ machine.
   (round iOS-2) goes out with the questions the build raises.
 - **Platform:** PLAT-13 (after REPO-09 and API-10), PLAT-14; GR-27 and then
   GR-17, so mutation gates before the feature lanes start; PLAT-02,
-  PLAT-03a, PLAT-04 with its device proof, TEST-10, PLAT-07a.
+  PLAT-03a, PLAT-04 with its device proof, PLAT-06 (after API-12c), TEST-10,
+  PLAT-07a.
 
 PLAT-04's device proof is the largest product risk in the plan: whether the
 app reliably notices a finished run. Run it as soon as PLAT-13 exists.
@@ -81,8 +82,10 @@ Developer account (organisation enrolment).
 
 ### Step 5: the friends features
 
-FEAT-01; then FEAT-02a, FEAT-03a and FEAT-05a (each lands its store
-interface first); then FEAT-04a, FEAT-06a, FEAT-07a and FEAT-09a.
+FEAT-01; then FEAT-02a, FEAT-03a, FEAT-05a and FEAT-05c (each lands its
+interface first); then FEAT-04a, FEAT-06a, FEAT-07a and FEAT-09a. FEAT-03a's
+photo step and FEAT-06a's photos wait for FEAT-05c's screens; the rest of both
+does not.
 
 ### After the friends build: `ios-v1`
 
@@ -92,11 +95,10 @@ Planned again when the friends build is out. By theme:
 | ---------------------------- | ----------------------------------------------------------- |
 | Native sign-up, more sign-in | API-08b, API-16, API-17, API-01, API-18, PLAT-09b, FEAT-02b |
 | Push                         | API-02, API-19, PLAT-03b, PLAT-10, FEAT-08                  |
-| Offline logging              | API-15b, PLAT-05, PLAT-08, FEAT-06b, FEAT-10                |
-| Photos                       | PLAT-06, FEAT-03b, FEAT-05b                                 |
+| Offline logging              | API-15b, PLAT-05, PLAT-08, FEAT-05b, FEAT-06b, FEAT-10      |
 | Links into the app           | API-20, PLAT-11, FEAT-11                                    |
 | The rest of the operations   | API-11b, API-12b, API-13b, API-14b                          |
-| The rest of the screens      | FEAT-04b, FEAT-07b, FEAT-09b, PLAT-15                       |
+| The rest of the screens      | FEAT-03b, FEAT-04b, FEAT-07b, FEAT-09b, PLAT-15             |
 | Telemetry and test depth     | PLAT-07b, TEST-14, #1039's iOS driver                       |
 | App Store                    | PLAT-12b, DES-16b, FEAT-12                                  |
 | Later or only if needed      | REPO-12, GR-11's remainder, GR-19, GR-23, GR-24             |
@@ -106,10 +108,12 @@ Planned again when the friends build is out. By theme:
 REPO-01, REPO-03, REPO-07 → PLAT-01 → TEST-02 → GR-13 → TEST-05 → DES-11 →
 DES-12 → DES-13 → TEST-09 → FEAT-02a and FEAT-03a → FEAT-06a → PLAT-12a.
 
-Three things run beside it, and any of them can become the path:
+Four things run beside it, and any of them can become the path:
 
 - the API's friends operations, starting with the two open questions for
   API-10;
+- photos: API-12c → PLAT-06 → FEAT-05c, which FEAT-03a and FEAT-06a need to
+  finish;
 - round iOS-1 (DES-13 needs its rulings);
 - step 4's packages, which need the paid Apple Developer account
   (organisation enrolment).
@@ -118,7 +122,7 @@ Three things run beside it, and any of them can become the path:
 
 1. Built, to merge: API-04, API-05b, API-06a, API-07a–c, API-08a,
    #1039's HTTP driver.
-2. API: API-10, API-12a, API-15a, API-14a, API-13a, API-11a, TEST-07,
+2. API: API-10, API-12a, API-15a, API-14a, API-13a, API-12c, API-11a, TEST-07,
    API-07d, API-09b, API-06b.
 3. Gates: GR-21, GR-22, REPO-01, REPO-03, REPO-07, PLAT-01, TEST-01,
    TEST-02, REPO-08, GR-13, GR-18's enable step.
@@ -127,11 +131,11 @@ Three things run beside it, and any of them can become the path:
    TEST-05, REPO-09, REPO-06, TEST-08, TEST-11, TEST-12, TEST-13.
 6. Design system: DES-05 to DES-14, TEST-06.
 7. Platform: PLAT-13, PLAT-14, GR-25, GR-26, GR-16, GR-27, GR-17, PLAT-02,
-   PLAT-03a, PLAT-04, TEST-10, PLAT-07a.
+   PLAT-03a, PLAT-04, PLAT-06, TEST-10, PLAT-07a.
 8. Proof: TEST-09.
 9. TestFlight: PLAT-09a, GR-20, REPO-11, DES-16a, PLAT-12a.
-10. Features: FEAT-01, FEAT-02a, FEAT-03a, FEAT-05a, FEAT-04a, FEAT-06a,
-    FEAT-07a, FEAT-09a.
+10. Features: FEAT-01, FEAT-02a, FEAT-03a, FEAT-05a, FEAT-05c, FEAT-04a,
+    FEAT-06a, FEAT-07a, FEAT-09a.
 
 ## What waits on the owner
 
@@ -150,5 +154,6 @@ gate a whole step.
 | Rulings from round iOS-1                                                               | DES-13, then TEST-09                 |
 | The mutation ceilings, and when mutation replaces the coverage floor                   | GR-16, GR-17                         |
 | An on-device check on an iPhone with a paired Apple Watch                              | PLAT-04, TEST-10                     |
+| A check of the in-app camera on an iPhone                                              | PLAT-06, FEAT-05c                    |
 | Review of the proof slice on a phone                                                   | step 5                               |
 | An "iOS" view in the Project                                                           | nothing; it makes the work visible   |
