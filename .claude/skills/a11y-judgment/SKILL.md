@@ -1,6 +1,6 @@
 ---
 name: a11y-judgment
-description: Use when auditing dialed.run's screens for accessibility problems that need judgment, not a rule — whether names, headings, errors and reading order make sense when heard — or when reviewing a PR's screen-reader transcript diff. Covers the criteria, the full audit's fan-out over `e2e/transcripts/`, and the finding format.
+description: Use when auditing the dialed.run website's screens (not the iOS app's) for accessibility problems that need judgment, not a rule — whether names, headings, errors and reading order make sense when heard — or when reviewing a PR's screen-reader transcript diff. Covers the criteria, the full audit's fan-out over `e2e/transcripts/`, and the finding format.
 ---
 
 # Accessibility judgment review
