@@ -483,10 +483,10 @@ views {
       cf.app.cronDaily1200 -> sentry 'names the closed accounts purged with their addresses unremembered'
     }
     opt 'a Strava revoke was never sent, or ran out of retries' {
-      // source: src/modules/dispatch/scheduled.ts runDailyDigest, digestKinds (strava-revocation); src/modules/runs/strava/stranded.ts redispatchStrandedRevocations
+      // source: src/modules/dispatch/scheduled.ts runDailyDigest, digestKinds (strava-revocation); src/modules/runs/strava/stranded.ts redispatchStrandedRevocations; src/modules/runs/strava/oauth.ts completeStravaConnect
       cf.app.cronDaily1200 -[recovery]-> cf.importsQueue 'sends the revocation rows left again, up to 100 a firing' {
         notes '''
-          The row is the record that a revoke is owed, and only the consumer deletes it, once Strava confirms. The digest names how many waited.
+          The row is the record that a revoke is owed. The consumer deletes it once Strava confirms, and a reconnect that is handed the same token cancels it. The digest names how many waited.
         '''
       }
     }
