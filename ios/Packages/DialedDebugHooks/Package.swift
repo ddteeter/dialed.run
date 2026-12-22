@@ -23,11 +23,16 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "DialedDebugHooks", targets: ["DialedDebugHooks"])],
   dependencies: [
+    .package(path: "../DialedDesignCore"),
+    .package(path: "../DialedDesignSystem")
   ],
   targets: [
     .target(
       name: "DialedDebugHooks",
-      dependencies: [],
+      dependencies: [
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDesignSystem", package: "DialedDesignSystem")
+      ],
       swiftSettings: strict
     )
   ]

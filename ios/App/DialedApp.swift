@@ -1,3 +1,4 @@
+import DialedDebugHooks
 import ShellFeatureUI
 import SwiftUI
 
@@ -9,7 +10,9 @@ struct DialedApp: App {
 
   var body: some Scene {
     WindowGroup {
-      PlaceholderView(model: root.placeholderModel())
+      DebugScreen(root.debug) {
+        PlaceholderView(model: root.placeholderModel())
+      }
     }
   }
 }

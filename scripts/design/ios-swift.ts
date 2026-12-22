@@ -165,23 +165,69 @@ function typeFile({ type, mono, dynamicType, monoFloor }: Contract): string {
   ]);
 }
 
-function fontsFile({ weight }: Contract): string {
-  const families = Object.entries(weight.boldText).map(([family, map]) => {
-    const pairs = Object.entries(map).map(
-      ([from, to]) => `${from}: ${String(to)}`,
-    );
-    return `.${family}: [${pairs.join(", ")}]`;
-  });
+/**
+ * The font file that draws each family's weights, by PostScript name. Plex's
+ * Medium is "Medm" in its own name table.
+ */
+const FONT_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  display: { 400: "ArchivoBlack-Regular" },
+  text: {
+    400: "Archivo-Regular",
+    600: "Archivo-SemiBold",
+    700: "Archivo-Bold",
+    800: "Archivo-ExtraBold",
+  },
+  mono: { 400: "IBMPlexMono", 500: "IBMPlexMono-Medm" },
+};
+const REGULAR = "400";
+
+function fontName(family: string, cut: string): string {
+  const name = FONT_NAMES[family]?.[cut];
+  if (name === undefined)
+    throw new Error(`no font file draws ${family} at ${cut}`);
+  return name;
+}
+
+function fontFamily(
+  family: string,
+  weights: Readonly<Record<string, number>>,
+): string {
+  const cutOf = (from: string): string => {
+    const resting = fontName(family, from);
+    const bold = fontName(family, String(weights[from]));
+    return `FontCut(resting: "${resting}", boldText: "${bold}")`;
+  };
+  const heavier = Object.keys(weights)
+    .filter((from) => from !== REGULAR)
+    .map((from) => `FontWeight(value: ${from}): ${cutOf(from)}`);
+  const table =
+    heavier.length === 0
+      ? "[:]"
+      : `[\n${indented([heavier.join(",\n")])}\n]`;
+  const parts = [
+    `name: "${family}",`,
+    `regular: ${cutOf(REGULAR)},`,
+    `heavier: ${table}`,
+  ];
+  return `static let ${family} = FontFamily(\n${indented(parts)}\n)`;
+}
+
+function fontsFile({ weight: weights }: Contract): string {
+  const resting = Object.entries(weights.resting);
+  const table = resting.map(([name]) => `"${name}": .${name}`);
+  const families = Object.entries(weights.boldText);
   return [
-    numberTable(
-      "/// The weights text is set in while Bold Text is off.\npublic enum FontWeight",
-      weight.resting,
-    ),
-    block("public extension FontFamily", [
-      "/// What each weight becomes while Bold Text is on, by family. A family is",
-      "/// set only in the weights it has here.",
-      `static let boldText: [FontFamily: [Double: Double]] = [\n${indented([families.join(",\n")])}\n]`,
+    block("public extension FontWeight", resting.map(
+      ([name, value]) =>
+        `static let ${name} = FontWeight(value: ${String(value)})`,
+    )),
+    block("extension FontWeight", [
+      `static let contract: [String: FontWeight] = [\n${indented([wrapped(table)])}\n]`,
     ]),
+    block(
+      "public extension FontFamily",
+      [...families.map(([family, map]) => fontFamily(family, map)), "", listOf("FontFamily", families.map(([family]) => family))],
+    ),
   ].join("\n");
 }
 

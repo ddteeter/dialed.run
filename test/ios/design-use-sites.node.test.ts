@@ -7,9 +7,10 @@
  * holds the ones no screen has reached, and only shrinks: a name leaves it
  * in the change that first uses it.
  *
- * A use names its type (`Role.ink`, `TypeStep.body`), or is a glyph handed
- * to `Icon` or `IconButton` (`Icon(.feed`, `Icon(name: .feed`). A bare
- * `.close` is not counted: it could be anything's.
+ * A use names its type (`Role.ink`, `TypeStep.body`), or is handed to what
+ * draws it: `.typeStep(.body`, `Icon(.feed`, `Icon(name: .feed`. A bare
+ * `.close` is not counted: it could be anything's. Nor is a debug specimen,
+ * which draws every name.
  */
 import { globSync, readFileSync } from "node:fs";
 
@@ -43,12 +44,17 @@ function usesIn(swift: string): readonly string[] {
     .join("\n");
   const typed = code.match(/\b(?:Role|TypeStep|Glyph)\.\w+/gu) ?? [];
   const drawn = code.matchAll(/\bIcon(?:Button)?\(\s*(?:name:\s*)?\.(\w+)/gu);
-  return [...typed, ...Array.from(drawn, ([, name]) => `Glyph.${String(name)}`)];
+  const steps = code.matchAll(/\.typeStep\(\s*\.(\w+)/gu);
+  return [
+    ...typed,
+    ...Array.from(steps, ([, name]) => `TypeStep.${String(name)}`),
+    ...Array.from(drawn, ([, name]) => `Glyph.${String(name)}`),
+  ];
 }
 
 function usedNames(): ReadonlySet<string> {
   const files = globSync("ios/{App,Packages}/**/*.swift").filter(
-    (file) => !/\/(?:\.build|Generated|Tests)\//u.test(file),
+    (file) => !/\/(?:\.build|DialedDebugHooks|Generated|Tests)\//u.test(file),
   );
   expect(files.length).toBeGreaterThan(10);
   return new Set(files.flatMap((file) => usesIn(readFileSync(file, "utf8"))));
@@ -76,11 +82,13 @@ describe("the design contract's names", () => {
       "Icon(.feed)",
       "IconButton(name: .close, label: .closeSheet)",
       "text.style(TypeStep.body)",
+      "text.typeStep(.title, .bold)",
       "sheet.close",
     ].join("\n");
     expect(usesIn(swift)).toStrictEqual([
       "Role.ink",
       "TypeStep.body",
+      "TypeStep.title",
       "Glyph.feed",
       "Glyph.close",
     ]);

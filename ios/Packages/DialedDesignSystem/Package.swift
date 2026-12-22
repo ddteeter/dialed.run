@@ -24,12 +24,16 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "DialedDesignSystem", targets: ["DialedDesignSystem"])],
   dependencies: [
+    .package(path: "../DialedDesignCore"),
     .package(path: "../DialedDomain")
   ],
   targets: [
     .target(
       name: "DialedDesignSystem",
-      dependencies: [.product(name: "DialedDomain", package: "DialedDomain")],
+      dependencies: [
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDomain", package: "DialedDomain")
+      ],
       swiftSettings: strict
     )
   ]

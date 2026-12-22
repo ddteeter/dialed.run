@@ -11,6 +11,7 @@ struct CompositionRootTests {
     let root = CompositionRoot(environment: [:])
     #expect(root.debug.apiBaseURL == nil)
     #expect(root.debug.stubScenario == nil)
+    #expect(root.debug.specimen == nil)
   }
 
   @Test func `it builds the placeholder model`() {

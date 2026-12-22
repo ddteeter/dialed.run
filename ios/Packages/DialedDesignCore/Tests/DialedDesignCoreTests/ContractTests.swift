@@ -8,9 +8,7 @@ struct ContractTests {
   private let contract: Contract
 
   init() throws {
-    let ios = URL(filePath: #filePath).pathComponents.prefix { $0 != "Packages" }
-    let file = URL(filePath: ios.joined(separator: "/")).appending(path: "DesignContract/contract.json")
-    contract = try JSONDecoder().decode(Contract.self, from: Data(contentsOf: file))
+    contract = try Contract.read()
   }
 
   @Test func `every type step is the contract's`() {
@@ -19,7 +17,7 @@ struct ContractTests {
     #expect(Set(TypeStep.all.map(\.name)) == Set(steps.keys))
     for step in TypeStep.all {
       let ruled = steps[step.name]
-      #expect(step.family.rawValue == ruled?.family)
+      #expect(step.family.name == ruled?.family)
       #expect(step.size == ruled?.size)
       #expect(step.lineHeight == ruled?.lineHeight)
       #expect(step.tracking == ruled?.tracking)
@@ -29,14 +27,6 @@ struct ContractTests {
       #expect(step.largest.rawValue == scale?.largest)
     }
     #expect(TypeStep.monoFloor == contract.monoFloor.size)
-  }
-
-  @Test func `every weight is the contract's, and what Bold Text makes of it`() {
-    #expect(FontWeight.contract == contract.weight.resting)
-    let bold = FontFamily.boldText.map { family, map in
-      (family.rawValue, Dictionary(uniqueKeysWithValues: map.map { ("\(Int($0.key))", $0.value) }))
-    }
-    #expect(Dictionary(uniqueKeysWithValues: bold) == contract.weight.boldText)
   }
 
   @Test func `every size is the contract's`() {
@@ -89,13 +79,13 @@ struct ContractTests {
 }
 
 /// `contract.json`, as far as Swift reads it.
-private struct Contract: Decodable {
+struct Contract: Decodable {
   struct Step: Decodable {
     let family: String, size: Double, lineHeight: Double, tracking: Double, uppercase: Bool
   }
 
   struct Scale: Decodable { let relativeTo: String, largest: String }
-  struct Weight: Decodable { let resting: [String: Double], boldText: [String: [String: Double]] }
+  struct Weight: Decodable { let resting: [String: Int], boldText: [String: [String: Int]] }
   struct Floor: Decodable { let size: Double }
   struct Pair: Decodable { let light: String, dark: String }
   struct Elevation: Decodable { let lift: Lift }
@@ -106,6 +96,15 @@ private struct Contract: Decodable {
     let stagger: Stagger, breathe: Loop
   }
 
+  static let ios = URL(
+    filePath: URL(filePath: #filePath).pathComponents.prefix { $0 != "Packages" }.joined(separator: "/")
+  )
+
+  static func read() throws -> Self {
+    let file = ios.appending(path: "DesignContract/contract.json")
+    return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
+  }
+
   let type: [String: Step], mono: [String: Step], dynamicType: [String: Scale]
   let weight: Weight, monoFloor: Floor
   let space: [String: Double], height: [String: Double], radius: [String: Double]
@@ -113,19 +112,19 @@ private struct Contract: Decodable {
   let icons: [String: Icon], haptics: [String: String], feed: [String: Double], iPadOnly: Wide
 }
 
-private struct Lift: Decodable {
+struct Lift: Decodable {
   enum CodingKeys: String, CodingKey { case offsetX = "x", offsetY = "y", blur, color, opacity }
 
   let offsetX: Double, offsetY: Double, blur: Double, color: String, opacity: Double
 }
 
-private struct Loop: Decodable {
+struct Loop: Decodable {
   enum CodingKeys: String, CodingKey { case duration, high = "from", low = "to" }
 
   let duration: Double, high: Double, low: Double
 }
 
-private struct Icon: Decodable {
+struct Icon: Decodable {
   enum CodingKeys: String, CodingKey { case path = "d" }
 
   let path: String

@@ -17,15 +17,35 @@ public struct TypeStep: Equatable, Sendable {
   public let largest: LargestTextSize
 }
 
-public enum FontFamily: String, CaseIterable, Sendable {
-  case display
-  case text
-  case mono
+/// A weight text is set in, by its number in the contract.
+public struct FontWeight: Hashable, Sendable {
+  public let value: Int
 }
 
-/// The system's text styles a step may follow, by SwiftUI's names.
+/// The font file that draws one weight, by PostScript name, and the one that
+/// takes over while Bold Text is on.
+public struct FontCut: Equatable, Sendable {
+  public let resting: String
+  public let boldText: String
+}
+
+public struct FontFamily: Equatable, Sendable {
+  /// The contract's name for it.
+  public let name: String
+  let regular: FontCut
+  let heavier: [FontWeight: FontCut]
+
+  /// The font to draw with. A family with no cut at the weight is drawn in
+  /// its regular one, since no weight is ever made up.
+  public func fontName(_ weight: FontWeight, isBoldText: Bool) -> String {
+    let cut = heavier[weight] ?? regular
+    return isBoldText ? cut.boldText : cut.resting
+  }
+}
+
+/// The system text styles the steps follow, by SwiftUI's names.
 public enum TextStyle: String, CaseIterable, Sendable {
-  case largeTitle, title, title2, title3, headline, body
+  case largeTitle, title2, title3, body
   case callout, subheadline, footnote, caption, caption2
 }
 

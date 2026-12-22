@@ -214,6 +214,12 @@ describe("the generated Swift", () => {
       swiftFiles(Object.assign({}, contract, { dynamicType: {} })),
     ).toThrow("dynamicType has no display");
   });
+
+  it("stops on a weight no font file draws", () => {
+    const weight = { resting: {}, boldText: { text: { 400: 500 } } };
+    const contract = Object.assign({}, readJson(CONTRACT), { weight });
+    expect(() => swiftFiles(contract)).toThrow("no font file draws text at 500");
+  });
 });
 
 describe("the verdict's hues", () => {

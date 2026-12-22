@@ -105,7 +105,21 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
   does. There is no `icons-allowlist.txt`: item 7h allows no system symbol in
   our own content.
 - **Not in Swift:** `navigation` and `foreignMarks`, which no code would read.
-- **A weight with no font file** is checked with the fonts, in #1946.
+- **The generator holds the table of font files**, by PostScript name, and
+  stops on a weight no file draws. A test on macOS then opens the bundled files
+  and reads each one's own family and weight, so a wrong file under a right
+  name fails too.
+- **One modifier, `.typeStep(.body, .semibold)`**, not one a step: the step is
+  data. A family with no cut at the weight is drawn in its regular one. The
+  text-size cap sits outside the modifier that reads the size, so the line
+  height and tracking stop growing with the font.
+- **The line height is exact points**, the scaled size times the step's ratio,
+  as CSS reads it.
+- **The specimen is a debug screen**: a Debug build launched with
+  `DIALED_SPECIMEN=type` shows it in place of the app.
+- **Fonts are upstream's static files**, unmodified, with their licences
+  beside them (`ios/App/Resources/Fonts/SOURCES.md`). The owner confirmed
+  bundling them on 2026-12-21. Where a person reads those licences is #2141.
 - **`Palette` answers a colour and the edge it needs.** An inverted block is
   the other column on a light page. On a dark one it keeps the dark column,
   moves its ground to `panel` and takes a hairline (R50·143.1), which the

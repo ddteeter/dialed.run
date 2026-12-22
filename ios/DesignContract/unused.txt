@@ -23,7 +23,6 @@ Role.dialedTint
 Role.teal
 Role.accentInk
 TypeStep.display
-TypeStep.title
 TypeStep.heading
 TypeStep.lead
 TypeStep.body

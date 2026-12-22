@@ -35,6 +35,8 @@ packages:
     path: Packages/DialedPlatform
   DialedDesignSystem:
     path: Packages/DialedDesignSystem
+  DialedDesignCore:
+    path: Packages/DialedDesignCore
   Shell:
     path: Packages/Features/Shell
   ShellFeatureUI:
@@ -70,6 +72,15 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
+        # The files in App/Resources/Fonts (DES-06).
+        UIAppFonts:
+          - Archivo-Regular.ttf
+          - Archivo-SemiBold.ttf
+          - Archivo-Bold.ttf
+          - Archivo-ExtraBold.ttf
+          - ArchivoBlack-Regular.ttf
+          - IBMPlexMono-Regular.ttf
+          - IBMPlexMono-Medium.ttf
         UIBackgroundModes: [fetch, processing]
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [arm64]
@@ -111,6 +122,8 @@ targets:
     dependencies:
       - target: Dialed
       - package: DialedDebugHooks
+      - package: DialedDesignCore
+      - package: DialedDesignSystem
       - package: DialedDomain
       - package: Shell
   DialedUITests:
