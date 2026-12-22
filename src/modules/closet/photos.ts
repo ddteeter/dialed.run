@@ -141,7 +141,10 @@ export async function uploadItemPhoto(
   report: typeof captureException = captureException,
   /**
    * The press's key (law 8b; #1407, design 325), which every upload from
-   * a form sends (`garmentPhotoFields`).
+   * a form sends (`garmentPhotoFields`). Its row is also what tells this
+   * photo, once replaced or removed, from one still uploading (#2161): a
+   * photo stored with no key, taken off within the hour, stays in storage
+   * until the piece is next cleaned up.
    */
   idempotencyKey?: string,
 ): Promise<PhotoUploadResult> {

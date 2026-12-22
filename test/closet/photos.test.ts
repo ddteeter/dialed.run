@@ -64,6 +64,8 @@ import { beforeNextWriteBatch } from "../before-write-batch";
 import { keyRowsOf } from "../feed/helpers";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
 import { withoutClassifierKey } from "../without-classifier-key";
+import { afterPhotoPut } from "../after-photo-put";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * The drains' registry, as production assembles it (no linker). Built when
@@ -605,6 +607,7 @@ async function garmentWithPhoto(userId: string) {
   for (const key of everyObjectUnder(photoKey)) {
     await env.MEDIA.put(key, new Uint8Array([1, 2, 3]));
   }
+  await storedByAPress(userId, "garment_photo", photoKey);
   return { item, photoKey };
 }
 
@@ -749,6 +752,7 @@ describe("removeItemPhoto (round 22, the well's Remove)", () => {
       .where(eq(wardrobeItems.id, item.id));
     const prefix = photoKeyFor(userId, item.id);
     await env.MEDIA.put(`${prefix}/01OLD/card.webp`, new Uint8Array([1]));
+    await storedByAPress(userId, "garment_photo", `${prefix}/01OLD`);
 
     await removeItemPhoto(client, userId, item.id);
 
@@ -922,6 +926,9 @@ describe("replacing a photo", () => {
       item.id,
       PNG_1X1,
       "image/png",
+      undefined,
+      vi.fn(),
+      newUlid(),
     );
     const second = await uploadItemPhoto(
       client,
@@ -1468,5 +1475,58 @@ describe("isHeldPhotosRefusal", () => {
       ),
     ).toBe(false);
     expect(isHeldPhotosRefusal(new Error("D1 is down"))).toBe(false);
+  });
+});
+
+async function send(userId: string, itemId: string): Promise<string> {
+  const { photoKey } = await uploadItemPhoto(
+    db(),
+    userId,
+    itemId,
+    new Uint8Array(samplePhotoBytes),
+    "image/jpeg",
+    undefined,
+    vi.fn(),
+    newUlid(),
+  );
+  return photoKey;
+}
+
+describe("a piece's photo still uploading when its last one goes (#2161)", () => {
+  // The original and each size.
+  const FILES = 1 + photoSizes.length;
+
+  it.each([
+    ["between its files", 2],
+    ["after its last file", FILES],
+  ])("keeps every file when a Remove lands %s", async (_when, count) => {
+    const userId = newUlid();
+    const { item, photoKey } = await garmentWithPhoto(userId);
+    afterPhotoPut(count, () =>
+      removeItemPhoto(db(), userId, item.id, vi.fn(), photoKey),
+    );
+
+    const sent = await send(userId, item.id);
+
+    expect(await storedKeys(`${sent}/`)).toHaveLength(FILES);
+    expect(await storedKeys(`${photoKey}/`)).toStrictEqual([]);
+  });
+
+  it("keeps the later of two uploads whole, and clears the one it replaced", async () => {
+    const userId = newUlid();
+    const item = await createItem(db(), userId, {
+      category: "top",
+      name: "Sent from two phones",
+    });
+    const sent: string[] = [];
+    afterPhotoPut(FILES, async () => {
+      sent.push(await send(userId, item.id));
+    });
+
+    const last = await send(userId, item.id);
+
+    const [replaced = ""] = sent;
+    expect(await storedKeys(`${last}/`)).toHaveLength(FILES);
+    expect(await storedKeys(`${replaced}/`)).toStrictEqual([]);
   });
 });

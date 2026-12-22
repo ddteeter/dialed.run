@@ -73,6 +73,7 @@ import {
 } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { Uncounted } from "../../src/modules/ops/limits";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
 A receipt for a screen the test asks outside any count.
@@ -188,6 +189,7 @@ async function postedPhoto(author: string) {
     position: 0,
     screenStatus: "pending",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { entryId, photoId };
 }
 
@@ -198,6 +200,7 @@ async function garmentPhoto(owner: string) {
   const itemId = await makeItem({ userId: owner });
   const photoKey = `items/${owner}/${itemId}/${newUlid()}`;
   for (const name of SIZES) await env.MEDIA.put(`${photoKey}/${name}`, BYTES);
+  await storedByAPress(owner, "garment_photo", photoKey);
   await core()
     .update(wardrobeItems)
     .set({

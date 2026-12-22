@@ -100,6 +100,7 @@ import { makeObservation, NOW } from "../feed/helpers";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { emailSpy } from "../email-spy";
+import { storedByAPress } from "../stored-by-a-press";
 
 // The handle screen (D-72) answers "clear": these tests are about retirement.
 const CLEAR: ScreenHandle = () => Promise.resolve("clear");
@@ -164,6 +165,7 @@ async function postedPhoto() {
     position: 0,
     screenStatus: "pass",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { author, entryId, photoId, key };
 }
 

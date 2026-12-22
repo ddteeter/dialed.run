@@ -11,5 +11,6 @@ export {
   keyedTarget,
   photoKeyKept,
   runKeysKept,
+  storedTargets,
   type CreateKind,
 } from "./create-keys";

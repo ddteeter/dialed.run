@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ForbiddenError,
@@ -56,13 +56,17 @@ import {
   makeUser,
   resetTables,
 } from "./helpers";
-import { deleteEntryPhoto } from "../../src/modules/feed/entries/retract";
+import {
+  deleteEntryPhoto,
+  retractEntry,
+} from "../../src/modules/feed/entries/retract";
 import { purgePublicPages } from "../operator-purge";
 import { primaryCoreDb } from "../../src/env";
 import { tinyJpeg } from "./photos-fixture";
 import type { Audience } from "../../src/lib/contracts";
 import { Counted } from "../../src/modules/ops/limits/rate-limit";
 import { withoutClassifierKey } from "../without-classifier-key";
+import { afterPhotoPut } from "../after-photo-put";
 
 // A real JPEG: every stored photo is decoded and re-encoded (task 128 ·
 // SAF-1), so three made-up bytes would be refused before they reached R2.
@@ -1330,5 +1334,56 @@ describe("a photo's key outlives the photo (design 321, #1404)", () => {
 
     expect(outcome).toStrictEqual({ already: first });
     expect(await photosOn(entryId)).toStrictEqual([]);
+  });
+});
+
+async function photoOn(userId: string, entryId: string): Promise<string> {
+  return uploadPhoto({
+    idempotencyKey: newUlid(),
+    userId,
+    entryId,
+    contentType: "image/jpeg",
+    bytes: JPEG_BYTES,
+  });
+}
+
+describe("a photo still uploading when another is taken off its kit (#2161)", () => {
+  beforeEach(resetTables);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps its file, and the one taken off goes at once", async () => {
+    const { userId, entryId } = await aKit();
+    const first = await photoOn(userId, entryId);
+    afterPhotoPut(1, () =>
+      deleteEntryPhoto(
+        primaryCoreDb(),
+        userId,
+        entryPhotoIdOf(first),
+        quiet,
+        purgePublicPages,
+      ),
+    );
+
+    const second = await photoOn(userId, entryId);
+
+    expect(await env.MEDIA.head(second)).not.toBeNull();
+    expect(await env.MEDIA.head(first)).toBeNull();
+    expect(await photosOn(entryId)).toHaveLength(1);
+  });
+
+  it("leaves no file when the kit itself went", async () => {
+    const { userId, entryId } = await aKit();
+    afterPhotoPut(1, () =>
+      retractEntry(primaryCoreDb(), userId, entryId, quiet, purgePublicPages),
+    );
+
+    await expect(photoOn(userId, entryId)).rejects.toThrow("entry not found");
+
+    const left = await env.MEDIA.list({
+      prefix: entryPhotoPrefix(userId, entryId),
+    });
+    expect(left.objects).toStrictEqual([]);
   });
 });
