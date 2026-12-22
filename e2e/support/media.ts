@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { getPlatformProxy } from "wrangler";
+import { withLocalBindings } from "./local-bindings";
 
 /**
  * Puts the sample photo in local R2 under each of `keys`, as an upload
@@ -10,14 +10,11 @@ import { getPlatformProxy } from "wrangler";
  */
 export async function putSamplePhotos(keys: readonly string[]): Promise<void> {
   const photo = await readFile("test/fixtures/sample-photo.bin");
-  const media = await getPlatformProxy<Env>();
-  try {
+  await withLocalBindings(async ({ MEDIA }) => {
     for (const key of keys) {
-      await media.env.MEDIA.put(key, photo, {
+      await MEDIA.put(key, photo, {
         httpMetadata: { contentType: "image/jpeg" },
       });
     }
-  } finally {
-    await media.dispose();
-  }
+  });
 }
