@@ -92,6 +92,7 @@ targets:
       - package: DialedOutbox
       - package: DialedClosetStore
       - package: DialedMedia
+      - package: DialedPlatform
       - package: Auth
       - package: AuthFeatureUI
       - package: Gates

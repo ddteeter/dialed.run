@@ -1,32 +1,47 @@
 @testable import Dialed
 import DialedDebugHooks
 import DialedDomain
-import Shell
+import Foundation
+import Gates
 import Testing
 
-/// The hosted tier's smoke test: the app's composition root builds the
-/// placeholder screen's model from a clean launch environment.
+/// The hosted tier's smoke test: the app's composition root builds each
+/// screen's model from a launch environment.
 struct CompositionRootTests {
-  @Test func `a clean launch has no debug settings`() {
+  @Test func `a clean launch is the real app on the real website`() {
     let root = CompositionRoot(environment: [:])
-    #expect(root.debug.apiBaseURL == nil)
     #expect(root.debug.stubScenario == nil)
     #expect(root.debug.specimen == nil)
     #expect(!root.debug.isMotionReduced)
     #expect(root.debug.testSession == nil)
+    #expect(root.website.absoluteString == "https://dialed.run")
   }
 
   @Test func `a run can ask for Reduce Motion`() {
     #expect(DialedDebugHooks.configure([:], arguments: ["Dialed", "-reduceMotion"]).isMotionReduced)
   }
 
-  @Test func `a journey's session reaches the debug settings`() {
-    let root = CompositionRoot(environment: ["DIALED_TEST_SESSION": "seeded"])
-    #expect(root.debug.testSession == "seeded")
+  @Test func `a journey starts signed in, on its own Worker`() async throws {
+    let root = CompositionRoot(
+      environment: ["DIALED_TEST_SESSION": "seeded", "API_BASE_URL": "http://localhost:8787"]
+    )
+    #expect(try await root.sessions.token()?.bearer == "seeded")
+    #expect(root.website.absoluteString == "http://localhost:8787")
   }
 
-  @Test func `it builds the placeholder model`() {
-    let model = CompositionRoot(environment: [:]).placeholderModel()
-    #expect(model.screen == .placeholder)
+  @MainActor
+  @Test func `it builds each screen's model`() {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "signedOut"])
+    let model = root.rootModel()
+    #expect(model.screen == .starting)
+    #expect(root.signInModel().screen == .logIn)
+    #expect(root.closetModel(root: model).screen == .closet)
+  }
+
+  @MainActor
+  @Test func `a stubbed start goes from the root to its screen`() async {
+    let model = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "newTerms"]).rootModel()
+    await model.askAgain()
+    #expect(model.screen == .finishFirst(.terms))
   }
 }

@@ -25,11 +25,6 @@ import { codeOnly, withoutComments } from "./source-text";
 const UITESTS = `${IOS}/UITests`;
 const SUPPORT = `${UITESTS}/Support/`;
 
-/**
-The skeleton's one screen test, from before the page objects. TEST-05 (#1927) replaces it and takes this away.
-*/
-const BEFORE_PAGE_OBJECTS = `${UITESTS}/PlaceholderScreenTests.swift`;
-
 const ELEMENT_QUERIES = [
   "buttons",
   "links",
@@ -233,21 +228,7 @@ describe("ios/UITests", () => {
   });
 
   it("queries, waits and taps as the rules say", () => {
-    expect(
-      tests
-        .filter((file) => file.path !== BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([]);
-  });
-
-  it("still needs its one exception", () => {
-    expect(
-      tests
-        .filter((file) => file.path === BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([
-      `${BEFORE_PAGE_OBJECTS} queries elements outside Support/`,
-    ]);
+    expect(tests.flatMap((file) => testProblems(file))).toStrictEqual([]);
   });
 
   it("gives every plan a time allowance", () => {
