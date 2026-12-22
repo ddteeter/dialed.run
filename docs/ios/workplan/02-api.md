@@ -29,6 +29,7 @@ defined in `docs/decisions.md` and `00-decisions.md`.
 | API-11b   | The rest of account, auth, email, notifications      | open   | `ios-v1`  | P8    |
 | API-12a   | Add by link, units and zone, the Call                | open   | `friends` | P1    |
 | API-12b   | The rest of closet, products, onboarding             | open   | `ios-v1`  | P8    |
+| API-12c   | Photo uploads for a piece and an entry               | open   | `friends` | P1    |
 | API-13a   | Kit, verdict and feed reads                          | open   | `friends` | P1    |
 | API-13b   | The rest of feed                                     | open   | `ios-v1`  | P8    |
 | API-14a   | Run read for the loop                                | open   | `friends` | P1    |
@@ -710,14 +711,64 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
 
 - **Status:** open. **Cut:** `ios-v1`. **Phase:** P8.
 - **Goal:** every remaining pending `closet`, `products`, `onboarding` and
-  `enrichment` row: drafts (bulk paste), edit, retire, delete, photo upload,
-  product corrections, onboarding and settings.
+  `enrichment` row: drafts (bulk paste), edit, retire, delete, product
+  corrections, onboarding and settings.
 - **Depends on:** API-12a.
-- **Steps:** as API-11b. `uploadPhotoFn` is multipart with the same fields and
-  parse functions as the web, and its key in `Idempotency-Key`.
-- **Verification:** the multipart row has a golden test with a real JPEG fixture.
+- **Steps:** as API-11b. The photo functions are API-12c's.
 - **Done when:** no pending row left for these modules.
 - **Stop and ask:** none expected.
+
+### API-12c Photo uploads for a piece and an entry
+
+- **Status:** open. **Cut:** `friends`. **Phase:** P1.
+- **Goal:** the app adds, replaces and removes a closet piece's photo, and adds
+  and removes a kit's photos, on its session; and the generated contract carries
+  the photo limits PLAT-06 reads.
+- **Paths:** `src/modules/closet/functions.ts`, `src/modules/feed/functions.ts`,
+  the shared-body files (per API-10), `src/modules/api/operations.ts`,
+  `src/modules/ops/edge/body-cap.ts`, `src/lib/contracts/api-v1/`,
+  `src/lib/photo-constraints.ts` and `src/lib/photo-pipeline.ts` (read, not
+  copied), tests.
+- **Depends on:** API-10; API-12a (the first write with an `Idempotency-Key`);
+  API-13a (the attach that makes the entry).
+- **Covers four server functions**, and no others:
+
+  | function                                       | what the web does with it                                                          |
+  | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | `uploadPhotoFn` (`closet/functions.ts`)        | sets a piece's one photo; a second upload replaces it                              |
+  | `removePhotoFn` (`closet/functions.ts`)        | removes the photo the runner was shown, named by its `photoKey`                    |
+  | `uploadPhotoAction` (`feed/functions.ts`)      | adds one photo to an entry, up to `maxPhotosPerEntry`; called only while attaching |
+  | `deleteEntryPhotoAction` (`feed/functions.ts`) | removes one of the runner's own entry photos                                       |
+
+- **Steps:**
+  1. Path table in the design doc. A photo's removal is a `DELETE` with no body,
+     so the design says how the row carries the `photoKey` that stops a late
+     retry from removing a newer photo.
+  2. A multipart row kind. The API reads JSON bodies only today, under a 1 MB
+     ceiling outside `/v1/auth/` (`apiBodyLimitFor`). The higher ceiling applies
+     to the multipart rows alone, is derived from `maxPhotoBytes`, and the body
+     is still read only after the row's gate. Every other row keeps its ceiling.
+  3. The four rows, with the same fields and parse functions as the web and the
+     key in `Idempotency-Key`. They keep the web functions' verification class
+     (`unconfirmed`).
+  4. The refusals the web puts in words are problems the app can tell apart: the
+     day's uploads are used up, earlier photos are still being checked, the kit
+     already has its four, and a file that is the wrong type, too large or not
+     readable. A new problem code is additive.
+  5. The limits in the generated contract, each derived from its web constant:
+     `allowedPhotoTypes`, `maxPhotoBytes`, `maxPhotosPerEntry` and
+     `photoLongEdge`. The design names where they sit in the spec.
+  6. Remove the four from the pending list; regenerate the spec.
+- **Verification:** golden tests per row, the multipart ones with a real JPEG
+  fixture; an upload replayed with its key answers with the first photo and
+  stores nothing; a fifth photo is refused; another runner's piece or entry
+  answers 404; a body over the ceiling is a 413 on a multipart row, and a JSON row
+  still refuses one over 1 MB; a request with no session is refused before its
+  body is read; a contract test pins each limit to its constant.
+- **Done when:** the four leave the pending list; the limits are in the spec; a
+  second-model review of the diff is answered, since this is a new write path
+  with its own body limit.
+- **Stop and ask:** a limit that has to differ from the web's.
 
 ### API-13a Kit, verdict and feed reads
 
@@ -751,8 +802,8 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
 
 - **Status:** open. **Cut:** `ios-v1`. **Phase:** P8.
 - **Goal:** every remaining pending `feed` row: Useful, follow, search,
-  profiles, entry edits, changing pieces, the verdict backlog, photos on entries
-  (multipart).
+  profiles, entry edits, changing pieces, the verdict backlog. The photo
+  functions are API-12c's.
 - **Depends on:** API-13a.
 - **Steps:** as API-11b. Actions are sub-resources (`PUT` and `DELETE
 /v1/entries/{entryId}/useful`). `followAction` and `setUsefulAction` keep the
@@ -830,7 +881,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
 - **Paths:** `src/modules/feed/entries/`, `src/modules/feed/attach/`,
   `src/db/schema-core.ts` and a core migration, `src/modules/api/operations.ts`,
   tests.
-- **Depends on:** API-13b, API-14b, API-15a.
+- **Depends on:** API-12c, API-13b, API-14b, API-15a.
 - **Steps:**
   1. Read `src/modules/feed/entries/entries.ts` first: confirm the verdict write
      is a plain overwrite.
@@ -838,7 +889,7 @@ terms?)`) and `src/modules/auth/require-user.ts`; the sessions branch adds the
   3. Arrival-order writes for the verdict unit; additive `verdict_edited_at`.
   4. `POST /v1/log`; `kitDiffers`; the retired-item refusal (check what attach
      throws for a retired item today).
-  5. Entry photos follow as their own multipart uploads naming the `entryId`,
+  5. Entry photos follow through API-12c's operation, naming the `entryId` and
      keyed by `Idempotency-Key`.
 - **Verification:** a `log` replayed three times yields one run and one entry; a
   phone verdict replayed after a web edit replaces it, and a web edit arriving
