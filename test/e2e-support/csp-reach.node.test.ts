@@ -24,6 +24,8 @@ const BARE_TEST: Readonly<Record<string, string>> = {
     "the coverage teardown on a stub origin, never the app's",
   "support/busy-retry.spec.ts": "a helper's retry; it opens no page",
   "support/local-db.spec.ts": "the local D1 helper; it opens no page",
+  "support/seed-server.spec.ts":
+    "the seed server, over HTTP to the Worker; it opens no page",
 };
 
 /**
