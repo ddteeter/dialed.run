@@ -140,13 +140,8 @@ const TOP = {
     category: { type: "string", const: "top" },
     sleeve: {
       anyOf: [
-        {
-          anyOf: [
-            { type: "string", enum: ["short", "long"] },
-            { type: "string" },
-          ],
-        },
-        { type: "null" },
+        { type: "string", enum: ["short", "long"] },
+        { type: ["string", "null"] },
       ],
     },
   },

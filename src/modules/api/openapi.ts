@@ -45,8 +45,8 @@
  *   does not name, an enum any value of its type, a `oneOf` anything
  *   beside its members. What a caller sends stays closed. A
  *   discriminated union's members are components, told apart by a
- *   `discriminator`; a schema of one type that may be null says `null`
- *   beside its type.
+ *   `discriminator`; a schema of one type that may be null, an open enum
+ *   among them, says `null` beside its type.
  *   Whether a client generator reads these as meant is not proven: none
  *   has run over the document (design 371).
  */
@@ -508,23 +508,34 @@ function told(union: JsonSchema, place: string, define: Define): JsonSchema {
 }
 
 /**
- * A schema of one type that may be null, as OpenAPI 3.1 writes it:
- * `null` beside its type. Anything else in an `anyOf` keeps it: a union
- * of more, and an enum or a `oneOf` that may be null, which has no one
- * type once it is open.
+ * An opened enum that may be null: `null` beside the type its other
+ * values have, which takes what a third member would. Apple's Swift
+ * generator leaves out, and says nothing of it, a member whose `anyOf`
+ * holds a bare `null`, so the app would never see the field. `undefined`
+ * when `open` is no enum opened to one type.
+ */
+function nullInEnum(open: JsonSchema | undefined): JsonSchema | undefined {
+  const [values, beside] = open?.anyOf ?? [];
+  return values?.enum !== undefined && typeof beside?.type === "string"
+    ? { anyOf: [values, { type: [beside.type, "null"] }] }
+    : undefined;
+}
+
+/**
+ * A schema that may be null, as OpenAPI 3.1 writes it: `null` beside its
+ * one type, or beside an open enum's (`nullInEnum`). Anything else in an
+ * `anyOf` keeps it: a union of more, and a `oneOf` that may be null, which
+ * has no one type once it is open.
  */
 function nullInType(
   schema: JsonSchema,
   members: readonly JsonSchema[],
 ): JsonSchema {
   const types = members.map((member) => member.type);
-  if (
-    types.length !== 2 ||
-    types[1] !== "null" ||
-    typeof types[0] !== "string"
-  ) {
-    return schema;
-  }
+  if (types.length !== 2 || types[1] !== "null") return schema;
+  const nullable = nullInEnum(members[0]);
+  if (nullable !== undefined) return { ...schema, ...nullable };
+  if (typeof types[0] !== "string") return schema;
   const merged: JsonSchema = {
     ...schema,
     ...members[0],

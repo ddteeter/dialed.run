@@ -5187,23 +5187,19 @@
           "effort": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "easy",
-                      "steady",
-                      "workout",
-                      "race"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "steady",
+                  "workout",
+                  "race"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -5241,24 +5237,20 @@
           "verdict": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "dialed",
-                      "a_bit_warm",
-                      "way_warm",
-                      "way_cold",
-                      "a_bit_cold"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "dialed",
+                  "a_bit_warm",
+                  "way_warm",
+                  "way_cold",
+                  "a_bit_cold"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -5281,21 +5273,17 @@
                 "flag": {
                   "anyOf": [
                     {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "too_much",
-                            "not_enough"
-                          ]
-                        },
-                        {
-                          "type": "string"
-                        }
+                      "type": "string",
+                      "enum": [
+                        "too_much",
+                        "not_enough"
                       ]
                     },
                     {
-                      "type": "null"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   ]
                 }
@@ -5448,24 +5436,20 @@
           "verdict": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "dialed",
-                      "a_bit_warm",
-                      "way_warm",
-                      "way_cold",
-                      "a_bit_cold"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "dialed",
+                  "a_bit_warm",
+                  "way_warm",
+                  "way_cold",
+                  "a_bit_cold"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -6786,22 +6770,18 @@
           "layer": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "base",
-                      "mid",
-                      "outer"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "base",
+                  "mid",
+                  "outer"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -6822,32 +6802,28 @@
           "colorName": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "black",
-                      "white",
-                      "grey",
-                      "navy",
-                      "brown",
-                      "beige",
-                      "red",
-                      "orange",
-                      "yellow",
-                      "green",
-                      "blue",
-                      "purple",
-                      "pink"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "black",
+                  "white",
+                  "grey",
+                  "navy",
+                  "brown",
+                  "beige",
+                  "red",
+                  "orange",
+                  "yellow",
+                  "green",
+                  "blue",
+                  "purple",
+                  "pink"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -6862,45 +6838,37 @@
           "visibility": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "plain",
-                      "reflective",
-                      "hi_viz"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "reflective",
+                  "hi_viz"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
           "gender": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "men",
-                      "women",
-                      "unisex",
-                      "kids"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "men",
+                  "women",
+                  "unisex",
+                  "kids"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -7360,22 +7328,18 @@
           "layer": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "base",
-                      "mid",
-                      "outer"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "base",
+                  "mid",
+                  "outer"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -7396,32 +7360,28 @@
           "colorName": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "black",
-                      "white",
-                      "grey",
-                      "navy",
-                      "brown",
-                      "beige",
-                      "red",
-                      "orange",
-                      "yellow",
-                      "green",
-                      "blue",
-                      "purple",
-                      "pink"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "black",
+                  "white",
+                  "grey",
+                  "navy",
+                  "brown",
+                  "beige",
+                  "red",
+                  "orange",
+                  "yellow",
+                  "green",
+                  "blue",
+                  "purple",
+                  "pink"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -7436,45 +7396,37 @@
           "visibility": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "plain",
-                      "reflective",
-                      "hi_viz"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "reflective",
+                  "hi_viz"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
           "gender": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "men",
-                      "women",
-                      "unisex",
-                      "kids"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
+                "type": "string",
+                "enum": [
+                  "men",
+                  "women",
+                  "unisex",
+                  "kids"
                 ]
               },
               {
-                "type": "null"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             ]
           },
@@ -8166,22 +8118,18 @@
                           "layer": {
                             "anyOf": [
                               {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "enum": [
-                                      "base",
-                                      "mid",
-                                      "outer"
-                                    ]
-                                  },
-                                  {
-                                    "type": "string"
-                                  }
+                                "type": "string",
+                                "enum": [
+                                  "base",
+                                  "mid",
+                                  "outer"
                                 ]
                               },
                               {
-                                "type": "null"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             ]
                           },

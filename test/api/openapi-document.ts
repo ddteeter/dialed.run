@@ -79,13 +79,13 @@ export function answersOf(response: z.ZodType) {
 
 /**
  * Whether `beside` is what an open enum or `oneOf` has beside it: any
- * value of the closed schema's type, or anything.
+ * value of the closed schema's type, or that or null, or anything.
  */
 function isOpenBeside(closed: unknown, beside: unknown): boolean {
   const type = nodeSchema.safeParse(closed).data?.type;
-  return [JSON.stringify({ type }), JSON.stringify({})].includes(
-    JSON.stringify(beside),
-  );
+  return [{ type }, { type: [type, "null"] }, {}]
+    .map((open) => JSON.stringify(open))
+    .includes(JSON.stringify(beside));
 }
 
 /**

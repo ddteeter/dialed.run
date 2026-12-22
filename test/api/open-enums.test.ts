@@ -92,9 +92,30 @@ describe("an enum the API answers", () => {
       { allOf: [{ type: "string", maxLength: 3 }, OPEN_KIND] },
     ],
     [
-      "an enum that may be null",
-      kind.nullable(),
-      { anyOf: [OPEN_KIND, { type: "null" }] },
+      "an enum that may be null, its null in the type beside it",
+      kind.nullable().describe("Why."),
+      {
+        anyOf: [
+          { type: "string", enum: ["a", "b"] },
+          { type: ["string", "null"] },
+        ],
+        description: "Why.",
+      },
+    ],
+    [
+      "an enum of several types that may be null, which has no one type",
+      z.literal(["a", 1]).nullable(),
+      { anyOf: [{ anyOf: [{ enum: ["a", 1] }, {}] }, { type: "null" }] },
+    ],
+    [
+      "a union of no enum that may be null",
+      z.union([z.string().max(3), z.number()]).nullable(),
+      {
+        anyOf: [
+          { anyOf: [{ type: "string", maxLength: 3 }, { type: "number" }] },
+          { type: "null" },
+        ],
+      },
     ],
   ])("is open in %s", (_, response, thing) => {
     expect(answersOf(response)).toStrictEqual({ Thing: thing });
@@ -191,6 +212,12 @@ describe("the scan", () => {
     ["a member named enum", { properties: { enum: { type: "string" } } }],
     ["a member named oneOf", { properties: { oneOf: { type: "string" } } }],
     ["an enum beside any of its type", OPEN_KIND],
+    [
+      "an enum beside any of its type or null",
+      {
+        anyOf: [{ type: "string", enum: ["a"] }, { type: ["string", "null"] }],
+      },
+    ],
     ["a oneOf beside anything", { anyOf: [{ oneOf: [{}] }, {}] }],
     ["an object open to other members", { additionalProperties: {} }],
   ])("passes %s", (_, schema) => {
