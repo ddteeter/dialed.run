@@ -230,6 +230,30 @@ describe("a PR's shards", () => {
     ).toStrictEqual([]);
   });
 
+  it("keep none for a dependency bump the reports were measured under (design 400)", () => {
+    expect(
+      keptNames(changed("package.json", "package-lock.json")),
+    ).toStrictEqual([]);
+    expect(
+      keptNames(changed("package-lock.json", "src/lib/a.ts")),
+    ).toStrictEqual(["lib/a (ts)"]);
+  });
+
+  it("keep every shard for a bump that leaves no report to read", () => {
+    const names = SHARDS.map((shard) => shard.name);
+    const selection = selectShards(
+      SHARDS,
+      changed("package-lock.json"),
+      graphOf(),
+      coverageOf(names),
+      NAMED,
+    );
+    expect(selection).toStrictEqual({
+      kind: "some",
+      kept: new Map(names.map((name) => [name, "no report to read"])),
+    });
+  });
+
   it("keep a deleted file's own shard, and only that", () => {
     expect(
       keptNames([{ path: "src/modules/x/service.ts", deleted: true }]),
@@ -470,8 +494,6 @@ describe("a docs-only PR (design 360)", () => {
 describe("every shard runs", () => {
   it("when the diff changes what every shard runs on", () => {
     for (const file of [
-      "package.json",
-      "package-lock.json",
       ".npmrc",
       "mise.toml",
       "stryker.conf.json",
