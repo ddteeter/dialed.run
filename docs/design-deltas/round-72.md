@@ -131,7 +131,7 @@ truth for them (S-37).
   never says that reading was refused, with an Open Settings button beside
   the words. Where that button lands, and the path in the words, must be
   checked on a real iPhone. "Enter a run by hand" opens the web. The board
-  has the words.
+  has the words. Round 73, item 22, changes the list of what is read.
 - **iOS-1 item 10g · ruled (owner, 2026-12-21).** A waiting Health run shows
   as one line at the top of the Feed, such as "6.2 mi today is ready to
   log", until it is logged or 12 hours have passed.

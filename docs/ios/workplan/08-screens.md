@@ -161,7 +161,7 @@ The ledger lists these as excluded, each with its reason: every file under `desk
 ### Navigation
 
 - **Tabs.** The app's tabs follow the web's `TABS` in `src/ui/tabs.ts`: Feed, Closet, the "+ Log" launcher, Call, You. The launcher is not a tab: it presents the log flow and the tab beneath stays selected. The launcher is a separate glass "+" button beside the four system tabs (round 72, item 7a).
-- **The friends build.** Feed opens E1 or E2 and pushes D. Closet opens C and pushes Y and the add-by-link screen. The launcher opens "Runs ready to log", then A2, then A3. Call opens the Call. The You tab's root (G) is `ios-v1`; what the friends build shows there, and where Sign out sits, is a Design ruling FEAT-02a asks for.
+- **The friends build.** Feed opens E1 or E2 and pushes D. Closet opens C and pushes Y and the add-by-link screen. The launcher opens "Runs ready to log", then A2, then A3. Call opens the Call. The You tab's root (G) is `ios-v1`; the friends build shows a short list of links to the web, with Sign out below them (round 73, item 11).
 - **Push or sheet.** A list that can grow pushes; a short pick or confirm is a sheet. Every web sheet stays a sheet (round 72, item 6).
 - **Covers.** Update-required and sign-in are full-screen covers nothing dismisses; so are the terms, leaving, handle and onboarding gates once they are native (`ios-v1`). The session-lapse sign-in sheet is dismissible only by signing out.
 - **Ways into logging.** Friends: the launcher, and the local "what did you wear?" notification. The notification opens the screen the run's state calls for: A2 if no kit is attached, otherwise A3 (S-15). No answering from the notification. `ios-v1` adds manual entry and file import in the launcher, the bell's verdicts-waiting count (DS2), a Strava reminder bell row (manual entry with the carried day), and run detail's "log the kit".
@@ -172,13 +172,13 @@ The root view is a state machine. Precedence, first match wins: update required 
 
 - The web asks one question, `handleGateQuery` (see `gateOnHandle` in `src/modules/account/route-decisions.ts`), for `has-handle`, `needs-handle`, `renamed`, `needs-terms` or `leaving`. Email confirmation is not a gate: it is a per-action refusal plus a band. Legal pages and sign-out stay reachable from every gate.
 - iOS makes onboarding an explicit gate at app start (the web enforces it only from `/`). The gate is asked again on foreground and whenever a write returns the terms or leaving problem. The last known gate is cached; no gate is ever downgraded without an answer from the server.
-- **Friends build.** Update required, signed out and the tabs are native. Leaving, terms, handle and onboarding are one "finish this on the web" screen that opens the matching web page and re-asks the gate when the sheet closes. A write refused for an unconfirmed email does the same with the web's account page.
+- **Friends build.** Update required, signed out and the tabs are native. Leaving, terms, handle and onboarding are one "finish this on the web" screen that opens the matching web page and re-asks the gate when the sheet closes; its words for each, and update required's, are round 73, items 13 and 14. A write refused for an unconfirmed email does the same with the web's account page.
 - No API operation reads the handle or onboarding state yet (`handleGateQuery` and `requiresOnboardingQuery` are pending in the parity list). FEAT-02a waits for that operation from `02-api.md` (API-11a).
 
 ### What every screen shares
 
 1. **Problems map to one place each** (D-252). The generated client's problem types route: authentication required to the session-lapse sheet; terms not accepted to the terms gate; email unconfirmed to the confirm-email sheet (friends: the web hand-off); account leaving to the leaving gate; field issues to field marks keyed by path. The web's codes are in `src/lib/auth-signal.ts`.
-2. **A lapsed session keeps the draft** (S-12). The web drops what was typed; iOS does not, on purpose. The draft stays in memory and on disk, a sign-in sheet appears over the form with the email filled in, and after sign-in the same action retries under the same idempotency key. The sheet appears on the first authentication-required answer. Its notice (Au7) copy is a Design ruling.
+2. **A lapsed session keeps the draft** (S-12). The web drops what was typed; iOS does not, on purpose. The draft stays in memory and on disk, a sign-in sheet appears over the form with the email filled in, and after sign-in the same action retries under the same idempotency key. The sheet appears on the first authentication-required answer. The email can't be changed there; the notice's words and the way out are round 73, item 12.
 3. **Idempotency.** A key is minted once per user intent and reused on every retry. Runs and entries get phone-made ids (S-19), in the friends build too.
 4. **One status per form.** The web's contract is `src/ui/form.tsx` and `src/ui/use-form-submit.ts`. One status per screen gets one sentence per submit and posts it as an accessibility announcement. Sentences live in the one strings table. No `.disabled` on a control: a busy trait and a re-entry guard. No toast or alert for a form failure. Pending is the breathing brackets, still under Reduce Motion.
 5. **Measures and days.** Units, temperature bands, distance, pace and the thermal offset come from PLAT-14's Swift package, pinned to golden vectors from `src/lib/contracts/measures.ts` and `temperature.ts`. A run's day is in its observed zone. Measured values wear `Mono` and `Bracketed` (`07-design.md`).
@@ -211,13 +211,10 @@ Every bell kind in `src/modules/notifications/service.ts` has a per-kind switch 
 
 ### Design rulings pending
 
-Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`. The launcher, bars and titles, bell placement, sheets, confirms, text sizes, focus, pull to refresh, press-and-hold menus, haptics and how a waiting Health run shows are ruled: `docs/design-deltas/round-72.md`.
+Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`. The launcher, bars and titles, bell placement, sheets, confirms, text sizes, focus, pull to refresh, press-and-hold menus, haptics and how a waiting Health run shows are ruled: `docs/design-deltas/round-72.md`. Every friends screen is ruled: `docs/design-deltas/round-73.md`. It has the web's words in the web's order, except what its item lists.
 
 | Ruling                                                                          | Packages                                        |
 | ------------------------------------------------------------------------------- | ----------------------------------------------- |
-| The friends build's You tab and where Sign out sits                             | FEAT-02a                                        |
-| Session-lapse notice (Au7) copy and layout                                      | FEAT-02a                                        |
-| Closet filters: whether works-at and coverage are in, and how they open         | FEAT-03a                                        |
 | Welcome screen; DS2 on iPhone; runs list empty copy with Health; P3 with Health | FEAT-02b, FEAT-08, FEAT-06b, FEAT-04b, FEAT-09b |
 
 ### Module ownership
@@ -267,15 +264,15 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Depends on:** FEAT-01; the session operations (API-08a: the sessions branch, `feat/ios-api-sessions`, #1799: bearer sign-in, sign-out and `GET /v1/session`); `GET /v1/meta` (on main); the gate-reading operation from `02-api.md` (API-11a); PLAT-13 (Keychain and API client); DES-12, DES-13 (form primitives, sheets, shell).
 - **Steps:**
   1. First PR, interfaces only: the tab-content registration protocol, the toolbar slot, and the hand-off helper (open a web path in a browser sheet, call back when it closes).
-  2. The root gate machine with its cached last gate: update required, signed out and the tabs native; leaving, terms, handle and onboarding as the one "finish this on the web" screen.
-  3. Log in: email and password. Sign-up and forgot password are links to the web. The bearer token goes in the Keychain.
-  4. The session-lapse sheet over any form, retrying under the same key (S-12).
+  2. The root gate machine with its cached last gate: update required, signed out and the tabs native; leaving, terms, handle and onboarding as the one "finish this on the web" screen (round 73, items 13 and 14).
+  3. Log in: email and password (round 73, item 1). Sign-up and forgot password are links to the web. The bearer token goes in the Keychain.
+  4. The session-lapse sheet over any form, retrying under the same key (S-12; round 73, item 12).
   5. Problem routing from "What every screen shares" item 1, with the friends hand-off for an unconfirmed email.
-  6. Sign out and sign out everywhere, revoking the token on the server.
+  6. The You tab's list, with sign out and sign out everywhere, revoking the token on the server (round 73, item 11).
   7. The friends build follows the device's light or dark setting; the account's theme is FEAT-09b's.
 - **Verification:** a simulator journey against the local Worker: sign in, see the tabs, sign out; seed one account per gate and see each land on its hand-off; expire the token mid-form and see the draft survive and the retry use the same key; the accessibility audit on each screen; unit tests at the mutation bar on the gate machine and the problem routing. Check that a hand-off reaches a signed-in web page: if the browser sheet carries no web session, the web asks for sign-in once and returns to the page.
 - **Done when:** each gate is reachable and cannot be dismissed; a lapsed session returns to the same draft; each problem type has a test; the hand-off opens every `ios-v1` path in the ledger.
-- **Stop and ask:** Design rulings on the launcher, the friends You tab and Au7; a hand-off that needs a web sign-in on every open (carrying the app's session to the web is an auth change); any new Swift dependency (D-259).
+- **Stop and ask:** wording round 73 does not give; a hand-off that needs a web sign-in on every open (carrying the app's session to the web is an auth change); any new Swift dependency (D-259).
 
 ### FEAT-02b Sign-up, access and account gates
 
@@ -294,14 +291,14 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; FEAT-05a (image loader, through its protocol); PLAT-14 (band labels); DES-11 to DES-13. For the last step alone: API-12c (the piece's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
   1. First PR: the `ClosetStore` read interface and an in-memory fake.
-  2. C: the grid, active pieces first then retired; the group, works-at and coverage filters; the empty and generic-pieces states.
+  2. C: the grid, active pieces first then retired; the group, works-at and coverage filters and Retired, in the one Filter sheet, and Sort as a menu (round 73, items 2 and 16); the empty and generic-pieces states; the saved copy shown with no connection (item 15).
   3. Y, read-only but for its photo: photo, product facts, works-at range, `[UNTESTED]` estimate for a piece with no runs, wear history. Retire, delete and correction open the web.
-  4. Add by link, as the web's link-first add: paste, read (`readProductLinkFn`), wait on the read (`linkReadQuery`), show the filled fields, save (`createItemFn`). "Paste several" opens the web's drafts. Validation comes from the generated rules of `garmentSchema` (S-26).
+  4. Add by link, as the web's link-first add: paste, read (`readProductLinkFn`), wait on the read (`linkReadQuery`), show the filled fields, save (`createItemFn`). "Paste several" opens the web's drafts, and "Add by hand" the web's form (round 73, item 4). Validation comes from the generated rules of `garmentSchema` (S-26).
   5. A duplicate gets the web's "already in your closet" answer.
   6. Last, in a PR of its own, so nothing above waits for it: the piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. Remove asks first, which the web does not (round 73, item 10e). A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
 - **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; with step 6, give it a photo from the seeded library and see it on Y; validator fixture corpus; golden vectors for band labels; accessibility audit.
 - **Done when:** every state of C and Y has a screen; a photo added on the phone shows on its piece; `ClosetStore` serves its last read with the network off; no hand-written validation.
-- **Stop and ask:** the Design ruling on filters (#2143). Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
+- **Stop and ask:** wording round 73 does not give. Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
 
 ### FEAT-03b Closet: the full form, bulk paste and edits
 
@@ -383,8 +380,8 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Paths:** `ios/Packages/Features/Log`, `ios/Packages/FeatureUI/Log` (new).
 - **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets). For the last step alone: API-12c (the kit's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
-  1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a).
-  2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece.
+  1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a). A2 and A3 keep the web's black band as page content, with Back and Close over it (round 73, items 5, 6 and 17).
+  2. A2: the run's facts in the black band, the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. A Health run with no distance also shows the web's `ThisRunCard`, with a distance field the runner fills in before the kit is attached (round 73, item 21).
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
   4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).
@@ -411,12 +408,12 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Steps:**
   1. First PR: `PostCard`.
   2. E1, opening on E2 when the friend follows no one, as on the web. No Useful.
-  3. E2 for the saved city, with each state the web has (waiting, no weather, failed with retry, too few runs). With no saved city it hands off to the web. Device location is `ios-v1`.
+  3. E2 for the saved city, with each state the web has (waiting, no weather, failed with retry, too few runs). With no saved city it hands off to the web (round 73, item 19). Device location is `ios-v1`.
   4. D: photos, run strip, note, kit, tags; no Useful, no share, and no owner action but step 5's. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
   5. Last, in a PR of its own: on the runner's own entry, the web's Delete photo button on each photo, with its confirm sheet and words (round 73, item 10e). The button shows on any of the runner's own entries the app opens. A `private` entry is not in the feed: its way in is You, then Your runs, which opens the website's list (round 73, item 11), and its photo comes down there.
 - **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; with step 5, delete one of two photos from the runner's own entry and see the other stay; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
 - **Done when:** every E2 state has a screen; Report reaches the web form for the right entry; Delete photo shows only on the runner's own entry.
-- **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change).
+- **Stop and ask:** wording round 73 does not give (items 8, 9, 19 and 20). A waiting Health run shows as one line at the top (round 72, item 10g). Also if the web's report form cannot be opened from a URL as it stands (that is a web change).
 
 ### FEAT-07b Social actions and people
 
@@ -444,11 +441,11 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Depends on:** FEAT-01, FEAT-02a; the Call operation over `callTabQuery` in `02-api.md` (API-12a); PLAT-14.
 - **Steps:**
   1. Read the web's Call as it stands (design 361; `src/routes/call/index.tsx`, `src/modules/call/screen/`): below the threshold the ladder (C0b), above it the Call with its evidence (C0). The ask (day and time) is `src/modules/call/ask/`'s.
-  2. Build the view from the operation's answer. The threshold and the words are the server's, never typed in Swift (`CALL_VERDICT_THRESHOLD` in `src/lib/contracts/profile.ts`).
+  2. Build the view from the operation's answer. The layout is the web's; the hour uses the system time picker (round 73, items 7 and 18). The threshold and the words are the server's, never typed in Swift (`CALL_VERDICT_THRESHOLD` in `src/lib/contracts/profile.ts`).
   3. Each change to the web's Call between now and the friends build is a change here.
 - **Verification:** a journey with a seeded account below and one above the threshold; accessibility audit.
 - **Done when:** both states match the web's content for the same seeded account.
-- **Stop and ask:** an iOS layout for the Call (Design round); a Call feature the web has not shipped.
+- **Stop and ask:** a Call feature the web has not shipped.
 
 ### FEAT-09b Onboarding and settings
 

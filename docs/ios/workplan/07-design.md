@@ -504,6 +504,11 @@ DialedDesignCoreTests` passes on macOS.
   built, filed as `platform:ios` issues. The `ios-v1` screens (onboarding, settings, sign-up,
   account deletion, blocking, the notifications list and the rest) get later rounds, one per
   `ios-v1` wave.
+- **Ruled early.** The friends screens' questions were asked on #2143 before the build started
+  and ruled on 2026-12-21: `docs/design-deltas/round-73.md`, with the boards
+  `design/iOS Screens Corrected.dc.html`, `design/iOS Round 2.dc.html` and
+  `design/iOS Round 2 Details.dc.html`. What is left here is the provisional check below, and
+  any question the build itself raises.
 - **Verification:** `ios/scripts/design-gen --report-provisional` prints nothing after
   regenerating.
 - **Done when:** the design entry criterion for friends feature lanes is met.
