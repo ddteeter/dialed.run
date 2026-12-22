@@ -38,6 +38,9 @@ export const DYNAMIC_TYPE = {
   'mono-lg': { relativeTo: 'title2', largest: 'accessibility2' },
 };
 
+/** An icon that carries meaning grows with the text step beside it, to that step's own limit (round 72, iOS-1 item 10l). System chrome keeps its own sizes. */
+export const ICON_SCALING = 'with-adjacent-text';
+
 /** What the layout does from AX1 up (round 72, iOS-1 item 3). Text wraps; it is never truncated to fit. */
 export const ACCESSIBILITY_LAYOUT = [
   'The verdict scale is five full-width rows, coldest first.',

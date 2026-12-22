@@ -208,13 +208,13 @@ Every bell kind in `src/modules/notifications/service.ts` has a per-kind switch 
 
 ### Design rulings pending
 
-Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`. The launcher, bars and titles, bell placement, sheets, confirms, text sizes, focus, pull to refresh, press-and-hold menus and haptics are ruled: `docs/design-deltas/round-72.md`.
+Lanes build structure and content from the web board (S-37) and mark the placeholder until a ruling lands. Each is a `Needs Design` issue labelled `platform:ios`. The launcher, bars and titles, bell placement, sheets, confirms, text sizes, focus, pull to refresh, press-and-hold menus, haptics and how a waiting Health run shows are ruled: `docs/design-deltas/round-72.md`.
 
 | Ruling                                                                          | Packages                                        |
 | ------------------------------------------------------------------------------- | ----------------------------------------------- |
 | The friends build's You tab and where Sign out sits                             | FEAT-02a                                        |
-| How a waiting Health run is presented, and whether Feed shows it                | FEAT-04a, FEAT-06a, FEAT-07a                    |
 | Session-lapse notice (Au7) copy and layout                                      | FEAT-02a                                        |
+| Closet filters: whether works-at and coverage are in, and how they open         | FEAT-03a                                        |
 | Welcome screen; DS2 on iPhone; runs list empty copy with Health; P3 with Health | FEAT-02b, FEAT-08, FEAT-06b, FEAT-04b, FEAT-09b |
 
 ### Module ownership
@@ -297,7 +297,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   5. A duplicate gets the web's "already in your closet" answer.
 - **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; validator fixture corpus; golden vectors for band labels; accessibility audit.
 - **Done when:** every state of C and Y-read-only has a screen; `ClosetStore` serves its last read with the network off; no hand-written validation.
-- **Stop and ask:** what the screen does when the read cannot fill a field `garmentSchema` requires (recommend: open the web's add form with the link); Design rulings on filters and pull to refresh.
+- **Stop and ask:** the Design ruling on filters (#2143). Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
 
 ### FEAT-03b Closet: the full form, bulk paste and edits
 
@@ -322,7 +322,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   5. Send the run through the `Outbox` pass-through with its phone-made id and key; a duplicate the server already has shows the existing run.
 - **Verification:** screen-model tests at the mutation bar (the window and multisport rules are PLAT-04's tests); a journey with a seeded Health workout in the simulator; an on-device check on an iPhone with a paired Apple Watch that a real run raises one prompt and one run.
 - **Done when:** one finished run gives one prompt, one row and one run; a resent run makes no second run; the screens send nothing beyond the Health rule.
-- **Stop and ask:** any change to the fields sent (D-256); the presentation ruling for a waiting run; wording of the pre-prompt and the purpose string.
+- **Stop and ask:** any change to the fields sent (D-256); wording of the purpose string. The waiting run and the pre-prompt's words are round 72's items 10f and 10g.
 
 ### FEAT-04b Manual entry, file import and the runs list
 
@@ -363,14 +363,14 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Paths:** `ios/Packages/Features/Log`, `ios/Packages/FeatureUI/Log` (new).
 - **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets).
 - **Steps:**
-  1. The log flow container behind the launcher, once the ruling lands; until then a debug entry reaches it.
+  1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a).
   2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. No photos in this cut.
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
   4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).
 - **Verification:** a journey on the local Worker from a seeded Health-style run to Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
 - **Done when:** a run reaches Noted; a retry after a dropped connection makes one entry; the Noted line shows a count only when the server gave one.
-- **Stop and ask:** Design rulings on the launcher and haptics; any change to the prefill rule (X-09).
+- **Stop and ask:** any change to the prefill rule (X-09). The launcher and haptics are round 72's items 7a and 7d.
 
 ### FEAT-06b Entry photos, backlog, change pieces and the offline chain
 
