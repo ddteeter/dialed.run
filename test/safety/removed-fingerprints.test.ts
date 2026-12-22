@@ -59,6 +59,7 @@ import {
 } from "../feed/helpers";
 import { noPurge } from "../purge-spy";
 import { firstBatchAfter, opened } from "./helpers";
+import { emailSpy } from "../email-spy";
 
 /**
  * D-147 (design 152): a photo removed as an intimate image keeps its
@@ -162,7 +163,7 @@ beforeEach(async () => {
   await core().delete(removedFingerprints);
   await core().delete(reviewQueue);
   await core().delete(moderationActions);
-  vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+  emailSpy().mockRejectedValue(new Error("sender down"));
 });
 afterEach(() => {
   vi.restoreAllMocks();

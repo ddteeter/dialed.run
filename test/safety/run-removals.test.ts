@@ -9,6 +9,7 @@ import { removalsOnRun } from "../../src/modules/safety/takedowns/run-removals";
 import { runRemovalsSelect } from "../../src/modules/safety/takedowns/run-removals";
 
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
+import { emailSpy } from "../email-spy";
 
 /**
  * R-140: the band where the thing was. A Remove deletes, so the run finds
@@ -68,7 +69,7 @@ async function audit(row: {
 
 beforeEach(async () => {
   await resetSafetyTables();
-  vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+  emailSpy().mockRejectedValue(new Error("sender down"));
 });
 afterEach(() => {
   vi.restoreAllMocks();

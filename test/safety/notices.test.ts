@@ -11,7 +11,7 @@ import {
   reports,
   reviewQueue,
 } from "../../src/db/schema-core";
-import { env, primaryCoreDb } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { newUlid, ulidSchema, type Ulid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { readOutboxRow } from "../../src/lib/sql/outbox";
@@ -33,6 +33,7 @@ import type { ReviewSource } from "../../src/modules/safety/review/review";
 import { noPurge } from "../purge-spy";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { oweInCore } from "../queue-fakes";
+import { emailSpy } from "../email-spy";
 
 /**
  * C8 (D-132, D-145): the notices a report's life owes — the author's when
@@ -299,7 +300,7 @@ describe("the author's notice when a report hides their thing (D-145)", () => {
 
 describe("what a decision tells (D-132)", () => {
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();

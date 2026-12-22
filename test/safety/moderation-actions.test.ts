@@ -99,6 +99,7 @@ import { noPurge } from "../purge-spy";
 import { makeObservation, NOW } from "../feed/helpers";
 import { makeEntry, makeRun, makeUser, resetSafetyTables } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
+import { emailSpy } from "../email-spy";
 
 // The handle screen (D-72) answers "clear": these tests are about retirement.
 const CLEAR: ScreenHandle = () => Promise.resolve("clear");
@@ -383,7 +384,7 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
 describe("moderateContent: Remove deletes (SAF-5)", () => {
   beforeEach(freshState);
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -623,7 +624,7 @@ const ANY_STRING: unknown = expect.any(String);
 describe("the removal email names the run's day (round 40 C3)", () => {
   beforeEach(freshState);
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -707,7 +708,7 @@ async function reportedPhoto(photoId: string): Promise<string> {
 describe("a kit's removal tells its photos' reporters (R-162 b)", () => {
   beforeEach(freshState);
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1096,7 +1097,7 @@ describe("takedown (SAF-6)", () => {
   // first test sending through the local binding for real, the notice
   // tests below found their row already sent, depending on timing.
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();

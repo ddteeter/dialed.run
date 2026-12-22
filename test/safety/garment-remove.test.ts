@@ -33,6 +33,7 @@ import type { Report } from "../../src/modules/feed/entries/retract";
 import { addAccount } from "../feed/helpers";
 import { makeItem, makeUser, resetSafetyTables } from "./helpers";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import { emailSpy } from "../email-spy";
 
 /**
  * R-167, design 159: a person's Remove of a garment photo takes it off the
@@ -144,7 +145,7 @@ describe("a garment photo's Remove tells its owner (R-167, design 159)", () => {
   beforeEach(cleared);
   // The sender is down, so each owed email stays in the outbox to be read.
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();

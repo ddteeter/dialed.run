@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { entryPhotos } from "../../src/db/schema-core";
-import { env, primaryCoreDb } from "../../src/env";
+import { primaryCoreDb } from "../../src/env";
 import { entryPhotoIdOf } from "../../src/lib/entry-photo-key";
 import { FINGERPRINT_MATCH_DISTANCE } from "../../src/lib/photo-fingerprint";
 import { moderateContent } from "../../src/modules/feed/moderation/moderation";
@@ -24,6 +24,7 @@ import {
 import { makeEntry, makeRun, makeUser, resetTables } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { newUlid } from "../../src/lib/ids";
+import { emailSpy } from "../email-spy";
 
 /**
  * D-142 on the kit-photo path (design 146): the upload's fingerprint is
@@ -66,7 +67,7 @@ async function fingerprintOfRow(photoId: string) {
 describe("kit photo fingerprints (D-142)", () => {
   beforeEach(resetTables);
   beforeEach(() => {
-    vi.spyOn(env.EMAIL, "send").mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
   });
   afterEach(() => {
     vi.restoreAllMocks();

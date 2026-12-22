@@ -81,6 +81,18 @@ const baseRestrictions = [
     message:
       "No `as unknown as`: build the value with its real type, or parse it with zod.",
   },
+  {
+    // The email binding is a workerd `Fetcher`: it answers any method name
+    // as it is called, and once one line has called `send` about ten times
+    // the engine remembers that lookup and never sees a spy put there
+    // later. The real `send` runs, and "no email was sent" passes. Measured
+    // on every kind of binding the tests spy on; only this one does it (owner's
+    // grant, 2026-12-22).
+    selector:
+      "CallExpression[callee.property.name='spyOn'] > MemberExpression.arguments[property.name='EMAIL']",
+    message:
+      "Use emailSpy() from test/email-spy: a spy on env.EMAIL's own method goes unseen once a line has sent about ten emails.",
+  },
 ];
 
 /**
