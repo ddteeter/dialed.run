@@ -13,11 +13,6 @@ import type {
 import { carriedSince } from "../ui/carry-spy";
 import { saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
 A tap-list piece's brand, as the row stores it: none.
 */

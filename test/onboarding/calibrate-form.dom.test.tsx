@@ -16,11 +16,6 @@ import type { CityLookup } from "../../src/lib/contracts/city-lookup";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Screen O1, with round 22's location step (item 19). The behaviour that
  * matters is what a runner can finish *without*: no location, no city, no

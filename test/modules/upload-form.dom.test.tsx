@@ -49,11 +49,6 @@ import {
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "./spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * A1, in place (round 22): every outcome of an upload renders in the step
  * itself — the well breathing while it reads, the parsed card or a

@@ -30,11 +30,6 @@ import { queryWeatherCredit } from "../ui/weather-credit";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth, withBell } from "./feed-fixtures";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 type Entry = NonNullable<Awaited<ReturnType<typeof entryDetailForViewer>>>;
 
 /**

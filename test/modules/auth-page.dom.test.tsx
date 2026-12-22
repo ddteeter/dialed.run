@@ -35,11 +35,6 @@ import type { CarriedForm } from "../../src/lib/carried-form";
 import { AccountClosed } from "../../src/modules/safety/runners/components/AccountClosed";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Au1–Au7 (round 22, `design/Auth.dc.html`), through the page both auth
  * routes render — driven the way the log-in route drives it, with only

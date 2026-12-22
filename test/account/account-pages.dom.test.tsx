@@ -48,11 +48,6 @@ import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Round 26 #11's pages, as a runner meets them: Au4, the link landings,
  * the three Resend states, the "Confirm your email first" sheet and the

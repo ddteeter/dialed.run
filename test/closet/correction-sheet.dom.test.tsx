@@ -33,11 +33,6 @@ function kicker(text: string) {
     element.textContent === text;
 }
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 const PRODUCT = "01HZZZZZZZZZZZZZZZZZZZZZZP";
 const GARMENT = "01HZZZZZZZZZZZZZZZZZZZZZZG";
 
