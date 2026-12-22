@@ -15,6 +15,6 @@ public struct SheetReceipt: View {
 
   public var body: some View {
     Text(verbatim: next).lettered(TypeStep.body, .ink)
-    SubmitButton(ButtonWords(.done, working: .done), .ink, isSending: false, action: done)
+    SubmitButton(ButtonWords(.action(.done), working: .action(.done)), .ink, isSending: false, action: done)
   }
 }

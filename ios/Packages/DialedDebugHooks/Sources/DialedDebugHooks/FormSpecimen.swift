@@ -69,7 +69,7 @@
     }
 
     private var sample: some View {
-      FormStack($form, ButtonWords(.save, working: .saving), submit: submit) { scope in
+      FormStack($form, ButtonWords(.action(.save), working: .action(.saving)), submit: submit) { scope in
         FormField(.email, in: scope, text: $email, hint: "Where we write to you.")
           .textInputAutocapitalization(.never)
         SecureFormField(.password, in: scope, text: $password)
@@ -85,12 +85,12 @@
     private var settings: some View {
       VStack(alignment: .leading, spacing: Space.step5) {
         Segmented(
-          .placeholderTitle, ["Miles", "Kilometers"].map { Choice($0, Forms($0)) }, picked: $units
+          .shell(.placeholderTitle), ["Miles", "Kilometers"].map { Choice($0, Forms($0)) }, picked: $units
         )
-        BrandToggle(.placeholderTitle, isOn: $isOn)
-        ControlAction(control, ifItFails: .formNothingSaved, run: press) {
+        BrandToggle(.shell(.placeholderTitle), isOn: $isOn)
+        ControlAction(control, ifItFails: .form(.nothingSaved), run: press) {
           SubmitButton(
-            ButtonWords(.formHide, working: .formHide), .secondary, isSending: control.isSending,
+            ButtonWords(.form(.hide), working: .form(.hide)), .secondary, isSending: control.isSending,
             action: press
           )
         }

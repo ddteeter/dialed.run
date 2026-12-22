@@ -43,15 +43,15 @@ public extension View {
   /// Asks before something is thrown away, in the system's own action sheet
   /// (iOS-1 item 7c). Ask only when there is something to lose.
   func asksToDiscard(
-    _ question: CopyKey = .discardQuestion, isPresented: Binding<Bool>,
+    _ question: CopyKey = .action(.discardQuestion), isPresented: Binding<Bool>,
     discard: @escaping () -> Void
   ) -> some View {
     confirmationDialog(
       question.text, isPresented: isPresented, titleVisibility: .visible
     ) {
-      Button(CopyKey.discard.text, role: .destructive, action: discard)
+      Button(CopyKey.action(.discard).text, role: .destructive, action: discard)
       // Not `.cancel`: beside the button that asked, iOS leaves that one out.
-      Button(CopyKey.keepEditing.text) {}
+      Button(CopyKey.action(.keepEditing).text) {}
     }
   }
 }
@@ -71,7 +71,7 @@ private struct ConfirmBody: View {
       )
     }
     SubmitButton(
-      ButtonWords(.keepIt, working: .keepIt), confirmation.isPermanent ? .ink : .secondary,
+      ButtonWords(.action(.keepIt), working: .action(.keepIt)), confirmation.isPermanent ? .ink : .secondary,
       isSending: false
     ) {
       if !model.isSending {
