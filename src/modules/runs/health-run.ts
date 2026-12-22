@@ -75,10 +75,11 @@ function savedAs(
 }
 
 /**
- * The run this workout already is: the one it made, else one of any source
- * it overlaps. Refused when the runner has deleted the run it made, which
- * stays deleted (owner, 2026-12-21). `sentId` is recorded against the run
- * found, so its repeat answers the same.
+ * The run this workout already is: the one it was first answered with,
+ * else one of any source it overlaps. Refused when the runner has deleted
+ * that run, which stays deleted (owner, 2026-12-21 and 2026-12-22).
+ * `sentId` and the workout are recorded against the run found, so a repeat
+ * of either answers the same, wherever the runner moves the run since.
  */
 async function runAlreadyThere(
   db: PrimaryCoreDb,
@@ -101,14 +102,14 @@ async function runAlreadyThere(
           .limit(1)
       : [await answeredRow(db, runs, userId, made)];
   if (run === undefined) return undefined;
-  // A key already recorded names what its first send was answered.
-  await keyRow(db, {
-    userId,
-    kind: "run",
-    key: sentId,
-    targetId: run.id,
-    while: sql`1`,
-  });
+  const answered = { userId, targetId: run.id, while: sql`1` };
+  await db.batch([
+    // batch-unguarded -- a key already recorded names what its first send
+    // was answered, and stands
+    keyRow(db, { ...answered, kind: "run", key: sentId }),
+    // batch-unguarded -- as the line above: the workout's first answer stands
+    keyRow(db, { ...answered, kind: "health_workout", key: draft.externalId }),
+  ]);
   return savedAs(run, sentId);
 }
 

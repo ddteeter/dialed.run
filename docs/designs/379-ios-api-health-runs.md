@@ -34,7 +34,8 @@ saved place, as a typed one does. `rpe` prefills `effort` (`effortFromWatch`).
 - **A deleted Health run stays deleted** (owner, 2026-12-21). Its `externalId`
   is kept as a key row (`idempotency_keys`, kind `health_workout`, target the
   run), written in the insert's batch, so it outlives the run and goes with the
-  account. A resend of that workout under a new key is `CONFLICT`, as a repeat
+  account. A workout found to be a run already there is recorded the same way, so
+  it stays deleted with that run too (owner, 2026-12-22). A resend of that workout under a new key is `CONFLICT`, as a repeat
   of the first key is.
 - A new key answers the run already there for the same `externalId`, or for an
   overlapping run of any source: 201, that run's id, `deduplicated: true`. The
@@ -45,7 +46,10 @@ saved place, as a typed one does. `rpe` prefills `effort` (`effortFromWatch`).
 - The insert is held to both conditions in its own SQL and guarded, so two
   devices racing make one run.
 - **Imports** keep their guard of 120 seconds either side, and also end as a
-  `duplicate` of a Health run they overlap. The first arrival wins.
+  `duplicate` of a Health run they overlap. The first arrival wins. An import is
+  ended only while the run it duplicates is still there.
+- A run synced late has its five hours of weather tries from when it was sent,
+  read from its key's row, not from when it ran.
 - Thirty a day a runner, on a count of its own, so Health runs never use up what
   may be typed (owner, 2026-12-21), then `RATE_LIMITED`.
 

@@ -252,6 +252,25 @@ describe("a Health run sent again", () => {
     expect(await runsOf(userId)).toStrictEqual([]);
   });
 
+  it("answers the run it was found to be, wherever that run is moved, and stays deleted with it", async () => {
+    const { userId, bearer } = await signedIn();
+    const file = await makeRun({ userId, startedAt: NOW });
+    const body = workout();
+    expect(await send(bearer, body)).toMatchObject(saved(file, true));
+    await db
+      .update(runs)
+      .set({ startedAt: NOW - 3 * DAY })
+      .where(eq(runs.id, file));
+    expect(await send(bearer, body)).toMatchObject(saved(file, true));
+    expect(await runsOf(userId)).toHaveLength(1);
+    await deleted(userId, file);
+    expect(await send(bearer, body)).toMatchObject({
+      status: 409,
+      body: { code: "CONFLICT" },
+    });
+    expect(await runsOf(userId)).toStrictEqual([]);
+  });
+
   it("refuses an id another runner's run has, and says no more", async () => {
     const theirs = await makeRun({ userId: newUlid() });
     const { userId, bearer } = await signedIn();

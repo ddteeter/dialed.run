@@ -9,7 +9,7 @@ import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { gaveUpClear, gaveUpUpsert } from "../ops/gave-up";
-import { gaveUp, imports, runs } from "../../db/schema-core";
+import { gaveUp, idempotencyKeys, imports, runs } from "../../db/schema-core";
 import { primaryCoreDb } from "../../env";
 import { pinPrimary } from "../../lib/sql/d1-session";
 import type { ManualSky } from "../../lib/contracts";
@@ -130,13 +130,32 @@ async function setStatus(
   const update = db
     .update(runs)
     .set({ weatherStatus: status })
-    .where(and(eq(runs.id, runId), stillAt(sampled)));
+    .where(
+      and(
+        eq(runs.id, runId),
+        stillAt(sampled),
+        isResolved(status) ? undefined : stillOwed(),
+      ),
+    );
   if (!isResolved(status)) {
     await update;
     return;
   }
   const copy = await weatherHalfStatements(db, runId);
   await db.batch([update, gaveUpClear(db, "weather", runId), ...copy]);
+}
+
+/**
+ * Whether the run's conditions are still owed as the status write runs. Two
+ * attempts can be out at once (a repeat of the save asks again), and one
+ * that failed must not put back to `pending` a run the other, or its
+ * runner's own band, has settled since.
+ */
+function stillOwed(): SQL | undefined {
+  return and(
+    ne(runs.weatherStatus, "attached"),
+    ne(runs.weatherStatus, "manual"),
+  );
 }
 
 /**
@@ -353,7 +372,8 @@ export async function recordManualObservation(
 
 /**
  * When a pending run's five hours of tries start: when it entered the
- * system (`imports.created_at` for a file import, else `started_at`), or
+ * system (`imports.created_at` for a file import, the Health run's own key
+ * row for one the app sent, else `started_at`), or
  * when its last sampled hour settles (D-156), whichever is later.
  *
  * Counting from entry alone would give up on a long run before its last
@@ -361,15 +381,16 @@ export async function recordManualObservation(
  * hours after it started, which was the whole window. So the tries that
  * count are the ones made once every hour is fetchable, and a give-up
  * still means five hourly tries at a complete run. A run that entered
- * late — a file uploaded days after — is already settled, and its window
- * opens on arrival, as before.
+ * late (a file uploaded days after, a workout a phone synced the next day)
+ * is already settled, and its window opens on arrival.
  */
 function windowOpensAt(run: {
   startedAt: number;
   durationS: number;
   importCreatedAt: number | null;
+  sentAt: number | null;
 }): number {
-  const entered = run.importCreatedAt ?? run.startedAt;
+  const entered = run.importCreatedAt ?? run.sentAt ?? run.startedAt;
   return Math.max(
     entered,
     settlesAt(lastSampledHourBucket(run.startedAt, run.durationS)),
@@ -436,7 +457,8 @@ async function attachEach(
  * `resolveAndAttach`'s idempotency plus the cache's UNIQUE key (worst case
  * on a genuinely overlapping run is a duplicate provider call, never a
  * duplicate row or a lost update: the closing status write is held to the
- * times its hours were fetched for, `stillAt`, design 278) — documented
+ * times its hours were fetched for, `stillAt`, design 278, and a failure's
+ * to the run still being owed, `stillOwed`) — documented
  * deviation from law 2's literal shape, flagged in the design doc.
  *
  * The packet's "5 attempts" cap is approximated with a 5-hour window
@@ -461,6 +483,7 @@ export async function retryPendingWeather(
       startedAt: runs.startedAt,
       durationS: runs.durationS,
       importCreatedAt: imports.createdAt,
+      sentAt: idempotencyKeys.createdAt,
     })
     .from(runs)
     // Only the import that made the run (#1199): a duplicate upload points
@@ -469,6 +492,16 @@ export async function retryPendingWeather(
     .leftJoin(
       imports,
       and(eq(imports.runId, runs.id), eq(imports.status, "done")),
+    )
+    // The key a Health run was sent under is the run's own id (design 379),
+    // so at most one row, and none for a run made any other way.
+    .leftJoin(
+      idempotencyKeys,
+      and(
+        eq(idempotencyKeys.userId, runs.userId),
+        eq(idempotencyKeys.kind, "run"),
+        eq(idempotencyKeys.idempotencyKey, runs.id),
+      ),
     )
     .where(eq(runs.weatherStatus, "pending"))
     .orderBy(placeInRunnersQueue, asc(runs.startedAt), asc(runs.id))

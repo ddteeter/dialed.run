@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   cronCheckpoints,
+  idempotencyKeys,
   imports,
   rateLimits,
   runs,
@@ -154,6 +155,42 @@ describe("retryPendingWeather (103, hourly cron)", () => {
 
     expect(result.failed).toBe(0);
     expect(await statusOf(runId)).toBe("pending");
+  });
+});
+
+/**
+A run from two days ago, sent that many hours ago.
+*/
+async function sentAgo(hours: number, lat: number): Promise<Ulid> {
+  const userId = newUlid();
+  const runId = await insertPendingRun({
+    userId,
+    source: "health",
+    lat,
+    lng: 26.1,
+    startedAt: startedForWindowAge(48),
+  });
+  await coreDb()
+    .insert(idempotencyKeys)
+    .values({
+      userId,
+      kind: "run",
+      idempotencyKey: runId,
+      targetId: runId,
+      createdAt: nowSeconds() - hours * HOUR,
+    });
+  return runId;
+}
+
+describe("a Health run synced long after it ran (design 379)", () => {
+  it("has its five hours of tries from when it was sent", async () => {
+    const [fresh, spent] = [await sentAgo(4, 66.1), await sentAgo(5, 66.3)];
+    mockFetchJson({ unexpected: "shape" });
+
+    await retryPendingWeather(nothing);
+
+    expect(await statusOf(fresh)).toBe("pending");
+    expect(await statusOf(spent)).toBe("failed");
   });
 });
 
