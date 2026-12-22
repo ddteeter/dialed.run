@@ -32,7 +32,7 @@ views {
 
         One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it.
 
-        A read that failed inside its first day answers as a miss. Past that day it is read again, below.
+        Inside its first day, a read that failed answers as a miss, and one that finished with no name and names no product answers with whatever it found, a miss when that is nothing. Past that day either is read again, below.
       '''
     }
     // source: src/modules/enrichment/link-reads/reads.ts readProductLink, claimRead, LinkRead; src/lib/sql/claim.ts didClaim; src/modules/enrichment/spend-limit.ts claimRunnerRequest, ENRICHMENT_REQUESTS_PER_RUNNER_PER_DAY (50); src/lib/contracts/products.ts READ_DEADLINE_S (120)
@@ -40,7 +40,7 @@ views {
       notes '''
         **Bounded.** A new read is counted against the runner\'s 50 a day, the same count a save\'s enrichment request spends. Over it the paste answers `unread`, with when the runner\'s reads come back, and nothing is claimed.
 
-        **Guard: the claim.** A new row is inserted only while the link has none, and a failed row is claimed back only while it is still `failed`. A paste that loses the race answers with the winner\'s read, its count spent.
+        **Guard: the claim.** A new row is inserted only while the link has none, and a row that gave nothing (failed, or finished with no name and no product) is claimed back only while its status is the one just read. A paste that loses the race answers with the winner\'s read, its count spent.
 
         **This row is the recovery marker.** `pending` means the link still owes a read. The claim\'s time starts the read\'s two-minute deadline.
       '''
@@ -86,7 +86,7 @@ views {
 
         **If it lands on a denied site, or on the shop\'s home page:** the read is a miss before anything is stored or asked. It is marked `failed`, not reported, and the job is acked.
 
-        **If the page refuses**, or the fetch throws before the page is stored, the read is marked `failed` with one try counted, reported, and acked.
+        **If the page refuses**, a holding page the proxy did not get past included, or the fetch throws before the page is stored, the read is marked `failed` with one try counted, reported, and acked. A database error while a proxy call is counted is not the page\'s failure: the read stays `pending` and the queue retries the job.
       '''
       navigateTo enrichmentExtraction
     }
@@ -146,7 +146,7 @@ views {
         notes '''
           **Guard: the page the product reads, the ledger, and the recorded page.** A read is applied only when its link is the page the product reads, so a retailer\'s page never overwrites what the brand\'s own page said. What it found is written through the product\'s ledger, which keeps every field a person typed or corrected, and the product is `done`. The read is recorded on its link. Last, the page is recorded against the product. That record marks it applied, so a redelivery or a replayed save applies it once. The pieces saved since the claim take the product\'s type and layer where they have none.
 
-          **Guard: the page agrees with the product.** A trusted code on the page is already mapped to the product, or the page\'s cleaned name is near the product\'s. Either way, the page must state no gender other than the product\'s. A page that does not agree changes no name, fact or code, and its link is recorded as read but not the product\'s.
+          **Guard: the page agrees with the product.** A trusted code on the page is already mapped to the product, or the page\'s cleaned name is near the product\'s. Either way, the page must state no gender other than the product\'s. A page that does not agree changes no name, fact or code, and its link is recorded as read but not the product\'s. A product still `none` is marked `done`, so its piece says the page doesn\'t match.
 
           **Guard: only the brand\'s own page renames.** It names the product as the brand does, unless a person corrected the name on the Desk, the name holds a listed phrase, or another product of the brand has it. A name another product has is logged as `name_taken`, for a merge.
 
@@ -312,13 +312,13 @@ views {
         notes 'Before the re-sends, in the same firing. Nothing waits on it, so nothing is listed. The next paste of the link past the read\'s first day claims it afresh.'
       }
     }
-    opt 'a runner pastes a failed link again, past its first day' {
+    opt 'a runner pastes a link that gave nothing again, past its first day' {
       // source: src/modules/enrichment/link-reads/reads.ts readProductLink, isOwedAgain, claimRead; src/modules/enrichment/abandon.ts abandonedBefore
       runner -> cf.app.enrichment.readLink 'pastes the link'
       // source: src/modules/enrichment/link-reads/reads.ts claimRead, sendRead; src/lib/sql/claim.ts didClaim; src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/attach.ts applyIfOwed, fillPiecesSavedSince
-      cf.app.enrichment.readLink -[recovery]-> cf.coreDb 'claims the failed read back: pending, and sends it' {
+      cf.app.enrichment.readLink -[recovery]-> cf.coreDb 'claims the read back: pending, and sends it' {
         notes '''
-          **Guard: the claim.** Only a read still `failed` is claimed, and its tries, its deadline and its page start again: the page it failed on is fetched afresh. Inside the first day a failed read answers as a miss, and nothing retries it.
+          **Guard: the claim.** Only a read that failed, or finished with no name and names no product, is claimed, from the status it had, and its tries, its deadline and its page start again: the page it failed on is fetched afresh. Inside the first day nothing retries either.
 
           The product a save named while the read first ran stays on it. A re-read that finishes inside two minutes of this claim is applied to that product, as a save\'s product is, and fills its pieces saved since this claim.
         '''
