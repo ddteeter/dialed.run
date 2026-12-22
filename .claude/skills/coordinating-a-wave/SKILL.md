@@ -43,7 +43,12 @@ Pass specs by reference, never pasted. Each brief contains:
 An iOS lane's brief also has:
 
 - `Platform: ios`, or `ios + web` when it changes both. **The cross-stack rule:** one lane owns both halves of an API slice, or two lanes have a stated order with the web or spec PR first;
-- the packages and targets under `ios/` it owns. It never edits `project.yml`, `Config/`, entitlements, `Package.resolved`, `toolchain.env` or `openapi/` unless that is its job;
+- the packages and targets under `ios/` it owns. It never edits `Config/`, entitlements, `Package.resolved`, `toolchain.env` or `openapi/` unless that is its job;
+- its new packages. Each one is a line in `project.yml`, which needs the owner's grant: ask with the diff, or have one PR list the wave's packages before the lanes start (design 402);
+- the `/v1` operations it calls and the branch each is on, if it isn't on main;
+- the seed scenarios its journeys need, and which lane writes each;
+- what it hands to another lane, and which PR carries it;
+- what only a real iPhone can show;
 - its `lane.env` values (`ios/scripts/lane-env` prints them): the lane's name, the simulator and the port;
 - `API change: none | additive | breaking (min version → N)` (D-255);
 - before shipping: `ios/scripts/check`, with `--ui` when a screen changed (`docs/ios/testing.md`). `npm run e2e:ci` only if it changed web code;

@@ -40,7 +40,7 @@ not a calendar.
 
 | track       | packages, in order                                                                                                                                              | waits on                                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| API         | merge the two branches; API-06a's route handlers; API-10; API-12a; API-15a with API-14a; API-13a; API-12c; API-11a; TEST-07; API-07d; API-09b; API-06b          | two open questions for API-10 (`00-decisions.md`, Open); the schema stop for API-15a; workflow and binding grants |
+| API         | merge the two branches; API-06a's route handlers; API-10; API-12a; API-15a with API-14a; API-13a; API-12c; API-11a; TEST-07; API-07d; API-09b; API-06b          | workflow and binding grants                                                                                       |
 | Swift gates | in the guardrails repo: GR-21, GR-22, GR-25, GR-26, GR-16. Here: REPO-01, REPO-03, REPO-07, PLAT-01, TEST-01, TEST-02, REPO-08, GR-13, then GR-18's enable step | grants for `guardrails.config.json` and the workflow; REPO-07's approval; a macOS runner                          |
 | Design      | DES-03 (round iOS-1), DES-04                                                                                                                                    | the round                                                                                                         |
 
@@ -111,14 +111,12 @@ Planned again when the friends build is out. By theme:
 REPO-01, REPO-03, REPO-07 → PLAT-01 → TEST-02 → GR-13 → TEST-05 → DES-11 →
 DES-12 → DES-13 → TEST-09 → FEAT-02a and FEAT-03a → FEAT-06a → PLAT-12a.
 
-Four things run beside it, and any of them can become the path:
+Three things run beside it, and any of them can become the path:
 
-- the API's friends operations, starting with the two open questions for
-  API-10;
+- the API's friends operations;
 - photos: API-12c → PLAT-06 → FEAT-05c → the last step of FEAT-03a, FEAT-06a
   and FEAT-07a. They join before PLAT-12a, and the first run to Noted does not wait
   for them;
-- round iOS-1 (DES-13 needs its rulings);
 - step 4's packages, which need the paid Apple Developer account
   (organisation enrolment).
 
@@ -148,14 +146,10 @@ gate a whole step.
 
 | what                                                                                   | gates                                |
 | -------------------------------------------------------------------------------------- | ------------------------------------ |
-| Where shared operation bodies live now that modules have sub-modules                   | API-10, and every operation after it |
-| Whether the app reads the closet through the pieces operations or through its own      | API-10                               |
-| The `health` run source and the `external_id` column (contract and schema)             | API-15a                              |
 | Grants for `guardrails.config.json`, the iOS workflow and each allowlist entry (D-259) | GR-13, REPO-08                       |
 | New bindings for the session and anonymous limiters                                    | API-09b                              |
 | The breaking-change and contract-test workflows                                        | API-07d, API-10                      |
 | Approval of any new publishing category or never-pattern                               | REPO-07, then PLAT-01                |
-| Rulings from round iOS-1                                                               | DES-13, then TEST-09                 |
 | The mutation ceilings, and when mutation replaces the coverage floor                   | GR-16, GR-17                         |
 | An on-device check on an iPhone with a paired Apple Watch                              | PLAT-04, TEST-10                     |
 | A check of the in-app camera on an iPhone                                              | PLAT-06, FEAT-05c                    |
