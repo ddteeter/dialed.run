@@ -86,10 +86,10 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 | issue | public types                                                                                                   | package      |
 | ----- | -------------------------------------------------------------------------------------------------------------- | ------------ |
 | #1945 | (built) `TypeStep`, `Role`, `Shadow`, `Curve`, `Breathe`, `Glyph`, `HapticEvent`, and generated tables of them | core         |
-| #1946 | `Typography`: one modifier a step                                                                              | system       |
+| #1946 | `FontWeight`, `FontCut`, `FontFamily`; `.typeStep(_:_:)`                                                       | core; system |
 | #1947 | `Theme`, `Ground`, `Surface`; `.role(_:)`, `.ground(_:)`, `.lifted(in:)`                                       | core; system |
 | #1948 | `PathCommand`, `Glyph.commands()`, `Glyph.strokeWidth(atSize:)`; `Icon(_:size:beside:)`                        | core; system |
-| #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                           | core; system |
+| #1949 | `Move`, `MotionPlan`; `.flips`, `.moves`, `.breathes`, `.haptic`, `Arrival`                                    | core; system |
 
 - **The generator writes data, never logic.** Each generated file is a table
   of a type somebody wrote and tested, so the exempt folder has nothing to
@@ -137,7 +137,13 @@ No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 - **`mono-xs` is drawn at 11 points**, the iOS floor (item 4). The generator
   applies it; `contract.json` keeps the web's 10 beside the floor.
 - **Reduce Motion is decided in core**, so the 90 ms rule is tested on macOS
-  and the view only plays the plan.
+  and the view only plays the plan. As on the web, what would travel is in its
+  place at once and fades in.
+- **Six moves, named for what they do** (`flip`, `arrive`, `leave`, `shift`,
+  `collapse`, `payoff`), each the duration and curve `motion.js` gives its
+  surfaces. A view names a move and cannot give a time or a curve.
+- **A silent haptic plays nothing**, so an event the contract keeps silent can
+  be named at its call site like any other.
 - **Stroke width** follows `src/ui/icons.tsx`: 2 from 28, 1.75 from 20, else
   1.5, on the glyph's own 24-point square, asked with the size after Dynamic
   Type.

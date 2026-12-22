@@ -25,6 +25,7 @@
   public enum Specimen: String, Sendable {
     case color
     case icon
+    case motion
     case type
   }
 #else
