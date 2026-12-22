@@ -126,10 +126,12 @@ targets:
     sources: [AppTests]
     dependencies:
       - target: Dialed
+      - package: DialedAdapters
       - package: DialedDebugHooks
       - package: DialedDesignCore
       - package: DialedDesignSystem
       - package: DialedDomain
+      - package: DialedPlatform
       - package: Shell
   DialedUITests:
     type: bundle.ui-testing
