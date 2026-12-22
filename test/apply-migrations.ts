@@ -1,9 +1,13 @@
-import { applyD1Migrations } from "cloudflare:test";
+import { applyD1Migrations, reset } from "cloudflare:test";
 
 import { env } from "../src/env";
 import { refuseNetwork } from "./platform/refuse-network";
 import { refuseLikeR2 } from "./platform/strict-r2";
 
+// Every file starts on empty storage and the migrations' own seed, which is
+// what its tests assume. With isolation off the storage is the process's,
+// and holds what the files before this one left or deleted (#1891).
+await reset();
 await applyD1Migrations(env.DIALED_CORE, env.TEST_MIGRATIONS_CORE);
 await applyD1Migrations(env.DIALED_WEATHER, env.TEST_MIGRATIONS_WEATHER);
 await applyD1Migrations(env.DIALED_OPS, env.TEST_MIGRATIONS_OPS);
