@@ -79,23 +79,30 @@ A scenario is dozens of requests, and a dev server compiles on the first.
 test.describe.configure({ timeout: 180_000 });
 
 /**
-Signs the page's browser in to the website as `account`.
-*/
-async function signIn(page: Page, account: Account): Promise<void> {
+ * Signs the page's browser in to the website as `account`. The auth
+ * endpoints refuse a POST that names no origin, and Playwright sends none.
+ */
+async function signIn(
+  page: Page,
+  baseURL: string | undefined,
+  account: Account,
+): Promise<void> {
   const { email, password } = account;
   const signedIn = await page.request.post("/api/auth/sign-in/email", {
+    headers: { origin: new URL(baseURL ?? "").origin },
     data: { email, password },
   });
-  expect(signedIn.ok()).toBe(true);
+  expect(signedIn.status(), await signedIn.text()).toBe(200);
 }
 
 test("full-closet: a piece in each group, one worn, one retired", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   const account = await seeds.newAccount();
   const id = await seeds.seed("full-closet", account);
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
 
   await page.goto("/closet");
   for (const name of ["Cotton tee", "Rain shell", "Mesh cap", "Road flats"]) {
@@ -110,18 +117,19 @@ test("full-closet: a piece in each group, one worn, one retired", async ({
 
 test("run-waiting: with weather and an earlier kit, or with neither", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   const account = await seeds.newAccount();
   const id = await seeds.seed("run-waiting", account, { earlierKit: true });
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
   await page.goto(`/feed/attach/${id("runId")}`);
   await expect(page.getByText(/most likely/iu).first()).toBeVisible();
   await expect(page.getByText("63°").first()).toBeVisible();
 
   const other = await seeds.newAccount();
   const bare = await seeds.seed("run-waiting", other, { conditions: false });
-  await signIn(page, other);
+  await signIn(page, baseURL, other);
   await page.goto(`/feed/attach/${bare("runId")}`);
   await expect(page.getByText("Merino long sleeve").first()).toBeVisible();
   await expect(page.getByText("63°")).toHaveCount(0);
@@ -129,22 +137,24 @@ test("run-waiting: with weather and an earlier kit, or with neither", async ({
 
 test("kit-without-verdict: the kit is saved and the verdict is asked for", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   const account = await seeds.newAccount();
   const id = await seeds.seed("kit-without-verdict", account);
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
   await page.goto(`/feed/entry/${id("entryId")}`);
   await expect(page.getByText("Did it work?").first()).toBeVisible();
 });
 
 test("following-feed: two runners' shared runs, one with its photo", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   const account = await seeds.newAccount();
   const id = await seeds.seed("following-feed", account);
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
   await page.goto("/feed");
   for (const entry of ["photoEntryId", "otherEntryId"]) {
     await expect(
@@ -165,11 +175,12 @@ test("following-feed: two runners' shared runs, one with its photo", async ({
 
 test("your-conditions: five runners, and five again for the next journey", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   for (const account of [await seeds.newAccount(), await seeds.newAccount()]) {
     await seeds.seed("your-conditions", account);
-    await signIn(page, account);
+    await signIn(page, baseURL, account);
     await page.goto("/feed");
     await page.locator('html[data-hydrated="true"]').waitFor();
     await page.getByRole("button", { name: "Your conditions" }).click();
@@ -180,18 +191,19 @@ test("your-conditions: five runners, and five again for the next journey", async
 
 test("call-learning and call-ready: either side of the verdicts it needs", async ({
   page,
+  baseURL,
   seeds,
 }) => {
   const learning = await seeds.newAccount();
   await seeds.seed("call-learning", learning);
-  await signIn(page, learning);
+  await signIn(page, baseURL, learning);
   await page.goto("/call");
   await expect(page.getByText(/\b14\b/u).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Wear this" })).toHaveCount(0);
 
   const ready = await seeds.newAccount();
   await seeds.seed("call-ready", ready);
-  await signIn(page, ready);
+  await signIn(page, baseURL, ready);
   await page.goto("/call");
   await expect(page.getByRole("heading", { name: "Wear this" })).toBeVisible();
   await expect(page.locator('[data-part="kit"]')).toContainText("Race singlet");
@@ -199,12 +211,13 @@ test("call-learning and call-ready: either side of the verdicts it needs", async
 
 test("a new runner stands at the gate they were left at", async ({
   page,
+  baseURL,
   seeds,
   request,
 }) => {
   const noHandle = await seeds.newAccount("no-handle");
   expect(noHandle.handle).toBeUndefined();
-  await signIn(page, noHandle);
+  await signIn(page, baseURL, noHandle);
   await page.goto("/");
   await expect(page).toHaveURL(/\/account\/username/u);
 
@@ -217,7 +230,7 @@ test("a new runner stands at the gate they were left at", async ({
   });
 
   const account = await seeds.newAccount();
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
   await page.goto("/");
   await expect(page).toHaveURL(/\/onboarding/u);
   await seeds.seed("onboarded", account);
@@ -225,7 +238,7 @@ test("a new runner stands at the gate they were left at", async ({
   await expect(page).not.toHaveURL(/\/onboarding/u);
 
   await seeds.seed("leaving", account);
-  await signIn(page, account);
+  await signIn(page, baseURL, account);
   await page.goto("/closet");
   await expect(page).toHaveURL(/\/account\/leaving/u);
 });

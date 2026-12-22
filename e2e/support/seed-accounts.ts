@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -154,9 +156,10 @@ async function claimHandle(
   origin: string,
   credentials: Credentials,
 ): Promise<string> {
-  // A ULID's random end: 14 characters, so a handle is not one a word
-  // list holds, and never one an earlier run took.
-  const handle = `seed${newUlid().slice(-14).toLowerCase()}`;
+  // Digits alone after the underscore: the word list reads each part of a
+  // handle, digits as letters too, and refuses about 1 in 600 random ends
+  // of letters and digits. It holds no word this long made of digits.
+  const handle = `seed_${String(randomInt(1e14, 2e14))}`;
   await asSignedIn(origin, credentials, (runner) =>
     runner.act(ACCOUNT_FUNCTIONS, "claimUsernameFn", {
       username: handle,
