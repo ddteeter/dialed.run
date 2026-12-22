@@ -35,6 +35,15 @@ async function exportsOf(root: string, file: string): Promise<unknown> {
 }
 
 /**
+ * A file's SHA-256, as it is committed: a mutation run's copy of a script
+ * has a `@ts-nocheck` line that Stryker added.
+ */
+function sha256(text: string): string {
+  const committed = text.replaceAll(/\n?\/\/ @ts-nocheck\n/gu, "");
+  return createHash("sha256").update(committed).digest("hex");
+}
+
+/**
  * The contract `design/` gives now, with the SHA-256 of each file it was
  * read from. `root` is the repo, or a copy of its inputs in a test.
  */
@@ -47,10 +56,7 @@ export async function readContract(
   return {
     generated: "Written by ios/scripts/design-gen. Do not edit.",
     inputs: Object.fromEntries(
-      inputs.map((file) => [
-        file,
-        createHash("sha256").update(text(file)).digest("hex"),
-      ]),
+      inputs.map((file) => [file, sha256(text(file))]),
     ),
     ...buildContract({
       tokens: await exportsOf(root, TOKENS),

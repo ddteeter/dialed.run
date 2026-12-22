@@ -145,6 +145,17 @@ describe("the committed contract", () => {
     expect(differences).toHaveLength(2);
   });
 
+  it("gives a mutation run's copy of a script the committed SHA-256", async () => {
+    // Stryker puts the line under the comment a file opens with, if it has one.
+    const root = copyWithTokens(
+      (text) =>
+        `// @ts-nocheck\n${text.replace("*/\n", "*/\n// @ts-nocheck\n\n")}`,
+    );
+    expect(
+      contractDifferences(readJson(CONTRACT), await readContract(root)),
+    ).toStrictEqual([]);
+  });
+
   it("agrees with what the Theme board says in words", () => {
     // The two roles T1 has no row for, and the cell its own note overrules.
     const theme = readFileSync("design/Theme.dc.html", "utf8");
