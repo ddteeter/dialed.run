@@ -6,7 +6,7 @@ final class ColorSpecimenTests: XCTestCase {
   @MainActor
   func testTextIsReadableOnEveryGround() throws {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launchSpecimen("color", theme)
+      let app = launchSpecimen("color", theme).app
       try auditContrast(of: app)
       app.swipeUp()
       keepScreenshot(of: app, "color end")

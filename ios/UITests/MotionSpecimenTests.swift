@@ -5,15 +5,15 @@ import XCTest
 final class MotionSpecimenTests: XCTestCase {
   @MainActor
   func testAnElementArrivesAndLeavesAndAListFindsItsOrder() {
-    let app = launchSpecimen("motion", .light)
-    let arrival = app.staticTexts["arrival"]
-    let base = app.staticTexts["base"], shell = app.staticTexts["shell"]
+    let page = launchSpecimen("motion", .light)
+    let arrival = page.text("arrival")
+    let base = page.text("base"), shell = page.text("shell")
     XCTAssertFalse(arrival.exists)
     XCTAssertLessThan(base.frame.minY, shell.frame.minY)
-    app.buttons["Play"].tap()
+    page.button("Play").tap()
     XCTAssertTrue(arrival.waitForExistence(timeout: 2))
     XCTAssertGreaterThan(base.frame.minY, shell.frame.minY)
-    app.buttons["Play"].tap()
+    page.button("Play").tap()
     XCTAssertTrue(arrival.waitForNonExistence(timeout: 2))
     XCTAssertLessThan(base.frame.minY, shell.frame.minY)
   }

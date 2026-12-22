@@ -10,7 +10,7 @@ final class TypeSpecimenTests: XCTestCase {
   @MainActor
   func testTheAuditFindsOnlyTheRuledCaps() throws {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launchSpecimen("type", theme, size: "UICTContentSizeCategoryL")
+      let app = launchSpecimen("type", theme).app
       var found: Set<String> = []
       try app.performAccessibilityAudit(for: [.dynamicType, .textClipped]) { issue in
         let step = issue.element?.label.split(separator: " ").first ?? "no element"
@@ -25,20 +25,20 @@ final class TypeSpecimenTests: XCTestCase {
   @MainActor
   func testNothingIsCutOffAtTheLargestSize() {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launchSpecimen("type", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
-      let window = app.windows.firstMatch.frame
-      let texts = app.staticTexts.allElementsBoundByIndex
+      let page = launchSpecimen("type", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
+      let window = page.window.frame
+      let texts = page.texts
       XCTAssertEqual(texts.count, 14)
       for text in texts {
         XCTAssertGreaterThanOrEqual(text.frame.minX, window.minX, text.label)
         XCTAssertLessThanOrEqual(text.frame.maxX, window.maxX, text.label)
       }
-      for page in 2 ... 6 where texts.last?.isHittable == false {
-        app.swipeUp(velocity: .slow)
-        keepScreenshot(of: app, "\(theme == .dark ? "dark" : "light") largest \(page)")
+      for screenful in 2 ... 6 where texts.last?.isHittable == false {
+        page.app.swipeUp(velocity: .slow)
+        keepScreenshot(of: page.app, "\(theme == .dark ? "dark" : "light") largest \(screenful)")
       }
       XCTAssertEqual(texts.last?.isHittable, true)
-      app.terminate()
+      page.app.terminate()
     }
   }
 }

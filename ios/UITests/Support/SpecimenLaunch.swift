@@ -8,16 +8,17 @@ extension XCTestCase {
     _ specimen: String,
     _ theme: XCUIDevice.Appearance,
     size: String = "UICTContentSizeCategoryL"
-  ) -> XCUIApplication {
+  ) -> SpecimenPage {
     XCUIDevice.shared.appearance = theme
     let app = XCUIApplication()
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
     app.launchEnvironment["DIALED_SPECIMEN"] = specimen
     app.launch()
+    let page = SpecimenPage(app: app)
     let name = "\(specimen).\(theme == .dark ? "dark" : "light")"
-    XCTAssertTrue(app.scrollViews[name].waitForExistence(timeout: 10), name)
+    XCTAssertTrue(page.content(name).waitForExistence(timeout: 10), name)
     keepScreenshot(of: app, "\(name) \(size)")
-    return app
+    return page
   }
 
   func keepScreenshot(of app: XCUIApplication, _ name: String) {

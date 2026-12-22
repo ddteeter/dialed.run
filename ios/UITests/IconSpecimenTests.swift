@@ -6,14 +6,14 @@ final class IconSpecimenTests: XCTestCase {
   @MainActor
   func testTheBarsDrawTheirGlyphs() {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      let app = launchSpecimen("icon", theme)
+      let page = launchSpecimen("icon", theme)
       for tab in ["Feed", "Closet", "Call", "You"] {
-        XCTAssertTrue(app.tabBars.buttons[tab].exists, tab)
+        XCTAssertTrue(page.tab(tab).exists, tab)
       }
       for button in ["Log a run", "Notifications"] {
-        XCTAssertTrue(app.navigationBars.buttons[button].exists, button)
+        XCTAssertTrue(page.barButton(button).exists, button)
       }
-      app.terminate()
+      page.app.terminate()
     }
   }
 }
