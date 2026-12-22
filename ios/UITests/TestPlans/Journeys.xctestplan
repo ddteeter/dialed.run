@@ -25,6 +25,7 @@
         "MotionSpecimenTests",
         "PlaceholderScreenTests",
         "PrimitiveSpecimenTests",
+        "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
         "TypeSpecimenTests"

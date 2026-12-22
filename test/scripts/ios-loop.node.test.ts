@@ -869,6 +869,38 @@ describe("shot and video", () => {
     expect(command(machine, "video", ["--"]).status).toBe(3);
   });
 
+  it("takes the set: light, dark and the largest text", () => {
+    const machine = bootedMachine();
+    const run = command(machine, "shot", ["--set"]);
+    expect(run.status).toBe(0);
+    const files = linesOf(run)
+      .slice(0, -1)
+      .map((line) => path.basename(line));
+    expect(files).toStrictEqual(["light.png", "dark.png", "largest.png"]);
+    expect(
+      machine
+        .calls()
+        .filter((call) => /simctl (?:ui|io)/u.test(call))
+        .map((call) => call.split(" ").slice(4, 6).join(" "))
+        .map((call) => call.replace(/^screenshot .*/u, "screenshot")),
+    ).toStrictEqual([
+      "appearance",
+      "content_size",
+      "appearance light",
+      "content_size large",
+      "screenshot",
+      "appearance dark",
+      "content_size large",
+      "screenshot",
+      "appearance light",
+      "content_size accessibility-extra-extra-extra-large",
+      "screenshot",
+      "appearance light",
+      "content_size large",
+    ]);
+    expect(command(machine, "shot", ["--set", "a.png"]).status).toBe(3);
+  });
+
   it("records from start to stop, and finishes the file", () => {
     const machine = bootedMachine();
     expect(command(machine, "video", ["start"]).status).toBe(0);
@@ -1072,5 +1104,94 @@ describe("the commands that test against the real Worker", () => {
     expect(run.status).toBe(3);
     expect(run.out).toContain("fix: run ios/scripts/lane-up <lane>");
     expect(linesOf(run).at(-1)).toBe("RESULT test-api failed at=lane-env");
+  });
+});
+
+/**
+Runs a probe with these steps, in a file of their own.
+*/
+function probe(machine: Machine, steps: unknown): Run {
+  machine.write("steps.json", JSON.stringify(steps));
+  const file = path.join(machine.directory, "steps.json");
+  return command(machine, "probe", [file]);
+}
+
+describe("probe", () => {
+  it("runs the steps in the app, and prints each picture", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    machine.flag("probe-shots", true);
+    const run = probe(machine, [{ wait: "closet" }, { check: "open" }]);
+    expect(run.status).toBe(0);
+    const lines = linesOf(run);
+    expect(lines[0]).toMatch(/^SHOT .*\/checks\/open\.png$/u);
+    expect(lines.at(-1)).toContain("RESULT probe passed tests=1");
+    expect(callsOf(machine, "runner")).toContain(
+      `runner TEST_RUNNER_PROBE_STEPS=${machine.directory}/steps.json`,
+    );
+    expect(
+      callsOf(machine, "xcodebuild").find((call) =>
+        call.includes("test-without-building"),
+      ),
+    ).toMatch(/-testPlan Probe$/u);
+    // Nothing asked for the real Worker.
+    expect(callsOf(machine, "npx")).toStrictEqual([]);
+  });
+
+  it("prints the pictures a failed probe took on the way", () => {
+    const machine = machineWithLane();
+    const why = message("P.swift:1: no");
+    const failed = testCase("testProbe()", "Failed", [why]);
+    machine.write("bundle/tests.json", testsJson([failed]));
+    // The build comes first and passes: only the test run fails.
+    command(machine, "build");
+    machine.write("xcode-exit", "65");
+    machine.flag("probe-shots", true);
+    const run = probe(machine, [{ check: "open" }, { tap: "gone" }]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain("/checks/open.png");
+    expect(linesOf(run).at(-1)).toContain("RESULT probe failed");
+  });
+
+  it("starts the servers for a seed step", () => {
+    const machine = machineWithServers();
+    machine.write("bundle/tests.json", PASSING);
+    const run = probe(machine, [{ seed: "full-closet" }, { check: "open" }]);
+    expect(run.status).toBe(0);
+    expect(callsOf(machine, "runner")).toContain(
+      "runner TEST_RUNNER_SEED_URL=http://127.0.0.1:3351",
+    );
+  }, 60_000);
+
+  it.each([
+    ["it is not a list of steps", {}],
+    ["it is not a list of steps", []],
+    ["step 1: not an object", ["wait"]],
+    ["step 1: every value is a string", [{ wait: 1 }]],
+    ["step 1: one action each", [{ wait: "a", tap: "b" }]],
+    ["step 1: one action each", [{ text: "a" }]],
+    ["step 2: no action press", [{ wait: "a" }, { press: "b" }]],
+    ["step 1: text goes with type", [{ type: "a" }]],
+    ["step 1: text goes with type", [{ tap: "a", text: "b" }]],
+    ["step 1: scroll is up or down", [{ scroll: "left" }]],
+    ["step 1: a check is named in lower-case", [{ check: "../a" }]],
+    ["step 2: stub or seed goes first", [{ wait: "a" }, { seed: "b" }]],
+  ])("says what is wrong with a file before it builds: %s", (wrong, steps) => {
+    const machine = machineWithLane();
+    const run = probe(machine, steps);
+    expect(run.status).toBe(3);
+    expect(run.out).toContain(`FAIL steps: ${wrong}`);
+    expect(linesOf(run).at(-1)).toBe("RESULT probe failed at=steps");
+    expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+  });
+
+  it("says a file that is not JSON, or not there", () => {
+    const machine = machineWithLane();
+    machine.write("bad.json", "[{");
+    const file = path.join(machine.directory, "bad.json");
+    expect(command(machine, "probe", [file]).out).toContain("FAIL steps: ");
+    expect(command(machine, "probe", ["gone.json"]).out).toContain(
+      "usage: probe <steps.json>",
+    );
   });
 });

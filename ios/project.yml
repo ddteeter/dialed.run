@@ -166,3 +166,4 @@ schemes:
         - path: UITests/TestPlans/Screens.xctestplan
         - path: UITests/TestPlans/Journeys.xctestplan
         - path: UITests/TestPlans/Nightly.xctestplan
+        - path: UITests/TestPlans/Probe.xctestplan
