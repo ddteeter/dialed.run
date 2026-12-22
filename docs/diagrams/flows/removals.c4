@@ -113,11 +113,11 @@ views {
       '''
     }
     // source: src/modules/ops/owed-email/owed-email.ts owedEmailHandlers, operator_email, withSummaryRecount; src/modules/safety/takedowns/takedown-requests.ts operatorAlerts; src/modules/ops/owed-email/still-true.ts isRemovalOwed; src/modules/safety/reports/removal-reminders.ts isRemovalUndecided, undecidedRequestCount
-    cf.app.ops.owedEmail -> operator 'emails the Desk the alert, and the reminder if it is still undecided' {
+    cf.app.ops.owedEmail -> operator 'emails the Desk the alert, then the reminder, each only while it is undecided' {
       notes '''
         One email to each operator. The request waits in Review until one of them decides it.
 
-        **Guard: still true.** The reminder names its request, and at the send it reads that the request is still pending; one decided since settles unsent. A summary that names its requests is recounted at the send in one read: it says how many are still pending, and settles unsent when none is. One that names none goes with its firing\'s count.
+        **Guard: still true.** The alert and the reminder each name their request, and at the send each reads that it is still pending; one decided since settles unsent. A summary that names its requests is recounted at the send in one read: it says how many are still pending, and settles unsent when none is. One that names none goes with its firing\'s count.
       '''
     }
     // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts decideRemovalRequest
