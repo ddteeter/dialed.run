@@ -56,6 +56,7 @@ export function Sheet({
   titleKind = "text",
   kicker,
   isLocked = false,
+  isDoneOnly = false,
   isModal = true,
   children,
 }: Readonly<{
@@ -78,9 +79,14 @@ export function Sheet({
   /**
    * While true, Esc and the ✕ do not close it: the sheet is mid-way
    * through work that has to end where it can be told (round 45 #103's
-   * release).
+   * release). The ✕ stays, drawn as unavailable, since it comes back.
    */
   isLocked?: boolean | undefined;
+  /**
+   * For a sheet whose own Done is the only way out (R30·6d's shown-once
+   * token): it draws no ✕, and Esc does not close it (#2148).
+   */
+  isDoneOnly?: boolean | undefined;
   /**
   False for a pane the page beside it stays usable with (R55·202).
   */
@@ -88,6 +94,7 @@ export function Sheet({
   children: ReactNode;
 }>) {
   const { dialogRef, closeRef } = useSheetDialog(open, isModal);
+  const isHeld = isLocked || isDoneOnly;
 
   return (
     <dialog
@@ -96,12 +103,12 @@ export function Sheet({
       }}
       aria-label={label}
       onCancel={(event) => {
-        if (isLocked) event.preventDefault();
+        if (isHeld) event.preventDefault();
       }}
       onKeyDown={(event) => {
         // A modal's Escape is the platform's cancel; a dialog opened with
         // `show()` has none, so its Escape is this.
-        if (!isModal && !isLocked && event.key === "Escape") {
+        if (!isModal && !isHeld && event.key === "Escape") {
           event.currentTarget.close();
         }
       }}
@@ -121,10 +128,16 @@ export function Sheet({
         label={label}
         titleKind={titleKind}
         kicker={kicker}
-        isLocked={isLocked}
-        onClose={() => {
-          if (!isLocked) closeRef.current();
-        }}
+        close={
+          isDoneOnly ? undefined : (
+            <CloseButton
+              isLocked={isLocked}
+              onClose={() => {
+                if (!isLocked) closeRef.current();
+              }}
+            />
+          )
+        }
       />
       <div className="flex flex-col px-6 pb-6 has-[[data-part=sheet-footer]]:pb-0">
         {children}
@@ -210,14 +223,15 @@ function SheetHeader({
   label,
   titleKind,
   kicker,
-  isLocked,
-  onClose,
+  close,
 }: Readonly<{
   label: string;
   titleKind: SheetTitleKind;
   kicker: string | undefined;
-  isLocked: boolean;
-  onClose: () => void;
+  /**
+  The ✕, or nothing in a sheet only its Done closes.
+  */
+  close: ReactNode;
 }>): JSX.Element {
   return (
     <div
@@ -234,16 +248,29 @@ function SheetHeader({
           {label}
         </h2>
       </div>
-      <button
-        type="button"
-        aria-label="Close"
-        aria-disabled={isLocked || undefined}
-        onClick={onClose}
-        className="target -mr-3 inline-flex w-11 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-ink"
-      >
-        <Icon name="close" size={20} />
-      </button>
+      {close}
     </div>
+  );
+}
+
+/**
+ * The ✕. While the sheet is locked it is quiet and does not point like a
+ * control, because pressing it does nothing until the work ends (#2148).
+ */
+function CloseButton({
+  isLocked,
+  onClose,
+}: Readonly<{ isLocked: boolean; onClose: () => void }>): JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label="Close"
+      aria-disabled={isLocked || undefined}
+      onClick={onClose}
+      className="target -mr-3 inline-flex w-11 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-ink aria-disabled:cursor-default aria-disabled:text-quiet"
+    >
+      <Icon name="close" size={20} />
+    </button>
   );
 }
 

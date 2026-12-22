@@ -462,9 +462,26 @@ describe("Sheet's own head, foot and pane (R55·173, R54·164.4, R55·202)", () 
     );
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toHaveAttribute("aria-disabled", "true");
+    // It looks unavailable while it is (#2148).
+    expect(close).toHaveClass(
+      "aria-disabled:text-quiet",
+      "aria-disabled:cursor-default",
+    );
     await user.click(close);
     expect(onClose).not.toHaveBeenCalled();
     expect(sheet2().open).toBe(true);
+  });
+
+  it("draws no ✕ in a sheet only its Done closes, and Escape leaves it open (#2148)", () => {
+    render(
+      <Sheet open isDoneOnly onClose={vi.fn()} label="Copy your token">
+        <p>body</p>
+      </Sheet>,
+    );
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    const held = new Event("cancel", { cancelable: true });
+    sheet2().dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it("pins its head, which takes its hairline only once the body has scrolled", () => {
@@ -568,6 +585,18 @@ describe("Sheet's own head, foot and pane (R55·173, R54·164.4, R55·202)", () 
     );
     fireEvent.keyDown(sheet2(), { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
+    expect(sheet2().open).toBe(true);
+  });
+});
+
+describe("a pane only its Done closes", () => {
+  it("does not close on Escape (#2148)", () => {
+    render(
+      <Sheet open isDoneOnly isModal={false} onClose={vi.fn()} label="Runner">
+        <p>pane</p>
+      </Sheet>,
+    );
+    fireEvent.keyDown(sheet2(), { key: "Escape" });
     expect(sheet2().open).toBe(true);
   });
 });
