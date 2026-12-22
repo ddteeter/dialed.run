@@ -18,7 +18,7 @@ export {
   uploaderContextOf,
 } from "./quarantine";
 export { requestSubjectOf } from "./request-subject";
-export { removalsOnRun, type RunRemoval } from "./run-removals";
+export { removalsOnRun } from "./run-removals";
 export {
   declineLapsedRequests,
   lapsedBySweep,

@@ -3,4 +3,4 @@
  * server functions and the app's `/v1` rows both call.
  */
 export { removalNotice } from "../rules";
-export { removalsOnRun, type RunRemoval } from "../takedowns";
+export { removalsOnRun } from "../takedowns";
