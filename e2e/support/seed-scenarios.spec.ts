@@ -186,7 +186,8 @@ test("your-conditions: five runners, and five again for the next journey", async
     await page.locator('html[data-hydrated="true"]').waitFor();
     await page.getByRole("button", { name: "Your conditions" }).click();
     const block = page.locator('[data-part="match-block"]');
-    await expect(block).toContainText(/\b5 runners\b/iu);
+    // `\D`, not `\b`: the block's text runs on, "3 days5 runners logged this".
+    await expect(block).toContainText(/\D5 runners logged this/u);
   }
 });
 
