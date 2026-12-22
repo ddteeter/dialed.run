@@ -310,7 +310,7 @@ export async function completeStravaConnect(
   api: StravaApi,
   userId: string,
   code: string,
-): Promise<"connected" | "revoke-on-its-way"> {
+): Promise<{ ok: boolean }> {
   // Read before the exchange, so a revoke that lands while Strava answers,
   // and takes its row with it, is still seen: a token owed a revoke then,
   // with no row now, is dead. Every row is one grant awaiting its revoke,
@@ -356,7 +356,7 @@ export async function completeStravaConnect(
       .delete(stravaRevocations)
       .where(eq(stravaRevocations.refreshToken, tokens.refreshToken)),
   ]);
-  return made.ok ? "connected" : "revoke-on-its-way";
+  return { ok: made.ok };
 }
 
 /**
@@ -408,14 +408,14 @@ export async function connectFromCallback(
   const receipt = await countExchange(db, userId);
   if (receipt === undefined) return NOT_CONNECTED;
   try {
-    const connecting = await completeStravaConnect(
+    const connected = await completeStravaConnect(
       db,
       receipt,
       api,
       userId,
       outcome.code,
     );
-    return connecting === "connected" ? { ok: true } : NOT_CONNECTED;
+    return connected.ok ? { ok: true } : NOT_CONNECTED;
   } catch (error) {
     if (isCapacityRefusal(error)) {
       return { ok: false, reason: "Strava is full for now.", full: true };

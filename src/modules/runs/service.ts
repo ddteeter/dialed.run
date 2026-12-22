@@ -802,7 +802,7 @@ function isMoveKept(outcome: string): boolean {
  *
  * **Held to the start the card showed** (#1832): a run at neither that
  * start nor the one asked for has been corrected since, so a late
- * duplicate is refused and leaves it. The writes ask the same, so a
+ * duplicate is refused and leaves it. The write itself asks, so a
  * correction that lands after the read is left too.
  */
 export async function retimeRun(
@@ -814,9 +814,6 @@ export async function retimeRun(
   const { runId, startedAt, shownStartedAt } = request;
   const run = await getRun(db, userId, runId);
   if (run === undefined) return "refused";
-  if (run.startedAt !== shownStartedAt && run.startedAt !== startedAt) {
-    return "refused";
-  }
   const asShownOrMoved = and(
     eq(runs.id, runId),
     inArray(runs.startedAt, [shownStartedAt, startedAt]),
