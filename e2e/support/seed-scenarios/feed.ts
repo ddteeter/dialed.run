@@ -1,7 +1,10 @@
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 
-import { user } from "../../../src/db/schema-auth";
-import { follows, userProfiles } from "../../../src/db/schema-core";
+import {
+  follows,
+  outfitEntries,
+  userProfiles,
+} from "../../../src/db/schema-core";
 import { seeded, seedPhoto } from "../../conformance/feed-support";
 import { withLocalDb } from "../local-db";
 import { putSamplePhotos } from "../media";
@@ -19,11 +22,6 @@ const FEED = "src/modules/feed/functions.ts";
 const ONBOARDING = "src/modules/onboarding/functions.ts";
 
 const HOUR_S = 3600;
-
-/**
-How the addresses of the runners Your conditions counts start.
-*/
-const CROWD = "seed-crowd";
 
 /**
 Their verdicts: five runners, four of them dialed.
@@ -115,19 +113,20 @@ const followingFeed: Scenario = async (world, body) => {
 };
 
 /**
- * Takes the crowds of earlier calls out of the totals, so each journey
- * counts five runners, not five more than the last.
+ * Takes everyone who has shared a run so far out of the totals. A crowd of
+ * an earlier call counts, and so does the runner of any journey that saved
+ * a kit, because a kit is shared by default.
  */
-async function dismissEarlierCrowds(): Promise<void> {
+async function dismissEarlierRunners(): Promise<void> {
   await withLocalDb(async ({ core }) => {
-    const crowd = core
-      .select({ id: user.id })
-      .from(user)
-      .where(like(user.email, `${CROWD}-%`));
+    const shared = core
+      .select({ id: outfitEntries.userId })
+      .from(outfitEntries)
+      .where(ne(outfitEntries.audience, "private"));
     await core
       .update(userProfiles)
       .set({ countInTotals: false })
-      .where(inArray(userProfiles.userId, crowd));
+      .where(inArray(userProfiles.userId, shared));
   });
 }
 
@@ -139,9 +138,9 @@ const yourConditions: Scenario = async (world, body) => {
   const { userId } = parseBody(runnerSchema, body);
   await world.asRunner(userId, (runner) => onboard(runner, { atHome: true }));
   await seedForecast();
-  await dismissEarlierCrowds();
+  await dismissEarlierRunners();
   for (const [index, verdict] of CROWD_VERDICTS.entries()) {
-    await world.asNewRunner(CROWD, (runner) =>
+    await world.asNewRunner("seed-crowd", (runner) =>
       shareRun(runner, {
         name: "Race tee",
         startedAt: earlierToday() - index * HOUR_S,

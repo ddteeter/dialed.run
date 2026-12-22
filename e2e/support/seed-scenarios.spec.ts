@@ -219,7 +219,7 @@ test("a new runner stands at the gate they were left at", async ({
   expect(noHandle.handle).toBeUndefined();
   await signIn(page, baseURL, noHandle);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/account\/username/u);
+  await expect(page).toHaveURL(/\/onboarding\/handle/u);
 
   const unconfirmed = await seeds.newAccount("unconfirmed");
   const session = await request.get("/v1/session", {
