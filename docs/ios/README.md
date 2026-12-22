@@ -29,6 +29,8 @@ loop only (D-251):
 - sign in with email and password (sign-up and onboarding stay on the web);
 - the closet: browse it, open a piece, add a piece by pasting its link;
 - log a run from Apple Health with a kit and a verdict;
+- photos of a piece and of a kit, from the library or the camera in the app,
+  with faces blurred on the phone (online only);
 - the Call;
 - the feed, read-only, with a Report row on an entry that opens the web's
   report form.

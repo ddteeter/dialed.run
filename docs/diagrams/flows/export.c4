@@ -20,7 +20,7 @@ views {
       notes '''
         **Guard: the idempotency key.** A repeat of the key answers what the first request made, and builds nothing even after that export was swept: the key has a row of its own.
 
-        Signed in, but before the terms (D-95): a copy of their data never waits on new terms.
+        Signed in, but before the terms (D-95): a copy of their data never waits on new terms. An account set to be deleted is refused until the runner keeps it.
 
         One export a day: after a failure, one more at once; after a second failure in a day, the next waits for the day. Never while one is under way, and otherwise a day after the last.
       '''
@@ -49,7 +49,9 @@ views {
       notes '''
         **Timing boundary: the request ends here.** One attempt, no retries inside it.
 
-        A repeat of the key, or a request the daily limit refuses, makes no export and answers it as it stands, and a refused request\'s key is kept too: ready with its link, failed and waiting, too large, or preparing.
+        A repeat of the key makes no export and answers how the export that key made stands, a failed one as failed, with Try again. Once that export is swept, it answers how the latest one stands.
+
+        A new request that is refused, because an export is under way or the day\'s limit is reached, makes no export and answers how the latest export stands: preparing, ready with its link, too large, or failed and waiting for tomorrow. Its key is kept, so a late copy of it makes none either.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch; src/modules/account/data/export-queue.ts exportConsumers; src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size (1), max_retries (3)
@@ -109,34 +111,38 @@ views {
     // source: src/modules/account/export-build/export-build.ts buildExport (mine, db.batch, readied, imports.delete), exportKeyFor; src/lib/sql/queue-batch.ts consumeEach (message.retry); src/modules/account/data/data-exports.ts failExport; src/modules/account/export-build/export-sweep.ts forgetFailures, FINISHED_UNBUILT; src/modules/ops/outbox/outbox.ts outboxInsertWhere; src/lib/contracts/data-export.ts EXPORT_LINK_TTL_S, EXPORT_LINK_DAYS (7)
     cf.app.account.exportBuild.consumer -> cf.coreDb 'marks it ready for 7 days, and owes the email, in one batch' {
       notes '''
-        **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, and the email is owed only if it did, so one export sends one email.
+        **Guard: the claim, on both writes.** The row turns ready only under this build\'s claim, and the email is owed only if it did, so one export owes one email.
 
         **If the claim was taken over,** or the row failed or went while this built: nothing is owed, and the build deletes the ZIP it wrote. That delete is outside the build\'s error handling, so if it fails the job is retried, and a retry that finds the export still building takes the claim from the build that holds it. The ZIP it could not delete stays under a claim no row names, for the `exports/` bucket rule.
 
         **If the batch fails:** the queue retries and the next build claims afresh. If a later build claims the export, only the `exports/` bucket rule (or an account purge) removes this build\'s ZIP. If this was the last try, the row is marked failed with this build\'s claim still on it, and the hourly sweep deletes the ZIP with the failed row once 7 days have passed since the request.
       '''
     }
-    // source: src/modules/account/export-build/export-build.ts buildExport (deps.settle), liveBuildDeps; src/modules/ops/owed-email/owed-email.ts settleOwedEmail; src/modules/ops/outbox/outbox.ts settleOutbox
+    // source: src/modules/account/export-build/export-build.ts buildExport (deps.settle), liveBuildDeps; src/modules/ops/owed-email/owed-email.ts settleOwedEmail, emailHandler (markSent); src/modules/ops/outbox/outbox.ts settleOutbox
     cf.app.account.exportBuild.consumer -> cf.app.ops.owedEmail 'sends the email now, with the download link' {
       notes '''
         **Degrade, don\'t fail.** The export is ready whatever the send does.
 
         **If it fails:** it is reported and the owed row stays. An hourly drain sends it.
+
+        **At least once.** An email that went but whose mark did not land, because the Worker died or the write failed, is still owed, and is sent again.
       '''
       navigateTo exportRecovery
     }
-    // source: src/routes/account/export.$token.ts Route; src/modules/account/data/data-exports.ts exportFileResponse, DEAD_LINK_PAGE, ACCOUNT_PAGE, rowState, canRequest; src/modules/account/data/components/ExportRow.tsx ExportAction (Download); src/lib/contracts/data-export.ts EXPORT_EVERY_S, EXPORT_LINK_DAYS (7)
+    // source: src/routes/account/export.$token.ts Route; src/modules/account/data/data-exports.ts exportFileResponse, DEAD_LINK_PAGE, ACCOUNT_PAGE, rowState, canRequest; src/modules/account/data/components/ExportRow.tsx subLine, isLinkDead, ExportAction (Download); src/lib/contracts/data-export.ts EXPORT_EVERY_S, EXPORT_LINK_DAYS (7)
     runner -> cf.app.account.data.download 'opens the email\'s download link, or Download on the export row' {
       notes '''
-        Only its owner, signed in, gets the file, and only until it expires. Signed out, the runner logs in and lands on the Settings row (a client navigation cannot land on a file). Any other link goes to the export row in Settings, which says the link is dead and offers what there is.
+        Only its owner, signed in, gets the file, and only until it expires. Signed out, the runner logs in and lands on the Settings row (a client navigation cannot land on a file). Any other link goes to the export row in Settings. The row says the link is dead when it has no newer export to show, and otherwise shows how that export stands.
 
         The row offers Download only for the day after the copy was asked for, whether or not the email arrived; the emailed link works for 7 days.
       '''
     }
-    // source: src/modules/account/data/data-exports.ts exportFileResponse (bucket.get, private, no-store)
+    // source: src/modules/account/data/data-exports.ts exportFileResponse, DEAD_LINK_PAGE (bucket.get, private, no-store)
     cf.app.account.data.download -> cf.importsBucket 'reads the ZIP and streams it back' {
       notes '''
         Never cached: the response is private and stored nowhere on the way.
+
+        **If the ZIP is gone from the bucket:** the runner is sent to the export row, as for a dead link.
       '''
     }
   }
@@ -171,7 +177,7 @@ views {
       // source: src/modules/account/export-build/export-sweep.ts resendStalled (account-export-resend); src/modules/account/export-build/export-build.ts buildExport (IN_FLIGHT, readied); src/modules/account/data/data-exports.ts IN_FLIGHT
       cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again' {
         notes '''
-          **Guard: the consumer claims before it works.** A duplicate for an export already finished claims nothing and does nothing. One that arrives while a build is still running takes the claim over and builds a second ZIP from the start; the build it took the claim from finishes nothing and deletes what it wrote. One ready ZIP and one email still come of it.
+          **Guard: the consumer claims before it works.** A duplicate for an export already finished claims nothing and does nothing. One that arrives while a build is still running takes the claim over and builds a second ZIP from the start; the build it took the claim from finishes nothing and deletes what it wrote. One ready ZIP and one owed email still come of it.
 
           The firing\'s report counts the exports it found stalled. **If a re-send fails:** it is reported with the export\'s and the runner\'s ids, the rest are still sent, and the next hour finds the row again.
         '''
@@ -196,8 +202,12 @@ views {
           The runner\'s export row says it did not work and offers to try again, which they can do once at once. After a second failure in a day, it says they can ask again tomorrow. A redelivered dead letter for an export that did finish changes nothing.
         '''
       }
-      // source: src/modules/account/data/data-exports.ts failExport (account export dead-lettered)
-      cf.app.account.exportBuild.deadLetter -> sentry 'reports the export\'s and the runner\'s ids'
+      // source: src/modules/account/data/data-exports.ts failExport (account export dead-lettered); src/lib/sql/queue-batch.ts deadLetterEach, report; src/modules/account/data/export-queue.ts exportConsumers
+      cf.app.account.exportBuild.deadLetter -> sentry 'reports the export\'s and the runner\'s ids, then the dead letter itself' {
+        notes '''
+          Two reports. The second names the queue and the message id, and then the message is acknowledged. A dead letter whose body does not parse marks no export, and gets the second report alone.
+        '''
+      }
     }
     opt 'the failed mark does not land' {
       // source: src/lib/sql/queue-batch.ts deadLetterEach; src/server.ts queue (surface queue); wrangler.jsonc queues.consumers, max_retries (1 for dialed-exports-dlq, no dead_letter_queue)
@@ -206,10 +216,10 @@ views {
           **If it fails:** a throwing failed mark never reaches the acknowledgement. The error is reported and rethrown, the dead-letter queue retries it once, and with no dead-letter queue of its own the message is then dropped.
         '''
       }
-      // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S
-      cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again, once the lease lapses' {
+      // source: src/modules/account/export-build/export-sweep.ts resendStalled, EXPORT_LEASE_S, EXPORT_STALL_S; src/modules/account/export-build/export-build.ts buildExport (claimId, IN_FLIGHT)
+      cf.app.cronHourly00 -[recovery]-> cf.exportsQueue 'sends account_export again, once the row counts as stalled' {
         notes '''
-          The row stays `building`, so the hourly sweep re-sends it once its one-hour lease has lapsed, and the export starts over.
+          The row is still in flight, so the hourly sweep re-sends it and the export starts over: a `building` row once its one-hour lease has lapsed, or a `pending` one, which no delivery could claim, once 15 minutes have passed since the request.
         '''
       }
     }

@@ -100,6 +100,7 @@ The rule: **test-only code is never compiled into a Release app and never bundle
 | `-reduceMotion`                | arg  | motion as if Reduce Motion is on (`simctl ui` cannot set it) |
 | `-forceAppearance light\|dark` | arg  | colour-scheme override                                       |
 | `-seedHealth <scenario>`       | arg  | writes the named workouts after authorisation                |
+| `-fakeCamera <fixture>`        | arg  | a fixture photo in place of the camera, or `denied`          |
 | `-disableAnimations`           | arg  | no transaction animations, to shorten settle                 |
 
 Keys go through `launchEnvironment` and `launchArguments`, or `SIMCTL_CHILD_<KEY>` on `simctl launch`; the test runner gets `TEST_RUNNER_<NAME>` from the xcodebuild line.

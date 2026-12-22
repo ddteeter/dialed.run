@@ -4,27 +4,28 @@ This file says which of the web's screens the iOS app builds natively, which sta
 
 ## Status
 
-| id       | title                                                      | status | cut     | phase |
-| -------- | ---------------------------------------------------------- | ------ | ------- | ----- |
-| FEAT-01  | Screen ledger and ownership gate                           | open   | friends | P7    |
-| FEAT-02a | Sign in, root gates and tab shell                          | open   | friends | P7    |
-| FEAT-02b | Sign-up, access and account gates                          | open   | ios-v1  | P8    |
-| FEAT-03a | Closet: browse and add by link                             | open   | friends | P7    |
-| FEAT-03b | Closet: the full form, bulk paste and edits                | open   | ios-v1  | P8    |
-| FEAT-04a | Health intake screens                                      | open   | friends | P7    |
-| FEAT-04b | Manual entry, file import and the runs list                | open   | ios-v1  | P8    |
-| FEAT-05a | Authenticated image loader                                 | open   | friends | P7    |
-| FEAT-05b | Offline states, photos and the blur editor                 | open   | ios-v1  | P8    |
-| FEAT-06a | Kit and verdict, online                                    | open   | friends | P7    |
-| FEAT-06b | Entry photos, backlog, change pieces and the offline chain | open   | ios-v1  | P8    |
-| FEAT-07a | Feed, read-only                                            | open   | friends | P7    |
-| FEAT-07b | Social actions and people                                  | open   | ios-v1  | P8    |
-| FEAT-08  | Safety and notifications                                   | open   | ios-v1  | P8    |
-| FEAT-09a | The Call                                                   | open   | friends | P7    |
-| FEAT-09b | Onboarding and settings                                    | open   | ios-v1  | P8    |
-| FEAT-10  | Offline end to end                                         | open   | ios-v1  | P8    |
-| FEAT-11  | Links and hand-offs                                        | open   | ios-v1  | P8    |
-| FEAT-12  | Quality sweep and App Store submission                     | open   | ios-v1  | P8    |
+| id       | title                                        | status | cut     | phase |
+| -------- | -------------------------------------------- | ------ | ------- | ----- |
+| FEAT-01  | Screen ledger and ownership gate             | open   | friends | P7    |
+| FEAT-02a | Sign in, root gates and tab shell            | open   | friends | P7    |
+| FEAT-02b | Sign-up, access and account gates            | open   | ios-v1  | P8    |
+| FEAT-03a | Closet: browse and add by link               | open   | friends | P7    |
+| FEAT-03b | Closet: the full form, bulk paste and edits  | open   | ios-v1  | P8    |
+| FEAT-04a | Health intake screens                        | open   | friends | P7    |
+| FEAT-04b | Manual entry, file import and the runs list  | open   | ios-v1  | P8    |
+| FEAT-05a | Authenticated image loader                   | open   | friends | P7    |
+| FEAT-05b | Offline states                               | open   | ios-v1  | P8    |
+| FEAT-05c | Photo pick, camera and the blur editor       | open   | friends | P7    |
+| FEAT-06a | Kit and verdict, online                      | open   | friends | P7    |
+| FEAT-06b | Backlog, change pieces and the offline chain | open   | ios-v1  | P8    |
+| FEAT-07a | Feed, read-only                              | open   | friends | P7    |
+| FEAT-07b | Social actions and people                    | open   | ios-v1  | P8    |
+| FEAT-08  | Safety and notifications                     | open   | ios-v1  | P8    |
+| FEAT-09a | The Call                                     | open   | friends | P7    |
+| FEAT-09b | Onboarding and settings                      | open   | ios-v1  | P8    |
+| FEAT-10  | Offline end to end                           | open   | ios-v1  | P8    |
+| FEAT-11  | Links and hand-offs                          | open   | ios-v1  | P8    |
+| FEAT-12  | Quality sweep and App Store submission       | open   | ios-v1  | P8    |
 
 ## Screens
 
@@ -85,36 +86,38 @@ Columns: **Id** is the ledger key (FEAT-01); **Screen** is the plan's row name, 
 | `verdict`           | A3 Verdict, with Noted                    | `feed/verdict.$entryId.tsx` | native | FEAT-06a | friends |
 | `specifics`         | A3b Specifics                             | component                   | native | FEAT-06a | friends |
 | `change-pieces`     | Change pieces (new)                       | `feed/pieces.$entryId.tsx`  | native | FEAT-06b | ios-v1  |
-| `photo-blur`        | W3 Faces blurred                          | component                   | native | FEAT-05b | ios-v1  |
+| `photo-blur`        | W3 Faces blurred                          | component                   | native | FEAT-05c | friends |
 
 ### Closet
 
-| Id               | Screen                                           | Route                           | Class                  | Package  | Cut     |
-| ---------------- | ------------------------------------------------ | ------------------------------- | ---------------------- | -------- | ------- |
-| `closet`         | C The closet: grid, filters, empty states        | `closet/index.tsx`              | native                 | FEAT-03a | friends |
-| `piece-detail`   | Y Garment detail, read-only                      | `closet/$itemId.tsx`            | native                 | FEAT-03a | friends |
-| `piece-actions`  | Y's retire, delete, correction and photo actions | `closet/$itemId.tsx`            | native                 | FEAT-03b | ios-v1  |
-| `add-by-link`    | F Add a piece: one pasted link                   | `closet/new.tsx`                | native                 | FEAT-03a | friends |
-| `add-piece-form` | F Add a piece: the form by hand                  | `closet/new.tsx`                | native                 | FEAT-03b | ios-v1  |
-| `edit-piece`     | F Edit a garment                                 | `closet/edit.$itemId.tsx`       | native                 | FEAT-03b | ios-v1  |
-| `drafts`         | Drafts: paste several (new)                      | `closet/drafts.index.tsx`       | native                 | FEAT-03b | ios-v1  |
-| `draft`          | One draft in the form (new)                      | `closet/drafts.$draftId.tsx`    | native                 | FEAT-03b | ios-v1  |
-| `piece-photo`    | Garment photo GET                                | `closet/photo.$itemId.$size.ts` | native (image loading) | FEAT-05a | friends |
+| Id                 | Screen                                    | Route                           | Class                  | Package  | Cut     |
+| ------------------ | ----------------------------------------- | ------------------------------- | ---------------------- | -------- | ------- |
+| `closet`           | C The closet: grid, filters, empty states | `closet/index.tsx`              | native                 | FEAT-03a | friends |
+| `piece-detail`     | Y Garment detail, read-only               | `closet/$itemId.tsx`            | native                 | FEAT-03a | friends |
+| `piece-photo-edit` | Y's photo: add, replace, remove           | `closet/$itemId.tsx`            | native                 | FEAT-03a | friends |
+| `piece-actions`    | Y's retire, delete and correction actions | `closet/$itemId.tsx`            | native                 | FEAT-03b | ios-v1  |
+| `add-by-link`      | F Add a piece: one pasted link            | `closet/new.tsx`                | native                 | FEAT-03a | friends |
+| `add-piece-form`   | F Add a piece: the form by hand           | `closet/new.tsx`                | native                 | FEAT-03b | ios-v1  |
+| `edit-piece`       | F Edit a garment                          | `closet/edit.$itemId.tsx`       | native                 | FEAT-03b | ios-v1  |
+| `drafts`           | Drafts: paste several (new)               | `closet/drafts.index.tsx`       | native                 | FEAT-03b | ios-v1  |
+| `draft`            | One draft in the form (new)               | `closet/drafts.$draftId.tsx`    | native                 | FEAT-03b | ios-v1  |
+| `piece-photo`      | Garment photo GET                         | `closet/photo.$itemId.$size.ts` | native (image loading) | FEAT-05a | friends |
 
 ### Feed and people
 
-| Id                | Screen                                                             | Route                     | Class                           | Package                  | Cut     |
-| ----------------- | ------------------------------------------------------------------ | ------------------------- | ------------------------------- | ------------------------ | ------- |
-| `following`       | E1 Following feed, read-only                                       | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
-| `your-conditions` | E2 Your conditions, for the saved city                             | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
-| `entry`           | D Entry detail, without owner or social actions, with a Report row | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
-| `entry-actions`   | D's Useful, owner actions and share                                | `feed/entry.$entryId.tsx` | native                          | FEAT-07b                 | ios-v1  |
-| `public-kit`      | Public kit                                                         | `kit/$entryId.tsx`        | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
-| `own-profile`     | G Your profile                                                     | `feed/me.tsx`             | native                          | FEAT-07b                 | ios-v1  |
-| `profile`         | H Someone's profile                                                | `feed/u.$handle.tsx`      | native                          | FEAT-07b                 | ios-v1  |
-| `public-profile`  | Public profile                                                     | `@{$handle}.tsx`          | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
-| `search`          | Runner search                                                      | `feed/search.tsx`         | native                          | FEAT-07b                 | ios-v1  |
-| `entry-photo`     | Entry photo GETs                                                   | `feed/photo.$.tsx`        | native (image loading)          | FEAT-05a                 | friends |
+| Id                   | Screen                                                             | Route                     | Class                           | Package                  | Cut     |
+| -------------------- | ------------------------------------------------------------------ | ------------------------- | ------------------------------- | ------------------------ | ------- |
+| `following`          | E1 Following feed, read-only                                       | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
+| `your-conditions`    | E2 Your conditions, for the saved city                             | `feed/index.tsx`          | native                          | FEAT-07a                 | friends |
+| `entry`              | D Entry detail, without owner or social actions, with a Report row | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
+| `entry-photo-delete` | D's Delete photo, on the runner's own entry                        | `feed/entry.$entryId.tsx` | native                          | FEAT-07a                 | friends |
+| `entry-actions`      | D's Useful, other owner actions and share                          | `feed/entry.$entryId.tsx` | native                          | FEAT-07b                 | ios-v1  |
+| `public-kit`         | Public kit                                                         | `kit/$entryId.tsx`        | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
+| `own-profile`        | G Your profile                                                     | `feed/me.tsx`             | native                          | FEAT-07b                 | ios-v1  |
+| `profile`            | H Someone's profile                                                | `feed/u.$handle.tsx`      | native                          | FEAT-07b                 | ios-v1  |
+| `public-profile`     | Public profile                                                     | `@{$handle}.tsx`          | native when signed in, else web | FEAT-07b, FEAT-11 (link) | ios-v1  |
+| `search`             | Runner search                                                      | `feed/search.tsx`         | native                          | FEAT-07b                 | ios-v1  |
+| `entry-photo`        | Entry photo GETs                                                   | `feed/photo.$.tsx`        | native (image loading)          | FEAT-05a                 | friends |
 
 ### Safety
 
@@ -188,7 +191,7 @@ The rule (D-256): a prompt only for runs that ended within 12 hours; multisport 
 
 ### Writes in the friends build
 
-The offline queue is `ios-v1`. In the friends build every write goes straight to the API, but through the `Outbox` protocol with a pass-through behind it (PLAT-04; PLAT-05 puts the queue behind the same protocol), so FEAT-06b and FEAT-10 swap in the queue without touching the screens. Ids and idempotency keys are minted as if the queue were there.
+The offline queue is `ios-v1`. In the friends build every write goes straight to the API, but through the `Outbox` protocol with a pass-through behind it (PLAT-04; PLAT-05 puts the queue behind the same protocol), so FEAT-05b, FEAT-06b and FEAT-10 swap in the queue without touching the screens. Photos are writes like the rest: they need a connection, and one that fails stays on the screen to send again or take off. Ids and idempotency keys are minted as if the queue were there.
 
 ### The offline loop (`ios-v1`)
 
@@ -221,7 +224,7 @@ Lanes build structure and content from the web board (S-37) and mark the placeho
 
 The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Feature>/` and its `ios/Packages/FeatureUI/<Feature>/`; a store with no Apple-framework calls is a logic package `ios/Packages/Dialed<Name>/`. Platform packages from the foundations (`DialedAPI`, `DialedDomain`, `DialedOutbox`, `DialedAdapters`) are used by feature packages, never owned by them.
 
-- **One owner per package at a time.** A split package's `a` half owns it in P7; its `b` half takes it over in P8. The two halves never run at once.
+- **One owner per package at a time.** A split package's `a` half owns it in P7; its `b` half takes it over in P8. `Features/Media` goes the same way, from FEAT-05c to FEAT-05b. The two halves never run at once.
 - **Interfaces first.** A store protocol, with an in-memory fake, lands in its own first PR before any screen that uses it. Other packages code against the protocol only. Until an embedded view's interface lands (a band, the bell), the embedding screen shows a placeholder.
 
 | Package                 | Owns                                                                                                                                                                                                                   | What others use                                                                                |
@@ -230,7 +233,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 | FEAT-03a, then FEAT-03b | `Features/Closet`, `DialedClosetStore`                                                                                                                                                                                 | `ClosetStore` read model                                                                       |
 | FEAT-04a, then FEAT-04b | `Features/Runs`, the run model and `RunStore` (a logic package by the same rule)                                                                                                                                       | run model, `RunStore`                                                                          |
 | FEAT-05a                | `DialedMedia`                                                                                                                                                                                                          | image loader, `PhotoPager`                                                                     |
-| FEAT-05b                | `Features/Media`                                                                                                                                                                                                       | photo pick and blur editor screens, queued-state views                                         |
+| FEAT-05c, then FEAT-05b | `Features/Media`                                                                                                                                                                                                       | photo pick and blur editor screens, queued-state views                                         |
 | FEAT-06a, then FEAT-06b | `Features/Log`                                                                                                                                                                                                         | none                                                                                           |
 | FEAT-07a, then FEAT-07b | `Features/Feed`; `Features/People` (07b)                                                                                                                                                                               | `PostCard`                                                                                     |
 | FEAT-08                 | `Features/Safety`, `Features/Notifications`                                                                                                                                                                            | band views, bell view, push-switches section                                                   |
@@ -249,7 +252,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
   1. Write the ledger: one row per screen with `id`, `screen`, `file` (under `src/routes/`, or none), `path` (the web URL, with the `$section` value where there is one), `class` (`native`, `web` with a reason, or `excluded` with a reason), `package`, `cut` (`friends`, `ios-v1` or `web`), `status` (`open` or `shipped`) and, once shipped, `swiftType`. Parse it with a zod schema in the test; the build reads the same file.
   2. Route check, both ways: every file under `src/routes/` is a row's `file` or an excluded row; every `file` a row names exists. Read the tree as `api-parity.test.ts` reads source, by `import.meta.glob`.
   3. Ownership check: every native row names a package from the Module ownership table; a `web` or `excluded` row names none.
-  4. Cut check: a `friends` row's package is an `a` half or FEAT-01; the set of `friends` rows is pinned, so changing it is an edit to the pin.
+  4. Cut check: a `friends` row's package is one whose cut in Status is `friends`; the set of `friends` rows is pinned, so changing it is an edit to the pin.
   5. Shipped check: a `shipped` row names a Swift type that exists under `ios/`, found by ast-grep.
   6. The build's read: the app shell's hand-off table (which native screens this build has, and the web path for the rest) is generated from the ledger at build time; it is never typed by hand.
 - **Verification:** the suite passes; add a fake file under `src/routes/` and the route check fails until a row is added; mark a row shipped with a missing type and the shipped check fails.
@@ -286,24 +289,25 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 ### FEAT-03a Closet: browse and add by link
 
 - **Status:** open. **Cut:** friends. **Phase:** P7.
-- **Goal:** A friend browses the closet, opens a piece read-only, and adds one piece by pasting its link.
+- **Goal:** A friend browses the closet, opens a piece, adds one piece by pasting its link, and adds, replaces or removes a piece's photo.
 - **Paths:** `ios/Packages/DialedClosetStore`, `ios/Packages/Features/Closet`, `ios/Packages/FeatureUI/Closet` (new).
-- **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; FEAT-05a (image loader, through its protocol); PLAT-14 (band labels); DES-11 to DES-13.
+- **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; FEAT-05a (image loader, through its protocol); PLAT-14 (band labels); DES-11 to DES-13. For the last step alone: API-12c (the piece's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
   1. First PR: the `ClosetStore` read interface and an in-memory fake.
   2. C: the grid, active pieces first then retired; the group, works-at and coverage filters; the empty and generic-pieces states.
-  3. Y read-only: photo, product facts, works-at range, `[UNTESTED]` estimate for a piece with no runs, wear history. Retire, delete, correction and photo actions open the web.
+  3. Y, read-only but for its photo: photo, product facts, works-at range, `[UNTESTED]` estimate for a piece with no runs, wear history. Retire, delete and correction open the web.
   4. Add by link, as the web's link-first add: paste, read (`readProductLinkFn`), wait on the read (`linkReadQuery`), show the filled fields, save (`createItemFn`). "Paste several" opens the web's drafts. Validation comes from the generated rules of `garmentSchema` (S-26).
   5. A duplicate gets the web's "already in your closet" answer.
-- **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; validator fixture corpus; golden vectors for band labels; accessibility audit.
-- **Done when:** every state of C and Y-read-only has a screen; `ClosetStore` serves its last read with the network off; no hand-written validation.
+  6. Last, in a PR of its own, so nothing above waits for it: the piece's one photo, through FEAT-05c: on the add form, where it goes up after the piece is saved, and on Y, where it can be added, replaced or removed. Remove asks first, which the web does not (round 73, item 10e). A photo that fails never undoes the save (round 73, item 10d). A photo still being checked says so, as on the web.
+- **Verification:** a simulator journey: add a piece by link against the local Worker's seeded product reader, see it in the grid, open it; with step 6, give it a photo from the seeded library and see it on Y; validator fixture corpus; golden vectors for band labels; accessibility audit.
+- **Done when:** every state of C and Y has a screen; a photo added on the phone shows on its piece; `ClosetStore` serves its last read with the network off; no hand-written validation.
 - **Stop and ask:** the Design ruling on filters (#2143). Settled by round 72: a page that cannot be read opens the same form empty, with the link kept (item 10d); pull to refresh is on the feed only (7e).
 
 ### FEAT-03b Closet: the full form, bulk paste and edits
 
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
-- **Goal:** Add and edit a piece by hand, bulk paste with its drafts, retire, unretire, delete, correction, shade, and a photo of the piece attached to it as on the web.
-- **Depends on:** FEAT-03a; the closet write, drafts and correction operations in `02-api.md` (API-12b); FEAT-05b (photo pick and blur editor); FEAT-02b (confirm-email sheet, for a correction).
+- **Goal:** Add and edit a piece by hand, bulk paste with its drafts, retire, unretire, delete, correction and shade. The piece's photo is FEAT-03a's, and the full form uses it.
+- **Depends on:** FEAT-03a; the closet write, drafts and correction operations in `02-api.md` (API-12b); FEAT-05c (photo pick and blur editor); FEAT-02b (confirm-email sheet, for a correction).
 - **Steps that carry decisions:** the form is category-led from `garmentSchema` (`src/lib/contracts/garments.ts`) with generated validators, never hand-written; delete says what it takes and what it leaves, and a piece any entry references is retired, not deleted; a correction needs a confirmed email; the drafts list follows the web's read states and adds filled drafts, leaving waiting ones.
 - **Done when:** the ledger's FEAT-03b rows are shipped with journeys (add by hand, edit, retire, delete, bulk paste) and audits.
 - **Stop and ask:** a form too big for one PR (split by category, ask first); Design rulings on sheets versus pushes.
@@ -347,59 +351,77 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Done when:** images load with the token; a photo the viewer cannot see shows the not-found state, never a broken image.
 - **Stop and ask:** a storage or image package outside the allowlist (D-259).
 
-### FEAT-05b Offline states, photos and the blur editor
+### FEAT-05b Offline states
 
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
-- **Goal:** Queued, pending and "kept as a draft" states on every loop screen; photos on entries and closet pieces with the on-device blur editor (W3).
-- **Depends on:** FEAT-05a; the photo upload operations in `02-api.md` (API-12b, API-13b); PLAT-05 (the queue), PLAT-06 (photo pick, face detection and blur); TEST-05, TEST-08.
-- **Steps that carry decisions:** queue status views read PLAT-05's overlay of cache and queue; the blur editor is tap-to-blur over PLAT-06's detector, and its copy never claims certainty ("No face found"); only the blurred image is ever written to an upload path.
-- **Done when:** the states show on the loop screens; the face-blur corpus passes; a journey with the network off then on replays once.
-- **Stop and ask:** a package outside the allowlist; blur copy.
+- **Goal:** Queued, pending and "kept as a draft" states on every loop screen, photos included.
+- **Depends on:** FEAT-05c (the photo screens these states sit on); PLAT-05 (the queue, which takes PLAT-06's `BlurredPhoto`); TEST-05, TEST-08.
+- **Steps that carry decisions:** queue status views read PLAT-05's overlay of cache and queue; a queued photo is the blurred one, and says "queued", never "sent".
+- **Done when:** the states show on the loop screens; a journey with the network off then on replays once, its photos included.
+- **Stop and ask:** a package outside the allowlist; wording.
+
+### FEAT-05c Photo pick, camera and the blur editor
+
+- **Status:** open. **Cut:** friends. **Phase:** P7.
+- **Goal:** A friend picks a photo from the library or takes one inside the app, checks the blur, and sends it to a piece or a kit. Online only.
+- **Paths:** `ios/Packages/Features/Media`, `ios/Packages/FeatureUI/Media` (new); `-fakeCamera` in `DialedDebugHooks`.
+- **Depends on:** PLAT-06 (pick, capture, face detection, blur, `BlurredPhoto`); PLAT-04 (the `Outbox` pass-through); API-12c (the photo operations and the limits, `02-api.md`); DES-12, DES-13 (sheets, controls); TEST-05, TEST-08.
+- **Steps:**
+  1. First PR, interfaces only: "give me a checked photo" for a screen to call, and the photo operations on the `Outbox` protocol, which take a `BlurredPhoto` and nothing else, each with a fake. FEAT-03a and FEAT-06a build against these.
+  2. The menu, Take Photo or Choose from Library, with Apple's own camera and picker (round 73, item 10a), and the camera-off state (10c). Round 73's text is on #2143 until its deltas file lands.
+  3. W3, the "Check the blur" sheet (10b): tap to blur over PLAT-06's detector. Its copy never claims certainty ("No face found"), and "unavailable" stays its own state. With the blur off, the photo stays in view.
+  4. Sending: one key per photo, minted when it is picked and reused on every retry. The photos go up one at a time, in the order picked. A photo that went up leaves the unsent list; one that failed stays, to send again or take off, with the words of item 10d.
+  5. Each of API-12c's refusals in the web's words.
+- **Verification:** screen-model tests at the mutation bar on the send order, the keys and each refusal; a journey that picks a photo added with `simctl addmedia` and one that takes `-fakeCamera`'s; the accessibility audit on each state, camera off and "No face found" included; a check on a device that the real camera's photo arrives blurred.
+- **Done when:** a photo from each source reaches a piece and a kit; a retry after a dropped connection stores one photo; only a `BlurredPhoto` reaches an upload.
+- **Stop and ask:** a package outside the allowlist (D-259); wording round 73 does not give.
 
 ### FEAT-06a Kit and verdict, online
 
 - **Status:** open. **Cut:** friends. **Phase:** P7.
-- **Goal:** From a run, a friend attaches a kit, gives a verdict and sees Noted.
+- **Goal:** From a run, a friend attaches a kit with up to four photos, gives a verdict and sees Noted.
 - **Paths:** `ios/Packages/Features/Log`, `ios/Packages/FeatureUI/Log` (new).
-- **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets).
+- **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets). For the last step alone: API-12c (the kit's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
   1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a).
-  2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. No photos in this cut.
+  2. A2: the run card on top (`ThisRunCard` on the web), the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece.
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
   4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).
-- **Verification:** a journey on the local Worker from a seeded Health-style run to Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
-- **Done when:** a run reaches Noted; a retry after a dropped connection makes one entry; the Noted line shows a count only when the server gave one.
+  6. Last, in a PR of its own, so the loop to Noted never waits for it: up to four photos on A2, through FEAT-05c, held on the screen until the kit is attached, as on the web. They go up after the attach, and a failed photo never fails it (round 73, item 10d): the entry stands, and the runner sends the photo again or goes on without it. Taking down a saved one is on D, and FEAT-07a's.
+- **Verification:** a journey on the local Worker from a seeded Health-style run to Noted; with step 6, the same with a photo on the kit, and again with the upload failing, which still reaches Noted; the accessibility audit; mutation tests on the flow logic; a refusal keeps every answer given.
+- **Done when:** a run reaches Noted; a retry after a dropped connection makes one entry; the kit's photos show on it, and a failed one leaves the entry standing; the Noted line shows a count only when the server gave one.
 - **Stop and ask:** any change to the prefill rule (X-09). The launcher and haptics are round 72's items 7a and 7d.
 
-### FEAT-06b Entry photos, backlog, change pieces and the offline chain
+### FEAT-06b Backlog, change pieces and the offline chain
 
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
-- **Goal:** Up to four photos on an entry, the DS2 backlog, changing an entry's pieces after the fact, and the queued chain.
+- **Goal:** The DS2 backlog, changing an entry's pieces after the fact, and the queued chain.
 - **Depends on:** FEAT-06a, FEAT-05b, PLAT-05's queue; the entry and backlog operations and offline replay in `02-api.md` (API-13b, API-15b).
-- **Steps that carry decisions:** photos go up after their entry exists and a failed photo never fails the attach; offline the prefill is the last kit worn; the chain is run, attach, verdict, photos; change pieces names what a save removes, as the web's save bar does; DS2 on iPhone waits for its ruling.
+- **Steps that carry decisions:** offline the prefill is the last kit worn; the chain is run, attach, verdict, photos, and a failed photo still never fails the attach; change pieces names what a save removes, as the web's save bar does; DS2 on iPhone waits for its ruling.
 - **Done when:** the loop completes offline and syncs once; the ledger's FEAT-06b rows are shipped.
 - **Stop and ask:** the DS2 ruling.
 
 ### FEAT-07a Feed, read-only
 
 - **Status:** open. **Cut:** friends. **Phase:** P7.
-- **Goal:** A friend reads the following feed and Your conditions, opens an entry, and can report it through the web.
+- **Goal:** A friend reads the following feed and Your conditions, opens an entry, can report it through the web, and can delete a photo from their own.
 - **Paths:** `ios/Packages/Features/Feed`, `ios/Packages/FeatureUI/Feed` (new).
-- **Depends on:** FEAT-02a (hand-off helper, tab slot); FEAT-05a (image loader, `PhotoPager`); the feed, conditions and entry read operations in `02-api.md` (API-13a); PLAT-14.
+- **Depends on:** FEAT-02a (hand-off helper, tab slot); FEAT-05a (image loader, `PhotoPager`); the feed, conditions and entry read operations in `02-api.md` (API-13a); PLAT-14. For the last step alone: API-12c (deleting an entry's photo).
 - **Steps:**
   1. First PR: `PostCard`.
   2. E1, opening on E2 when the friend follows no one, as on the web. No Useful.
   3. E2 for the saved city, with each state the web has (waiting, no weather, failed with retry, too few runs). With no saved city it hands off to the web. Device location is `ios-v1`.
-  4. D: photos, run strip, note, kit, tags; no Useful, no owner actions, no share. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
-- **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
-- **Done when:** every E2 state has a screen; Report reaches the web form for the right entry.
+  4. D: photos, run strip, note, kit, tags; no Useful, no share, and no owner action but step 5's. A Report row opens the web's report form for that entry in a browser sheet. The owner-only removal bands are FEAT-08's.
+  5. Last, in a PR of its own: on the runner's own entry, the web's Delete photo button on each photo, with its confirm sheet and words (round 73, item 10e). The button shows on any of the runner's own entries the app opens. A `private` entry is not in the feed: its way in is You, then Your runs, which opens the website's list (round 73, item 11), and its photo comes down there.
+- **Verification:** a journey against seeded runners: open the feed, open an entry, open Report and see the web form; with step 5, delete one of two photos from the runner's own entry and see the other stay; visibility tests against the seeded Worker (the client filters nothing); accessibility audit.
+- **Done when:** every E2 state has a screen; Report reaches the web form for the right entry; Delete photo shows only on the runner's own entry.
 - **Stop and ask:** whether Feed shows a waiting Health run (Design); if the web's report form cannot be opened from a URL as it stands (that is a web change).
 
 ### FEAT-07b Social actions and people
 
 - **Status:** open. **Cut:** ios-v1. **Phase:** P8.
-- **Goal:** Useful, follow, G and H profiles, search, D's owner actions, share, and the public kit and profile opened natively for a signed-in runner.
+- **Goal:** Useful, follow, G and H profiles, search, D's owner actions beyond Delete photo, share, and the public kit and profile opened natively for a signed-in runner.
 - **Depends on:** FEAT-07a, FEAT-02b (confirm-email sheet), FEAT-08 (report sheet, bands), FEAT-11 (links); the rest of the feed operations in `02-api.md` (API-13b).
 - **Steps that carry decisions:** Follow and Unfollow are never optimistic; strangers see no counts; Copy link becomes the share sheet; E2 adds device location with manual city as the fallback (PLAT-15).
 - **Done when:** the ledger's FEAT-07b rows are shipped with a journey: follow, Useful, search.

@@ -32,7 +32,7 @@ views {
     // source: src/modules/feed/entries/entries.ts submitVerdict, kitCacheTags, WORLD_AUDIENCE; src/lib/cache-tags.ts kitCacheTags, entryCacheTag, runnerCacheTag; src/modules/feed/entries/photos.ts uploadPhoto, syncPublicPhotosLater (entryIds, runnerIds); src/modules/ops/public-web/edge-purge.ts purgePublicPagesFor, purgeAndSyncWithin, purgeIfCounted, PURGES_PER_RUNNER_PER_MINUTE (2); src/modules/ops/limits/rate-limit.ts countWithin, countRate; src/modules/ops/public-web/public-cache.ts PUBLIC_PAGE_TTL_SECONDS (60)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the pages of the kit and its runner from the edge, and asks for their photos' {
       notes '''
-        Only for a kit that is PUBLIC now or was before, and again on a repeat of a save that landed. It names two tags: the kit\'s, and its runner\'s, whose profile lists the kit.
+        Only for a kit that is PUBLIC now or was before. A repeat of a save that left the kit PUBLIC asks again. It names two tags: the kit\'s, and its runner\'s, whose profile lists the kit.
 
         A photo that passes screening on upload to a PUBLIC kit does not come this way. The upload asks for the sync itself, for that one kit, with no runner and no edge purge, so the kit\'s cached page shows the photo only when its 60 second lifetime ends.
 
@@ -84,9 +84,9 @@ views {
       navigateTo publicPhotosRecovery
     }
     // source: src/modules/ops/public-web/public-photos.ts copy, stillPublic, withdraw; src/modules/feed/public-web/public-kit.ts publicKitRead, publishedPhotoUrls
-    cf.app.ops.publicWeb.sync -> cf.coreDb 'marks the copy landed, only while the kit is still public' {
+    cf.app.ops.publicWeb.sync -> cf.coreDb 'marks the copy landed, only while the kit is still public and the photo still screened' {
       notes '''
-        **Guard: the rule, read again.** If the kit was taken back while the bytes were in flight, no row is marked, and the copy is deleted at once.
+        **Guard: the rule, read again.** If the kit or the photo was taken back while the bytes were in flight, no row is marked, and the copy is deleted at once.
 
         Only a landed copy is shown: the kit\'s public page lists landed copies of screened photos, and nothing else.
       '''
@@ -113,11 +113,14 @@ views {
         Or one photo stops being public on a kit that stays public: the runner deletes it, a report or a removal request hides it, or the Desk takes it down. Its writer calls the same purge, and only that photo\'s copy goes; the kit\'s other copies stay.
       '''
     }
-    // source: src/modules/feed/entries/entries.ts submitVerdict (runGuarded, purge); src/modules/feed/moderation/moderation.ts purgePublicPages; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/dispatch/scheduled.ts reconcileReportHides (cron); src/modules/account/purge/purge.ts livePurgeDeps, purgeAccount (cron); src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
+    // source: src/modules/feed/entries/entries.ts submitVerdict, doesHoldAlready (runGuarded, purge); src/modules/feed/entries/retract.ts retractOne, assertOwned, deleteEntryPhoto; src/modules/feed/moderation/moderation.ts purgePublicPages, moderateContent, wasAnswered; src/modules/account/data/deletion.ts purgePublicPagesFor; src/modules/safety/reports/reports.ts repeatOf; src/modules/safety/takedowns/takedown-requests.ts fileTakedownRequest (earlier); src/modules/safety/functions.ts fileReportAction, takedownRequestFn, REMOVAL_REQUESTS_PURGE_KEY; src/modules/dispatch/scheduled.ts reconcileReportHides (cron); src/modules/account/purge/purge.ts livePurgeDeps, purgeAccount (cron); src/modules/ops/public-web/edge-purge.ts PURGES_PER_RUNNER_PER_MINUTE (2)
     cf.app.feed.verdict -> cf.app.ops.publicWeb.purge 'purges the kit\'s page, and asks for its photos' {
       notes '''
         **Bounded.** A runner\'s own writes, a deletion request, a report\'s hide and the removal requests (one count for them all, since a requester may have no account) each get 2 edge purges a minute. A moderator\'s do not count, and nor do the crons\': the hourly reconcile of report hides, and the daily account purge. Past that the page waits out its 60 second lifetime. The photo sync always runs.
+
+        **If it is lost:** a repeat of the runner\'s save or delete, of a report or of a removal request finds its write done and does not purge again. The page waits out its lifetime, and the hourly sweep deletes the copies. A moderator\'s repeat does purge again, while what they took down is still there.
       '''
+      navigateTo publicPhotosRecovery
     }
     // source: src/modules/ops/public-web/edge-purge.ts purgeAndSyncWithin, purgeAndSync; src/lib/cache-tags.ts kitCacheTags, scopeOfTags; src/modules/safety/runners/bans.ts runnerCacheTag; src/modules/ops/public-web/public-photos.ts syncPublicPhotosLater, syncPublicPhotos, reachesOf
     cf.app.ops.publicWeb.purge -[async]-> cf.app.ops.publicWeb.sync 'syncs the photos of the kits and runners the purge names, after the response' {
@@ -190,10 +193,10 @@ views {
           An object no row names is a copy whose row was withdrawn while its bytes were in flight, and whose own delete then failed, or whose Worker stopped before making it.
         '''
       }
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runHourly, hourlyReport
-      cf.app.cronHourly15 -> sentry 'counts what it fixed in the firing\'s report' {
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies, runHourly, hourlyReport; src/modules/ops/public-web/public-photos.ts SweepFound, reconcile
+      cf.app.cronHourly15 -> sentry 'counts the copies and objects it deleted in the firing\'s report' {
         notes '''
-          A stale copy found here stayed public longer than it should have, so the count is named, along with any unnamed objects deleted.
+          A stale copy found here stayed public longer than it should have, so the count is named, along with any unnamed objects deleted. The copies it made are not counted.
         '''
       }
     }
@@ -206,12 +209,12 @@ views {
       }
     }
     opt 'a kit became public with no purge to say so' {
-      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies (a review's Approve, an unban, a photo screened late); src/modules/account/data/deletion.ts keepAccount; src/modules/safety/takedowns/copyright-holds.ts restoreDueHolds, restoreAfterCase, restoreBatch; src/modules/safety/takedowns/takedown-requests.ts releaseHoldWrites
+      // source: src/modules/dispatch/scheduled.ts sweepPublicPhotoCopies (a review's Approve, an unban, a photo screened late); src/modules/account/data/deletion.ts keepAccount; src/modules/safety/takedowns/copyright-holds.ts restoreDueHolds, restoreAfterCase, restoreBatch; src/modules/safety/takedowns/takedown-requests.ts releaseHoldWrites; src/modules/safety/review/review.ts approvedPhotoStatus, publishedOnApprove
       cf.app.cronHourly15 -[recovery]-> cf.app.ops.publicWeb.sync 'copies its photos within the hour' {
         notes '''
           An approval after review, an unban, a photo screened late, a runner who keeps their account in the week of leaving, a copyright hold\'s restore (on its counter-notice date, or by the Desk\'s "Case over: restore"), or a removal request declined. None of these purges, so only the sweep sees them.
 
-          A photo given back returns unscreened, and is copied once the screening retry passes it.
+          A photo a person approves after the classifier flagged it, or never answered for it, passes at once, and the next sweep copies it. One given back any other way, by an approval after a report, the release of a burst, a declined removal or a copyright restore, returns unscreened, and is copied once the screening retry passes it.
         '''
       }
     }
