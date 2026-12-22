@@ -31,6 +31,11 @@ saved place, as a typed one does. `rpe` prefills `effort` (`effortFromWatch`).
   ahead is a 400; one that is another runner's run is `CONFLICT`, no detail.
 - A repeat of the key answers what the first did. The key's row outlives the
   run (design 325), so a repeat after a delete makes nothing.
+- **A deleted Health run stays deleted** (owner, 2026-12-21). Its `externalId`
+  is kept as a key row (`idempotency_keys`, kind `health_workout`, target the
+  run), written in the insert's batch, so it outlives the run and goes with the
+  account. A resend of that workout under a new key is `CONFLICT`, as a repeat
+  of the first key is.
 - A new key answers the run already there for the same `externalId`, or for an
   overlapping run of any source: 201, that run's id, `deduplicated: true`. The
   key is recorded against that run.
@@ -41,7 +46,8 @@ saved place, as a typed one does. `rpe` prefills `effort` (`effortFromWatch`).
   devices racing make one run.
 - **Imports** keep their guard of 120 seconds either side, and also end as a
   `duplicate` of a Health run they overlap. The first arrival wins.
-- Thirty a day a runner, as typed runs have, then `RATE_LIMITED`.
+- Thirty a day a runner, on a count of its own, so Health runs never use up what
+  may be typed (owner, 2026-12-21), then `RATE_LIMITED`.
 
 ### Counting
 
@@ -56,8 +62,9 @@ constant for them would have no reader: the rule goes on #428 and in
   `runs.external_id`, nullable; UNIQUE `(user_id, source, external_id)`. Core
   migration **0017**, expand-only. Nothing to do before it deploys.
 - Garmin needs no `external_id`: `imports.garmin_activity_id` is unique already.
-- `/v1/runs` for a token can now say `health`; the web's run detail gets a word
-  for it.
+- `/v1/runs` for a token can now say `health`; the web's run detail says
+  "Apple Health", read aloud as "from Apple Health", and the export's note on
+  `added_from` names it (owner, 2026-12-21).
 - New bindings/queues/crons: **none**. Diagram: `import.c4`, the guard's step.
 
 ## Test plan
@@ -65,7 +72,8 @@ constant for them would have no reader: the rule goes on #428 and in
 All vitest, `worker`.
 
 - `test/api/health-run.test.ts`: the plan's (a) to (d), (f) and (g); each
-  refused body; a repeat after a delete; two at once; the daily limit.
+  refused body; a repeat after a delete, by the same key and
+  by a new one; two at once; the daily limit.
 - `test/runs/overlap.test.ts`: the half, one second under it, touching ends, a
   run inside another, another runner's run, the read's plan.
 - `test/api/run.test.ts`: pending, attached, set by the runner, another's run.
@@ -79,5 +87,5 @@ All vitest, `worker`.
 
 ## Open questions
 
-Proceeding on these unless vetoed: the seven days, the thirty a day, and that a
-Health run deleted here comes back if the app sends it under a new key.
+Proceeding on this unless vetoed: an overlap is looked for from seven days
+before the start.
