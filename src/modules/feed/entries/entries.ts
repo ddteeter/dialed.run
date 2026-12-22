@@ -460,6 +460,9 @@ export async function submitVerdict(
   const flagOf = new Map(
     applicableFlags.map((itemFlag) => [itemFlag.itemId, itemFlag.flag]),
   );
+  // One row per tag however often it is sent: the table takes a tag once an
+  // entry, and a second would roll the whole save back.
+  const tags = [...new Set(input.tags)];
 
   // Decision D-50: an unconfirmed runner's entry stays private whatever
   // the toggle said (task 126; `./share-default`).
@@ -487,11 +490,11 @@ export async function submitVerdict(
     database
       .delete(entryTagsTable)
       .where(eq(entryTagsTable.entryId, input.entryId)),
-    ...(input.tags.length > 0
+    ...(tags.length > 0
       ? [
           database
             .insert(entryTagsTable)
-            .values(input.tags.map((tag) => ({ entryId: input.entryId, tag }))),
+            .values(tags.map((tag) => ({ entryId: input.entryId, tag }))),
         ]
       : []),
     ...[...flagOf].map(([itemId, flag]) =>

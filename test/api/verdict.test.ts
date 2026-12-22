@@ -144,6 +144,20 @@ describe("POST /v1/kits/{kitId}/verdict", () => {
     expect(tags).toStrictEqual([{ tag: "hands_cold" }]);
   });
 
+  it("saves a tag sent twice once", async () => {
+    const { userId, bearer } = await signedIn();
+    const { kitId } = await bandedKit(userId, []);
+    const body = verdictBody({ tags: ["hands_cold", "chafed", "hands_cold"] });
+    const answer = await call(`/v1/kits/${kitId}/verdict`, bearer, { body });
+    expect(answer.status).toBe(200);
+    const stored = await db
+      .select({ tag: entryTags.tag })
+      .from(entryTags)
+      .where(eq(entryTags.entryId, kitId))
+      .orderBy(entryTags.tag);
+    expect(stored).toStrictEqual([{ tag: "chafed" }, { tag: "hands_cold" }]);
+  });
+
   it("stores the audience each visibility stands for, and reads it back", async () => {
     const { userId, bearer } = await confirmed();
     const { kitId } = await bandedKit(userId, []);
