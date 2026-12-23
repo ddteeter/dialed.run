@@ -31,6 +31,9 @@ place in `acceptance/`:
   node-canvas 2d context, and happy-dom was picked because it implements
   `showModal`. A stub fighting a real implementation cost a round of mutation
   testing once.
+  `waitFor` and `findBy` wait a twelfth of the test's deadline, five
+  seconds (`test/dom-setup.ts`, #1339), so none needs a longer timeout of
+  its own for a loaded machine.
 - **`browser`** (`*.browser.test.ts`) — real Chromium, for code that fetches
   (MediaPipe's WASM and model). A fresh worktree needs `npm run build` (or
   `pretest`) to stage that WASM first.
