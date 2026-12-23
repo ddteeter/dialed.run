@@ -1,0 +1,78 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Reads result bundles (design 392; the lines and result.json are
+# docs/ios/workplan/05-testing.md, section 6):
+#   results <xcresult>... [--json]
+# Prints at most 20 lines, every failure with its file and line, and writes
+# result.json beside the first bundle. --json prints that file instead. The
+# checks checkScreen wrote (checks/*.jsonl beside the bundle) join in, and a
+# failed run's attachments are exported to attachments/. Exit 0 when all
+# passed, 1 when anything failed, 3 when a bundle cannot be read.
+# The commands that run tests set RUN_COMMAND and RUN_SECONDS.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+json=""
+first=""
+scratch=$(mktemp -d) || exit 3
+trap 'rm -rf "$scratch"' EXIT
+
+fail() {
+  echo "FAIL results: $1"
+  echo "RESULT ${RUN_COMMAND:-results} failed"
+  exit 3
+}
+
+count=0
+for argument in "$@"; do
+  case "$argument" in
+  --json) json=1 ;;
+  -*) fail "unknown option $argument; usage: results <xcresult>... [--json]" ;;
+  *)
+    [ -d "$argument" ] || fail "no result bundle at $argument"
+    [ -n "$first" ] || first=$argument
+    count=$((count + 1))
+    # Its stderr is only read on a failure: it often holds a stray "unable
+    # to find utility simctl" that means nothing.
+    xcrun xcresulttool get test-results tests --path "$argument" --compact \
+      >"$scratch/$count.json" 2>"$scratch/stderr" || {
+      tail -n 2 "$scratch/stderr"
+      fail "xcresulttool could not read $argument"
+    }
+    ;;
+  esac
+done
+[ -n "$first" ] || fail "usage: results <xcresult>... [--json]"
+
+dir=$(CDPATH='' cd -- "$(dirname -- "$first")" && pwd)
+cat "$dir"/checks/*.jsonl >"$scratch/checks" 2>/dev/null
+jq -s -L "$IOS_DIR/scripts/lib" --slurpfile checks "$scratch/checks" \
+  --arg command "${RUN_COMMAND:-results}" --argjson seconds "${RUN_SECONDS:-null}" --arg dir "$dir" '
+  include "results";
+  . as $bundles
+  | report([$bundles[] | xcresult_cases[]]; $checks; {
+      command: $command,
+      # Without a command to time, the sum of what the tests took.
+      durationS: ($seconds // ([$bundles[] | .. | objects | select(.nodeType == "Test Case") | .durationInSeconds // 0] | add // 0 | round)),
+      device: ([$bundles[].devices[]? | "\(.modelName) \(.osVersion)"] | first),
+      artifacts: []
+    })' "$scratch"/[0-9]*.json >"$scratch/result.json" || fail "could not read the results"
+
+if [ "$(jq '.failures | length' "$scratch/result.json")" -gt 0 ]; then
+  for argument in "$@"; do
+    case "$argument" in -*) continue ;; esac
+    xcrun xcresulttool export attachments --path "$argument" \
+      --output-path "$dir/attachments" >/dev/null 2>&1
+  done
+fi
+find "$dir" -mindepth 1 -maxdepth 1 ! -name result.json ! -name checks | sort |
+  jq -R . | jq -s --slurpfile result "$scratch/result.json" '$result[0] + {artifacts: .}' \
+  >"$dir/result.json" || fail "could not write $dir/result.json"
+
+if [ -n "$json" ]; then
+  cat "$dir/result.json"
+else
+  jq -r -L "$IOS_DIR/scripts/lib" --arg dir "$dir" 'include "results"; lines($dir)' "$dir/result.json"
+fi
+[ "$(jq -r .status "$dir/result.json")" = passed ]

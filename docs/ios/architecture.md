@@ -24,8 +24,8 @@ ios/
   AppTests/          hosted tests, run inside the app on a simulator
   UITests/           XCUITest; TestPlans/ holds the four plans
   Packages/          every line of Swift but App/, in local packages
-  scripts/           preflight, test-packages, check-entitlements,
-                     check-release; lib/toolchain.sh
+  scripts/           preflight, the loop (`testing.md`), lane-*,
+                     check-entitlements, check-release; lib/
 ```
 
 ### Two kinds of package

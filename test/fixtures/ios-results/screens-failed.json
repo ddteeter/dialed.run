@@ -1,0 +1,89 @@
+{
+  "devices": [
+    {
+      "architecture": "arm64",
+      "deviceId": "UDID",
+      "deviceName": "dialed-a-iPhone-17",
+      "modelName": "iPhone 17",
+      "osBuildNumber": "23F77",
+      "osVersion": "26.5",
+      "platform": "iOS Simulator"
+    }
+  ],
+  "testNodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "duration": "5s",
+                  "durationInSeconds": 5.680415034294128,
+                  "name": "testTheAppLaunchesToThePlaceholderTitle()",
+                  "nodeIdentifier": "PlaceholderScreenTests/testTheAppLaunchesToThePlaceholderTitle()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests/PlaceholderScreenTests/testTheAppLaunchesToThePlaceholderTitle",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                }
+              ],
+              "name": "PlaceholderScreenTests",
+              "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests/PlaceholderScreenTests",
+              "nodeType": "Test Suite",
+              "result": "Passed"
+            },
+            {
+              "children": [
+                {
+                  "duration": "19s",
+                  "durationInSeconds": 19.044865012168884,
+                  "name": "testNothingIsCutOffAtTheLargestSize()",
+                  "nodeIdentifier": "TypeSpecimenTests/testNothingIsCutOffAtTheLargestSize()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests/TypeSpecimenTests/testNothingIsCutOffAtTheLargestSize",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                },
+                {
+                  "children": [
+                    {
+                      "name": "TypeSpecimenTests.swift:20: XCTAssertEqual failed: (\"[\"MONO-\") is not equal to (\"[]\")",
+                      "nodeType": "Failure Message"
+                    },
+                    {
+                      "name": "TypeSpecimenTests.swift:20: XCTAssertEqual failed: (\"[\"mono-\") is not equal to (\"[]\")",
+                      "nodeType": "Failure Message"
+                    }
+                  ],
+                  "duration": "13s",
+                  "durationInSeconds": 13.020949959754944,
+                  "name": "testTheAuditFindsOnlyTheRuledCaps()",
+                  "nodeIdentifier": "TypeSpecimenTests/testTheAuditFindsOnlyTheRuledCaps()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests/TypeSpecimenTests/testTheAuditFindsOnlyTheRuledCaps",
+                  "nodeType": "Test Case",
+                  "result": "Failed"
+                }
+              ],
+              "name": "TypeSpecimenTests",
+              "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests/TypeSpecimenTests",
+              "nodeType": "Test Suite",
+              "result": "Failed"
+            }
+          ],
+          "name": "DialedUITests",
+          "nodeIdentifierURL": "test://com.apple.xcode/Dialed/DialedUITests",
+          "nodeType": "UI test bundle",
+          "result": "Failed"
+        }
+      ],
+      "name": "Screens",
+      "nodeType": "Test Plan",
+      "result": "Failed"
+    }
+  ],
+  "testPlanConfigurations": [
+    {
+      "configurationId": "1",
+      "configurationName": "Default"
+    }
+  ]
+}

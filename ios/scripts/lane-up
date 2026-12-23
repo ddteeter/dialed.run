@@ -1,0 +1,77 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Gives this worktree its own simulator and ports (design 388):
+#   lane-up <lane>     for example: lane-up 33-ios
+# Runs preflight, makes the simulator dialed-<lane>-<device type> on the
+# pinned runtime, and writes ios/.derived/lane.env, which the other scripts
+# read. Run again, it reports the lane that is up, and replaces its
+# simulator if that is gone. lane-down undoes it. Exit 0, or 3 on an
+# environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/lane.sh
+. "$IOS_DIR/scripts/lib/lane.sh"
+
+finish() {
+  echo "RESULT lane-up $1 lane=$lane simulator=$SIM_NAME udid=$SIM_UDID port=$DIALED_E2E_PORT"
+  exit 0
+}
+fail() {
+  echo "FAIL $1"
+  echo "RESULT lane-up failed"
+  exit 3
+}
+
+lane=${1:-}
+# In the C locale: in others, a shell's or grep's a-z can match capitals.
+echo "$lane" | LC_ALL=C grep -qxE '[a-z0-9][a-z0-9-]*' ||
+  fail "usage: lane-up <lane>, in lower-case letters, digits and hyphens"
+
+lanes_lock || fail "lane: could not lock the lane list"
+
+number=""
+if [ -f "$LANE_ENV" ]; then
+  lane_load || exit 3
+  [ "$DIALED_LANE" = "$lane" ] ||
+    fail "lane: this worktree is already lane $DIALED_LANE; fix: run ios/scripts/lane-down first"
+  if lane_simulator_exists "$SIM_UDID"; then
+    finish "passed already-up"
+  fi
+  # Its simulator is gone. Clear lane.env, so preflight does not look for
+  # it, and keep the number: the Worker may be running on its port.
+  number=$DIALED_LANE_NUMBER
+  rm -f "$LANE_ENV"
+fi
+
+"$IOS_DIR/scripts/preflight" 8>&- || fail "preflight: see above"
+
+if [ -z "$number" ]; then
+  taken=$(lane_values DIALED_LANE_NUMBER)
+  number=1
+  while echo "$taken" | grep -qx "$number"; do number=$((number + 1)); done
+  [ "$number" -le 99 ] || fail "lane: 99 lanes are up; fix: run npm run worktrees:prune"
+fi
+
+SIM_NAME="dialed-$lane-$SIM_DEVICE_TYPE"
+runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
+# simctl starts a long-lived service, which must not inherit the lock.
+SIM_UDID=$(xcrun simctl create "$SIM_NAME" \
+  "com.apple.CoreSimulator.SimDeviceType.$SIM_DEVICE_TYPE" "$runtime" 8>&-) ||
+  fail "simulator: simctl could not create $SIM_NAME on iOS $IOS_RUNTIME"
+
+DIALED_E2E_PORT=$((3200 + number))
+mkdir -p "$IOS_DIR/.derived"
+if ! cat >"$LANE_ENV" <<EOF; then
+DIALED_LANE=$lane
+DIALED_LANE_NUMBER=$number
+SIM_UDID=$SIM_UDID
+SIM_NAME=$SIM_NAME
+DIALED_E2E_PORT=$DIALED_E2E_PORT
+BETTER_AUTH_URL=http://localhost:$DIALED_E2E_PORT
+API_BASE_URL=http://localhost:$DIALED_E2E_PORT
+EOF
+  xcrun simctl delete "$SIM_UDID"
+  fail "lane: could not write $LANE_ENV"
+fi
+finish passed

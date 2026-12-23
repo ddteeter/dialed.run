@@ -1,0 +1,43 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# The lane's simulator, by its UDID, never by name (design 392):
+#   sim boot            boots it and waits until it is ready; it then stays
+#                       booted between runs, which otherwise shut it down
+#   sim shutdown | erase | status
+#   sim reset-privacy   forgets every permission the app was given or refused
+# `erase` leaves it booted and empty. Exit 0, or 3 on an environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+finish() {
+  echo "RESULT sim $1 $SIM_NAME $(sim_state)"
+  case "$1" in passed) exit 0 ;; *) exit 3 ;; esac
+}
+
+boot() {
+  [ "$(sim_state)" = Booted ] && return 0
+  xcrun simctl boot "$SIM_UDID" && xcrun simctl bootstatus "$SIM_UDID" >/dev/null
+}
+shutdown() {
+  [ "$(sim_state)" = Shutdown ] || xcrun simctl shutdown "$SIM_UDID"
+}
+
+if ! lane_load; then
+  echo "RESULT sim failed"
+  exit 3
+fi
+case "${1:-}" in
+boot) boot || finish failed ;;
+shutdown) shutdown || finish failed ;;
+erase) { shutdown && xcrun simctl erase "$SIM_UDID" && boot; } || finish failed ;;
+status) ;;
+reset-privacy)
+  app=$(sed -n 's/^PRODUCT_BUNDLE_IDENTIFIER = //p' "$IOS_DIR/Config/Personal.xcconfig")
+  xcrun simctl privacy "$SIM_UDID" reset all "$app" || finish failed
+  ;;
+*) usage "sim boot|shutdown|erase|status|reset-privacy" ;;
+esac
+finish passed

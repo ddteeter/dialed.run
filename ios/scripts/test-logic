@@ -1,0 +1,99 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Runs the logic packages' tests on the Mac: no simulator, no slot
+# (design 392).
+#   test-logic                every package that has tests
+#   test-logic <package>...   those, by folder name: DialedDomain, Shell
+#   test-logic --changed      those changed since main, and every package
+#                             that depends on one, however far up
+# TEST_RUNNER_<NAME> reaches the tests as <NAME>, as xcodebuild passes it.
+# Exit 0, 1 when a test fails, 2 when a package does not build, 3 on an
+# environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+run_begin test-logic
+
+# Every package's folder, one per line. A folder's name is unique, because
+# SwiftPM names a local package after it.
+packages=$(find "$IOS_DIR/Packages" -name Package.swift -not -path '*/.build/*' -exec dirname {} \; | sort)
+
+folder_of() {
+  echo "$packages" | grep -E "/$1\$"
+}
+
+# The names given, and those of every package that depends on one.
+with_dependents() {
+  known=$1
+  while :; do
+    more=$(
+      echo "$packages" | while IFS= read -r folder; do
+        name=$(basename "$folder")
+        echo "$known" | grep -qx "$name" && continue
+        sed -n 's/.*\.package(path: *"\([^"]*\)").*/\1/p' "$folder/Package.swift" |
+          sed 's|.*/||' | grep -qxF "$known" && echo "$name"
+      done
+    )
+    [ -n "$more" ] || break
+    known=$(printf '%s\n%s' "$known" "$more")
+  done
+  echo "$known"
+}
+
+if [ "${1:-}" = --changed ]; then
+  files=$(changed_files) || run_fail "git: no merge base with origin/main; fix: git fetch origin"
+  names=$(
+    echo "$packages" | while IFS= read -r folder; do
+      echo "$files" | grep -qF "ios/${folder#"$IOS_DIR/"}/" && basename "$folder"
+    done
+  )
+  [ -z "$names" ] || names=$(with_dependents "$names")
+elif [ "$#" -gt 0 ]; then
+  names=$(printf '%s\n' "$@")
+  for name in "$@"; do
+    [ -n "$(folder_of "$name")" ] || run_fail "test-logic: no package $name in ios/Packages"
+  done
+else
+  names=$(echo "$packages" | sed 's|.*/||')
+fi
+
+for name in $(env | sed -n 's/^TEST_RUNNER_\([A-Za-z0-9_]*\)=.*/\1/p'); do
+  eval "export $name=\"\$TEST_RUNNER_$name\""
+done
+
+: >"$RUN_DIR/cases.jsonl"
+for name in $names; do
+  folder=$(folder_of "$name")
+  [ -d "$folder/Tests" ] || continue
+  log="$RUN_DIR/$name.log"
+  events="$RUN_DIR/$name.events.jsonl"
+  # The gate builds with coverage too, so neither rebuilds after the other.
+  (cd "$folder" && swift test --enable-code-coverage --event-stream-output-path "$events") >"$log" 2>&1
+  code=$?
+  cases="[]"
+  if [ -s "$events" ]; then
+    cases=$(jq -sc -L "$IOS_DIR/scripts/lib" 'include "results"; event_cases' "$events") ||
+      run_fail "test-logic: could not read $events"
+  fi
+  if [ "$code" -ne 0 ] && ! echo "$cases" | jq -e 'any(.[]; .result == "failed")' >/dev/null; then
+    # No test failed, so it did not build, or something else went wrong.
+    errors=$(grep -E '^[^ ].*: error: ' "$log" | sed "s|^$(dirname "$IOS_DIR")/||" | awk '!seen[$0]++' | head -n 15)
+    if [ -n "$errors" ]; then
+      echo "$errors" | sed 's/^/[x] /; s/: error: /: /'
+      run_end 2 "package=$name"
+    fi
+    tail -n 3 "$log"
+    run_fail "test-logic: swift test failed in $name with no failing test; log: $log"
+  fi
+  echo "$cases" >>"$RUN_DIR/cases.jsonl"
+done
+
+jq -s -L "$IOS_DIR/scripts/lib" --argjson seconds "$(run_seconds)" '
+  include "results";
+  report(add // []; []; {command: "test-logic", durationS: $seconds, device: null, artifacts: []})
+' "$RUN_DIR/cases.jsonl" >"$RUN_DIR/result.json" || run_fail "test-logic: could not write result.json"
+jq -r -L "$IOS_DIR/scripts/lib" --arg dir "$RUN_DIR" 'include "results"; lines($dir)' "$RUN_DIR/result.json"
+[ "$(jq -r .status "$RUN_DIR/result.json")" = passed ]

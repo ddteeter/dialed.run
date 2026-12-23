@@ -1,0 +1,87 @@
+# Testing the iOS app
+
+The commands an agent works with (design 392). Each is a script in
+`ios/scripts/`, run from anywhere. The plan behind them is
+`workplan/05-testing.md`.
+
+## Before the first run
+
+`ios/scripts/lane-up <lane>` gives the worktree its own simulator and ports
+(design 388). `ios/scripts/lane-down` removes them, before the worktree goes.
+
+## The commands
+
+| command                                      | does                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `preflight`                                  | checks Xcode, the runtime and the tools against `toolchain.env`                                |
+| `build [--release]`                          | generates the project and builds it; Debug includes the tests                                  |
+| `test-logic [<package>… \| --changed]`       | the logic packages' tests, on the Mac: no simulator, no slot                                   |
+| `test-hosted`                                | `AppTests/`, inside the app                                                                    |
+| `test-screens`                               | the screen tests                                                                               |
+| `journeys`                                   | the journeys, one at a time                                                                    |
+| `results <xcresult>… [--json]`               | reads result bundles again                                                                     |
+| `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
+| `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
+| `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only                                                            |
+| `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker                                           |
+
+`test-hosted`, `test-screens` and `journeys` take:
+
+- `--only <Suite>[/<test>]`, which repeats;
+- `--screen <Feature>`: `<Feature>ScreenTests`;
+- `--changed`: the screen tests of the `FeatureUI` packages changed since
+  main, or all of them when the design system, the harness or the app
+  changed;
+- `--size ax5`, `--appearance light|dark`, `--reduce-motion`, `--record`:
+  reach the tests as `DIALED_SIZE`, `DIALED_APPEARANCE`,
+  `DIALED_REDUCE_MOTION` and `A11Y_RECORD`;
+- `--fresh`: erases the simulator first.
+
+They build first when a source is newer than the last build. A device
+`sim boot` left booted stays booted, which saves the boot on every run; one
+booted for a run is shut down after it.
+
+## Before you ship
+
+`ios/scripts/check` runs `preflight`, `test-logic --changed` and `build`, and
+with `--ui` also `test-screens --changed`. It prints each command's `RESULT`
+line and stops at the first that fails, with its findings and its exit code.
+Use `--ui` when a screen changed; it takes a simulator slot. The push gate
+does not run the simulator tests, and CI runs all of them.
+
+## What a run prints
+
+At most 20 lines, one per finding, then `RESULT <command> passed|failed …`.
+The run's folder is `ios/.derived/results/<command>-<time>/`, which
+`latest-<command>` points at: the full log, the result bundle, `result.json`
+and, after a failure, the exported attachments.
+
+| exit | means                                                            |
+| ---- | ---------------------------------------------------------------- |
+| 0    | passed                                                           |
+| 1    | a test or check failed                                           |
+| 2    | it did not build                                                 |
+| 3    | the environment failed: no lane, no simulator, a wrong toolchain |
+
+`SLOT waiting …` means `SIM_SLOTS` other lanes are running simulator tests.
+It goes on by itself when one ends. Start a long run in the background.
+
+## The check files
+
+`checkScreen` (TEST-05) writes what it finds as `*.jsonl` files in the folder
+`DIALED_CHECKS_DIR` names, one JSON object per line. Any of them fails the
+run. `screen` and `state` are on each but `coverage`, which has `screen`.
+
+| `kind`       | other fields                                    |
+| ------------ | ----------------------------------------------- |
+| `audit`      | `type`, `description`, `label`, `id`, `shot`    |
+| `target`     | `type`, `id`, `label`, `width`, `height`        |
+| `transcript` | `diff`                                          |
+| `ax5`        | `id`, `maxX`, `width`                           |
+| `coverage`   |                                                 |
+
+## Measured limits
+
+**Not measured yet** (#1936). `SIM_SLOTS=2` in `toolchain.env` is the plan's
+guess. The table of build times, and of one and two simulators with and
+without a Stryker gate, goes here. Changing the number is the owner's call.
