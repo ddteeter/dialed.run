@@ -14,9 +14,13 @@
  * Each test seeds the rows it reads, with ids it generated, and removes
  * exactly those: the feed account is the journey's too.
  */
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
-import { entryPhotos, usernameHistory } from "../../src/db/schema-core";
+import {
+  entryPhotos,
+  idempotencyKeys,
+  usernameHistory,
+} from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
@@ -53,7 +57,15 @@ function seededHere(): Seeded {
 }
 
 test.afterEach(async () => {
-  for (const rows of toRemove.splice(0)) await removeSeeded(rows);
+  for (const rows of toRemove.splice(0)) {
+    await removeSeeded(rows);
+    // Each seeded photo's upload key is the photo's own id.
+    await withLocalDb(({ core }) =>
+      core
+        .delete(idempotencyKeys)
+        .where(inArray(idempotencyKeys.idempotencyKey, rows.photos)),
+    );
+  }
 });
 
 /**
@@ -78,8 +90,8 @@ async function seedOwnEntry(
     (photoId) => `entries/${ownerId}/${entryId}/${photoId}`,
   );
   await putSamplePhotos(photoKeys);
-  await withLocalDb(({ core }) =>
-    core.insert(entryPhotos).values(
+  await withLocalDb(async ({ core }) => {
+    await core.insert(entryPhotos).values(
       photoIds.map((id, position) => ({
         id,
         entryId,
@@ -87,8 +99,19 @@ async function seedOwnEntry(
         position,
         screenStatus: "pass" as const,
       })),
-    ),
-  );
+    );
+    // The row a real upload leaves beside its photo: without it a photo
+    // this new reads as one still uploading, and a clean-up asks more.
+    await core.insert(idempotencyKeys).values(
+      photoIds.map((idempotencyKey, position) => ({
+        userId: ownerId,
+        kind: "entry_photo" as const,
+        idempotencyKey,
+        targetId: photoKeys[position] ?? "",
+        createdAt: nowSeconds(),
+      })),
+    );
+  });
   return entryId;
 }
 

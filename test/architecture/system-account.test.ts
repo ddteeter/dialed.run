@@ -113,6 +113,8 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/ops/desk/desk.ts": "operator",
   "src/modules/ops/desk/gave-up.ts": "operator",
   "src/modules/ops/desk/owner-handles.ts": "operator",
+  // Whether the kit a clean-up is for is still there.
+  "src/modules/ops/outbox/storage-handlers.ts": "machinery",
   // Whether an owed email still holds, about the runner it goes to: it
   // shows nobody anything (#1334).
   "src/modules/ops/owed-email/still-true.ts": "machinery",

@@ -38,6 +38,7 @@ import { fileReport } from "../../src/modules/safety/reports/reports";
 
 import { seedGaveUp } from "../gave-up-rows";
 import { noPurge } from "../purge-spy";
+import { storedByAPress } from "../stored-by-a-press";
 import {
   makeEntry,
   makeItem,
@@ -92,6 +93,7 @@ async function photoOn(
   await core()
     .insert(entryPhotos)
     .values({ id, entryId, photoKey: key, position, screenStatus: "pass" });
+  await storedByAPress(userId, "entry_photo", key);
   return { id, key };
 }
 

@@ -483,6 +483,7 @@ model {
   cf.app.ops.edge -[imports]-> cf.app.ops.publicWeb
   cf.app.ops.edge -[imports]-> cf.app.ops.sentry
   cf.app.ops.edge -[imports]-> cf.app.runs
+  cf.app.ops.outbox -[imports]-> cf.app.ops.createKeys
   cf.app.ops.outbox -[imports]-> cf.app.ops.limits
   cf.app.ops.outbox -[imports]-> cf.app.ops.sentry
   cf.app.ops.owedEmail -[imports]-> cf.app.email

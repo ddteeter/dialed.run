@@ -34,6 +34,7 @@ import { addAccount } from "../feed/helpers";
 import { makeItem, makeUser, resetSafetyTables } from "./helpers";
 import { beforeNextWriteBatch } from "../before-write-batch";
 import { emailSpy } from "../email-spy";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * R-167, design 159: a person's Remove of a garment photo takes it off the
@@ -68,6 +69,7 @@ async function heldGarment() {
   const itemId = await makeItem({ userId: owner });
   const photoKey = `items/${owner}/${itemId}/${newUlid()}`;
   await env.MEDIA.put(`${photoKey}/card.webp`, new Uint8Array([7]));
+  await storedByAPress(owner, "garment_photo", photoKey);
   await core()
     .update(wardrobeItems)
     .set({

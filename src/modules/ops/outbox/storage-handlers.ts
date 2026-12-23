@@ -8,7 +8,11 @@ import { counted } from "../../../lib/counted";
 import { and, eq, inArray } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
 
-import { entryPhotos, wardrobeItems } from "../../../db/schema-core";
+import {
+  entryPhotos,
+  outfitEntries,
+  wardrobeItems,
+} from "../../../db/schema-core";
 import { env } from "../../../env";
 import { readInChunks } from "../../../lib/chunked";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
@@ -17,7 +21,14 @@ import {
   garmentPhotoPrefix,
   photoKeyFor,
 } from "../../../lib/garment-photo-key";
-import type { OutboxHandler, OutboxHandlers, PayloadOf } from "./handler";
+import { nowSeconds } from "../../../lib/now";
+import { storedTargets, type CreateKind } from "../create-keys";
+import {
+  OWED_AGAIN,
+  type OutboxHandler,
+  type OutboxHandlers,
+  type PayloadOf,
+} from "./handler";
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -69,25 +80,81 @@ export function isLiveObject(key: string, live: string | undefined): boolean {
 const MAX_LIST_PAGES = 1000;
 
 /**
- * Hands each page of `MEDIA`'s listing to `handle`, following the cursor.
+ * What a clean-up answers: nothing when it is done, or `OWED_AGAIN` when it
+ * left a file that may still be uploading. Its debt then stays, and the
+ * daily drain takes the file once no upload could still be running, if
+ * nothing names it by then: a second copy of an upload that died, say, of
+ * a photo the Desk has since removed.
+ */
+type Outcome = typeof OWED_AGAIN | undefined;
+
+/**
+ * Hands each page of `MEDIA`'s listing to `didLeaveAny`, following the cursor.
+ * It clears the page and says whether it left a file for later; one that did
+ * leaves the whole debt owed.
  * Past `maxPages` it throws, so the outbox row stays owed and the drain
  * reports it (its retry and Sentry) rather than looping on.
  */
 async function forEachPage(
   options: R2ListOptions,
   maxPages: number,
-  handle: (page: R2Objects) => Promise<void>,
-): Promise<void> {
+  didLeaveAny: (page: R2Objects) => Promise<boolean>,
+): Promise<Outcome> {
   const listing: R2ListOptions = { ...options };
+  let outcome: Outcome;
   for (let pages = 0; pages < maxPages; pages += 1) {
     const page = await env.MEDIA.list(listing);
-    await handle(page);
-    if (!page.truncated) return;
+    if (await didLeaveAny(page)) outcome = OWED_AGAIN;
+    if (!page.truncated) return outcome;
     listing.cursor = page.cursor;
   }
   throw new Error(
     `listed ${counted(maxPages, "page", "pages")} under one prefix without reaching its end`,
   );
+}
+
+/**
+ * Longer than any upload takes from its first object to its row: both are
+ * one request's work, seconds apart. An object older than this that no row
+ * names was left by an upload that died.
+ */
+export const UPLOAD_ENDS_WITHIN_S = 3600;
+
+/**
+ * The photos among these objects that may still be uploading (#2161): put
+ * lately, and stored by no press yet. An upload puts its objects, then
+ * writes its row and its key's row in one batch, and the key's row outlives
+ * the photo (design 321). So a photo that was stored and then taken off or
+ * replaced is told apart from one on its way, and still goes at once.
+ *
+ * Read before the rows that name live photos, never after: an upload that
+ * lands between the two reads is on its way in this one and live in the
+ * next, and is kept by either.
+ */
+async function photosOnTheirWay(
+  db: Db,
+  userId: string,
+  kind: CreateKind,
+  objects: readonly R2Object[],
+  photoOf: (key: string) => string,
+): Promise<ReadonlySet<string>> {
+  const since = nowSeconds() - UPLOAD_ENDS_WITHIN_S;
+  const onTheirWay = new Set(
+    objects
+      .filter((object) => Math.floor(object.uploaded.getTime() / 1000) >= since)
+      .map((object) => photoOf(object.key)),
+  );
+  const stored = await storedTargets(db, userId, kind, [...onTheirWay]);
+  for (const photo of stored) onTheirWay.delete(photo);
+  return onTheirWay;
+}
+
+/**
+The version of a garment's photo an object is one size of: what its key's
+row names.
+*/
+function versionOf(key: string): string {
+  return key.slice(0, key.lastIndexOf("/"));
 }
 
 /**
@@ -104,13 +171,10 @@ async function forEachPage(
  *
  * The rows are read after each page is listed, never before. An upload
  * puts its objects first and names them in the row last, so an upload
- * that finished while this listed is kept. One narrow race is left, and it
- * is accepted: objects listed while an upload is still between its puts
- * and its row write are deleted, and that photo shows broken until the
- * runner uploads it again. It needs a second upload to the same garment in
- * the seconds this runs; the alternative, holding back recent objects,
- * would leave a photo the runner just removed in storage until the next
- * drain.
+ * that finished while this listed is kept, and one still between the two is
+ * kept too (`photosOnTheirWay`) while its garment is there. With the
+ * garment gone everything goes: an upload to it stores no row and deletes
+ * its own objects.
  *
  * `pageSize` is R2's own cap by default; a test passes a small one so the
  * cursor is exercised without writing a thousand objects, and a small
@@ -122,20 +186,34 @@ export async function reconcileItemPhotos(
   itemId: string | undefined,
   pageSize = 1000,
   maxPages = MAX_LIST_PAGES,
-): Promise<void> {
+): Promise<Outcome> {
   const prefix =
     itemId === undefined
       ? garmentPhotoPrefix(userId)
       : `${photoKeyFor(userId, itemId)}/`;
-  await forEachPage({ prefix, limit: pageSize }, maxPages, async (page) => {
-    const live = await livePhotoKeys(db, userId, itemId);
-    await deleteKeys(
-      env.MEDIA,
-      page.objects
+  return await forEachPage(
+    { prefix, limit: pageSize },
+    maxPages,
+    async (page) => {
+      const onTheirWay = await photosOnTheirWay(
+        db,
+        userId,
+        "garment_photo",
+        page.objects,
+        versionOf,
+      );
+      const live = await livePhotoKeys(db, userId, itemId);
+      const isGarmentThere = itemId !== undefined && live.length > 0;
+      const unnamed = page.objects
         .map((object) => object.key)
-        .filter((key) => live.every((photo) => !isLiveObject(key, photo))),
-    );
-  });
+        .filter((key) => live.every((photo) => !isLiveObject(key, photo)));
+      const going = isGarmentThere
+        ? unnamed.filter((key) => !onTheirWay.has(versionOf(key)))
+        : unnamed;
+      await deleteKeys(env.MEDIA, going);
+      return going.length < unnamed.length;
+    },
+  );
 }
 
 /**
@@ -160,6 +238,24 @@ async function liveEntryPhotoKeys(
 }
 
 /**
+Whether the runner's entry a debt names is still there; no entry named is none.
+*/
+async function isEntryThere(
+  db: Db,
+  userId: string,
+  entryId: string | undefined,
+): Promise<boolean> {
+  if (entryId === undefined) return false;
+  const rows = await db
+    .select({ id: outfitEntries.id })
+    .from(outfitEntries)
+    .where(
+      and(eq(outfitEntries.id, entryId), eq(outfitEntries.userId, userId)),
+    );
+  return rows.length > 0;
+}
+
+/**
  * Bring an entry's R2 prefix — or, with no entry, all of a runner's — into
  * line with the `entry_photos` rows (task 128 · SAF-3): delete every object
  * no row names. One operation for an entry deleted (no rows), a photo
@@ -168,9 +264,10 @@ async function liveEntryPhotoKeys(
  * Listed rather than named, for `reconcileItemPhotos`'s reason: the rows
  * that named the objects went in the same batch that owed this. The rows
  * are read after each page is listed, so an upload that finished while
- * this listed is kept; one still between its put and its row write is
- * not, and the runner uploads it again — the same accepted race as the
- * garment path, and only reachable on an entry being deleted.
+ * this listed is kept, and so is one still between its put and its row
+ * write (`photosOnTheirWay`) while its kit is there. With the kit gone
+ * everything goes, as for a garment: an upload to it stores no row and
+ * deletes its own object.
  */
 export async function reconcileEntryPhotos(
   db: Db,
@@ -178,16 +275,32 @@ export async function reconcileEntryPhotos(
   entryId: string | undefined,
   pageSize = 1000,
   maxPages = MAX_LIST_PAGES,
-): Promise<void> {
+): Promise<Outcome> {
   const prefix = entryPhotoPrefix(userId, entryId);
-  await forEachPage({ prefix, limit: pageSize }, maxPages, async (page) => {
-    const keys = page.objects.map((object) => object.key);
-    const live = await liveEntryPhotoKeys(db, keys);
-    await deleteKeys(
-      env.MEDIA,
-      keys.filter((key) => !live.has(key)),
-    );
-  });
+  return await forEachPage(
+    { prefix, limit: pageSize },
+    maxPages,
+    async (page) => {
+      const keys = page.objects.map((object) => object.key);
+      const onTheirWay = await photosOnTheirWay(
+        db,
+        userId,
+        "entry_photo",
+        page.objects,
+        (key) => key,
+      );
+      const live = await liveEntryPhotoKeys(db, keys);
+      const unnamed = keys.filter((key) => !live.has(key));
+      const isKept =
+        unnamed.some((key) => onTheirWay.has(key)) &&
+        (await isEntryThere(db, userId, entryId));
+      const going = isKept
+        ? unnamed.filter((key) => !onTheirWay.has(key))
+        : unnamed;
+      await deleteKeys(env.MEDIA, going);
+      return isKept;
+    },
+  );
 }
 
 /**
@@ -209,7 +322,11 @@ const importFileDeleteHandler: OutboxHandler<"import_file_delete"> = {
  * names the id, or `*` for every one.
  */
 function prefixHandler<P extends { readonly userId: string }>(
-  reconcile: (db: Db, userId: string, id: string | undefined) => Promise<void>,
+  reconcile: (
+    db: Db,
+    userId: string,
+    id: string | undefined,
+  ) => Promise<Outcome>,
   idOf: (payload: P) => string | undefined,
   idName: string,
 ) {

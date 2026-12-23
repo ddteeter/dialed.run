@@ -11,6 +11,7 @@ import {
   runs,
   wardrobeItems,
 } from "../../../db/schema-core";
+import { readInChunks } from "../../../lib/chunked";
 import { nowSeconds } from "../../../lib/now";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
@@ -44,6 +45,32 @@ export async function keyedTarget(
       eq(idempotencyKeys.idempotencyKey, press.key),
     ),
   );
+}
+
+/**
+ * Which of these a runner's press has made, whether or not each is still
+ * there: a key's row is written beside what it names and outlives it, so
+ * one named here was finished, and one that is not may still be on its way.
+ */
+export async function storedTargets(
+  database: DrizzleD1Database<Record<string, unknown>>,
+  userId: string,
+  kind: CreateKind,
+  targetIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const rows = await readInChunks([...targetIds], (chunk) =>
+    database
+      .select({ targetId: idempotencyKeys.targetId })
+      .from(idempotencyKeys)
+      .where(
+        and(
+          eq(idempotencyKeys.userId, userId),
+          eq(idempotencyKeys.kind, kind),
+          inArray(idempotencyKeys.targetId, chunk),
+        ),
+      ),
+  );
+  return new Set(rows.map((row) => row.targetId));
 }
 
 /**

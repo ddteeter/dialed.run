@@ -69,6 +69,7 @@ import {
 } from "./helpers";
 import { purgePublicPages } from "../operator-purge";
 import { limitsOff } from "../limits-posture";
+import { storedByAPress } from "../stored-by-a-press";
 
 /**
  * D-130, design 149: a copyright takedown hides for 30 days; a counter-
@@ -128,6 +129,7 @@ async function posted() {
     screenStatus: "pass",
     fingerprint: "00ff00ff00ff00ff",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { author, runId, entryId, photoId, key };
 }
 
@@ -1594,6 +1596,7 @@ async function secondPhoto(author: string, entryId: string) {
     position: 1,
     screenStatus: "pass",
   });
+  await storedByAPress(author, "entry_photo", key);
   return { photoId, key };
 }
 
