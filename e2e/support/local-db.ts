@@ -1,7 +1,7 @@
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
+import { getPlatformProxy } from "wrangler";
 
 import { LockRetryingDatabase } from "./busy-retry";
-import { withLocalBindings } from "./local-bindings";
 
 /**
  * Handles onto the same local D1 databases the dev server reads. Verified
@@ -28,17 +28,19 @@ export interface LocalDatabases {
  * database's lock: the two processes share one SQLite file, and this is the
  * one place every seed and read passes through (`./busy-retry`).
  *
- * The runtime behind the handles is shared with the calls around this one
- * and closes itself (`./local-bindings`), so the handles are good only
- * inside `fn`.
+ * Always dispose: a leaked proxy keeps the process alive and Playwright
+ * hangs after the last test.
  */
 export async function withLocalDb<T>(
   fn: (db: LocalDatabases) => Promise<T>,
 ): Promise<T> {
-  return withLocalBindings((env) =>
-    fn({
+  const { env, dispose } = await getPlatformProxy<Env>();
+  try {
+    return await fn({
       core: drizzle(new LockRetryingDatabase(env.DIALED_CORE)),
       weather: drizzle(new LockRetryingDatabase(env.DIALED_WEATHER)),
-    }),
-  );
+    });
+  } finally {
+    await dispose();
+  }
 }
