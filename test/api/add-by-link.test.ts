@@ -6,10 +6,12 @@ import { linkReads, wardrobeItems } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import type { linkValuesSchema } from "../../src/lib/contracts/api-v1/links";
 import { newUlid } from "../../src/lib/ids";
+import { nowSeconds } from "../../src/lib/now";
 import { Refused, Unreadable } from "../../src/modules/api/answers";
 import { linkReadOf } from "../../src/modules/api/links";
 import { deleteItem } from "../../src/modules/closet/service";
 import type { LinkFill } from "../../src/modules/enrichment/link-reads";
+import { enrichmentMessageSchema } from "../../src/modules/enrichment/queue-messages";
 import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { signedIn } from "../auth/app-sessions";
 import { makeEntry, makeRun } from "../feed/helpers";
@@ -66,18 +68,43 @@ describe("POST /v1/link-reads", () => {
 
   it("answers a link the catalogue had before reads were kept, whose id is no ULID", async () => {
     const { bearer } = await signedIn();
-    // As core migration 0006 wrote one for each product with a link.
+    // An id as core migration 0006 wrote one for each product with a link.
+    // Read today: one that found no name is asked again after its first
+    // day (#1896), and the next test's is.
     const readId = crypto.randomUUID().replaceAll("-", "");
     const url = `https://shop.example.com/${readId}`;
     await db
       .insert(linkReads)
-      .values({ id: readId, url, status: "done", createdAt: 1 });
+      .values({ id: readId, url, status: "done", createdAt: nowSeconds() });
     const read = { readId, state: "missed", values: {} };
     const started = await call("/v1/link-reads", bearer, { body: { url } });
     expect(started).toMatchObject({ status: 200, body: read });
     expect(await bodyOf(`/v1/link-reads/${readId}`, bearer)).toStrictEqual(
       read,
     );
+  });
+
+  it("asks an old read that found no name again, by the id it had, though that is no ULID", async () => {
+    const { bearer } = await signedIn();
+    const send = vi.spyOn(env.ENRICHMENT_QUEUE, "send").mockResolvedValue({
+      metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+    });
+    const readId = crypto.randomUUID().replaceAll("-", "");
+    const url = `https://shop.example.com/${readId}`;
+    await db
+      .insert(linkReads)
+      .values({ id: readId, url, status: "done", createdAt: 1 });
+    const started = await call("/v1/link-reads", bearer, { body: { url } });
+    expect(started).toMatchObject({
+      status: 200,
+      body: { readId, state: "pending", values: {} },
+    });
+    expect(send).toHaveBeenCalledOnce();
+    // The consumer parses what was sent, the old id included.
+    expect(
+      enrichmentMessageSchema.parse(send.mock.lastCall?.[0]),
+    ).toStrictEqual({ type: "read-link", readId });
+    send.mockRestore();
   });
 
   it("refuses text that is no link by its member, and a denied link", async () => {
