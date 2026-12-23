@@ -6,6 +6,7 @@ import DialedDomain
 
 /// Log in (iOS-2 item 1).
 public struct SignInView: View {
+  @Environment(\.dynamicTypeSize) private var size
   @State private var model: SignInModel
 
   /// It keeps the first model it is given for as long as it is on screen.
@@ -21,13 +22,21 @@ public struct SignInView: View {
         ClosedAccount()
       }
       form
-      HStack(spacing: Space.step2) {
+      newHere {
         Words(.auth(.newHere), .small)
         WebLink(.auth(.createAccount)) { model.page = .signUp }
       }
       WebLink(.auth(.privacyPolicy)) { model.page = .privacy }
     }
     .webPage($model.page) {}
+  }
+
+  /// One line, or two where the text is too large for the question and its
+  /// link to share one.
+  private var newHere: AnyLayout {
+    size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.step2))
+      : AnyLayout(HStackLayout(spacing: Space.step2))
   }
 
   private var form: some View {
