@@ -65,5 +65,6 @@ cannot settle in as an answer.
 ## Test plan
 
 Vitest: the coverage test and its check's own cases (`worker`), and the specs on
-their hosts (`acceptance`). Taking a spec away fails the coverage test; done by
-hand for each new spec.
+their hosts (`acceptance`). Taking away a spec that
+alone asks an operation fails the coverage test; tried by hand for the first six
+new specs, not for the three in `specs/kit`.
