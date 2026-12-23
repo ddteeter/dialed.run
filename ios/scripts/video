@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 # Records the lane's booted simulator (design 392):
 #   video start | video stop       around whatever you do between them
@@ -18,8 +18,8 @@ start() {
   if [ -f "$recording" ] && kill -0 "$(cut -d' ' -f1 "$recording")" 2>/dev/null; then
     run_fail "video: already recording; fix: run ios/scripts/video stop"
   fi
-  # A background job in a plain sh ignores SIGINT, which is what ends a
-  # recording; job control leaves the signal alone.
+  # A background job ignores SIGINT, which is what ends a recording, unless
+  # job control is on. Linux's sh has none without a terminal; bash does.
   set -m
   xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force "$RUN_DIR/video.mp4" \
     >"$RUN_DIR/simctl.log" 2>&1 </dev/null &

@@ -260,7 +260,7 @@ export function newMachine(): Machine {
     GIT_CONFIG_NOSYSTEM: "1",
   };
   const run = (command: string, args: readonly string[] = []): Run => {
-    const child = spawnSync("/bin/sh", [command, ...args], {
+    const child = spawnSync(command, args, {
       cwd: repo,
       encoding: "utf8",
       env,

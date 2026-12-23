@@ -385,7 +385,11 @@ describe("test-logic", () => {
   it("refuses a package it does not know, and passes TEST_RUNNER_ values on", () => {
     const machine = machineWithPackages();
     expect(command(machine, "test-logic", ["Nope"]).status).toBe(3);
-    machine.run("-c", ["TEST_RUNNER_PLANT_FAIL=1 sh ios/scripts/test-logic A"]);
+    machine.run("env", [
+      "TEST_RUNNER_PLANT_FAIL=1",
+      "ios/scripts/test-logic",
+      "A",
+    ]);
     expect(callsOf(machine, "swift")).toStrictEqual([
       "swift test A PLANT_FAIL=1",
     ]);

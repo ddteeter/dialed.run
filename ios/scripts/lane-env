@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 # The lane's values, and its local Worker (design 388):
 #   lane-env          prints ios/.derived/lane.env
@@ -82,7 +82,8 @@ start_worker() {
       >"$WORKER_DIR/migrate.log" 2>&1 </dev/null ||
       fail "worker: could not migrate $database; log: $WORKER_DIR/migrate.log"
   done
-  # Job control gives the background job a process group of its own. It is
+  # Job control gives the background job a process group of its own; Linux's
+  # sh has none without a terminal, so this script is bash's. It is
   # closed off from the caller's locks (lib/slots.sh, lib/lane.sh), which it
   # would otherwise hold for as long as it runs.
   set -m

@@ -53,7 +53,7 @@ function grandchild(machine: Machine): number {
 
 function isServing(machine: Machine, tree: string): boolean {
   const url = `${String(laneEnv(tree).API_BASE_URL)}/v1/meta`;
-  return machine.run("-c", [`curl -sf -m 5 ${url}`]).status === 0;
+  return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
 }
 
 /**
@@ -121,7 +121,7 @@ describe("lane-up", () => {
     machine.script(other, "lane-up", "first");
     machine.script(machine.repo, "lane-up", "a");
     const before = laneEnv(machine.repo);
-    machine.run("-c", [`xcrun simctl delete ${String(before.SIM_UDID)}`]);
+    machine.run("xcrun", ["simctl", "delete", String(before.SIM_UDID)]);
     machine.script(other, "lane-down");
     expect(machine.script(machine.repo, "lane-up", "a").status).toBe(0);
     const after = laneEnv(machine.repo);
@@ -308,7 +308,7 @@ describe("lane-down", () => {
     expect(run.out).toContain("RESULT lane-down passed lane=a");
     expect(machine.devices()).toStrictEqual(["iPhone 17"]);
     expect(existsSync(path.join(machine.repo, "ios/.derived"))).toBe(false);
-    expect(machine.run("-c", ["curl -sf localhost:3201/v1/meta"]).status).toBe(
+    expect(machine.run("curl", ["-sf", "localhost:3201/v1/meta"]).status).toBe(
       7,
     );
     expect(machine.script(machine.repo, "lane-down").status).toBe(0);
