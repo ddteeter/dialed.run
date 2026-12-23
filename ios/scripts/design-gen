@@ -1,0 +1,18 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Writes the iOS design contract from design/ (DES-05, design 382). The
+# generator is web-side TypeScript, scripts/design/ios-design-gen.ts; this
+# is its door from ios/, since no npm script is named ios:*.
+#   design-gen [--check | --report-provisional]
+# Exit 0 when done or up to date, 1 when --check finds a difference, 3 when
+# the web's packages are not installed.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+cd -- "$IOS_DIR/.." || exit 3
+[ -x node_modules/.bin/tsx ] || {
+  echo "design-gen: run npm ci first"
+  exit 3
+}
+exec node_modules/.bin/tsx scripts/design/ios-design-gen.ts "$@"

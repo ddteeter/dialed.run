@@ -82,7 +82,7 @@ The app requests read access only, to `HKObjectType.workoutType()`, `HKSeriesTyp
 | field          | from HealthKit                                           | notes                                                                                     |
 | -------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `startedAt`    | `HKWorkout.startDate`                                    |                                                                                           |
-| `durationS`    | workout duration                                         |                                                                                           |
+| `durationS` | `endDate` less `startDate` | elapsed, pauses included, in whole seconds; `HKWorkout.duration` leaves pauses out (design 381) |
 | `distanceM`    | workout distance                                         | PLAT-02 confirms the statistics API name in Xcode 26                                      |
 | `indoor`       | `HKMetadataKeyIndoorWorkout`                             | an absent key is unknown, not indoor                                                      |
 | `rpe` (effort) | `workoutEffortScore`                                     | prefills `effort` as a watch rating does (`effortFromWatch`, `src/lib/contracts/runs.ts`) |

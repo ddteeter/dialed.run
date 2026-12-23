@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { parseT1 } from "../../scripts/design/t1";
+
 /**
  * Rule 02 · contrast floors, measured against T1 itself.
  *
@@ -57,34 +59,7 @@ function elevationLift(): {
   };
 }
 
-/**
- * One T1 row: `['Muted', '--muted', '#7A7A70', '#8B8B93', 'note'],`.
- */
-const T1_ROW =
-  /\[\s*'[^']*',\s*'(?<role>--\w[\w-]*)',\s*'(?<light>#[\dA-Fa-f]{6})',\s*'(?<dark>#[\dA-Fa-f]{6})'/gu;
-
-interface Pair {
-  readonly role: string;
-  readonly light: string;
-  readonly dark: string;
-}
-
-/**
- * `Array.from(iterable, mapFn)`, and that is not a style preference.
- *
- * `[...theme.matchAll(T1_ROW)].map(…)` trips
- * `unicorn/prefer-iterator-to-array`, whose advice is `Iterator#toArray()`
- * — which this project's TS lib does not have, so taking it turns one
- * lint error into a dozen `any` errors downstream. CLAUDE.md records that
- * trap, and three fix passes walked into it on this file. `Array.from`
- * with a mapping function consumes the iterator directly: no spread, no
- * intermediate array, and nothing for either rule to object to.
- */
-const t1: Pair[] = Array.from(theme.matchAll(T1_ROW), (match) => ({
-  role: match.groups?.role ?? "",
-  light: (match.groups?.light ?? "").toLowerCase(),
-  dark: (match.groups?.dark ?? "").toLowerCase(),
-}));
+const t1 = parseT1(theme);
 
 /**
  * The `--name: value;` declarations inside one selector's block.
