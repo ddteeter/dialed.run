@@ -43,8 +43,15 @@ Build first, or the video opens with the build: a new scratch test always makes
 the last one stale. Don't pass `--fresh`, which shuts the simulator down while
 it records.
 
-It prints `VIDEO <file.mp4>`, under `ios/.derived/results/`. There is no
-narration and no sound: say in the PR body what each part shows.
+It prints `VIDEO <file.mp4>`, under `ios/.derived/results/`. It opens on the
+home screen while Xcode starts the test, for several seconds. Cut that off,
+with the second the app appears:
+
+```bash
+ffmpeg -ss <second> -i <file.mp4> <change>.demo.mp4
+```
+
+There is no narration and no sound: say in the PR body what each part shows.
 
 A failed test leaves a video too. Attach only one whose run ended
 `RESULT journeys passed`. `docs/ios/testing.md` has the commands and exit codes.

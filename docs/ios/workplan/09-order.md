@@ -59,7 +59,7 @@ machine.
 - **Repo and agent loop:** REPO-04, REPO-05, TEST-03, REPO-13, TEST-04,
   TEST-05, REPO-09, REPO-06, TEST-08, TEST-11, TEST-12, TEST-13.
 - **Design system:** DES-05; then DES-06 to DES-09; DES-10 and DES-11;
-  DES-12; DES-13 (needs round iOS-1's rulings); DES-14; TEST-06. DES-15
+  DES-12; DES-13; DES-14; TEST-06. DES-15
   (round iOS-2) goes out with the questions the build raises.
 - **Platform:** PLAT-13 (after REPO-09 and API-10), PLAT-14; GR-27 and then
   GR-17, so mutation gates before the feature lanes start; PLAT-02,
