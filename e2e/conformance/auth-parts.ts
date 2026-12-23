@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { colorRoleOf, signatureOf } from "../support/conformance";
+import { signatureOf } from "../support/conformance";
 
 /**
  * Region-level comparison for the round-22 frames (Auth, the landing bar,
@@ -59,11 +59,4 @@ export async function wordsOf(
 ): Promise<readonly string[]> {
   const rows = await signatureOf(page, selector);
   return rows.flat();
-}
-
-/**
-The T1 role a region's top border resolves to.
-*/
-export async function borderOf(page: Page, selector: string): Promise<string> {
-  return colorRoleOf(page, selector, "borderTopColor");
 }

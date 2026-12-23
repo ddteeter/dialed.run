@@ -33,8 +33,8 @@ export const BOARD_MORNING = Math.floor(Date.UTC(2026, 7, 29, 11, 4) / 1000);
 /**
 6.2 miles, and 51:38 — A1's "6.2 MI · 51:38".
 */
-export const BOARD_DISTANCE_M = 9978;
-export const BOARD_DURATION_S = 3098;
+const BOARD_DISTANCE_M = 9978;
+const BOARD_DURATION_S = 3098;
 
 const LAT = 44.98;
 const LNG = -93.27;

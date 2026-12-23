@@ -47,7 +47,7 @@ const GUIDEPUP = classicScript(
  * How far a transcript may run before it is cut: a long feed is a few
  * hundred phrases, and a page that never ends must still end.
  */
-export const MAX_PHRASES = 1500;
+const MAX_PHRASES = 1500;
 
 /**
  * The phrases it says last, which mark the end of the walk: Guidepup

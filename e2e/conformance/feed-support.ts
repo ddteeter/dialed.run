@@ -238,7 +238,7 @@ export async function seedNowReading(
  * A reading at a place and hour, exactly as the attach path caches one.
  * `lat`/`lng` are taken as already rounded to the cache's two places.
  */
-export async function seedObservation(
+async function seedObservation(
   rows: Seeded,
   place: { lat: number; lng: number },
   at: number,

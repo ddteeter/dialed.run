@@ -31,7 +31,7 @@ const ULID = /[0-9A-HJKMNP-TV-Z]{26}/gu;
  * `@:handle`, so a finding on one garment is the same finding on the
  * next.
  */
-export function routeOf(pathname: string): string {
+function routeOf(pathname: string): string {
   return pathname
     .replaceAll(ULID, ":id")
     .split("/")
@@ -49,7 +49,7 @@ export function routeOf(pathname: string): string {
  * numbers, which are counts, times and seeded handles. A time's AM or
  * PM goes too: a label that reads the clock differs by time of day.
  */
-export function nodeOf(described: string): string {
+function nodeOf(described: string): string {
   return described
     .replaceAll(/_[rR]_[\dA-Za-z]+_/gu, ":rid")
     .replaceAll(ULID, ":id")

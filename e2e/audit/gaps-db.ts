@@ -118,7 +118,7 @@ export async function observeNowhere(feelsLikeC: number): Promise<void> {
   });
 }
 
-export async function cleanGaps(): Promise<void> {
+async function cleanGaps(): Promise<void> {
   // Builders where a value is bound: a raw statement with one throws
   // inside `batch()` (see `deleteWhereLike`).
   const mayaBlocks = or(

@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { toJSONAsync } from "seroval";
+
+import { SERVER_FN_PREFIX } from "../../src/modules/ops/edge/server-fn-path";
+
 /**
  * Which server function a request calls, by name, against either server
  * the suite drives (`E2E_SERVER` in playwright.config.ts).
@@ -63,4 +67,72 @@ function serverFnName(segment: string): string {
 export function isServerFnCall(url: string, name: string): boolean {
   const segment = new URL(url).pathname.split("/").pop() ?? "";
   return `${url} ${serverFnName(segment)}`.includes(name);
+}
+
+/**
+ * How long one call may take: a dev server compiles the function's module
+ * on its first request.
+ */
+const CALL_MS = 60_000;
+
+/**
+ * A server function by where it is declared and the name it is exported as.
+ */
+interface ServerFn {
+  readonly file: string;
+  readonly name: string;
+}
+
+/**
+ * The ids a browser would call from `file`: a dev server serves the module
+ * with each function replaced by its client stub, which names the id. A
+ * build serves no source, so its manifest is read instead.
+ */
+async function clientIdsIn(origin: string, file: string): Promise<string[]> {
+  const served = await fetch(new URL(file, origin), {
+    signal: AbortSignal.timeout(CALL_MS),
+  });
+  const text = await served.text();
+  const type = served.headers.get("content-type") ?? "";
+  if (!type.includes("javascript"))
+    return Array.from(manifestNames(), ([id]) => id);
+  const stubs = text.matchAll(/createClientRpc\(\s*"([^"]+)"/gu);
+  return Array.from(stubs, ([, id = ""]) => id);
+}
+
+/**
+ * Calls a POST server function from Node, as the app's own page does: its
+ * id, the app's `Origin` (its CSRF check reads it), and the input in the
+ * form Start's client writes, by the serializer Start uses. A function
+ * that refuses with a value still answers 200, so the caller checks what
+ * the call was for.
+ */
+export async function postServerFn(
+  origin: string,
+  { file, name }: ServerFn,
+  data: Readonly<Record<string, unknown>>,
+  cookie = "",
+): Promise<void> {
+  const ids = await clientIdsIn(origin, file);
+  const [id, ...others] = ids.filter((each) =>
+    serverFnName(each).includes(name),
+  );
+  if (id === undefined || others.length > 0) {
+    throw new Error(`${file} does not serve one server function "${name}"`);
+  }
+  const response = await fetch(new URL(`${SERVER_FN_PREFIX}${id}`, origin), {
+    method: "POST",
+    headers: {
+      origin,
+      cookie,
+      "content-type": "application/json",
+      "x-tsr-serverFn": "true",
+    },
+    body: JSON.stringify(await toJSONAsync({ data })),
+    signal: AbortSignal.timeout(CALL_MS),
+  });
+  const said = await response.text();
+  if (!response.ok) {
+    throw new Error(`${name} answered ${String(response.status)}: ${said}`);
+  }
 }
