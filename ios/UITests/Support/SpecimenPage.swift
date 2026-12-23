@@ -79,11 +79,15 @@ struct SpecimenPage {
     XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
   }
 
-  /// Drags a sheet down by its heading, as a hand would to close it.
-  func swipeSheetAway(_ heading: String) {
+  /// Drags a sheet down by its heading, as a hand would to close it: slowly,
+  /// or with a flick.
+  func swipeSheetAway(_ heading: String, _ speed: XCUIGestureVelocity = .default) {
     let top = app.staticTexts[heading].firstMatch.coordinate(
       withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
     )
-    top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)))
+    top.press(
+      forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)),
+      withVelocity: speed, thenHoldForDuration: 0
+    )
   }
 }

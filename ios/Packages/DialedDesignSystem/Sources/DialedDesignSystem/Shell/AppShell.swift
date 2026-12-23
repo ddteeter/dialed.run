@@ -28,7 +28,7 @@ public struct AppShell<Page: View>: View {
       }
     }
     .tabBarMinimizeBehavior(.never)
-    .besideTabBar { LogRunButton(action: logRun) }
+    .tabViewBottomAccessory { LogRunButton(action: logRun) }
   }
 }
 

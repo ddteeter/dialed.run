@@ -23,19 +23,34 @@ final class SheetSpecimenTests: XCTestCase {
   }
 
   @MainActor
-  func testTypedInputIsAskedAboutBeforeItIsLost() {
+  func testCloseAsksBeforeWhatWasTypedIsLost() {
+    let page = launchSheets()
+    page.open("Typed")
+    page.button("Close").tap()
+    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
+    keepScreenshot(of: page.app, "sheets asking after Close")
+    page.button("Discard").tap()
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testAFlickAsksBeforeWhatWasTypedIsLost() {
+    let page = launchSheets()
+    page.open("Typed")
+    page.swipeSheetAway("Typed", XCUIGestureVelocity(2000))
+    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
+    keepScreenshot(of: page.app, "sheets asking after a flick")
+    page.button("Keep editing").tap()
+    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").isHittable)
+  }
+
+  @MainActor
+  func testASlowDragAsksBeforeWhatWasTypedIsLost() {
     let page = launchSheets()
     page.open("Typed")
     page.swipeSheetAway("Typed")
     XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
-    keepScreenshot(of: page.app, "sheets asking after a swipe")
-    page.button("Keep editing").tap()
-    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: 5))
-    page.button("Close").tap()
-    XCTAssertTrue(page.button("Discard").waitForExistence(timeout: 5))
-    keepScreenshot(of: page.app, "sheets asking after Close")
-    page.button("Discard").tap()
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
   }
 
   /// A swipe that is asked about must not stop SwiftUI hearing of later ones.
@@ -43,7 +58,7 @@ final class SheetSpecimenTests: XCTestCase {
   func testASheetStillOpensAndClosesAfterOneThatAsked() {
     let page = launchSheets()
     page.open("Typed")
-    page.swipeSheetAway("Typed")
+    page.swipeSheetAway("Typed", XCUIGestureVelocity(2000))
     XCTAssertTrue(page.button("Discard").waitForExistence(timeout: 5))
     page.button("Discard").tap()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
