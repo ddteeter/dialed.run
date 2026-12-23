@@ -1178,7 +1178,7 @@
     },
     {
       "name": "eslint-plugin-unicorn",
-      "version": "80.0.0",
+      "version": "81.0.2",
       "licence": "MIT",
       "project": "https://github.com/sindresorhus/eslint-plugin-unicorn#readme"
     },
