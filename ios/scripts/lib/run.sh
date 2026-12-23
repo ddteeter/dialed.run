@@ -57,6 +57,13 @@ sim_state() {
     jq -r --arg udid "$SIM_UDID" '[.devices[][] | select(.udid == $udid) | .state][0] // "Missing"'
 }
 
+# The simulator's runtime as simctl names it, or nothing when it is gone.
+sim_runtime() {
+  xcrun simctl list devices -j |
+    jq -r --arg udid "$SIM_UDID" '.devices | to_entries[]
+      | select(any(.value[]; .udid == $udid)) | .key | sub("^.*\\."; "")'
+}
+
 # Files changed since the branch left main, uncommitted ones included, by
 # their path in the repo.
 changed_files() {

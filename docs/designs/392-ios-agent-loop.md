@@ -47,20 +47,22 @@ and Swift 6.3.3 printed: a failing screen run, a failing package, a compile
 error. **Built by hand, so not proven against the real tool:** the retry
 (`Repetition`) and crash shapes, and the check files.
 
-## Not run yet
+## Run for real, 2026-12-22
 
-No Swift is built while the machine is shared, so these wait for the
-coordinator's word:
+On an iPhone 17 simulator, on #1927's branch, which adds the tests they need:
 
-- every command once against the real app and simulator;
-- the planted failing test in each tier (`TEST_RUNNER_PLANT_FAIL=1`), which
-  is Swift and so needs the Swift gate to commit;
-- a wrong `IOS_RUNTIME` exiting 3, and a second `test-hosted` after
-  `sim boot` not booting again, on the real tools.
+- the build, all three tiers, `shot` and `video` pass;
+- a planted failure (`TEST_RUNNER_PLANT_FAIL=1`) exits 1 in each tier and
+  names its file and line, and a compile error exits 2;
+- a second `test-hosted` after `sim boot` leaves it booted.
+
+A wrong `IOS_RUNTIME` first exited 0: the tests ran on the lane's own
+simulator and never read the pin. Each tier now compares the two before it
+builds, and exits 3.
 
 ## Issues
 
-- Closes: #1925, once the list above has run.
+- Closes: #1925.
 
 ## Open questions
 

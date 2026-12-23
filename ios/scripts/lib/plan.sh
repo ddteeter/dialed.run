@@ -74,6 +74,9 @@ run_plan() {
 
   run_begin "$command"
   run_lane
+  runtime=$(sim_runtime)
+  [ -z "$runtime" ] || [ "$runtime" = "iOS-$(echo "$IOS_RUNTIME" | tr . -)" ] ||
+    run_fail "simulator: $SIM_NAME runs $runtime, but toolchain.env pins iOS $IOS_RUNTIME; fix: run ios/scripts/lane-down, then lane-up"
   if [ -n "$changed" ]; then
     files=$(changed_files) || run_fail "git: no merge base with origin/main; fix: git fetch origin"
     features=$(changed_features "$files")

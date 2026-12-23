@@ -499,6 +499,20 @@ describe("the simulator tiers", () => {
     expect(linesOf(passed).at(-2)).toContain("exited 70 with no failing test");
   });
 
+  it("exits 3 before it builds when the lane's simulator is not on the pinned runtime", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    const pins = path.join(machine.repo, "ios/toolchain.env");
+    machine.write(pins, `${readFileSync(pins, "utf8")}\nIOS_RUNTIME=99.9\n`);
+    const run = command(machine, "test-hosted");
+    expect(run.status).toBe(3);
+    expect(run.out).toMatch(
+      /FAIL simulator: .* runs iOS-[\d-]+, but toolchain\.env pins iOS 99\.9; fix: /u,
+    );
+    expect(testRuns(machine)).toStrictEqual([]);
+    expect(machine.calls()).not.toContain("xcodegen");
+  });
+
   it("turns its options into tests to run and the runner's environment", () => {
     const machine = machineWithLane();
     machine.write("bundle/tests.json", PASSING);

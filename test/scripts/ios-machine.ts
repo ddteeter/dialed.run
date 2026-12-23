@@ -46,7 +46,7 @@ case "$1 $2" in
 "simctl create")
   [ ! -e "$MACHINE/no-create" ] || exit 1
   udid="UDID-$(wc -l <"$MACHINE/calls" | tr -d ' ')"
-  change --arg u "$udid" --arg n "$3" '.devices.ios += [{udid: $u, name: ($n), state: "Shutdown"}]'
+  change --arg u "$udid" --arg n "$3" --arg r "$5" '.devices[$r] += [{udid: $u, name: ($n), state: "Shutdown"}]'
   echo "$udid" ;;
 "simctl boot") [ ! -e "$MACHINE/no-boot" ] && set_state "$3" Booted ;;
 "simctl shutdown") [ "$(state_of "$3")" = Booted ] && set_state "$3" Shutdown ;;
@@ -243,7 +243,7 @@ export function newMachine(): Machine {
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
   writeFileSync(callLog, "");
-  writeFileSync(state, JSON.stringify({ devices: { ios: [] } }));
+  writeFileSync(state, JSON.stringify({ devices: {} }));
   fillRepo(repo);
 
   const env = {
