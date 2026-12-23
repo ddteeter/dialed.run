@@ -26,10 +26,14 @@ final class PhotoSpecimenTests: XCTestCase {
   func testAPullDownClosesUnlessThePhotoIsZoomed() {
     let page = launchSpecimen("photos", .dark)
     open(page)
-    page.window.pinch(withScale: 3, velocity: 3)
+    // On the photo and not the window, whose top is the header: a finger that
+    // starts there is no part of the pinch.
+    let photo = page.image("Photo 1 of 3")
+    photo.pinch(withScale: 3, velocity: 3)
     page.window.swipeDown()
     XCTAssertFalse(page.button("Close").waitForNonExistence(timeout: 2))
-    page.window.pinch(withScale: 0.1, velocity: -3)
+    keepScreenshot(of: page.app, "a zoomed photo, pulled down")
+    photo.pinch(withScale: 0.1, velocity: -3)
     page.window.swipeDown()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
   }

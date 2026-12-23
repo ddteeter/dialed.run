@@ -123,7 +123,10 @@ private struct ZoomingImage: UIViewRepresentable {
   }
 
   func updateUIView(_ view: ZoomView, context _: Context) {
-    view.picture.image = image
+    if view.picture.image !== image {
+      view.picture.image = image
+      view.setNeedsLayout()
+    }
   }
 }
 
@@ -139,7 +142,6 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     contentInsetAdjustmentBehavior = .never
     showsVerticalScrollIndicator = false
     showsHorizontalScrollIndicator = false
-    picture.contentMode = .scaleAspectFit
     addSubview(picture)
   }
 
@@ -150,9 +152,22 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     if zoomScale == minimumZoomScale {
-      picture.frame = CGRect(origin: .zero, size: bounds.size)
-      contentSize = bounds.size
+      picture.frame.size = fitted
+      contentSize = fitted
     }
+    // Zoomed or not, it is in the middle of any room it does not fill, and
+    // only the picture scrolls: the room round it is not part of it.
+    picture.frame.origin = CGPoint(
+      x: max(0, (bounds.width - picture.frame.width) / 2),
+      y: max(0, (bounds.height - picture.frame.height) / 2)
+    )
+  }
+
+  /// The picture's size when all of it shows, at its own ratio.
+  private var fitted: CGSize {
+    guard let size = picture.image?.size, size.width > 0, size.height > 0 else { return .zero }
+    let scale = min(bounds.width / size.width, bounds.height / size.height)
+    return CGSize(width: size.width * scale, height: size.height * scale)
   }
 
   func viewForZooming(in _: UIScrollView) -> UIView? {
