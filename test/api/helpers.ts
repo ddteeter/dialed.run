@@ -8,7 +8,12 @@ import type { Audience } from "../../src/lib/contracts/audience";
 import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
 import { runsPageSchemas } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
-import type { BodyReader } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
+import type {
+  BodyReader,
+  OperationInput,
+  OperationResult,
+} from "../../src/modules/api/operations";
 import { apiDeps } from "../../src/modules/api/deps";
 import { runDeps, type RunDeps } from "../../src/modules/api/runs";
 import { serveApi } from "../../src/modules/api/serve";
@@ -84,6 +89,22 @@ export const BARE = {
   ifNoneMatch: undefined,
   idempotencyKey: undefined,
 };
+
+/**
+ * What a session row answers `userId`, from a table built for the test.
+ * The Worker builds its table once, so a row that calls nothing would
+ * still answer every test after the first in a file.
+ */
+export async function answeredBy(
+  id: string,
+  userId: string,
+  sent: Partial<OperationInput>,
+): Promise<OperationResult | undefined> {
+  const row = operationRows().find((candidate) => candidate.id === id);
+  if (row?.scheme !== "session") return undefined;
+  const session = { userId, sessionId: newUlid() };
+  return row.handle({ ...BARE, params: {}, query: {}, ...sent, session });
+}
 
 /**
  * The run reads' deps for a holder whose `garmin` runs are served or

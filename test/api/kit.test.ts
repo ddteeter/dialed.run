@@ -20,7 +20,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { bodyOf, call } from "./helpers";
+import { answeredBy, bodyOf, call } from "./helpers";
 
 /**
  * Putting a kit on a run (design 383 §A), through the real frame: what
@@ -346,5 +346,27 @@ describe("POST /v1/kits", () => {
         idempotencyKey: newUlid(),
       }),
     ).rejects.toThrow(new Error("broken"));
+  });
+});
+
+describe("the kit's rows, from a table of their own", () => {
+  it("attach a kit and answer it", async () => {
+    const { userId } = await signedIn();
+    const runId = await makeRun({ userId });
+    const tee = await makeItem({ userId });
+    const sent = JSON.stringify({ runId, pieceIds: [tee] });
+    const made = await answeredBy("attachKit", userId, {
+      readBody: () => Promise.resolve(new TextEncoder().encode(sent)),
+      bodyType: "application/json",
+      idempotencyKey: newUlid(),
+    });
+    const [kit] = await kitsOn(runId);
+    expect(made).toMatchObject({
+      answer: "created",
+      location: `/v1/kits/${String(kit?.id)}`,
+    });
+    expect(
+      await answeredBy("kit", userId, { params: { kitId: String(kit?.id) } }),
+    ).toMatchObject({ answer: "body", body: { data: { id: kit?.id } } });
   });
 });

@@ -24,7 +24,7 @@ import {
   resetTables,
   syncRunConditions,
 } from "../feed/helpers";
-import { bodyOf, call, responseOf } from "./helpers";
+import { answeredBy, bodyOf, call, responseOf } from "./helpers";
 
 /**
  * The feed's reads and a kit's photo (design 383 §D), through the real
@@ -320,6 +320,16 @@ describe("GET /v1/kits/{kitId}/photos/{photoId}", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toStrictEqual(
       new Uint8Array([1, 2, 3]),
     );
+  });
+
+  it("is served by its row, from a table of its own", async () => {
+    const { userId } = await runner();
+    const kitId = await kitOf(userId, "private");
+    const path = await photoOn(kitId, userId, "pass");
+    const served = await answeredBy("kitPhoto", userId, {
+      params: { kitId, photoId: path.slice(-26) },
+    });
+    expect(served?.answer).toBe("served");
   });
 
   it("answers its author alone for a private kit or a photo that did not pass", async () => {

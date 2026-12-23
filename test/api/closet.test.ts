@@ -14,12 +14,11 @@ import { closetSchemas } from "../../src/lib/contracts/api-v1/closet";
 import { garmentVersionId } from "../../src/lib/garment-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { apiDeps, serveApi } from "../../src/modules/api";
-import { operationRows } from "../../src/modules/api/operation-rows";
 import { createItem, retireItem } from "../../src/modules/closet/service";
 import { uploadItemPhoto } from "../../src/modules/closet/photos";
 import type { Classify } from "../../src/modules/safety/screening";
 import { signedIn } from "../auth/app-sessions";
-import { liveToken, UNREAD } from "./helpers";
+import { answeredBy, liveToken } from "./helpers";
 
 const db = primaryCoreDb();
 
@@ -328,29 +327,15 @@ describe("GET /v1/closet/pieces/{pieceId}/photos/{size}", () => {
 describe("the closet's rows, from a table of their own", () => {
   it("answer the piece and its photo", async () => {
     const { userId, shoe } = await runnerWithPhoto();
-    const rows = operationRows();
-    const handled = (id: string, params: Record<string, string>) => {
-      const row = rows.find((candidate) => candidate.id === id);
-      return row?.scheme === "session"
-        ? row.handle({
-            readBody: UNREAD,
-            bodyType: undefined,
-            connectingIp: undefined,
-            ifNoneMatch: undefined,
-            idempotencyKey: undefined,
-            params,
-            query: {},
-            session: { userId, sessionId: newUlid() },
-          })
-        : undefined;
-    };
-    expect(await handled("closetPiece", { pieceId: shoe.id })).toMatchObject({
+    const pieceId = shoe.id;
+    expect(
+      await answeredBy("closetPiece", userId, { params: { pieceId } }),
+    ).toMatchObject({
       answer: "body",
       body: { data: { id: shoe.id, name: "Daily trainer" } },
     });
-    const served = await handled("closetPhoto", {
-      pieceId: shoe.id,
-      size: "card",
+    const served = await answeredBy("closetPhoto", userId, {
+      params: { pieceId, size: "card" },
     });
     expect(served?.answer).toBe("served");
   });

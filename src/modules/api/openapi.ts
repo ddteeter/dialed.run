@@ -508,6 +508,17 @@ function told(union: JsonSchema, place: string, define: Define): JsonSchema {
 }
 
 /**
+ * What `opened` writes for an enum whose values are of one type: that both
+ * members are there says it, since what they hold is zod's own.
+ */
+function openEnumSchema() {
+  const values = z.custom<NonNullable<JsonSchema["enum"]>>();
+  const type = z.custom<Extract<JsonSchema["type"], string>>();
+  const members = z.tuple([z.object({ enum: values }), z.object({ type })]);
+  return z.object({ anyOf: members });
+}
+
+/**
  * An opened enum that may be null: `null` beside the type its other
  * values have, which takes what a third member would. Apple's Swift
  * generator leaves out, and says nothing of it, a member whose `anyOf`
@@ -515,10 +526,10 @@ function told(union: JsonSchema, place: string, define: Define): JsonSchema {
  * when `open` is no enum opened to one type.
  */
 function nullInEnum(open: JsonSchema | undefined): JsonSchema | undefined {
-  const [values, beside] = open?.anyOf ?? [];
-  return values?.enum !== undefined && typeof beside?.type === "string"
-    ? { anyOf: [values, { type: [beside.type, "null"] }] }
-    : undefined;
+  const read = openEnumSchema().safeParse(open);
+  if (!read.success) return undefined;
+  const [{ enum: values }, { type }] = read.data.anyOf;
+  return { anyOf: [{ type, enum: values }, { type: [type, "null"] }] };
 }
 
 /**
