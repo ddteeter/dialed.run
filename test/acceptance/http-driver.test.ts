@@ -76,7 +76,6 @@ function listedRun(id: string, km: number) {
 }
 
 const PIECES_CURSOR = "MDFKMEFCQ0RFRkdISktNTlBRUlNUVldYWVo";
-const RUNS_CURSOR = runCursorOf(1_794_300_000, AN_ID);
 
 /**
 An in-process closet that holds `pieces`, and the writes it was asked for.
@@ -127,6 +126,7 @@ describe("the HTTP driver's closet", () => {
   });
 
   it("reads every page, and each piece's runs and miles by its id", async () => {
+    const runsCursor = runCursorOf(1_794_300_000, AN_ID);
     const everything = { scope: "everything" };
     const read = vi.fn<Read>();
     read
@@ -142,7 +142,7 @@ describe("the HTTP driver's closet", () => {
       .mockResolvedValueOnce({ data: [], ...everything })
       .mockResolvedValueOnce({
         data: [listedRun(AN_ID, 10), listedRun(ANOTHER_ID, 1.5)],
-        next: RUNS_CURSOR,
+        next: runsCursor,
         ...everything,
       })
       .mockResolvedValueOnce({ data: [listedRun(AN_ID, 20)], ...everything });
@@ -155,7 +155,7 @@ describe("the HTTP driver's closet", () => {
       [`/v1/pieces?limit=200&cursor=${PIECES_CURSOR}`],
       [`/v1/pieces/${AN_ID}/runs?limit=200`],
       [`/v1/pieces/${ANOTHER_ID}/runs?limit=200`],
-      [`/v1/pieces/${ANOTHER_ID}/runs?limit=200&cursor=${RUNS_CURSOR}`],
+      [`/v1/pieces/${ANOTHER_ID}/runs?limit=200&cursor=${runsCursor}`],
     ]);
     expect(pieces).toStrictEqual([
       {
