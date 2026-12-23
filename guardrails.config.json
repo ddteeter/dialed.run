@@ -719,6 +719,11 @@
       "count": 1
     },
     {
+      "key": "scripts/claude-code-pin.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a four-line fetch helper; it rhymes with the conformance suite's wordsOf, a Playwright read of a page's text, only in the shape of a small async function",
+      "reason": "getText, the pin script's read of a URL as text, matches e2e/conformance/auth-parts.ts wordsOf, a Playwright read of a page's words, on the shape of a small async function and the start of the next one. Unrelated purposes, nothing shared to extract; the match appeared when the pin script split into one resolver per workflow. Owner's call, 2026-12-22.",
+      "count": 1
+    },
+    {
       "key": "guardrails.config.json|tool-config-escape|\"stacks\": [",
       "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
     },

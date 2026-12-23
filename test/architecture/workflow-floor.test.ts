@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import actionsLock from "../../.github/workflows/actions.lock?raw";
 import issueTracker from "../../docs/agents/issue-tracker.md?raw";
+import { reviewOptions } from "../../scripts/dependabot-review/options";
 
 /**
  * The CI security floor (design 196, #546 and #483), pinned.
@@ -289,8 +290,16 @@ describe("the issue chooser", () => {
   });
 });
 
+const sdkReview = reviewOptions({
+  claudeCode: "/bin/claude",
+  apiKey: "k",
+  home: "/h",
+  path: "/bin",
+});
+
 /**
-The `--allowedTools` and `--disallowedTools` lists of every Claude step.
+The `--allowedTools` and `--disallowedTools` lists of every
+claude-code-action step.
 */
 function claudeToolLists(flag: "--allowedTools" | "--disallowedTools") {
   const pattern = new RegExp(`${flag} "([^"]+)"`, "g");
@@ -303,8 +312,15 @@ function claudeToolLists(flag: "--allowedTools" | "--disallowedTools") {
 }
 
 describe("the Claude review jobs (SA-M19)", () => {
-  const allowed = claudeToolLists("--allowedTools");
-  const disallowed = claudeToolLists("--disallowedTools");
+  const dependabot = "dependabot-pr.yml";
+  const allowed = [
+    ...claudeToolLists("--allowedTools"),
+    { workflow: dependabot, tools: [...sdkReview.allowedTools] },
+  ];
+  const disallowed = [
+    ...claudeToolLists("--disallowedTools"),
+    { workflow: dependabot, tools: [...sdkReview.disallowedTools] },
+  ];
 
   it("are found, so an empty result cannot pass for a clean one", () => {
     expect(allowed.map(({ workflow }) => workflow).toSorted(byName)).toEqual([
@@ -427,22 +443,8 @@ describe.each(["a11y-review.yml", "dependabot-pr.yml"])(
       expect(post).toContain("- name: Post the review");
     });
 
-    it("starts Claude with only the settings the workflow writes", () => {
-      expect(review).toMatch(/\n {12}--setting-sources user\n/u);
-    });
-
-    it("hands Claude a Bun and a Claude Code it checked, each against its own sum", () => {
-      expect(review).toContain(
-        "path_to_bun_executable: ${{ steps.bin.outputs.dir }}/bun",
-      );
-      expect(review).toContain(
-        "path_to_claude_code_executable: ${{ steps.bin.outputs.dir }}/claude",
-      );
-      expect(review).toMatch(/\n {10}BUN_SHA256: [\da-f]{64}\n/u);
+    it("checks the Claude Code it runs against its own sum", () => {
       expect(review).toMatch(/\n {10}CLAUDE_CODE_SHA256: [\da-f]{64}\n/u);
-      expect(review).toContain(
-        'echo "$BUN_SHA256  $bin/bun.zip" | sha256sum -c',
-      );
       expect(review).toContain(
         'echo "$CLAUDE_CODE_SHA256  $bin/claude" | sha256sum -c',
       );
@@ -479,6 +481,73 @@ describe.each(["a11y-review.yml", "dependabot-pr.yml"])(
     });
   },
 );
+
+describe("the action in a11y-review.yml", () => {
+  const review = codeOf(jobIn(workflowNamed("a11y-review.yml"), "review"));
+
+  it("starts Claude with only the settings the workflow writes", () => {
+    expect(review).toMatch(/\n {12}--setting-sources user\n/u);
+  });
+
+  it("hands the action a Bun and a Claude Code it checked", () => {
+    expect(review).toContain(
+      "path_to_bun_executable: ${{ steps.bin.outputs.dir }}/bun",
+    );
+    expect(review).toContain(
+      "path_to_claude_code_executable: ${{ steps.bin.outputs.dir }}/claude",
+    );
+    expect(review).toMatch(/\n {10}BUN_SHA256: [\da-f]{64}\n/u);
+    expect(review).toContain('echo "$BUN_SHA256  $bin/bun.zip" | sha256sum -c');
+  });
+});
+
+describe("the Agent SDK in dependabot-pr.yml", () => {
+  const source = workflowNamed("dependabot-pr.yml");
+  const review = codeOf(jobIn(source, "review"));
+  const steps = review.split(/\n(?= {6}- )/u);
+  const at = (text: string) => steps.findIndex((step) => step.includes(text));
+
+  it("is installed as locked, with no script and no key, before the last look at the fence", () => {
+    const install = at("- name: Install the Agent SDK");
+    expect(steps[install]).toContain(
+      "        working-directory: scripts/dependabot-review\n        run: npm ci --ignore-scripts --omit=optional ",
+    );
+    expect(install).toBeGreaterThan(at("- name: The fence is up"));
+    expect(at("- name: The fence is still up")).toBeGreaterThan(install);
+    expect(at("- id: claude")).toBe(at("- name: The fence is still up") + 1);
+  });
+
+  it("alone gets the key, and takes classify's text through the environment", () => {
+    expect(source.match(/secrets\.ANTHROPIC_API_KEY/gu)).toHaveLength(1);
+    expect(steps[at("- id: claude")]).toBe(`      - id: claude
+        env:
+          ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE: \${{ steps.bin.outputs.claude }}
+          UPDATES: \${{ needs.classify.outputs.updates }}
+          HELD: \${{ needs.classify.outputs.held }}
+        run: node scripts/dependabot-review/review.ts
+`);
+  });
+
+  it("runs from main's checkout", () => {
+    expect(review).not.toContain("ref:");
+  });
+});
+
+describe("the Claude Code pins check", () => {
+  const pins = codeOf(
+    jobIn(workflowNamed("supply-chain.yml"), "claude-code-pins"),
+  );
+
+  it("runs when a workflow or the review's package changes, and loads the SDK", () => {
+    expect(pins).toContain("    name: Claude Code pins\n");
+    expect(pins).toContain(
+      String.raw`grep -qE '^(\.github/workflows|scripts/dependabot-review)/'`,
+    );
+    expect(pins).toContain("npm run --silent pins:claude-code:check");
+    expect(pins).toContain('import("./review.ts")).loadQuery()');
+  });
+});
 
 describe("the Mutation matrix", () => {
   const scopes = codeOf(jobIn(workflowNamed("mutation.yml"), "scopes"));

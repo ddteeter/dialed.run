@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import a11yReview from "../../.github/workflows/a11y-review.yml?raw";
 import dependabotPr from "../../.github/workflows/dependabot-pr.yml?raw";
 import {
+  ACTION_KEYS,
   agree,
   bunVersionFromActionYml,
   checksumFromManifest,
@@ -15,8 +16,11 @@ import {
   fileFromTgz,
   readActionTag,
   readPins,
-  resolvePins,
+  resolveActionPins,
+  resolveTargets,
+  SDK_KEYS,
   sdkVersionFromBunLock,
+  sdkVersionFromPackage,
   sha256Hex,
   sumFromShasums,
   tarballUrlFromVersion,
@@ -30,7 +34,6 @@ const SUM_B = "b".repeat(64);
 const WORKFLOW = `jobs:
   review:
     steps:
-      # the ones claude-code-action v1.0.1 names. A bump
       - name: Fetch
         env:
           BUN_VERSION: 1.0.0
@@ -41,12 +44,26 @@ const WORKFLOW = `jobs:
       - uses: anthropics/claude-code-action@v1.0.1
 `;
 
-const NEW: Pins = {
-  BUN_VERSION: "1.2.3",
-  BUN_SHA256: SUM_B,
-  CLAUDE_CODE_VERSION: "2.3.4",
-  CLAUDE_CODE_SHA256: SUM_B,
-};
+const NEW: Pins = new Map([
+  ["BUN_VERSION", "1.2.3"],
+  ["BUN_SHA256", SUM_B],
+  ["CLAUDE_CODE_VERSION", "2.3.4"],
+  ["CLAUDE_CODE_SHA256", SUM_B],
+]);
+
+const SDK = "@anthropic-ai/claude-agent-sdk";
+
+/**
+The Dependabot review's two package files, holding an SDK version each.
+*/
+function sdkPackage(version: string, locked = version) {
+  return {
+    manifest: JSON.stringify({ dependencies: { [SDK]: version } }),
+    lock: JSON.stringify({
+      packages: { "": {}, [`node_modules/${SDK}`]: { version: locked } },
+    }),
+  };
+}
 
 function tar(files: Record<string, string>): Uint8Array {
   const blocks: Buffer[] = [];
@@ -75,38 +92,47 @@ describe("the workflow text", () => {
   });
 
   it("reads the pins, and refuses a missing or disagreeing one", () => {
-    expect(readPins(WORKFLOW)).toEqual({
-      BUN_VERSION: "1.0.0",
-      BUN_SHA256: SUM_A,
-      CLAUDE_CODE_VERSION: "2.0.0",
-      CLAUDE_CODE_SHA256: SUM_A,
-    });
-    expect(() => readPins("jobs: {}")).toThrow(/BUN_VERSION/);
-    expect(() => readPins(`${WORKFLOW}          BUN_VERSION: 1.0.9\n`)).toThrow(
-      /found 2/,
+    expect(readPins(WORKFLOW, ACTION_KEYS)).toEqual(
+      new Map([
+        ["BUN_VERSION", "1.0.0"],
+        ["BUN_SHA256", SUM_A],
+        ["CLAUDE_CODE_VERSION", "2.0.0"],
+        ["CLAUDE_CODE_SHA256", SUM_A],
+      ]),
     );
+    expect(readPins(WORKFLOW, SDK_KEYS)).toEqual(
+      new Map([
+        ["CLAUDE_CODE_VERSION", "2.0.0"],
+        ["CLAUDE_CODE_SHA256", SUM_A],
+      ]),
+    );
+    expect(() => readPins("jobs: {}", ACTION_KEYS)).toThrow(/BUN_VERSION/);
+    expect(() =>
+      readPins(`${WORKFLOW}          BUN_VERSION: 1.0.9\n`, ACTION_KEYS),
+    ).toThrow(/found 2/);
   });
 
-  it("rewrites the four values and the comment, and nothing else", () => {
-    const out = writePins(WORKFLOW, NEW, "v1.0.2");
-    expect(readPins(out)).toEqual(NEW);
-    expect(out).toContain("claude-code-action v1.0.2 names.");
-    expect(out).toContain("uses: anthropics/claude-code-action@v1.0.1");
+  it("rewrites the values it is given, and nothing else", () => {
+    const out = writePins(WORKFLOW, NEW);
+    expect(readPins(out, ACTION_KEYS)).toEqual(NEW);
     expect(
       out
         .replaceAll("1.2.3", "1.0.0")
         .replaceAll("2.3.4", "2.0.0")
         .split(SUM_B)
-        .join(SUM_A)
-        .replace("v1.0.2", "v1.0.1"),
+        .join(SUM_A),
     ).toBe(WORKFLOW);
+    const claudeOnly = writePins(
+      WORKFLOW,
+      new Map([["CLAUDE_CODE_VERSION", "2.3.4"]]),
+    );
+    expect(claudeOnly.replace("2.3.4", "2.0.0")).toBe(WORKFLOW);
   });
 
   it("describes what differs", () => {
-    expect(
-      differences("f.yml", readPins(WORKFLOW), readPins(WORKFLOW)),
-    ).toEqual([]);
-    expect(differences("f.yml", readPins(WORKFLOW), NEW)).toEqual([
+    const held = readPins(WORKFLOW, ACTION_KEYS);
+    expect(differences("f.yml", held, held)).toEqual([]);
+    expect(differences("f.yml", held, NEW)).toEqual([
       "f.yml: BUN_VERSION is 1.0.0, expected 1.2.3",
       `f.yml: BUN_SHA256 is ${SUM_A}, expected ${SUM_B}`,
       "f.yml: CLAUDE_CODE_VERSION is 2.0.0, expected 2.3.4",
@@ -114,12 +140,11 @@ describe("the workflow text", () => {
     ]);
   });
 
-  it("holds the two real workflows to one tag and one set of pins", () => {
-    expect(readActionTag(dependabotPr)).toBe(readActionTag(a11yReview));
-    expect(readPins(dependabotPr)).toEqual(readPins(a11yReview));
-    expect(dependabotPr).toContain(
-      `claude-code-action ${readActionTag(dependabotPr)} names`,
-    );
+  it("holds each real workflow to its own source and its own pins", () => {
+    expect(readActionTag(a11yReview)).toMatch(/^v\d+\.\d+\.\d+$/);
+    expect([...readPins(a11yReview, ACTION_KEYS)]).toHaveLength(4);
+    expect([...readPins(dependabotPr, SDK_KEYS)]).toHaveLength(2);
+    expect(dependabotPr).not.toMatch(/claude-code-action@|BUN_/);
   });
 });
 
@@ -129,6 +154,17 @@ describe("what the sources say", () => {
     "@anthropic-ai/claude-agent-sdk-linux-x64": ["@anthropic-ai/claude-agent-sdk-linux-x64@0.3.331", ""],`;
     expect(sdkVersionFromBunLock(lock)).toBe("0.3.330");
     expect(() => sdkVersionFromBunLock("{}")).toThrow(/does not resolve/);
+  });
+
+  it("reads the SDK from the review's package, exact and as locked", () => {
+    const { manifest, lock } = sdkPackage("0.3.334");
+    expect(sdkVersionFromPackage(manifest, lock)).toBe("0.3.334");
+    const range = sdkPackage("^0.3.334", "0.3.334");
+    expect(() => sdkVersionFromPackage(range.manifest, range.lock)).toThrow();
+    const stale = sdkPackage("0.3.335", "0.3.334");
+    expect(() => sdkVersionFromPackage(stale.manifest, stale.lock)).toThrow(
+      /package.json says 0.3.335 but package-lock.json says 0.3.334/,
+    );
   });
 
   it("reads Bun from action.yml", () => {
@@ -206,7 +242,7 @@ describe("what the sources say", () => {
   });
 });
 
-describe("resolvePins", () => {
+describe("resolving the pins", () => {
   const body = "claude-binary";
   const claudeSum = sha256Hex(new TextEncoder().encode(body));
   const tgz = tar({ "package/claude": body });
@@ -251,7 +287,7 @@ describe("resolvePins", () => {
   }
 
   it("resolves every pin from the action's tag", async () => {
-    await expect(resolvePins("v9", routes())).resolves.toEqual({
+    await expect(resolveActionPins("v9", routes())).resolves.toEqual({
       BUN_VERSION: "1.9.9",
       BUN_SHA256: SUM_A,
       CLAUDE_CODE_VERSION: "2.9.9",
@@ -265,7 +301,7 @@ describe("resolvePins", () => {
         () =>
           Response.json({ platforms: { "linux-x64": { checksum: SUM_B } } }),
     });
-    await expect(resolvePins("v9", fetcher)).rejects.toThrow(
+    await expect(resolveActionPins("v9", fetcher)).rejects.toThrow(
       /manifest.json says/,
     );
   });
@@ -277,7 +313,7 @@ describe("resolvePins", () => {
           assets: [{ name: "bun-linux-x64.zip", digest: `sha256:${SUM_B}` }],
         }),
     });
-    await expect(resolvePins("v9", fetcher)).rejects.toThrow(
+    await expect(resolveActionPins("v9", fetcher)).rejects.toThrow(
       /SHASUMS256.txt says/,
     );
   });
@@ -287,6 +323,58 @@ describe("resolvePins", () => {
       "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/0.9.0": () =>
         new Response("", { status: 500 }),
     });
-    await expect(resolvePins("v9", fetcher)).rejects.toThrow(/HTTP 500/);
+    await expect(resolveActionPins("v9", fetcher)).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("gives each workflow the pins of its own source, which may differ", async () => {
+    const older = "older-binary";
+    const olderSum = sha256Hex(new TextEncoder().encode(older));
+    const olderTgz = tar({ "package/claude": older });
+    const { manifest, lock } = sdkPackage("0.8.0");
+    const files: Record<string, string> = {
+      "scripts/dependabot-review/package.json": manifest,
+      "scripts/dependabot-review/package-lock.json": lock,
+      ".github/workflows/dependabot-pr.yml": "the SDK's workflow",
+      ".github/workflows/a11y-review.yml":
+        "      - uses: anthropics/claude-code-action@v9\n",
+    };
+    const fetcher = routes({
+      "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/0.8.0": () =>
+        Response.json({ claudeCodeVersion: "2.8.8" }),
+      "https://downloads.claude.ai/claude-code-releases/2.8.8/manifest.json":
+        () =>
+          Response.json({ platforms: { "linux-x64": { checksum: olderSum } } }),
+      "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/2.8.8":
+        () =>
+          Response.json({
+            dist: { tarball: "https://registry.npmjs.org/older.tgz" },
+          }),
+      "https://registry.npmjs.org/older.tgz": () =>
+        new Response(Buffer.from(olderTgz)),
+    });
+    await expect(
+      resolveTargets((file) => files[file] ?? "", fetcher),
+    ).resolves.toEqual([
+      {
+        file: ".github/workflows/dependabot-pr.yml",
+        source: "claude-agent-sdk 0.8.0",
+        text: "the SDK's workflow",
+        expected: new Map([
+          ["CLAUDE_CODE_VERSION", "2.8.8"],
+          ["CLAUDE_CODE_SHA256", olderSum],
+        ]),
+      },
+      {
+        file: ".github/workflows/a11y-review.yml",
+        source: "claude-code-action v9",
+        text: files[".github/workflows/a11y-review.yml"],
+        expected: new Map([
+          ["BUN_VERSION", "1.9.9"],
+          ["BUN_SHA256", SUM_A],
+          ["CLAUDE_CODE_VERSION", "2.9.9"],
+          ["CLAUDE_CODE_SHA256", claudeSum],
+        ]),
+      },
+    ]);
   });
 });
