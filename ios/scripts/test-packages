@@ -1,0 +1,38 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Builds every local package on this Mac and runs the tests of each that
+# has a Tests/ folder (design 375; docs/ios/workplan/05-testing.md,
+# section 2). One line per package, then a RESULT line. Exit 0 when all
+# pass, 1 when one fails, 3 on an environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+logs=$(mktemp -d) || exit 3
+failures=0
+count=0
+for manifest in "$IOS_DIR"/Packages/*/Package.swift "$IOS_DIR"/Packages/*/*/Package.swift; do
+  [ -f "$manifest" ] || continue
+  package=$(dirname "$manifest")
+  name=${package#"$IOS_DIR/Packages/"}
+  log="$logs/$(echo "$name" | tr / -).log"
+  count=$((count + 1))
+  if [ -d "$package/Tests" ]; then
+    set -- swift test --package-path "$package"
+  else
+    set -- swift build --build-tests --package-path "$package"
+  fi
+  if "$@" >"$log" 2>&1; then
+    echo "ok   $name ($2)"
+  else
+    echo "FAIL $name ($2); log: $log"
+    grep -E 'error:|✘' "$log" | head -n 3
+    failures=$((failures + 1))
+  fi
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "RESULT test-packages failed failures=$failures packages=$count"
+  exit 1
+fi
+echo "RESULT test-packages passed packages=$count"

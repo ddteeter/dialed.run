@@ -6,7 +6,7 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 
 | id       | title                                                       | status | cut     | phase |
 | -------- | ----------------------------------------------------------- | ------ | ------- | ----- |
-| PLAT-01  | Signing and capability skeleton                             | open   | friends | P3    |
+| PLAT-01  | Signing and capability skeleton                             | done   | –       | –     |
 | PLAT-02  | Workout domain package                                      | open   | friends | P5    |
 | PLAT-03a | Local notifications, permission flow and run-finished route | open   | friends | P5    |
 | PLAT-03b | Bell-kind routes, badge and per-kind switches               | open   | ios-v1  | P8    |
@@ -28,7 +28,9 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 
 ## Done
 
-No platform package is done. `ios/` does not exist on main yet.
+- **PLAT-01**: design 375 (wave 32, lane 32b). Differs from the section
+  below: only the `Personal` configuration exists. `Team.xcconfig` and its
+  half of "done when" are PLAT-09a's (#1963).
 
 ## Design
 
@@ -191,7 +193,7 @@ These are product requirements, each with Apple's page. The owner holds the read
 
 ### PLAT-01 Signing and capability skeleton
 
-**Status:** open. **Cut:** friends. **Phase:** P3.
+**Status:** done.
 
 **Goal:** the generated Xcode project builds with `Personal` and `Team` configurations; the entitlement files, reserved group ids, Info.plist keys and privacy manifest stub exist; the entitlement script enforces the split.
 

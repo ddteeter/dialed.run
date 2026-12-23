@@ -1,0 +1,52 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# check-entitlements' own test (PLAT-01, design 375). Two throwaway app
+# bundles are signed ad hoc, one with Base.entitlements and one with
+# aps-environment added: a Personal check must pass the first and refuse
+# the second, and a Team check must refuse the first. Needs macOS.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+scratch=$(mktemp -d) || exit 3
+trap 'rm -rf "$scratch"' EXIT
+
+# make_app <name> <entitlements plist>: an ad hoc signed bundle.
+make_app() {
+  mkdir -p "$scratch/$1.app"
+  cp /usr/bin/true "$scratch/$1.app/$1"
+  plutil -create xml1 "$scratch/$1.app/Info.plist"
+  plutil -insert CFBundleExecutable -string "$1" "$scratch/$1.app/Info.plist"
+  plutil -insert CFBundleIdentifier -string "run.dialed.test.$1" "$scratch/$1.app/Info.plist"
+  codesign --force -s - --entitlements "$2" "$scratch/$1.app" 2>/dev/null
+}
+
+cp "$IOS_DIR/App/Entitlements/Base.entitlements" "$scratch/base.plist"
+cp "$scratch/base.plist" "$scratch/push.plist"
+plutil -insert aps-environment -string development "$scratch/push.plist"
+make_app Base "$scratch/base.plist" || exit 3
+make_app Push "$scratch/push.plist" || exit 3
+
+failures=0
+# expect <exit code> <args…>
+expect() {
+  want=$1
+  shift
+  "$IOS_DIR/scripts/check-entitlements" "$@" >"$scratch/out" 2>&1
+  got=$?
+  if [ "$got" -ne "$want" ]; then
+    echo "FAIL check-entitlements $* exited $got, expected $want:"
+    sed 's/^/  /' "$scratch/out"
+    failures=$((failures + 1))
+  fi
+}
+expect 0 "$scratch/Base.app" personal
+expect 1 "$scratch/Push.app" personal
+expect 1 "$scratch/Base.app" team
+expect 3 "$scratch/Base.app" staging
+
+if [ "$failures" -gt 0 ]; then
+  echo "RESULT test-check-entitlements failed failures=$failures"
+  exit 1
+fi
+echo "RESULT test-check-entitlements passed cases=4"

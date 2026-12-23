@@ -1,0 +1,10 @@
+// The Personal configuration (PLAT-01, design 375): development signing on
+// the owner's free team, Base.entitlements only. The Team configuration and
+// Paid.entitlements are PLAT-09a. The team id is not committed: it comes
+// from the gitignored Secrets.xcconfig beside this file, copied from
+// Secrets.xcconfig.example.
+#include? "Secrets.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = run.dialed.app
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = App/Entitlements/Base.entitlements

@@ -1,0 +1,217 @@
+name: iOS
+
+# The iOS app's checks (design 375, REPO-08; docs/ios/workplan/06-repo.md,
+# "CI"). Every pull request runs this workflow, with no `paths:` filter: the
+# required context `iOS` must always arrive, so the jobs that cost a macOS
+# runner skip themselves when `changes` finds nothing iOS in the diff, and
+# `iOS` passes on that. `journeys` (REPO-05, TEST-07) joins later.
+#
+# The toolchain is ios/toolchain.env's. The runner image and Xcode's path
+# are pinned here; tools the image lacks, or carries at another version,
+# come from .github/guardrails/swift-ci-setup.sh (seeded by `guardrails
+# init`): release assets checked by SHA-256, never an unpinned brew install.
+# test/architecture/ios-layout.node.test.ts fails when toolchain.env, that
+# script, the Swift stack's `tools` and the Xcode path here disagree.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# `shell: bash` named, not left to the default, so every step runs with
+# `-o pipefail`: an xcodebuild piped into xcbeautify fails its step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Whether the diff touches the app, its contract or this workflow. Always
+  # yes on main. The base is the PR's own, for the reason mutation.yml
+  # gives (#334).
+  changes:
+    name: Classify the iOS change
+    runs-on: ubuntu-24.04
+    outputs:
+      ios: ${{ steps.classify.outputs.ios }}
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          # The fetch below is of a public repository and needs no token.
+          persist-credentials: false
+
+      - id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin \
+            "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          # grep exits 1 when nothing matches, hence the `|| true`.
+          touched="$(git diff --name-only "origin/$BASE...HEAD" \
+            | grep -E '^(ios/|openapi/|\.github/workflows/ios\.yml$|\.github/guardrails/|guardrails\.config\.json$|package-lock\.json$)' || true)"
+          if [ -n "$touched" ]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing iOS changed: the macOS jobs skip."
+          fi
+
+  # The packages on the macOS host: preflight, every package built and the
+  # logic packages' tests, the Swift linters, and the scripts' own tests.
+  packages:
+    name: iOS packages
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The gate diffs against the merge-base, which needs history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24"
+          check-latest: true
+          cache: npm
+      - run: npm ci
+      # Seeded by `guardrails init` (0.26.0): the Xcode by its versioned
+      # path, and each pinned tool from its own release, checksum-checked.
+      - name: Install the pinned tools
+        run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
+      - name: Preflight
+        run: ios/scripts/preflight
+      # The Swift stack's gate (GR-13): every package built and tested with
+      # the coverage floor, the manifest checks, Periphery and the app build
+      # over everything; SwiftLint, SwiftFormat and ast-grep on the files
+      # the branch changed.
+      - name: Swift gate
+        run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
+      - name: The entitlement check's own test
+        run: ios/scripts/test-check-entitlements
+
+  # The app: the generated project matches the committed Info.plist and
+  # entitlements, the build carries the Personal entitlements and no
+  # test-only surface in Release, and the hosted and screen tiers pass on
+  # a simulator this job makes and deletes.
+  app:
+    name: iOS app
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DERIVED: ios/.derived/dd
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned tools
+        run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
+      # Preflight regenerates the project, and with it App/Info.plist and
+      # the entitlements, from project.yml.
+      - name: Preflight
+        run: ios/scripts/preflight
+      - name: The generated plists are the committed ones
+        run: git diff --exit-code -- ios/App
+      # Signed ad hoc, with no team: a simulator build carries its
+      # entitlements only when it is signed.
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing -project ios/Dialed.xcodeproj \
+            -scheme Dialed -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            | xcbeautify --quiet
+      - name: Personal entitlements only
+        run: ios/scripts/check-entitlements "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app" personal
+      - name: Hosted and screen tiers
+        run: |
+          set -a
+          . ios/toolchain.env
+          set +a
+          runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
+          udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          status=0
+          for plan in Hosted Screens; do
+            xcodebuild test-without-building -project ios/Dialed.xcodeproj \
+              -scheme Dialed -testPlan "$plan" -destination "id=$udid" \
+              -derivedDataPath "$DERIVED" \
+              -resultBundlePath "ios/.derived/results/$plan.xcresult" \
+              | xcbeautify --quiet || status=1
+          done
+          xcrun simctl delete "$udid"
+          exit "$status"
+      - name: Build Release
+        run: |
+          xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DERIVED" -disableAutomaticPackageResolution \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --quiet
+      - name: No test-only surface in Release
+        run: ios/scripts/check-release "$DERIVED/Build/Products/Release-iphonesimulator/Dialed.app"
+
+  # The one context the main ruleset requires (once it has reported on a
+  # real run; the owner adds it). `skipped` is the honest pass: the PR
+  # changed nothing iOS.
+  gate:
+    name: iOS
+    needs: [changes, packages, app]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      # Audit first (design 196): reports the hosts this job reaches and
+      # blocks none. It moves to `block` once that list is known and short.
+      - uses: step-security/harden-runner@v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check the iOS jobs
+        env:
+          changes: ${{ needs.changes.result }}
+          packages: ${{ needs.packages.result }}
+          app: ${{ needs.app.result }}
+        run: |
+          echo "changes: $changes · packages: $packages · app: $app"
+          if [ "$changes" != "success" ]; then
+            echo "::error::Could not classify the change."
+            exit 1
+          fi
+          for result in "$packages" "$app"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::An iOS job did not pass. See the one that failed."
+              exit 1
+            fi
+          done

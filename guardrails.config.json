@@ -2,6 +2,48 @@
   "baseBranch": "main",
   "enforcement": "block",
   "distribution": "solo",
+  "stacks": [
+    {
+      "pack": "typescript",
+      "root": ".",
+      "exclude": ["ios/**"],
+      "wholeProjectTrigger": "always"
+    },
+    {
+      "pack": "swift",
+      "root": "ios",
+      "tools": {
+        "swiftlint": "0.65.1",
+        "swiftformat": "0.64.7",
+        "ast-grep": "0.51.3",
+        "periphery": "3.8.0",
+        "xcodegen": "2.49.0"
+      },
+      "packages": [
+        "ios/Packages/*",
+        "ios/Packages/Features/*",
+        "ios/Packages/FeatureUI/*"
+      ],
+      "app": { "xcodegen": "ios/project.yml", "scheme": "Dialed" },
+      "mutate": [
+        "ios/Packages/*/Sources/**",
+        "ios/Packages/Features/*/Sources/**"
+      ],
+      "mutateExclude": [
+        "ios/Packages/FeatureUI/**",
+        "ios/Packages/DialedDesignSystem/**",
+        "ios/Packages/DialedAdapters/**",
+        "ios/Packages/DialedDebugHooks/**",
+        "ios/Packages/DialedTestSupport/**",
+        "ios/Packages/DialedArchitectureTests/**",
+        "ios/Packages/_template-*/**",
+        "ios/Packages/Dependencies/**",
+        "ios/Packages/**/Generated/**"
+      ],
+      "importCounts": { "rules": 6, "names": 32 },
+      "debugTargets": ["DialedDebugHooks"]
+    }
+  ],
   "mutationCache": {
     "seedFrom": "sh scripts/fetch-mutation-seed.sh",
     "seedTimeoutSeconds": 120,
@@ -675,6 +717,365 @@
       "key": "src/modules/api/runs.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- drizzle's from/innerJoin/where grammar; kitSelect reads a page's kit pieces and rhymes with safety's review-queue read only in query shape, other tables",
       "reason": "Design 346's PR 5 (#438): kitSelect, the read of the pieces on a page's kits, matches safety/review/review.ts pendingRows, the Desk's review-queue read, on drizzle's from/innerJoin(and(eq, eq))/where(and(...)) grammar. Other tables, other modules, unrelated purposes, no reason to change together, and nothing shared to extract; the match appeared when the kit read gained its second WHERE term. Owner's call, 2026-12-18.",
       "count": 1
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"stacks\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|{",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts.",
+      "count": 2
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"pack\": \"typescript\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"root\": \".\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"exclude\": [\"ios/**\"],",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"wholeProjectTrigger\": \"always\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|},",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts.",
+      "count": 2
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"pack\": \"swift\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"root\": \"ios\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"tools\": {",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"packages\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/Features/*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/FeatureUI/*\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|],",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts.",
+      "count": 4
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"app\": { \"xcodegen\": \"ios/project.yml\", \"scheme\": \"Dialed\" },",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"mutate\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/*/Sources/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/Features/*/Sources/**\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"mutateExclude\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/FeatureUI/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedDesignSystem/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedAdapters/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedDebugHooks/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedTestSupport/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedArchitectureTests/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/_template-*/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/Dependencies/**\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/**/Generated/**\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"importCounts\": { \"rules\": 6, \"names\": 32 },",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"debugTargets\": [\"DialedDebugHooks\"]",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|}",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift stack beside the TypeScript one, approved as drafted. The auditor flags every new line of a stacks block; the web stack's scope loses only ios/, and the packages outside the mutation bar are the ones 04-swift-gates.md exempts."
+    },
+    {
+      "key": "ios/Packages/DialedAdapters/.swiftlint.yml|tool-config-escape|cyclomatic_complexity: 3",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): tighter function limits for the adapters than SwiftLint's defaults (complexity 3, 25 lines)."
+    },
+    {
+      "key": "ios/Packages/DialedAdapters/.swiftlint.yml|tool-config-escape|function_body_length: 25",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): tighter function limits for the adapters than SwiftLint's defaults (complexity 3, 25 lines)."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|id: adapter-no-logic",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|language: swift",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|severity: error",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|message: An adapter computes nothing; move this arithmetic or comparison to a logic package.",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|files:",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- Packages/DialedAdapters/**/*.swift",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|rule:",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|any:",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- kind: additive_expression",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- kind: multiplicative_expression",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- kind: comparison_expression",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- kind: infix_expression",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|has:",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing.",
+      "count": 2
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|field: op",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|regex: ^(<=|>=|&[-+*])$",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- kind: assignment",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|field: operator",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|regex: ^[-+*/%]=$",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the rule that keeps arithmetic and comparisons out of DialedAdapters, which is outside the mutation bar. A new rule, which loosens nothing."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|{",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
+      "count": 3
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"layers\": {",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"ui\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"DialedDesignSystem*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"*UI\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"*UITests\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"TemplateIOS*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"DialedAdapters*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"DialedDebugHooks*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"DialedTestSupport*\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"DialedArchitectureTests\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|],",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"adapters\": [\"DialedAdapters*\"],",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"featureUI\": [\"*FeatureUI\"],",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"debug\": [\"DialedDebugHooks*\"]",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|},",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
+      "count": 3
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"forbidden\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|{ \"name\": \"no-undeclared-import\", \"rule\": \"undeclared\" },",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"name\": \"domain-has-no-ui\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"from\": \"!ui\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [\"SwiftUI\", \"UIKit\"]",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"name\": \"frameworks-only-in-adapters\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"from\": \"!adapters\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"modules\": [",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"HealthKit\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"UserNotifications\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"AuthenticationServices\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"Vision\",",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|\"CoreImage\"",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|]",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none.",
+      "count": 2
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|{ \"name\": \"no-feature-to-feature\", \"from\": \"featureUI\", \"to\": \"featureUI\" },",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|{ \"name\": \"only-debug-imports-debug\", \"from\": \"!debug\", \"to\": \"debug\" },",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|{ \"name\": \"testable-own\", \"rule\": \"testable-own\" }",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/guardrails-imports.json|tool-config-escape|}",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): the Swift import rules, approved as drafted. The auditor flags every line of a new rules file; these lines add boundaries and loosen none."
+    },
+    {
+      "key": "ios/sgconfig.yml|tool-config-escape|ruleDirs:",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): points ast-grep at the repo's own Swift rules. A new file, which loosens nothing."
+    },
+    {
+      "key": "ios/sgconfig.yml|tool-config-escape|- ast-grep/rules",
+      "reason": "Owner, 2026-12-21 (#1918, design 375): points ast-grep at the repo's own Swift rules. A new file, which loosens nothing."
     }
   ]
 }

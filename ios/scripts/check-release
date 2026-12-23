@@ -1,0 +1,46 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Checks that a built Release app carries no test-only surface
+# (docs/ios/workplan/05-testing.md, section 4; design 375):
+#   - its Info.plist has no NSAppTransportSecurity key;
+#   - no binary in it contains a debug hook key, the launch-environment keys
+#     DialedDebugHooks reads, taken from its sources rather than copied.
+#   check-release <App.app>
+# Exit 0 when it holds, 1 when it does not, 3 on bad arguments.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+
+[ "$#" -eq 1 ] && [ -d "$1" ] || {
+  echo "usage: check-release <App.app>"
+  exit 3
+}
+app=$1
+
+keys=$(grep -rhoE 'environment\["[A-Z_]+"\]' "$IOS_DIR/Packages/DialedDebugHooks/Sources" |
+  sed -E 's/environment\["([A-Z_]+)"\]/\1/' | sort -u)
+if [ -z "$keys" ]; then
+  echo "FAIL no hook keys found in DialedDebugHooks: has the way it reads them changed?"
+  exit 3
+fi
+
+failures=0
+if plutil -extract NSAppTransportSecurity json -o - -- "$app/Info.plist" >/dev/null 2>&1; then
+  echo "FAIL Info.plist has NSAppTransportSecurity, which only Debug builds may carry"
+  failures=$((failures + 1))
+fi
+
+# Every Mach-O file in the bundle: a Debug build puts its code in a
+# .debug.dylib beside the executable.
+found=$(find "$app" -type f \( -perm -u+x -o -name '*.dylib' \) -exec sh -c '
+  file -b "$1" | grep -q Mach-O && strings -a "$1"' _ {} \; | grep -xF "$keys" | sort -u)
+for key in $found; do
+  echo "FAIL $key, a debug hook key, is in the app's binaries"
+  failures=$((failures + 1))
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "RESULT check-release failed failures=$failures"
+  exit 1
+fi
+echo "RESULT check-release passed keys=$(echo "$keys" | wc -l | tr -d ' ')"

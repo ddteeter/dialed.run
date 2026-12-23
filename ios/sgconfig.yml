@@ -1,0 +1,4 @@
+# ast-grep for ios/ (GR-13): the gate runs `ast-grep scan` from here on the
+# changed Swift files.
+ruleDirs:
+  - ast-grep/rules

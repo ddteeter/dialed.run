@@ -35,7 +35,27 @@ and a second skeleton PR under the gates: more pushes, no earlier merge.
   regions, `DialedDebugHooks`, the four test plans, `docs/ios/architecture.md`.
 - REPO-08: `.github/workflows/ios.yml` (`changes`, `packages`, `app`, and the
   required `iOS` context; `journeys` waits for REPO-05 and TEST-07); `ci.yml`'s
-  classifier counts `ios/**` and `docs/ios/**` as not web; `actions.lock`.
+  classifier counts `ios/**` and `docs/ios/**` as not web; `actions.lock`
+  (owner's grant, 2026-12-20, #1939).
+  - **An iOS-only merge does not deploy.** On a push to main, `changes` runs
+    `scripts/deploy-needed.sh`, and `bundle` (so the deploy) waits on its
+    answer. The base is main's newest _successful_ CI run's commit, not
+    `HEAD^`: a newer push replaces a pending main run, and the run that
+    replaced it carries that merge too. Every doubt deploys: no run found,
+    `gh` failing, a base outside the history, a re-run. It needs
+    `actions: read` on `changes`. A wrongly skipped deploy is silent, so
+    this is PR 2's riskiest line, and `test/scripts/deploy-needed.node.test.ts`
+    covers every branch.
+  - **`packages` slims down when GR-13's guardrails job lands.** Once
+    `guardrails init` writes the Swift CI job, which builds, tests and lints
+    every package, `packages` keeps only preflight and the scripts' own
+    tests (later also the regenerate-client, token and fixture checks).
+  - **Three copies of the tool pins, one test.** guardrails 0.26's seeded
+    `.github/guardrails/swift-ci-setup.sh` keeps its own table of versions
+    and checksums, and the stack's `tools` names the versions again. CI
+    installs from that script, so `ios/scripts/install-tools` is gone, and
+    `ios-layout.node.test.ts` fails when `toolchain.env`, the script and
+    the config disagree.
 - GR-13: the `stacks` block, the Swift lint and format configs, `sgconfig.yml`
   with `adapter-no-logic`, `guardrails-imports.json` and `importCounts`,
   `DialedArchitectureTests`, Dependabot `swift`, `--stack=typescript` on
@@ -67,30 +87,57 @@ listed, so CI installs each pinned release binary checked by SHA-256, as
 
 ## Test plan
 
-- `test/architecture/ios-layout.test.ts` (node; scripts source the
-  toolchain library, no `xcode-select`, no `e2e|src|test|tests` directory, no
-  JS or TS under `ios/`, `toolchain.env` agrees with `ios.yml`).
-- `test/architecture/ios-project-yml.test.ts` (every `entitlements:` has
-  `properties:`), with a failing fixture.
+- `test/architecture/ios-layout.node.test.ts`: scripts source the
+  toolchain library, nothing runs `xcode-select`, no `e2e|src|test|tests`
+  directory, no JS or TS under `ios/`, and `toolchain.env` agrees with
+  `ios.yml`, each tool with a checksum.
+- `test/architecture/ios-project-yml.node.test.ts`: every `entitlements:`
+  has `properties:`, with failing fixtures. Both are `.node.test.ts`, not
+  the workplan's `.test.ts`, because they read the disk.
+- `test/scripts/deploy-needed.node.test.ts`: the deploy decision's nine
+  cases, against a temp repo and a stub `gh`.
 - `scripts/track` tests for each new never-pattern.
 - Swift: `PlaceholderModel` tests; `DialedArchitectureTests` (adapter
   surface, `.defaultIsolation(MainActor.self)` on UI packages and the app).
+- TEST-02's verification "adding `import SwiftUI` to a logic package makes
+  its `swift test` fail" does not hold on macOS, where SwiftUI exists:
+  measured, the tests still pass. GR-13's `swift-imports` rule
+  (`frameworks-only-in-adapters`) is what fails it, proved among the
+  seeded violations.
 - Proof runs recorded in the PRs: the scratch `ios/` gates and Stryker dry
   run (PR 1); preflight's failing cases; GR-13's seeded violation per
   analyzer; the TypeScript verdict diff before and after the `stacks` block;
   REPO-08's throwaway PRs (iOS-only, web-only, both).
 
+**Measured, 2026-12-21** (guardrails-core 0.27.1, load about 4). The Swift
+ci gate: 112 s in a fresh worktree, 46 s warm. The Stop gate on a
+one-package change: 84 s cold, 34 s warm, of its 240 s; at a load of 67 it
+timed out, and the turn then ends unchecked. The seeded violations and the
+TypeScript verdict diff are in `docs/ios/workplan/04-swift-gates.md`, "Done".
+
 ## Issues
 
 - Closes: PR 1 #1932, #1934, #1938. PR 2 #1922, #1923, #1924, #1939, #1918.
-- Opens: the `Team` configuration's half of PLAT-01's "done when", moved to
-  PLAT-09a; the `journeys` job (REPO-05, TEST-07).
+- Defers: the `Team` configuration's half of PLAT-01's "done when" to
+  PLAT-09a (#1963), which already covers it.
+- The `journeys` job (REPO-05, TEST-07) needs no issue of its own: TEST-11
+  (#1929) puts it in `ios.yml`.
 
 ## Open questions (proceeding on the marked guesses)
 
-- Owner: REPO-07's rows, the bundle and group ids, the Health purpose
-  string, `ITSAppUsesNonExemptEncryption`, the runner, how CI installs tools.
-  Later, with exact diffs: the config edit and its sanctions, the workflows.
+- Answered by the owner: REPO-07's rows, the bundle and group ids, the
+  Health purpose string, `ITSAppUsesNonExemptEncryption`, the runner and
+  how CI installs tools (on their issues); and on 2026-12-21 the `stacks`
+  block, the lint, format and import rules with their sanctions (#1918),
+  and the workflows (#1939).
 - Guess: the allowlist stays empty; the skeleton adds no third-party package.
-- Guess: if GR-22 has not released when PR 2 is ready, ask the owner to
-  accept the gap rather than wait.
+- Settled: GR-22 came with guardrails-core 0.26, so a package's local
+  dependents are built at Stop and tested at commit.
+- Settled: the iOS-only packages (`DialedAdapters`, `DialedDesignSystem`,
+  `FeatureUI/*`, `DialedDebugHooks`, `_template-ios`) declare iOS alone.
+  guardrails-core 0.27 builds such a package through xcodebuild, and leaves
+  it out of `swift test`, Periphery and mutation testing; 0.27.1 is the
+  first that builds one with a local dependency.
+- Settled: `#if DEBUG`, which the diff auditor counts as an added
+  suppression and every `DialedDebugHooks` file must open with
+  (05-testing.md, section 4), is covered by the stack's `debugTargets`.

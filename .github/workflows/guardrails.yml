@@ -86,5 +86,9 @@ jobs:
       # If Stryker ever returns to this rung, it needs back what #2057
       # removed: Chromium, `npm run stage:mediapipe`, `GH_TOKEN` and
       # `actions: read` for the seed.
-      - run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci
+      #
+      # `--stack=typescript`: the Swift stack (`ios/`) needs macOS and Xcode,
+      # and its gate runs in ios.yml's `packages` job (design 375, GR-13). A
+      # job that ran both here would report the Swift tools as missing.
+      - run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=typescript
       - run: node ./node_modules/guardrails-core/dist/cli.mjs sanctions-check

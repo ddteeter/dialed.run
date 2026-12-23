@@ -1,0 +1,39 @@
+{
+  "layers": {
+    "ui": [
+      "DialedDesignSystem*",
+      "*UI",
+      "*UITests",
+      "TemplateIOS*",
+      "DialedAdapters*",
+      "DialedDebugHooks*",
+      "DialedTestSupport*",
+      "DialedArchitectureTests"
+    ],
+    "adapters": ["DialedAdapters*"],
+    "featureUI": ["*FeatureUI"],
+    "debug": ["DialedDebugHooks*"]
+  },
+  "forbidden": [
+    { "name": "no-undeclared-import", "rule": "undeclared" },
+    {
+      "name": "domain-has-no-ui",
+      "from": "!ui",
+      "modules": ["SwiftUI", "UIKit"]
+    },
+    {
+      "name": "frameworks-only-in-adapters",
+      "from": "!adapters",
+      "modules": [
+        "HealthKit",
+        "UserNotifications",
+        "AuthenticationServices",
+        "Vision",
+        "CoreImage"
+      ]
+    },
+    { "name": "no-feature-to-feature", "from": "featureUI", "to": "featureUI" },
+    { "name": "only-debug-imports-debug", "from": "!debug", "to": "debug" },
+    { "name": "testable-own", "rule": "testable-own" }
+  ]
+}

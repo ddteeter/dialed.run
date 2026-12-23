@@ -24,7 +24,7 @@ the order.
 | GR-10 | App-target build at push                                   | done    | –       | –     |
 | GR-11 | Swift init detection and seeds                             | partly  | later   | P8    |
 | GR-12 | Release of the Swift analyzers                             | done    | –       | –     |
-| GR-13 | This repo adopts the Swift stack                           | open    | friends | P2    |
+| GR-13 | This repo adopts the Swift stack                           | done    | –       | –     |
 | GR-14 | swift-mutate generator and operators                       | done    | –       | –     |
 | GR-15 | swift-mutate runner, report, lock, ledger, analyzer        | done    | –       | –     |
 | GR-16 | Tripwire command                                           | open    | friends | P2    |
@@ -92,6 +92,20 @@ is filed yet. The rest are built here.
   unused. It has only run on a one-file fixture app, and it does not hold
   the app's build settings to `requiredSettings` (GR-23).
 - **GR-12** Shipped as part of 0.21.0 (`guardrails-core/upgrades/0.21.0.md`).
+- **GR-13** This repo: design 375 (wave 32, lane 32b), on guardrails-core
+  0.27.1. Differs from the section below:
+  - The Swift gate runs in `ios.yml`'s `packages` job, not in
+    `guardrails.yml`, which runs the TypeScript stack alone.
+  - An iOS-only package is built through xcodebuild (0.27) and left out of
+    `swift test`, coverage and Periphery.
+  - The local app build covers the app, not its test targets. `ios.yml`'s
+    `build-for-testing` step covers those.
+  - Every seeded violation in step 8 blocked: the compiler warning, force
+    unwrap, format error and ast-grep match at Stop, the app error at ci,
+    the rest at commit. The UI import and `@unchecked Sendable` pass Stop.
+  - The TypeScript verdicts, with and without `stacks`, were the same at
+    commit and ci over seeded violations. The push rung (Stryker) was not
+    compared.
 - **GR-14** Guardrails repo: `src/swift-mutate/` (generator), with the
   operator table in `src/swift-mutate/operators.ts` and the
   `swift-mutate-is-standalone` dependency-cruiser rule.
@@ -108,8 +122,8 @@ is filed yet. The rest are built here.
 ### What the pack is
 
 The Swift pack is opt-in: a repo with no `stacks` key in
-`guardrails.config.json` runs one implicit TypeScript stack, which is this
-repo today. Adding a `swift` stack turns on the analyzers below for files
+`guardrails.config.json` runs one implicit TypeScript stack, which was this
+repo until GR-13. Adding a `swift` stack turns on the analyzers below for files
 under that stack's root. A changed file belongs to the stack with the
 longest `root` containing it whose `exclude` does not match it, so every
 file under `ios/` is the Swift stack's: no TypeScript lives in `ios/` (the
@@ -340,7 +354,7 @@ sharded mutation (GR-19).
 
 ### GR-13 This repo adopts the Swift stack
 
-- **Status**: open. **Cut**: friends. **Phase**: P2. **Repo**: this repo.
+- **Status**: done. **Repo**: this repo.
 - **Goal**: every Swift analyzer in the pack gates `ios/`, coverage floor
   included, in the hooks and in a macOS CI job, with web verdicts unchanged.
 - **Paths**: `guardrails.config.json` (`stacks`, analyzer modes, sanctions);

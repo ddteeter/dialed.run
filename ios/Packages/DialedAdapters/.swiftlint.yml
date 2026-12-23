@@ -1,0 +1,5 @@
+# Adapters stay glue (docs/ios/workplan/04-swift-gates.md, "What the mutation
+# bar exempts"): this package is outside the mutation bar, so its functions
+# are held small. `strict` in ios/.swiftlint.yml makes each an error.
+cyclomatic_complexity: 3
+function_body_length: 25
