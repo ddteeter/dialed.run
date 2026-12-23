@@ -52,7 +52,7 @@ public struct PieceTile: View {
 
   @ViewBuilder private var picture: some View {
     if let photo {
-      PhotoSlot(photo, .square)
+      PhotoSlot(photo, .square, flush: true)
     } else {
       NoPhoto(word: word)
     }

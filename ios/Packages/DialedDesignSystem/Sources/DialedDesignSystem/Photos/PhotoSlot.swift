@@ -20,12 +20,15 @@ public struct PhotoSlot: View {
   private let photo: PhotoItem
   private let shape: Shape
   private let place: PhotoPlace?
+  private let radius: CGFloat
 
   /// With no `place`, VoiceOver skips the photo: what it is on says enough.
-  public init(_ photo: PhotoItem, _ shape: Shape, place: PhotoPlace? = nil) {
+  /// A photo that fills the top of a card is `flush`: the card rounds it.
+  public init(_ photo: PhotoItem, _ shape: Shape, place: PhotoPlace? = nil, flush: Bool = false) {
     self.photo = photo
     self.shape = shape
     self.place = place
+    radius = flush ? 0 : Radius.card
   }
 
   public var body: some View {
@@ -34,7 +37,7 @@ public struct PhotoSlot: View {
       .aspectRatio(shape.ratio, contentMode: .fit)
       .overlay { picture }
       .overlay(alignment: .bottomTrailing) { counter }
-      .clipShape(.rect(cornerRadius: Radius.card))
+      .clipShape(.rect(cornerRadius: radius))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(label)
       .accessibilityAddTraits(.isImage)
