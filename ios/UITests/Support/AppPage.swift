@@ -31,6 +31,15 @@ struct AppPage {
     app.secureTextFields[label].firstMatch
   }
 
+  /// iOS offers to save a password that signed someone in, over the page. It
+  /// may not, so this waits for the offer and asks nothing of it.
+  func declineToSaveThePassword() {
+    let decline = button("Not Now")
+    if decline.waitForExistence(timeout: 5) {
+      decline.tap()
+    }
+  }
+
   /// Waits for the page to be in the theme asked for: the first screens after
   /// a switch are still in the old one. It looks at the edge of the page, where
   /// there is only its ground.
