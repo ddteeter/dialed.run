@@ -1,6 +1,19 @@
 public import DialedDesignCore
 public import SwiftUI
 
+public extension EnvironmentValues {
+  /// Motion as if Reduce Motion is on. A test run asks for it in a Debug
+  /// build, since nothing else can turn the setting on in a simulator.
+  @Entry var forcesReducedMotion = false
+}
+
+extension EnvironmentValues {
+  /// Whether this runner sees less motion: the one value a move reads.
+  var isMotionReduced: Bool {
+    accessibilityReduceMotion || forcesReducedMotion
+  }
+}
+
 /// The only way brand content moves. The system's own animations are springs,
 /// which the brand does not have.
 public extension View {
@@ -51,7 +64,7 @@ public struct Arrival: Transition {
 }
 
 private struct ArrivalPhase: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let edge: Edge
   let phase: TransitionPhase
 
@@ -76,7 +89,7 @@ private struct ArrivalPhase: ViewModifier {
 }
 
 private struct Moves<Value: Equatable>: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let move: Move
   let value: Value
 
@@ -94,7 +107,7 @@ private struct Moves<Value: Equatable>: ViewModifier {
 }
 
 private struct Rolls: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let value: Int
 
   func body(content: Content) -> some View {
@@ -105,7 +118,7 @@ private struct Rolls: ViewModifier {
 }
 
 private struct Breathes: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let isWaiting: Bool
 
   func body(content: Content) -> some View {

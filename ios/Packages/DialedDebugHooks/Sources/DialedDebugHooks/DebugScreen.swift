@@ -13,7 +13,9 @@
     }
 
     public var body: some View {
-      screen.environment(\.signsText, true)
+      screen
+        .environment(\.signsText, true)
+        .environment(\.forcesReducedMotion, settings.isMotionReduced)
     }
 
     @ViewBuilder private var screen: some View {

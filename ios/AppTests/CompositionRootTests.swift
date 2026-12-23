@@ -12,6 +12,11 @@ struct CompositionRootTests {
     #expect(root.debug.apiBaseURL == nil)
     #expect(root.debug.stubScenario == nil)
     #expect(root.debug.specimen == nil)
+    #expect(!root.debug.isMotionReduced)
+  }
+
+  @Test func `a run can ask for Reduce Motion`() {
+    #expect(DialedDebugHooks.configure([:], arguments: ["Dialed", "-reduceMotion"]).isMotionReduced)
   }
 
   @Test func `it builds the placeholder model`() {
