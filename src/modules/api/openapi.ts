@@ -508,12 +508,19 @@ function told(union: JsonSchema, place: string, define: Define): JsonSchema {
 }
 
 /**
- * What `opened` writes for an enum whose values are of one type: that both
- * members are there says it, since what they hold is zod's own.
- */
+The most values an enum is read to hold, and the most each one is.
+*/
+const ENUM_MAX = 200;
+const VALUE_MAX = 1000;
+
+/**
+What `opened` writes for an enum whose values are all text, or all numbers.
+*/
 function openEnumSchema() {
-  const values = z.custom<NonNullable<JsonSchema["enum"]>>();
-  const type = z.custom<Extract<JsonSchema["type"], string>>();
+  const text = z.string().max(VALUE_MAX);
+  const value = z.union([text, z.number().lte(VALUE_MAX)]);
+  const values = z.array(value).max(ENUM_MAX);
+  const type = z.enum(["string", "number"]);
   const members = z.tuple([z.object({ enum: values }), z.object({ type })]);
   return z.object({ anyOf: members });
 }

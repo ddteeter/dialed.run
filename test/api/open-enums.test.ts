@@ -103,6 +103,13 @@ describe("an enum the API answers", () => {
       },
     ],
     [
+      "an enum of numbers that may be null",
+      z.literal([1, 2]).nullable(),
+      {
+        anyOf: [{ type: "number", enum: [1, 2] }, { type: ["number", "null"] }],
+      },
+    ],
+    [
       "an enum of several types that may be null, which has no one type",
       z.literal(["a", 1]).nullable(),
       { anyOf: [{ anyOf: [{ enum: ["a", 1] }, {}] }, { type: "null" }] },
