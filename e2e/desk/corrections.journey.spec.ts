@@ -212,6 +212,9 @@ test("a runner corrects a product, the Desk applies it, and the bell says so", a
     await expect(fixed).toHaveAttribute("href", `/closet/${garmentId}`);
     await fixed.click();
     await expect(page).toHaveURL(new RegExp(`/closet/${garmentId}$`, "u"));
+    // The URL changes before the piece has loaded, and the cleanup below
+    // deletes it: wait for the piece.
+    await expect(page.getByRole("button", { name: /^Wrong\?/u })).toBeVisible();
 
     await withLocalDb(async ({ core }) => {
       const audits = await core

@@ -42,7 +42,8 @@ order. The shards row is flat because seven jobs join the same queue.
    `withLocalDb` starts and stops a Workers runtime: 637 times on dev in one main
    run, 638 on the build, at best 0.45 s and 0.32 s apart. `keptOpen` shares one
    and closes it after 5 idle seconds. Estimate: 3 min less on each leg, with no
-   new job.
+   new job. Three specs deleted their data on a change of URL alone, which the
+   slow start had hidden: they wait for the loaded page.
 4. **Shards, parked.** Take them up when e2e is often the last check, which also
    needs the test job under about 15 min.
 

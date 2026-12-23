@@ -155,6 +155,9 @@ test("R2b · no weather came back: set it by picking, never typing, then delete 
     ).toBeVisible();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(page).toHaveURL(/\/runs$/u);
+    // The URL changes before the list is drawn, and the run's own page has
+    // no link to it either: wait for the list, or the cleanup beats it.
+    await expect(page.getByText("No runs yet")).toBeVisible();
     await expect(page.locator(`a[href="/runs/${staleRunId}"]`)).toHaveCount(0);
   } finally {
     await unseed(seeded);
