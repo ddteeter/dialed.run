@@ -146,7 +146,7 @@
     "eslint-plugin-better-tailwindcss": "4.11.0",
     "eslint-plugin-jsx-a11y-x": "^0.2.1",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "eslint-plugin-unicorn": "^80.0.0",
+    "eslint-plugin-unicorn": "^81.0.2",
     "fallow": "^3.54.0",
     "guardrails-core": "https://github.com/ddteeter/agentic-guardrails-scaffolding/releases/download/v0.27.1/guardrails-core-0.27.1.tgz",
     "happy-dom": "^21.0.4",
