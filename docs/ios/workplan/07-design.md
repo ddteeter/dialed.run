@@ -225,7 +225,7 @@ and a ruling arrives as a regenerate.
      full-screen cover for Log a run and Add a piece, their steps pushed inside; sheet for every
      web panel; cut for tabs, deep links and notification taps.
   7. **Chrome** (ruled as round 72's items 7a to 7i; the permission primers are 10f). Four
-     system tabs and a separate glass "+" button for Log a run; our own title on tab roots, a small system title on pushed screens; the brand
+     system tabs and, just above the bar, a wide "+ Log a run" button (round 73, item 26); our own title on tab roots, a small system title on pushed screens; the brand
      `ConfirmSheet` for destructive actions and the system action sheet, never an alert, for
      "Discard what you typed?"; opaque system sheets sized to their content; pull to refresh on
      the feed only; press-and-hold menus on garments, posts and runs from the friends build, no
