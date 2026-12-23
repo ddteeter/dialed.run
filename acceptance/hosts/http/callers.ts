@@ -14,6 +14,8 @@ import type { Transport } from "../../drivers/http/transport";
 export const HTTP_CALLERS = {
   closet: ["app", "token"],
   countdown: ["app"],
+  feed: ["app"],
+  kit: ["app"],
   launch: ["app"],
   runs: ["token"],
   session: ["app"],

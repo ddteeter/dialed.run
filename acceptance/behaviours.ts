@@ -29,6 +29,14 @@ export const behaviours = {
     "A run entered by hand is in the runner's runs with its distance and time, and no verdict yet (R1, R).",
   "verdict.on-the-run":
     "A verdict given on a kit is its run's verdict, and the run counts on every piece in the kit (A2, A3).",
+  "kit.picker":
+    "The picker for a run offers every piece in the closet but a retired one, and says which kit the run already has (A2).",
+  "kit.suggested":
+    "A run in weather like one before is offered the kit worn then (A2).",
+  "kit.open":
+    "A kit opens with its pieces and its verdict, for its own runner always and for another only once it is shared (D, D-109).",
+  "kit.band-record":
+    "A verdict counts in the band its run felt like and in no other, and so do the pieces worn (A3, G).",
   "feed.shared-reaches-followers":
     "A shared kit reaches the following feed of a runner who follows its runner (E1).",
   "feed.private-stays-out":
@@ -81,10 +89,7 @@ type PortMethod = {
 export const notYetOnHttp = {
   "closet.retirePiece": "a /v1 write that retires a piece",
   "runs.logRun": "a /v1 write that logs a run",
-  "runs.wear": "a /v1 write that attaches a kit",
-  "runs.giveVerdict": "a /v1 write that gives a verdict",
   "feed.follow": "a /v1 write that follows a runner",
-  "feed.following": "a /v1 read of the following feed",
   "call.forHour":
     "a Call by day and clock time: /v1/call takes no instant, as the port does",
 } as const satisfies Partial<Record<PortMethod, string>>;

@@ -9,9 +9,11 @@ export type {
   Driver,
   FeedCard,
   FeedPort,
+  KitView,
   LaunchPort,
   LinkRead,
   PieceView,
+  RecordPort,
   Runner,
   RunsPort,
   RunView,
@@ -36,6 +38,7 @@ export {
   pieceIn,
   ranIn,
   runnersWhoJudged,
+  topsJudged,
   trainersWornOnce,
 } from "./steps";
 export {

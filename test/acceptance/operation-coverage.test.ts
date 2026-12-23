@@ -16,7 +16,7 @@ import {
   operationsNotCovered,
 } from "../../acceptance/operations-not-covered";
 import { matchOperation } from "../../src/modules/api/match";
-import { operations } from "../../src/modules/api/operations";
+import { operations } from "../../src/modules/api/operation-table";
 
 /**
  * Every `/v1` operation is asked by an acceptance spec over HTTP, or is

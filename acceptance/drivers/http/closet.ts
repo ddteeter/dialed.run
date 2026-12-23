@@ -26,7 +26,7 @@ import {
   piecesPageSchemas,
 } from "../../../src/lib/contracts/api-v1/reads";
 import { runPages } from "./runs";
-import { type Read, refusalOf, type Write } from "./transport";
+import { type Read, refusalOf, unlessNotFound, type Write } from "./transport";
 
 type Piece = z.output<
   ReturnType<typeof piecesPageSchemas>["everything"]
@@ -71,16 +71,6 @@ async function withRuns(read: Read, piece: Piece): Promise<PieceView> {
     runCount: runs.length,
     distanceKm: runs.reduce((sum, { distance }) => sum + distance.km, 0),
   };
-}
-
-/**
-What `open` answers, or none for an id the API does not find.
-*/
-async function unlessNotFound(
-  open: () => Promise<PieceView>,
-): Promise<PieceView | undefined> {
-  const opened = await attempt(open, refusalOf);
-  return opened.ok ? opened.value : undefined;
 }
 
 /**

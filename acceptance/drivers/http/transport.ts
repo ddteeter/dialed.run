@@ -14,7 +14,7 @@ import {
 import { apiSignedInSchema } from "../../../src/lib/contracts/api-v1/auth";
 import { newUlid } from "../../../src/lib/ids";
 import { apiDeps, serveApi } from "../../../src/modules/api";
-import { fieldOf, refused, type Refusal } from "../../dsl";
+import { attempt, fieldOf, refused, type Refusal } from "../../dsl";
 
 export type Transport = (request: Request) => Promise<Response>;
 
@@ -136,4 +136,14 @@ export function refusalOf(error: unknown): Refusal | undefined {
   if (error.code === "CREDENTIALS_REFUSED") return refused("forbidden");
   if (error.code === "NOT_FOUND") return refused("not-found");
   return undefined;
+}
+
+/**
+What `open` reads, or nothing when the API refuses it.
+*/
+export async function unlessNotFound<T>(
+  open: () => Promise<T>,
+): Promise<T | undefined> {
+  const opened = await attempt(open, refusalOf);
+  return opened.ok ? opened.value : undefined;
 }

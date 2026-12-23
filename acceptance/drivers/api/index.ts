@@ -14,6 +14,7 @@ import { closetPort } from "./closet";
 import { feedPort } from "./feed";
 import { type Home, saveHome } from "./home";
 import { launchPort } from "./launch";
+import { recordPort } from "./record";
 import { runsPort } from "./runs";
 import { sessionPort } from "./session";
 import { type Weather, weatherFor } from "./world";
@@ -60,6 +61,7 @@ export async function signedUp(
       launch: launchPort(userId),
       closet: closetPort(userId),
       runs: runsPort(userId),
+      record: recordPort(userId),
       feed: feedPort(userId),
       call: callPort(userId, weather.forecast),
     },

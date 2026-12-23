@@ -194,10 +194,14 @@ function runnerNamed(handle: string): Runner {
     },
     runs: {
       logRun: vi.fn(),
+      picker: vi.fn(),
+      suggested: vi.fn(),
+      openKit: vi.fn(),
       wear: vi.fn(),
       giveVerdict: vi.fn(),
       history: vi.fn(),
     },
+    record: { inBand: vi.fn(), ofKit: vi.fn(), wearOf: vi.fn() },
     feed: { follow: vi.fn(), following: vi.fn() },
     call: { forHour: vi.fn(), verdictsToGo: vi.fn() },
   };

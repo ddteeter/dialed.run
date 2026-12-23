@@ -69,6 +69,14 @@
     // 8 all report the same five groups, and every finding known to be real
     // survives all of them.
     "minLines": 6,
+    // Acceptance specs all open with the same `spec(title, options, async
+    // ...)` frame and a helper call, which semantic mode reads as a clone.
+    // Measured (design 395): that opening is 50 to 58 tokens, and a setup
+    // really copied between two specs was 69, so 65 passes the first and
+    // catches the second. It is for groups whose every copy is in a test
+    // file, which fallow also takes `test/**` to be. Owner-approved
+    // 2026-12-22.
+    "tests": { "patterns": ["acceptance/specs/**"], "minTokens": 65 },
     // Raise to 3+ to report only widespread copy-paste and skip pair-only
     // clones.
     "minOccurrences": 2,

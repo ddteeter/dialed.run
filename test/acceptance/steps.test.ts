@@ -10,6 +10,7 @@ import {
   RefusedError,
   runnersWhoJudged,
   type Runner,
+  topsJudged,
   trainersWornOnce,
   type WorldPort,
 } from "../../acceptance/dsl";
@@ -37,7 +38,16 @@ function fakeRunner() {
       linkRead: vi.fn(),
       bandsWorn: vi.fn(),
     },
-    runs: { logRun, wear, giveVerdict, history: vi.fn() },
+    runs: {
+      picker: vi.fn(),
+      suggested: vi.fn(),
+      openKit: vi.fn(),
+      logRun,
+      wear,
+      giveVerdict,
+      history: vi.fn(),
+    },
+    record: { inBand: vi.fn(), ofKit: vi.fn(), wearOf: vi.fn() },
     feed: { follow: vi.fn(), following: vi.fn() },
     call: { forHour: vi.fn(), verdictsToGo: vi.fn() },
   };
@@ -196,6 +206,44 @@ describe("trainersWornOnce()", () => {
     await expect(trainersWornOnce(runner)).rejects.toThrow(
       "refused: invalid at verdict",
     );
+  });
+});
+
+describe("topsJudged()", () => {
+  it("adds each top, then judges it at its own feel, flagged where asked", async () => {
+    const { runner, addPiece, wear, giveVerdict } = willingRunner();
+    addPiece
+      .mockResolvedValueOnce(accepted({ pieceId: "top-1" }))
+      .mockResolvedValueOnce(accepted({ pieceId: "top-2" }));
+    const weatherHolds = vi.fn<WorldPort["weatherHolds"]>();
+    const once = { count: 1, from: "2026-11-01" };
+
+    const tops = await topsJudged(
+      { weatherHolds, nightPasses: vi.fn() },
+      runner,
+      {
+        warm: { ...once, feelsLikeC: 18, verdict: 1, flag: "too_much" },
+        light: { ...once, feelsLikeC: 12, verdict: 0 },
+      },
+    );
+
+    expect(tops).toStrictEqual({ warm: "top-1", light: "top-2" });
+    expect(addPiece.mock.calls).toStrictEqual([
+      [{ name: "Long sleeve", category: "top" }],
+      [{ name: "Race singlet", category: "top" }],
+    ]);
+    expect(weatherHolds.mock.calls).toStrictEqual([
+      [{ feelsLikeC: 18, precip: "dry" }],
+      [{ feelsLikeC: 12, precip: "dry" }],
+    ]);
+    expect(wear.mock.calls.map(([, pieceIds]) => pieceIds)).toStrictEqual([
+      ["top-1"],
+      ["top-2"],
+    ]);
+    expect(giveVerdict.mock.calls).toStrictEqual([
+      ["sam-kit-1", 1, "private", [{ pieceId: "top-1", flag: "too_much" }]],
+      ["sam-kit-2", 0, "private", []],
+    ]);
   });
 });
 

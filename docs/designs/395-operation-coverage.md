@@ -23,19 +23,23 @@ session through different operations, so the same spec runs as each:
 
 - `token`: `pieces`, `piece`, `pieceRuns` and `runs`.
 - `app`: `closet`, `closetPiece`, `addClosetPiece`, `closetPieceBands`,
-  `startLinkRead`, `linkRead`, `call`, `sign-in`, `session`, `sign-out`, and the
-  four `account` reads.
+  `startLinkRead`, `linkRead`, `call`, `sign-in`, `session`, `sign-out`, the
+  four launch reads of the account, and design 383's kit loop: `kitOptions`,
+  `suggestedKit`, `attachKit`, `kit`, `submitVerdict`, `kitSignals`, `bandRuns`,
+  `bandVerdicts`, `closetPieceWear` and `feed`.
 
 `acceptance/hosts/http/callers.ts` says which features run as which. A step a
 caller cannot make stays the in-process driver's.
 
-**Six new specs**: a piece opens for its runner alone, a pasted link is read
+**Nine new specs**: a piece opens for its runner alone, a pasted link is read
 once, a piece counts its bands, a runner is let in at launch, signs in and out,
-and counts down to the first Call. The in-process driver answers the new steps
+counts down to the first Call, is offered a kit for a run, opens a kit, and has a
+verdict count in its band. The feed's spec and the verdict's now run over HTTP as
+the app. The in-process driver answers the new steps
 through the web's own auth endpoints and the `ops/` doors.
 
-Two givens several specs repeated are now steps in `acceptance/dsl/steps.ts`:
-`judgedAt` (runs judged at one feel) and `trainersWornOnce`.
+Three givens several specs repeated are now steps in `acceptance/dsl/steps.ts`:
+`judgedAt` (runs judged at one feel), `trainersWornOnce` and `topsJudged`.
 
 ## Not covered, and why
 
@@ -46,15 +50,17 @@ cannot settle in as an answer.
   plan asks for a spec of `meta`; a spec must be able to fail against a driver
   that knows nothing (`acceptance-sabotage.test.ts`), and one of a constant
   states nothing a runner sees.
-- **Waits, with the issue that brings the spec:** `closetPhoto`, for a photo to
-  upload (#2146).
+- **Waits, with the issue that brings the spec:** `closetPhoto` and `kitPhoto`, for
+  a photo to upload (#2146); and `feedPlace`, `feedConditions`,
+  `savedConditions`, `runRemovals` and `accountTotals`, each for a step the DSL
+  does not have (#2183).
 
 ## Contract touches
 
 - Schema, bindings, routes, screens, `src/`: **none**.
-- Protected files: `guardrails.config.json`, for one duplication grant (owner,
-  2026-12-22): `bands-worn` rhymes with `call/flagged-piece-not-chosen` on the
-  frame every spec opens with.
+- Protected files: **none**. `.fallowrc.jsonc` gains a 65-token minimum for clones
+  between test files (owner, 2026-12-22): the opening every spec has is 50 to 58
+  tokens, and a setup really copied between two was 69.
 
 ## Test plan
 

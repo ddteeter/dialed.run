@@ -26,4 +26,28 @@ export const operationsNotCovered: Readonly<Record<string, NotCovered>> = {
     waits: "a piece with a photo, which /v1 cannot upload yet",
     issue: 2146,
   },
+  kitPhoto: {
+    waits: "a kit with a photo, which /v1 cannot upload yet",
+    issue: 2146,
+  },
+  feedPlace: {
+    waits: "the feed's conditions, which are read at this place",
+    issue: 2183,
+  },
+  feedConditions: {
+    waits: "the weather now at a place, and enough judged runners in it",
+    issue: 2183,
+  },
+  savedConditions: {
+    waits: "the weather now at a place, and enough judged runners in it",
+    issue: 2183,
+  },
+  runRemovals: {
+    waits: "an operator who takes a kit or a photo off a run",
+    issue: 2183,
+  },
+  accountTotals: {
+    waits: "the switch turned off, which /v1 cannot do yet",
+    issue: 2183,
+  },
 };

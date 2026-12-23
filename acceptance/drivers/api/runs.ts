@@ -13,9 +13,19 @@
  * `submitVerdictInput` (`src/modules/feed/inputs.ts`). They clear at
  * P1's `ops.ts`.
  */
-import { type Audience, attempt, type RunsPort, type RunView } from "../../dsl";
+import {
+  type Audience,
+  attempt,
+  type KitView,
+  type RunsPort,
+  type RunView,
+} from "../../dsl";
 import { coreDb, primaryCoreDb } from "../../../src/env";
-import type { WritableAudience } from "../../../src/lib/contracts";
+import {
+  type Audience as StoredAudience,
+  type WritableAudience,
+  writableAudienceOf,
+} from "../../../src/lib/contracts";
 import { newUlid } from "../../../src/lib/ids";
 import {
   attachKit,
@@ -26,6 +36,7 @@ import {
   attachKitInput,
   submitVerdictInput,
 } from "../../../src/modules/feed/inputs";
+import { attachContext, prefillForRun } from "../../../src/modules/feed/ops";
 import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
@@ -51,6 +62,18 @@ export const AUDIENCE_OF = {
 } as const satisfies Record<Audience, WritableAudience>;
 
 /**
+A stored audience in the DSL's words, as D draws it.
+*/
+function audienceOf(stored: StoredAudience): Audience {
+  const words = {
+    private: "private",
+    runners: "shared",
+    world: "public",
+  } as const satisfies Record<WritableAudience, Audience>;
+  return words[writableAudienceOf(stored)];
+}
+
+/**
 What R1's form always sends, since the DSL's run has no title.
 */
 const TITLE = "Morning run";
@@ -66,6 +89,23 @@ function runOf(summary: RunSummary): RunView {
     minutes: summary.durationS / SECONDS_PER_MINUTE,
     verdict: verdictOf(summary.verdict),
   };
+}
+
+async function kitFor(
+  kitId: string,
+  viewerId: string,
+): Promise<KitView | undefined> {
+  const kit = await entryDetailForViewer(kitId, viewerId);
+  return (
+    kit && {
+      kitId: kit.id,
+      runId: kit.runId,
+      handle: kit.authorUsername,
+      audience: audienceOf(kit.audience),
+      verdict: verdictOf(kit.verdict),
+      pieceIds: kit.items.map(({ itemId }) => itemId),
+    }
+  );
 }
 
 export function runsPort(userId: string): RunsPort {
@@ -102,6 +142,22 @@ export function runsPort(userId: string): RunsPort {
         await Promise.all(attaching);
         return { runId: created.id };
       }, refusalOf),
+    picker: async (runId) => {
+      const context = await attachContext(userId, runId);
+      return (
+        context && {
+          pieceIds: context.groups.flatMap(({ items }) =>
+            items.map(({ id }) => id),
+          ),
+          kitId: context.entryId,
+        }
+      );
+    },
+    suggested: async (runId) => {
+      const near = await prefillForRun(userId, runId);
+      return near?.itemIds;
+    },
+    openKit: (kitId) => kitFor(kitId, userId),
     wear: (runId, pieceIds) =>
       attempt(async () => {
         // A2 mints its key as it mounts (design 321).

@@ -2,7 +2,9 @@ import type { Driver, Runner, WorldPort } from "../../dsl";
 import { appCall } from "./call";
 import { appCloset, tokenCloset } from "./closet";
 import { appLaunch } from "./launch";
-import { tokenRuns } from "./runs";
+import { appFeed } from "./feed";
+import { appRecord } from "./record";
+import { appRuns, tokenRuns } from "./runs";
 import { type Credentials, httpSession } from "./session";
 import { readToken } from "./token";
 import {
@@ -83,6 +85,9 @@ export function httpDriver(
         session,
         launch: appLaunch(read),
         closet: appCloset(read, write, runner.closet),
+        runs: appRuns(read, write, runner.runs),
+        record: appRecord(read),
+        feed: appFeed(read, runner.feed),
         call: appCall(read, runner.call),
       };
     },

@@ -103,6 +103,41 @@ export async function judgedAt(
 }
 
 /**
+One top's history: how often it was judged, at which feel, how, and from which day.
+*/
+interface TopHistory {
+  readonly feelsLikeC: number;
+  readonly count: number;
+  readonly from: string;
+  readonly verdict: Verdict;
+  readonly flag?: PieceFlag["flag"];
+}
+
+/**
+ * Two tops in the runner's closet, by their ids, each judged on runs of
+ * its own: the warm one's first. The weather holds at the light one's
+ * feel after it.
+ */
+export async function topsJudged(
+  world: WorldPort,
+  runner: Runner,
+  tops: Readonly<{ warm: TopHistory; light: TopHistory }>,
+): Promise<{ readonly warm: string; readonly light: string }> {
+  const judged = async (name: string, { flag, ...history }: TopHistory) => {
+    const pieceId = await pieceIn(runner, name, "top");
+    await judgedAt(world, runner, {
+      ...history,
+      pieceIds: [pieceId],
+      flags: flag === undefined ? [] : [{ pieceId, flag }],
+    });
+    return pieceId;
+  };
+  const warm = await judged("Long sleeve", tops.warm);
+  const light = await judged("Race singlet", tops.light);
+  return { warm, light };
+}
+
+/**
  * `count` other runners, each with one piece of `category` worn on one run
  * on `day` (an ISO date) and judged privately: a cohort in one band.
  */

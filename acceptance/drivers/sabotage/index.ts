@@ -72,6 +72,21 @@ const NOTHING_KNOWN = {
   bandsWorn: NONE,
 };
 
+/**
+What a runner with no kits and no record is told of them.
+*/
+const NO_KITS = {
+  picker: NONE,
+  suggested: NONE,
+  openKit: NONE,
+  history: NOTHING,
+};
+const NO_RECORD = {
+  inBand: () => Promise.resolve({ verdicts: [], kitIds: [] }),
+  ofKit: NOTHING,
+  wearOf: () => Promise.resolve({ worn: 0, total: 0 }),
+};
+
 const nullRunner: Runner = {
   handle: "null-runner",
   session: {
@@ -92,8 +107,9 @@ const nullRunner: Runner = {
     logRun: yes({ runId: "null-run" }),
     wear: yes({ kitId: "null-kit" }),
     giveVerdict: yes(undefined),
-    history: NOTHING,
+    ...NO_KITS,
   },
+  record: NO_RECORD,
   feed: { follow: yes(undefined), following: NOTHING },
   call: { forHour: NO_CALL, verdictsToGo: NONE },
 };
@@ -116,8 +132,9 @@ const refusingRunner: Runner = {
     logRun: REFUSED,
     wear: REFUSED,
     giveVerdict: REFUSED,
-    history: NOTHING,
+    ...NO_KITS,
   },
+  record: NO_RECORD,
   feed: { follow: REFUSED, following: NOTHING },
   call: { forHour: NO_CALL, verdictsToGo: NONE },
 };

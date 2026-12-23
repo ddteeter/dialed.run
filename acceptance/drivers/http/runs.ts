@@ -1,15 +1,21 @@
 /**
- * The runs port over `/v1/runs`, which a personal token reads (design
- * 395): the history, every page. Every write is the in-process port's.
+ * The runs port over `/v1`, as each of the API's two callers has it
+ * (design 395): a personal token reads the history, every page
+ * (`/v1/runs`), and the app picks a kit, attaches it, judges it and opens
+ * it. What a caller cannot do goes to the in-process port.
  */
-import type { RunsPort, RunView, Verdict } from "../../dsl";
+import { attempt, type RunsPort, type RunView, type Verdict } from "../../dsl";
+import {
+  kitIdSchema,
+  kitSchemas,
+} from "../../../src/lib/contracts/api-v1/kits";
 import {
   type ApiRun,
   runsPageSchemas,
   verdictWords,
 } from "../../../src/lib/contracts/api-v1/runs";
 import { PAGE_MAX } from "../../../src/lib/contracts/api-v1/reads";
-import type { Read } from "./transport";
+import { type Read, refusalOf, unlessNotFound, type Write } from "./transport";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -37,7 +43,9 @@ const SCALE: readonly Verdict[] = [-2, -1, 0, 1, 2];
 /**
 A verdict's wire word as the DSL says it, or none.
 */
-function verdictOf(word: ApiRun["verdict"]): Verdict | undefined {
+export function verdictOf(
+  word: ApiRun["verdict"] | undefined,
+): Verdict | undefined {
   const words = verdictWords();
   return SCALE.find((verdict) => words[verdict] === word);
 }
@@ -58,5 +66,75 @@ export function tokenRuns(read: Read, inProcess: RunsPort): RunsPort {
       const runs = await runPages(read, "/v1/runs");
       return runs.map((run) => viewOf(run));
     },
+  };
+}
+
+/**
+A kit as the app opens it.
+*/
+async function kitAt(read: Read, kitId: string) {
+  const { data } = kitSchemas().one.parse(await read(`/v1/kits/${kitId}`));
+  return data;
+}
+
+/**
+The kit and the verdict as the app reads and writes them.
+*/
+export function appRuns(
+  read: Read,
+  write: Write,
+  inProcess: RunsPort,
+): RunsPort {
+  return {
+    ...inProcess,
+    picker: (runId) =>
+      unlessNotFound(async () => {
+        const { data } = kitSchemas().options.parse(
+          await read(`/v1/runs/${runId}/kit-options`),
+        );
+        return {
+          pieceIds: data.groups.flatMap(({ pieces }) =>
+            pieces.map(({ id }) => id),
+          ),
+          kitId: data.kitId,
+        };
+      }),
+    suggested: async (runId) => {
+      const { data } = kitSchemas().suggested.parse(
+        await read(`/v1/runs/${runId}/suggested-kit`),
+      );
+      return data.kit?.pieceIds;
+    },
+    openKit: (kitId) =>
+      unlessNotFound(async () => {
+        const kit = await kitAt(read, kitId);
+        return {
+          kitId: kit.id,
+          runId: kit.runId,
+          handle: kit.runner.handle,
+          audience: kit.visibility,
+          verdict: verdictOf(kit.verdict),
+          pieceIds: kit.pieces.map(({ id }) => id),
+        };
+      }),
+    wear: (runId, pieceIds) =>
+      attempt(async () => {
+        const { data } = kitIdSchema().parse(
+          await write("/v1/kits", { runId, pieceIds }),
+        );
+        return { kitId: data.id };
+      }, refusalOf),
+    giveVerdict: (kitId, verdict, audience, flags = []) =>
+      attempt(async () => {
+        // The app sends back the revision it read the kit at.
+        const { revision = 0 } = await kitAt(read, kitId);
+        await write(`/v1/kits/${kitId}/verdict`, {
+          verdict: verdictWords()[verdict],
+          visibility: audience,
+          tags: [],
+          flags,
+          revision,
+        });
+      }, refusalOf),
   };
 }
