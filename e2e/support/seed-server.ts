@@ -11,6 +11,9 @@
  * - `POST /accounts` `{journey}`: `{email, password, userId, handle, token}`;
  * - `POST /seed/<scenario>` `{userId, …params}`: `{ids}`.
  *
+ * A request it turns down answers why, in `{error}`. When the seeding itself
+ * fails it answers 500, and what failed is in this process's log.
+ *
  * Node only, and beside the Worker, never in it: the Worker is reached
  * through the endpoints every client uses, and nothing under `src/`
  * imports this (`test/architecture/seed-server-stays-out.test.ts`).
@@ -147,10 +150,13 @@ export async function startSeedServer(
     try {
       await handle(request, response);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      // Only a refusal is the caller's; anything else failed here.
-      const status = error instanceof SeedRefused ? error.status : 500;
-      answer(response, status, { error: message });
+      if (error instanceof SeedRefused) {
+        answer(response, error.status, { error: error.message });
+        return;
+      }
+      // Not the caller's doing: what failed is for whoever runs the server.
+      console.error(error);
+      answer(response, 500, { error: "seeding failed; see the server's log" });
     }
   }
 

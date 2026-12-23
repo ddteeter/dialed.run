@@ -115,6 +115,29 @@ test("a request it cannot serve is refused, and says why", async ({
   }
 });
 
+test("a failure of its own answers 500, and what failed goes to its log", async ({
+  baseURL,
+}) => {
+  // Beside a port with no Worker on it, so an account cannot be made.
+  const server = await startSeedServer(portOf(baseURL) + 7);
+  const logged: unknown[] = [];
+  const log = console.error;
+  console.error = (...said: unknown[]) => {
+    logged.push(...said);
+  };
+  try {
+    const failed = await post(server, "/accounts", '{"journey":"seed-spec"}');
+    expect(failed).toStrictEqual({
+      status: 500,
+      body: { error: "seeding failed; see the server's log" },
+    });
+    expect(String(logged[0])).toContain("fetch failed");
+  } finally {
+    console.error = log;
+    await server.close();
+  }
+});
+
 test("a remote database stops it before it listens", async ({ baseURL }) => {
   const port = portOf(baseURL);
   const folder = mkdtempSync(path.join(tmpdir(), "seed-server-"));
