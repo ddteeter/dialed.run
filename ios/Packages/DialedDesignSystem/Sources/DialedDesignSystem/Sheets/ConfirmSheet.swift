@@ -50,7 +50,8 @@ public extension View {
       question.text, isPresented: isPresented, titleVisibility: .visible
     ) {
       Button(CopyKey.discard.text, role: .destructive, action: discard)
-      Button(CopyKey.keepEditing.text, role: .cancel) {}
+      // Not `.cancel`: beside the button that asked, iOS leaves that one out.
+      Button(CopyKey.keepEditing.text) {}
     }
   }
 }

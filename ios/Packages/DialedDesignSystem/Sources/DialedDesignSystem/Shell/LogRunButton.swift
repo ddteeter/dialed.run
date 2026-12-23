@@ -25,7 +25,6 @@ struct LogRunButton: View {
     // The bar caps its words at the largest text sizes, as it does a tab's, so
     // touching and holding shows them large, as it does a tab's.
     .accessibilityShowsLargeContentViewer {
-      Icon(.add)
       Text(verbatim: CopyKey.logARun.text)
     }
   }

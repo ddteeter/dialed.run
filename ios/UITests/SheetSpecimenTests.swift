@@ -29,6 +29,9 @@ final class SheetSpecimenTests: XCTestCase {
     page.button("Close").tap()
     XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
     keepScreenshot(of: page.app, "sheets asking after Close")
+    page.button("Keep editing").tap()
+    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: 5))
+    page.button("Close").tap()
     page.button("Discard").tap()
     XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
   }
