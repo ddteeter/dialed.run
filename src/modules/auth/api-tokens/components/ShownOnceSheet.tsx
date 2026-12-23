@@ -172,7 +172,9 @@ function useCopyState(): [CopyState, (state: CopyState) => void] {
   useEffect(() => {
     if (copy !== "copied") return;
     const timer = globalThis.setTimeout(() => {
-      setCopy("rest");
+      // Only from copied: React cancels this timer a moment after a refused
+      // copy's words are drawn, and it can fire in between.
+      setCopy((now) => (now === "copied" ? "rest" : now));
     }, COPIED_HOLD_MS);
     return () => {
       globalThis.clearTimeout(timer);

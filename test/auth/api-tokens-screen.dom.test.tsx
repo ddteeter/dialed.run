@@ -628,6 +628,53 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(copy).toHaveTextContent("Select it and copy");
   });
 
+  it("keeps a refused copy's words when the copied hold ends before React has cancelled it", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // React cancels the hold a moment after it draws the refused words, and
+    // the hold can end in between: here, it is never cancelled.
+    vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "copied");
+    });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "refused");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS + 100);
+    });
+    expect(copy).toHaveAttribute("data-state", "refused");
+  });
+
+  it("holds a second copy's words for the whole hold, not the first one's rest", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    const press = async (state: string) => {
+      await user.click(copy);
+      await waitFor(() => {
+        expect(copy).toHaveAttribute("data-state", state);
+      });
+    };
+    await press("copied");
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.7);
+    });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await press("refused");
+    await press("copied");
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.5);
+    });
+    expect(copy).toHaveAttribute("data-state", "copied");
+  });
+
   it("says to copy it yourself even where the page has no selection to give", async () => {
     const { user, shown } = await shownOnce();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
