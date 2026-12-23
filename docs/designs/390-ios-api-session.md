@@ -35,6 +35,10 @@ so that is built first.
   it, so a call handles its success and nothing else.
 - **The generated client's error never leaves the package.** It carries the
   whole request, so a sign-in's would carry the password.
+- **What launch asks** (`accountGate`, `needsOnboarding`, `units`, design 378)
+  answers in the app's own types. A gate this build does not know counts as
+  open (design 415). A unit it does not know is a failure, since a distance in
+  the wrong unit is worse than none.
 - **`signOut` forgets the session here whatever the server says.** With no
   signal the server's copy stays open until it runs out (D-254).
 - **No cookies and no cache** in the transport: the token is the session, and a
