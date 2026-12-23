@@ -277,12 +277,12 @@ export async function withdrawClaimedLink(
 /**
  * The runner's open change-email link, withdrawn, unsent — for the
  * batches where the password changes hands (a reset, a change, Sign out
- * everywhere). A change requested before then must not still move the
- * account once its password has been replaced. Their other links stay.
+ * everywhere), or the account is closed or set to be deleted. Their other
+ * links stay.
  *
- * Where sessions end too, it goes in the batch that ends them: a new link
- * is held to the session that asked for it (`requestEmailChange`), so once
- * they are gone there is no other to come.
+ * It goes in the batch that ends the sessions: a new link is held to the
+ * session that asked for it (`requestEmailChange`), so once they are gone
+ * there is no other to come.
  */
 export function changeLinkWithdrawal(db: Db, userId: string) {
   return db
