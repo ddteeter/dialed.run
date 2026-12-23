@@ -10,12 +10,14 @@ public struct FormScope<Field: FormFieldName> {
   let submit: () -> Void
 
   /// A value the runner may change unless the form is on its way, and whose
-  /// change takes its field's mark away.
-  func editing<Value>(_ field: Field, _ value: Binding<Value>) -> Binding<Value> {
+  /// change takes its field's mark away. A field also writes its own text back
+  /// as it takes focus, which is no change: a refusal moves focus to the field
+  /// it marks, so its message would go as soon as it came.
+  func editing<Value: Equatable>(_ field: Field, _ value: Binding<Value>) -> Binding<Value> {
     Binding {
       value.wrappedValue
     } set: { changed in
-      if !form.isSending {
+      if !form.isSending, changed != value.wrappedValue {
         value.wrappedValue = changed
         form.edited(field)
       }
