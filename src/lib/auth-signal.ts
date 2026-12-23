@@ -29,6 +29,27 @@ import { WIRE_MESSAGE_MAX, wireErrorAdapter } from "./wire-error";
 export const AUTH_REQUIRED_CODE = "AUTH_REQUIRED";
 
 /**
+ * The single unauthenticated signal: `modules/auth`'s gates throw it for a
+ * request with no session, and a write held to the session that asked
+ * throws it when that session has ended since.
+ *
+ * `instanceof` is deliberately NOT the detection mechanism: a server
+ * function's thrown error is serialised across the RPC boundary, so the
+ * prototype is gone by the time a route or component sees it. `code` is a
+ * plain own property and survives that trip, which is what
+ * `isAuthRequired` checks. Use the guard, never `instanceof`, on anything
+ * that came back from a server function.
+ */
+export class AuthRequiredError extends Error {
+  readonly code = AUTH_REQUIRED_CODE;
+
+  constructor() {
+    super("Sign in required.");
+    this.name = "AuthRequiredError";
+  }
+}
+
+/**
  * True for the error raised in this isolate *and* for the cloned shape a
  * server-function call rejects with.
  */

@@ -12,10 +12,12 @@ import {
 } from "better-auth/api";
 import { eq, sql } from "drizzle-orm";
 import type { drizzle } from "drizzle-orm/d1";
+import { z } from "zod";
 
 import * as authSchema from "../../db/schema-auth";
 import { newUlid } from "../../lib/ids";
 import { isLocalHttpOrigin } from "../../lib/local-hosts";
+import { textUpTo } from "../../lib/sized";
 import { changeLinkWithdrawal, type AuthMail } from "../account/verification";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../lib/contracts";
 import { outboxInsertWhere, oweOutbox } from "../ops/outbox";
@@ -39,6 +41,7 @@ import {
 import { countSocialStart, holdSocialBody } from "./social-body";
 import {
   BREACHED_CODE,
+  CHANGE_PASSWORD_PATH,
   newPasswordIn,
   type BreachVerdict,
 } from "./breached-password";
@@ -132,17 +135,68 @@ async function screenPassword(
   });
 }
 
+const RESET_PATH = "/reset-password";
+
 /**
 Better Auth's Sign out everywhere, as its hooks name it.
 */
 const REVOKE_SESSIONS_PATH = "/revoke-sessions";
 
 /**
- * Sign out everywhere also withdraws the runner's open change-email link:
- * it is what a runner presses when they think someone else got in, and a
- * change that someone asked for must not outlive it. Withdrawn before the
- * sessions end, from the session that asked; no session, nothing to do
- * (the endpoint refuses it anyway).
+ * Better Auth's endpoints that end every session a runner has: Sign out
+ * everywhere, a reset and a password change.
+ */
+function doesEndEverySession(path: string | undefined): boolean {
+  return (
+    path === REVOKE_SESSIONS_PATH ||
+    path === RESET_PATH ||
+    path === CHANGE_PASSWORD_PATH
+  );
+}
+
+/**
+ * The before-delete hook for sessions. Where an endpoint is ending all of
+ * a runner's, they go here, in one batch with the runner's open
+ * change-email link: these are what a runner presses when they think
+ * someone else got in, and a change that someone asked for must not
+ * outlive it. A new link is held to the session that asks for it
+ * (`requestEmailChange`), so none follows it.
+ *
+ * Better Auth runs this once per session it found; the first run ends them
+ * all, and `ended` keeps the rest from asking again.
+ *
+ * Not for a session that has run out, which Better Auth deletes as it
+ * reads one, in any endpoint: its cookie signs nobody out.
+ */
+async function endSessionsWithLink(
+  db: AuthConfig["db"],
+  ended: WeakSet<object>,
+  row: Readonly<{ userId: string; expiresAt: Date }>,
+  ctx: Readonly<{ path?: string | undefined }> | null,
+): Promise<void> {
+  if (
+    !ctx ||
+    ended.has(ctx) ||
+    !doesEndEverySession(ctx.path) ||
+    row.expiresAt < new Date()
+  )
+    return;
+  await db.batch([
+    // batch-unguarded -- the session may have logged out since Better Auth
+    // read it, and the withdrawal after this is right with none left
+    db
+      .delete(authSchema.session)
+      .where(eq(authSchema.session.userId, row.userId)),
+    changeLinkWithdrawal(db, row.userId),
+  ]);
+  ended.add(ctx);
+}
+
+/**
+ * Sign out everywhere withdraws the open change-email link by its runner
+ * too, before the sessions end and after: `endSessionsWithLink` needs a
+ * session to end, and this must hold where the last one has just logged
+ * out. No session on the request, nothing to do: the endpoint refuses it.
  */
 async function withdrawChangeOnSignOutEverywhere(
   db: AuthConfig["db"],
@@ -152,6 +206,35 @@ async function withdrawChangeOnSignOutEverywhere(
   const session = await getSessionFromCtx(ctx);
   if (session === null) return;
   await changeLinkWithdrawal(db, session.user.id);
+}
+
+/**
+ * A reset's token, as the app's own page sends it: in the body, and no
+ * longer than any token of Better Auth's (24 characters).
+ */
+function resetBody() {
+  return z.object({ token: textUpTo(RESET_TOKEN_MAX) });
+}
+const RESET_TOKEN_MAX = 128;
+
+/**
+ * A reset withdraws the runner's open change-email link before anything
+ * else, since a runner signed in nowhere has no session for it to go with.
+ * The runner is the one the token names; a token that names nobody, or has
+ * run out, withdraws nothing, and the endpoint refuses it.
+ */
+async function withdrawChangeOnReset(
+  db: AuthConfig["db"],
+  ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
+): Promise<void> {
+  if (ctx.path !== RESET_PATH) return;
+  const body = resetBody().safeParse(ctx.body);
+  if (!body.success) return;
+  const reset = await ctx.context.internalAdapter.findVerificationValue(
+    `reset-password:${body.data.token}`,
+  );
+  if (!reset || reset.expiresAt < new Date()) return;
+  await changeLinkWithdrawal(db, reset.value);
 }
 
 /**
@@ -332,6 +415,7 @@ export function createAuth({
 }: AuthConfig) {
   const origin = deploymentOrigin(baseUrl);
   const posture = deploymentPosture(origin);
+  const ended = new WeakSet();
   return betterAuth({
     secret: signingSecret(secret),
     telemetry: { enabled: false },
@@ -476,6 +560,9 @@ export function createAuth({
           before: (row) => Promise.resolve(cutUserAgent(row)),
           after: (row) => endOldestSessions(db, row),
         },
+        delete: {
+          before: (row, ctx) => endSessionsWithLink(db, ended, row, ctx),
+        },
         // A renewal never carries a capped session past its cap: the
         // session being renewed is the one Better Auth has just read.
         update: {
@@ -517,11 +604,13 @@ export function createAuth({
         await screenPassword(passwordScreen, ctx);
         await admitSignUp(access, ctx);
         await withdrawChangeOnSignOutEverywhere(db, ctx);
+        await withdrawChangeOnReset(db, ctx);
         await countSignInTry(db, ctx);
         // Last, so a press the way in refused is not counted as a start.
         await countSocialStart(db, ctx.context.socialProviders, press);
       }),
       after: createAuthMiddleware(async (ctx) => {
+        await withdrawChangeOnSignOutEverywhere(db, ctx);
         await clearSignInTries(db, ctx);
       }),
     },

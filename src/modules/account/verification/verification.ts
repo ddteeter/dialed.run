@@ -13,6 +13,7 @@
  */
 import type { PrimaryCoreDb } from "../../../env";
 import { and, eq, ne, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { drizzle } from "drizzle-orm/d1";
 
@@ -23,6 +24,7 @@ import type {
   StillWorkingToken,
 } from "../../../lib/contracts/email";
 import { address } from "../../../lib/contracts/email-kinds";
+import { AuthRequiredError } from "../../../lib/auth-signal";
 import { newUlid } from "../../../lib/ids";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import {
@@ -49,6 +51,7 @@ import {
   type EmailReceipt,
   type OutboxDebtOf,
   outboxInsert,
+  outboxInsertWhere,
   oweOutbox,
 } from "../../ops/outbox";
 import { settleOwedEmail } from "../../ops/owed-email";
@@ -582,6 +585,11 @@ export type PasswordCheck =
 
 export interface EmailChangeRequest {
   readonly userId: string;
+  /**
+   * The session that asked. What the request writes is held to it still
+   * being there, so a request with none is refused.
+   */
+  readonly sessionId: string | undefined;
   readonly newEmail: string;
   readonly currentPassword: string;
   /**
@@ -631,10 +639,15 @@ type ChangeMail =
 async function changeMail(
   db: Db,
   receipt: EmailReceipt<"existing_account">,
-  request: Readonly<{ userId: string; email: string; origin: string }>,
+  request: Readonly<{
+    userId: string;
+    email: string;
+    origin: string;
+    heldTo: SQL;
+  }>,
   now: number,
 ): Promise<ChangeMail> {
-  const { userId, email, origin } = request;
+  const { userId, email, origin, heldTo } = request;
   const holder = await firstColumnWhere(
     db,
     user,
@@ -653,6 +666,7 @@ async function changeMail(
     db,
     { userId, purpose: "change", email },
     now,
+    heldTo,
   );
   return {
     write: link.write,
@@ -683,6 +697,28 @@ async function reported(
   }
 }
 
+/**
+The guard on what a request writes: the session that asked is there.
+*/
+const ASKING_SESSION = "asking-session";
+
+/**
+ * The row of the session that asked, while it is there. `IS`, so a request
+ * with no session matches none.
+ */
+function askingSession(
+  request: Pick<EmailChangeRequest, "userId" | "sessionId">,
+): SQL {
+  const asked = request.sessionId ?? sql`NULL`;
+  return sql`${session.id} IS ${asked} AND ${session.userId} = ${request.userId}`;
+}
+
+/**
+ * Everything it writes is held to the session that asked still being
+ * there as the batch runs: a runner who signs out everywhere, resets or
+ * changes the password while a request is under way ends that too, and the
+ * request is refused as one with no session is (`AuthRequiredError`).
+ */
 export async function requestEmailChange(
   db: PrimaryCoreDb,
   request: EmailChangeRequest,
@@ -714,10 +750,16 @@ export async function requestEmailChange(
   const email = request.newEmail.toLowerCase();
   const claim = await claimEmailSend(db, "change", email, now);
   if (!claim.isAllowed) return { status: "limited", until: claim.until };
+  const asking = askingSession(request);
   const mail = await changeMail(
     db,
     claim.receipt,
-    { userId, email, origin: deps.origin },
+    {
+      userId,
+      email,
+      origin: deps.origin,
+      heldTo: sql`EXISTS (SELECT 1 FROM ${session} WHERE ${asking})`,
+    },
     now,
   );
   // The key first, and guarded: a twin of this press that ran alongside
@@ -732,24 +774,28 @@ export async function requestEmailChange(
   );
   // Both after the answer, so neither it nor its timing says whether the
   // address was taken.
-  if ("debt" in mail) {
-    const owing = await runGuarded(db, [
-      ...keyed,
-      outboxInsert(db, mail.debt, now),
-    ]);
-    if (owing.ok) owed.keepAlive(owed.settle(db, mail.debt, owed.report));
-  } else {
-    const linked = await runGuarded(db, [...keyed, mail.write]);
-    // The runner's next request is the retry of a link that did not go.
-    if (linked.ok) {
-      owed.keepAlive(
+  const write =
+    "debt" in mail
+      ? outboxInsertWhere(db, mail.debt, { table: session, where: asking }, now)
+      : mail.write;
+  const written = await runGuarded(db, [
+    ...keyed,
+    ...guarded(db, write, ASKING_SESSION),
+  ]);
+  if (!written.ok) {
+    // The key's own miss is a twin's press, which sent.
+    if (written.missed === ASKING_SESSION) throw new AuthRequiredError();
+    return { status: "sent" };
+  }
+  owed.keepAlive(
+    "debt" in mail
+      ? owed.settle(db, mail.debt, owed.report)
+      : // The runner's next request is the retry of a link that did not go.
         reported(
           () => deliverEmail(claim.receipt, db, mail.message, deps),
           owed.report,
           "email-change-link",
         ),
-      );
-    }
-  }
+  );
   return { status: "sent" };
 }

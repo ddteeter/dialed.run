@@ -99,10 +99,12 @@ describe("the app auth instance", () => {
       user: { create: { before: A_FUNCTION, after: A_FUNCTION } },
       // A User-Agent cut to length, and the account's oldest sessions
       // ended past the cap; a renewal held to a session's life's cap,
-      // which the web's has none of (design 370 §A3).
+      // which the web's has none of (design 370 §A3); every session ended
+      // in one batch with the open change-email link.
       session: {
         create: { before: A_FUNCTION, after: A_FUNCTION },
         update: { before: A_FUNCTION },
+        delete: { before: A_FUNCTION },
       },
       // No OAuth token is ever written to an account row (legal C4).
       account: {

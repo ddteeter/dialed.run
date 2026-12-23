@@ -9,7 +9,6 @@
  */
 
 import {
-  AUTH_REQUIRED_CODE,
   EMAIL_UNCONFIRMED_CODE,
   TERMS_NOT_ACCEPTED_CODE,
 } from "../../lib/auth-signal";
@@ -29,25 +28,15 @@ class CodedError<TCode extends string> extends Error {
   }
 }
 
-/**
- * The single unauthenticated signal.
- *
- * `instanceof` is deliberately NOT the detection mechanism: a server
- * function's thrown error is serialised across the RPC boundary, so the
- * prototype is gone by the time a route or component sees it. `code` is a
- * plain own property and survives that trip, which is what `isAuthRequired`
- * checks. Use the guard, never `instanceof`, on anything that came back
- * from a server function.
- */
-export class AuthRequiredError extends CodedError<typeof AUTH_REQUIRED_CODE> {
-  constructor() {
-    super(AUTH_REQUIRED_CODE, "Sign in required.", "AuthRequiredError");
-  }
-}
-
 // The guard lives in lib/ so `ui/` can use it too — it may not import
 // modules, and the alternative was matching the message text with a regex.
-export { AUTH_REQUIRED_CODE, isAuthRequired } from "../../lib/auth-signal";
+// The error is beside it, for a module `auth` imports that must refuse as
+// the gates do (`account/verification`).
+export {
+  AUTH_REQUIRED_CODE,
+  AuthRequiredError,
+  isAuthRequired,
+} from "../../lib/auth-signal";
 
 /**
  * The code a leaving runner's refusal carries: `requireUserId` saying no
