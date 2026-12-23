@@ -1,18 +1,17 @@
-public import SwiftUI
+#if DEBUG
+  public import SwiftUI
 
-/// The app, or the specimen a test run asked for in its place. In Release it
-/// is always the app.
-public struct DebugScreen<Content: View>: View {
-  private let settings: DebugSettings
-  private let content: Content
+  /// The app, or the specimen a test run asked for in its place.
+  public struct DebugScreen<Content: View>: View {
+    private let settings: DebugSettings
+    private let content: Content
 
-  public init(_ settings: DebugSettings, @ViewBuilder content: () -> Content) {
-    self.settings = settings
-    self.content = content()
-  }
+    public init(_ settings: DebugSettings, @ViewBuilder content: () -> Content) {
+      self.settings = settings
+      self.content = content()
+    }
 
-  public var body: some View {
-    #if DEBUG
+    public var body: some View {
       switch settings.specimen {
       case .color: ColorSpecimen()
       case .icon: IconSpecimen()
@@ -20,8 +19,21 @@ public struct DebugScreen<Content: View>: View {
       case .type: TypeSpecimen()
       case nil: content
       }
-    #else
-      content
-    #endif
+    }
   }
-}
+#else
+  public import SwiftUI
+
+  /// The app.
+  public struct DebugScreen<Content: View>: View {
+    private let content: Content
+
+    public init(_: DebugSettings, @ViewBuilder content: () -> Content) {
+      self.content = content()
+    }
+
+    public var body: some View {
+      content
+    }
+  }
+#endif
