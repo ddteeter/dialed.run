@@ -84,7 +84,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -107,7 +107,7 @@ jobs:
       # is used when it meets the floor, and one is fetched only when it
       # does not. `check-latest` fetches one for every job, which is where
       # that download hung (owner, 2026-12-20 and 2026-12-22).
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         timeout-minutes: 10
         with:
           node-version: "^24.20.0"
@@ -287,7 +287,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -296,7 +296,7 @@ jobs:
           persist-credentials: false
 
       # Each setup step is capped as in `scopes` above (#2045).
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         timeout-minutes: 10
         with:
           node-version: "^24.20.0"
@@ -489,7 +489,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
@@ -569,7 +569,7 @@ jobs:
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.0
         with:
           egress-policy: audit
 
