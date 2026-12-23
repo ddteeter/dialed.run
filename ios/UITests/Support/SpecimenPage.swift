@@ -14,6 +14,21 @@ struct SpecimenPage {
     app.staticTexts.allElementsBoundByIndex
   }
 
+  /// The labels VoiceOver stops at. It says a button by its label alone, while
+  /// XCUITest lists the texts drawn inside one, hidden or not.
+  func spoken() throws -> [String] {
+    var labels: [String] = []
+    var waiting: [any XCUIElementSnapshot] = try [app.snapshot()]
+    while let element = waiting.popLast() {
+      if [.button, .staticText].contains(element.elementType) {
+        labels.append(element.label)
+      } else {
+        waiting += element.children
+      }
+    }
+    return labels
+  }
+
   func text(_ label: String) -> XCUIElement {
     app.staticTexts[label].firstMatch
   }

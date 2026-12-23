@@ -3,14 +3,16 @@ import XCTest
 /// What VoiceOver finds in each content primitive (DES-11).
 final class PrimitiveSpecimenTests: XCTestCase {
   @MainActor
-  func testValuesAreSaidAsWordsAndWithoutTheirMarks() {
+  func testValuesAreSaidAsWordsAndWithoutTheirMarks() throws {
     let page = launchSpecimen("primitives", .light)
     for label in [
       "dialed.run", "8 minutes 20 seconds per mile", "@Runner", "38 to 46 degrees", "Indoor"
     ] {
       XCTAssertTrue(page.text(label).exists, label)
     }
-    let marked = page.texts.map(\.label).filter {
+    let spoken = try page.spoken()
+    XCTAssertTrue(spoken.contains("2 hours ago"))
+    let marked = spoken.filter {
       $0.contains("[") || $0.contains("·") || $0 == "INDOOR"
     }
     XCTAssertEqual(marked, [])
@@ -54,7 +56,7 @@ final class PrimitiveSpecimenTests: XCTestCase {
     let resting = label.frame
     label.tap()
     // Past the 300 ms after which it shows.
-    XCTAssertFalse(page.text("[").waitForExistence(timeout: 1))
+    XCTAssertFalse(label.waitForNonExistence(timeout: 1))
     XCTAssertEqual(label.frame, resting)
     keepScreenshot(of: page.app, "slow label")
   }

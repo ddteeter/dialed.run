@@ -61,7 +61,11 @@ with the proof slice's debug build:
    then moves to the "dialed.run" heading. Note whether you hear all of the
    sentence, and whether you hear the heading after it.
 4. Do the same with **Check 2**, which posts at the default priority.
-5. Repeat each once. Then turn VoiceOver off and remove the variable.
+5. Repeat each once.
+6. Touch **2h ago**, just above Check 1, and double-tap. It should say "2 hours
+   ago, button" both times, never a bracket. XCUITest cannot settle this one:
+   it lists the texts inside a button, which VoiceOver should not.
+7. Turn VoiceOver off and remove the variable.
 
 | heard                                | what follows                                                     |
 | ------------------------------------ | ---------------------------------------------------------------- |

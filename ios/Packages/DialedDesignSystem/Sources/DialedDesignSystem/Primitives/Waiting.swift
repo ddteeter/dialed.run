@@ -57,7 +57,5 @@ public struct SlowLabel: View {
     Text(verbatim: side)
       .breathes(isSlow)
       .opacity(isSlow ? 1 : 0)
-      // In a button, ignoring children does not hide them.
-      .accessibilityHidden(true)
   }
 }

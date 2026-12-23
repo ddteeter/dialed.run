@@ -118,7 +118,6 @@ final class FormSpecimenTests: XCTestCase {
     XCTAssertTrue(button.waitForExistence(timeout: 2))
     XCTAssertEqual(button.frame.size, resting.size)
     XCTAssertTrue(button.isEnabled)
-    XCTAssertFalse(page.text("[").exists)
     button.tap()
     XCTAssertTrue(page.text("Submits 1").exists)
     page.field("Email").tap()
