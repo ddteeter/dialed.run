@@ -160,7 +160,7 @@ The ledger lists these as excluded, each with its reason: every file under `desk
 
 ### Navigation
 
-- **Tabs.** The app's tabs follow the web's `TABS` in `src/ui/tabs.ts`: Feed, Closet, the "+ Log" launcher, Call, You. The launcher is not a tab: it presents the log flow and the tab beneath stays selected. The launcher is a separate glass "+" button beside the four system tabs (round 72, item 7a).
+- **Tabs.** The app's tabs follow the web's `TABS` in `src/ui/tabs.ts`: Feed, Closet, the "+ Log" launcher, Call, You. The launcher is not a tab: it presents the log flow and the tab beneath stays selected. The launcher is a wide "+ Log a run" button just above the bar of four system tabs, as its bottom accessory (round 73, item 26).
 - **The friends build.** Feed opens E1 or E2 and pushes D. Closet opens C and pushes Y and the add-by-link screen. The launcher opens "Runs ready to log", then A2, then A3. Call opens the Call. The You tab's root (G) is `ios-v1`; the friends build shows a short list of links to the web, with Sign out below them (round 73, item 11).
 - **Push or sheet.** A list that can grow pushes; a short pick or confirm is a sheet. Every web sheet stays a sheet (round 72, item 6).
 - **Covers.** Update-required and sign-in are full-screen covers nothing dismisses; so are the terms, leaving, handle and onboarding gates once they are native (`ios-v1`). The session-lapse sign-in sheet is dismissible only by signing out.
@@ -318,9 +318,9 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Steps:**
   1. First PR: the run model and the `RunStore` interface with a fake.
   2. The pre-prompt before Health's own permission sheet.
-  3. "Runs ready to log": the runs PLAT-04 found within the window, each opening A2.
+  3. "Runs ready to log": the runs PLAT-04 found within the window, each opening A2. A run with no distance shows its duration instead (round 73, item 23).
   4. "Waiting for your first run": Health authorised and no run yet; and the state when Health is denied, which says how to turn it on.
-  5. Send the run through the `Outbox` pass-through with its phone-made id and key; a duplicate the server already has shows the existing run.
+  5. Send the run through the `Outbox` pass-through with its phone-made id and key; a duplicate the server already has shows the existing run. A run that can't be sent has the words of round 73, item 28.
 - **Verification:** screen-model tests at the mutation bar (the window and multisport rules are PLAT-04's tests); a journey with a seeded Health workout in the simulator; an on-device check on an iPhone with a paired Apple Watch that a real run raises one prompt and one run.
 - **Done when:** one finished run gives one prompt, one row and one run; a resent run makes no second run; the screens send nothing beyond the Health rule.
 - **Stop and ask:** any change to the fields sent (D-256); wording of the purpose string. The waiting run and the pre-prompt's words are round 72's items 10f and 10g.
@@ -366,7 +366,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Steps:**
   1. First PR, interfaces only: "give me a checked photo" for a screen to call, and the photo operations on the `Outbox` protocol, which take a `BlurredPhoto` and nothing else, each with a fake. FEAT-03a and FEAT-06a build against these.
   2. The menu, Take Photo or Choose from Library, with Apple's own camera and picker (round 73, item 10a), and the camera-off state (10c). Round 73's text is on #2143 until its deltas file lands.
-  3. W3, the "Check the blur" sheet (10b): tap to blur over PLAT-06's detector. Its copy never claims certainty ("No face found"), and "unavailable" stays its own state. With the blur off, the photo stays in view.
+  3. W3, the "Check the blur" sheet (10b): tap to blur over PLAT-06's detector. Its copy never claims certainty ("No face found"), and "unavailable" stays its own state. With the blur off, the photo stays in view. Leaving it by Close or a swipe down follows round 73, items 24 and 25.
   4. Sending: one key per photo, minted when it is picked and reused on every retry. The photos go up one at a time, in the order picked. A photo that went up leaves the unsent list; one that failed stays, to send again or take off, with the words of item 10d.
   5. Each of API-12c's refusals in the web's words.
 - **Verification:** screen-model tests at the mutation bar on the send order, the keys and each refusal; a journey that picks a photo added with `simctl addmedia` and one that takes `-fakeCamera`'s; the accessibility audit on each state, camera off and "No face found" included; a check on a device that the real camera's photo arrives blurred.
@@ -380,8 +380,8 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 - **Paths:** `ios/Packages/Features/Log`, `ios/Packages/FeatureUI/Log` (new).
 - **Depends on:** FEAT-03a (`ClosetStore`), FEAT-04a (run model), FEAT-05a (image loader); PLAT-04 (the `Outbox` pass-through); the attach and verdict operations in `02-api.md` (API-13a); DES-11, DES-12 (verdict selector, brackets). For the last step alone: API-12c (the kit's photo operations) and FEAT-05c (photo pick and blur editor).
 - **Steps:**
-  1. The log flow container behind the launcher, the separate "+" button (round 72, item 7a). A2 and A3 keep the web's black band as page content, with Back and Close over it (round 73, items 5, 6 and 17).
-  2. A2: the run's facts in the black band, the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. A Health run with no distance also shows the web's `ThisRunCard`, with a distance field the runner fills in before the kit is attached (round 73, item 21).
+  1. The log flow container behind the launcher, the "+ Log a run" button above the tab bar (round 73, item 26). A2 and A3 keep the web's black band as page content, with Back and Close over it (round 73, items 5, 6 and 17).
+  2. A2: the run's facts in the black band, the server's prefill, "That's it", the picker filtered by conditions, A2b's category sheet, effort. A kit needs at least one piece. A Health run with no distance asks for it first: the web's `ThisRunCard` with the distance field, and Next, which sends the run and brings up A2 (round 73, items 21 and 27).
   3. A3 and A3b: the five-cell selector with drawn brackets and hue by sign, tags, per-item flags, audience (writable words from `src/lib/contracts/audience.ts`), and Noted with its band line.
   4. Writes go through the `Outbox` pass-through with the phone-made entry id and the key minted at the first tap.
   5. The local notification opens A2 or A3 by the run's state (S-15).

@@ -3,7 +3,8 @@
 The second iOS round (#2143), and the friends screens of round iOS-1 (#1943)
 ruled again. Those were first drawn from older design boards, so they were
 redrawn from captures of the website as it is today. Every ruling here is the
-owner's, by dialog, on 2026-12-21, except items 21 and 22 (2026-12-22).
+owner's, by dialog, on 2026-12-21, except items 21 to 28 and the bell note
+(2026-12-22).
 
 **The rule for all of it:** a friends screen has the website's words, in the
 website's order. Each item lists only what differs. Where a board and the
@@ -114,9 +115,57 @@ website disagree on anything not listed, the website is right.
   - Zero, or more than the website's limit (`RUN_METERS_MAX`), gets the same
     message when the runner leaves the field. The website says it on submit.
     A distance that is only unlikely is accepted, as on the website.
+  - Item 27 corrects this: the distance is asked for before anything else.
 - **iOS-2 item 22 · The page before Health's sheet.** The app also asks to read
   Walking + Running Distance, so the list of what is read changes from round
   72's item 10f. Workouts reads "To spot a finished run, and its time." A new
   line follows it: Distance, "To fill in how far you ran." The rest of the page
   stays. `design/iOS Screens.dc.html` keeps the first list; section 8 of the
   board above is current.
+
+**After the round** (owner, 2026-12-22; boards `design/iOS Tab Bar.dc.html`
+and `design/iOS Run With No Distance.dc.html`)
+
+- **iOS-2 item 23 · A waiting run with no distance.** Until the runner types
+  one, the duration takes the distance's place. The Feed's line reads "48:12
+  today is ready to log". In the "Ready to log" list, 48:12 is in bold, with
+  "Today, 6:04 AM" under it. Adds to round 72, item 10g.
+- **iOS-2 item 24 · Swiping down on a sheet with unsaved work.** The swipe asks
+  the same question as Close, in the system action sheet. With nothing unsaved
+  it closes the sheet. "You were signed out" keeps its own way out (item 12).
+  Adds to round 72, item 7c.
+- **iOS-2 item 25 · Leaving "Check the blur".** Once the blur has been changed,
+  Close or a swipe down asks "Discard this photo?", with Discard (the system
+  destructive role) and Keep editing. Discard drops the photo and the blur.
+  With the blur unchanged, both close the sheet. The website closes its step
+  without asking. Adds to item 10b.
+- **iOS-2 item 26 · Where Log a run goes.** Changes round 72, items 7a and 10f.
+  A wide "+ Log a run" button sits just above the tab bar on every tab, as the
+  system's tab bar bottom accessory, in ink. It replaces the round "+" beside
+  the bar: in test builds on iOS 26.5 a button of ours there covers You, and
+  only the search tab fits. The rest of 7a stands. Boards that draw the round
+  "+" beside the bar are out of date on that point only.
+- **iOS-2 item 27 · A run with no distance, corrected.** Corrects item 21. The
+  weather and the suggested kit come only once a run is sent, and a run with
+  no distance isn't sent (D-278). So the kit screen asks for the distance
+  first: the black band, the "This run" card with the day, the start time, the
+  duration and the distance field, and Next. Next sends the run and brings up
+  the usual kit screen, with the distance in the band and, while the weather
+  is on its way, the website's waiting line. Item 21's field, limits and
+  message stand. Its conditions in the card, and picked pieces staying while
+  the distance is empty, do not.
+- **iOS-2 item 28 · A run that can't be sent.** For every Health run, with or
+  without a distance.
+  - No connection when a waiting run is opened: "Your connection dropped."
+    with Try again in place of the kit screen, with Back and Close. The run
+    stays in the list.
+  - Refused for good: "This run can't be logged. It may have been deleted, or
+    belong to another account.", with Done, which goes back to where the
+    runner was. The run leaves the list.
+  - Over the day's limit (D-278): "That's 30 runs today. You can log more
+    tomorrow." The run stays in the list.
+  - On item 27's distance step, the website's form failure applies: "Nothing
+    saved. Your connection dropped." above Next. The distance stays typed.
+- **No bell in the friends build.** It comes with #2009, with the list it
+  opens. Round 72's item 7b and this round's boards draw one beside the tab
+  titles; until #2009 the title stands alone.
