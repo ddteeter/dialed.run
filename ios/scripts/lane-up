@@ -60,7 +60,7 @@ SIM_UDID=$(xcrun simctl create "$SIM_NAME" \
   "com.apple.CoreSimulator.SimDeviceType.$SIM_DEVICE_TYPE" "$runtime" 8>&-) ||
   fail "simulator: simctl could not create $SIM_NAME on iOS $IOS_RUNTIME"
 
-DIALED_E2E_PORT=$((3200 + number))
+DIALED_E2E_PORT=$((${LANE_PORT_BASE:-3200} + number))
 mkdir -p "$IOS_DIR/.derived"
 if ! cat >"$LANE_ENV" <<EOF; then
 DIALED_LANE=$lane

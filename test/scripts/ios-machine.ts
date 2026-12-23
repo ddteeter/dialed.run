@@ -7,6 +7,7 @@
  * the dev server. Locks, processes, signals and git are real.
  */
 import { spawnSync } from "node:child_process";
+import { randomInt } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -70,6 +71,15 @@ case "$1 $2" in
 "xcresulttool export") mkdir -p "$7" ;;
 *) echo "unexpected: xcrun $*" >&2; exit 64 ;;
 esac
+`;
+
+/**
+ * macOS's own reader of a recording's length.
+ */
+const AVMEDIAINFO = `#!/bin/sh
+echo "Asset: $1"
+if [ -e "$MACHINE/short-video" ]; then echo "Duration: 0.070 seconds (42/600)"; else echo "Duration: 12.197 seconds (7318/600)"; fi
+echo "	Duration: 99.000 seconds"
 `;
 
 /**
@@ -179,6 +189,11 @@ export interface Machine {
   */
   readonly repo: string;
   readonly env: NodeJS.ProcessEnv;
+  /**
+  What a lane's number is added to for its port. Its own for each machine:
+  two pushes run these tests at once, and a real lane may be on 3201.
+  */
+  readonly portBase: number;
   readonly run: (command: string, args?: readonly string[]) => Run;
   readonly git: (cwd: string, ...args: readonly string[]) => string;
   readonly addWorktree: (branch: string) => string;
@@ -233,10 +248,13 @@ export function newMachine(): Machine {
   const bin = path.join(directory, "bin");
   const state = path.join(directory, "devices.json");
   const callLog = path.join(directory, "calls");
+  // Below the ports the system hands out, on macOS and on Linux.
+  const portBase = randomInt(1000, 3200) * 10;
   mkdirSync(bin);
   mkdirSync(path.join(directory, "home"));
   executable(path.join(bin, "xcrun"), XCRUN);
   executable(path.join(bin, "npx"), NPX);
+  executable(path.join(bin, "avmediainfo"), AVMEDIAINFO);
   executable(path.join(bin, "xcodebuild"), XCODEBUILD);
   executable(path.join(bin, "xcodegen"), XCODEGEN);
   executable(path.join(bin, "swift"), SWIFT);
@@ -252,6 +270,8 @@ export function newMachine(): Machine {
     HOME: path.join(directory, "home"),
     MACHINE: directory,
     NODE: process.execPath,
+    APPEARANCE_WAIT_S: "0",
+    LANE_PORT_BASE: String(portBase),
     GIT_AUTHOR_NAME: "test",
     GIT_AUTHOR_EMAIL: "test@example.test",
     GIT_COMMITTER_NAME: "test",
@@ -303,6 +323,7 @@ export function newMachine(): Machine {
     directory,
     repo,
     env,
+    portBase,
     run,
     script,
     git,

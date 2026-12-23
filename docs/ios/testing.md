@@ -22,7 +22,7 @@ The commands an agent works with (design 392). Each is a script in
 | `results <xcresult>… [--json]`               | reads result bundles again                                                                     |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
-| `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only                                                            |
+| `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
 | `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker                                           |
 
 `test-hosted`, `test-screens` and `journeys` take:
@@ -40,6 +40,9 @@ The commands an agent works with (design 392). Each is a script in
 They build first when a source is newer than the last build. A device
 `sim boot` left booted stays booted, which saves the boot on every run; one
 booted for a run is shut down after it.
+
+Each boot switches the simulator to dark and back once. A new or erased one
+ignores a test's own switch to dark until that is done (#2194).
 
 ## Before you ship
 

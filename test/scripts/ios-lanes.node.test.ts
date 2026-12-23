@@ -51,6 +51,10 @@ function grandchild(machine: Machine): number {
   );
 }
 
+function port(machine: Machine, lane: number): string {
+  return String(machine.portBase + lane);
+}
+
 function isServing(machine: Machine, tree: string): boolean {
   const url = `${String(laneEnv(tree).API_BASE_URL)}/v1/meta`;
   return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
@@ -81,12 +85,12 @@ describe("lane-up", () => {
       DIALED_LANE_NUMBER: "1",
       SIM_UDID: env.SIM_UDID,
       SIM_NAME: "dialed-33-ios-iPhone-17",
-      DIALED_E2E_PORT: "3201",
-      BETTER_AUTH_URL: "http://localhost:3201",
-      API_BASE_URL: "http://localhost:3201",
+      DIALED_E2E_PORT: port(machine, 1),
+      BETTER_AUTH_URL: `http://localhost:${port(machine, 1)}`,
+      API_BASE_URL: `http://localhost:${port(machine, 1)}`,
     });
     expect(run.out).toContain(
-      `RESULT lane-up passed lane=33-ios simulator=dialed-33-ios-iPhone-17 udid=${String(env.SIM_UDID)} port=3201`,
+      `RESULT lane-up passed lane=33-ios simulator=dialed-33-ios-iPhone-17 udid=${String(env.SIM_UDID)} port=${port(machine, 1)}`,
     );
   });
 
@@ -126,7 +130,7 @@ describe("lane-up", () => {
     expect(machine.script(machine.repo, "lane-up", "a").status).toBe(0);
     const after = laneEnv(machine.repo);
     expect(after.SIM_UDID).not.toBe(before.SIM_UDID);
-    expect(after.DIALED_E2E_PORT).toBe("3202");
+    expect(after.DIALED_E2E_PORT).toBe(port(machine, 2));
     expect(machine.devices()).toStrictEqual(["dialed-a-iPhone-17"]);
   });
 
@@ -138,10 +142,17 @@ describe("lane-up", () => {
     machine.script(machine.repo, "lane-up", "a");
     machine.script(b, "lane-up", "b");
     machine.script(c, "lane-up", "c");
-    expect(laneEnv(c).DIALED_E2E_PORT).toBe("3203");
+    expect(laneEnv(c).DIALED_E2E_PORT).toBe(port(machine, 3));
     machine.script(b, "lane-down");
     machine.script(d, "lane-up", "d");
-    expect(laneEnv(d).DIALED_E2E_PORT).toBe("3202");
+    expect(laneEnv(d).DIALED_E2E_PORT).toBe(port(machine, 2));
+  });
+
+  it("counts a lane's port from 3200, unless told otherwise", () => {
+    const machine = newMachine();
+    const script = path.join(machine.repo, "ios/scripts/lane-up");
+    machine.run("env", ["LANE_PORT_BASE=", script, "a"]);
+    expect(laneEnv(machine.repo).DIALED_E2E_PORT).toBe("3201");
   });
 
   it("refuses another lane's name in a worktree that has one", () => {
@@ -197,7 +208,7 @@ describe("lane-env", () => {
     machine.script(machine.repo, "lane-up", "a");
     const started = machine.script(machine.repo, "lane-env", "start");
     expect(started.out).toContain(
-      "RESULT lane-env passed worker=http://localhost:3201",
+      `RESULT lane-env passed worker=http://localhost:${port(machine, 1)}`,
     );
     expect(started.status).toBe(0);
     expect(isServing(machine, machine.repo)).toBe(true);
@@ -209,7 +220,7 @@ describe("lane-env", () => {
       "npx --no-install wrangler d1 migrations apply dialed-core --local",
       "npx --no-install wrangler d1 migrations apply dialed-weather --local",
       "npx --no-install wrangler d1 migrations apply dialed-ops --local",
-      "npx --no-install vite dev --port 3201 --strictPort",
+      `npx --no-install vite dev --port ${port(machine, 1)} --strictPort`,
       "env CLOUDFLARE_ENV=ios",
     ]);
 
@@ -227,18 +238,22 @@ describe("lane-env", () => {
     mkdirSync(path.join(machine.repo, "node_modules"));
     machine.script(machine.repo, "lane-up", "a");
     const written = path.join(machine.repo, ".dev.vars.ios");
-    machine.script(machine.repo, "lane-env", "start");
+    expect(machine.script(machine.repo, "lane-env", "start").out).toContain(
+      "RESULT lane-env passed",
+    );
     expect(readFileSync(written, "utf8")).toBe(
-      "# Written by ios/scripts/lane-env from .dev.vars.example; edit that instead.\nBETTER_AUTH_SECRET=a-placeholder\nBETTER_AUTH_URL=http://localhost:3201\n",
+      `# Written by ios/scripts/lane-env from .dev.vars.example; edit that instead.\nBETTER_AUTH_SECRET=a-placeholder\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
     machine.script(machine.repo, "lane-env", "stop");
     writeFileSync(
       path.join(machine.repo, ".dev.vars"),
       "BETTER_AUTH_URL=http://localhost:3000\nMINE=1\n",
     );
-    machine.script(machine.repo, "lane-env", "start");
+    expect(machine.script(machine.repo, "lane-env", "start").out).toContain(
+      "RESULT lane-env passed",
+    );
     expect(readFileSync(written, "utf8")).toBe(
-      "# Written by ios/scripts/lane-env from .dev.vars; edit that instead.\nMINE=1\nBETTER_AUTH_URL=http://localhost:3201\n",
+      `# Written by ios/scripts/lane-env from .dev.vars; edit that instead.\nMINE=1\nBETTER_AUTH_URL=http://localhost:${port(machine, 1)}\n`,
     );
   }, 60_000);
 
@@ -275,7 +290,7 @@ describe("lane-env", () => {
     const serve = machine.script(machine.repo, "lane-env", "start");
     expect(serve.status).toBe(3);
     expect(serve.out).toContain("vite: broken");
-    expect(serve.out).toContain("did not answer on port 3201");
+    expect(serve.out).toContain(`did not answer on port ${port(machine, 1)}`);
     expect(
       readFileSync(
         path.join(machine.repo, "ios/.derived/worker-failed.log"),
@@ -308,9 +323,10 @@ describe("lane-down", () => {
     expect(run.out).toContain("RESULT lane-down passed lane=a");
     expect(machine.devices()).toStrictEqual(["iPhone 17"]);
     expect(existsSync(path.join(machine.repo, "ios/.derived"))).toBe(false);
-    expect(machine.run("curl", ["-sf", "localhost:3201/v1/meta"]).status).toBe(
-      7,
-    );
+    expect(
+      machine.run("curl", ["-sf", `localhost:${port(machine, 1)}/v1/meta`])
+        .status,
+    ).toBe(7);
     expect(machine.script(machine.repo, "lane-down").status).toBe(0);
   }, 60_000);
 
