@@ -100,7 +100,7 @@ private struct Rolls: ViewModifier {
   func body(content: Content) -> some View {
     content
       .contentTransition(isReduced ? .identity : .numericText(value: Double(value)))
-      .animation(isReduced ? nil : Animation(MotionPlan(.flip, isReduced: false)), value: value)
+      .animation(isReduced ? nil : Animation(MotionPlan(.arrive, isReduced: false)), value: value)
   }
 }
 
