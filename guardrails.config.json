@@ -89,11 +89,6 @@
       "count": 1
     },
     {
-      "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a product's link whose page was set aside; it rhymes with notifications' owedRuns only in query shape",
-      "reason": "Design 384 (#2133): setAsidePage's read of the product's own link whose page did not agree with it matches notifications' owedRuns, the runs still owed a verdict, on drizzle's select/from/join/where shape alone: unrelated tables and purposes, no reason to change together. Owner's call, 2026-12-21.",
-      "count": 1
-    },
-    {
       "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape",
       "reason": "Design 369 (#1757): newRowsFor gained a gender parameter, and semantic mode then matched forgetMaker's tail and newRowsFor's head with feed/entries/band-signals.ts bandSignals: a drizzle update builder, then an async function of four parameters, the last optional, opening with an awaited read. A shared-row count and a kit's band signals: unrelated purposes, no reason to change together. Owner's call, 2026-12-13.",
       "count": 1

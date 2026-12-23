@@ -628,12 +628,26 @@ export async function getProductForDetail(
   db: Db,
   productId: string,
 ): Promise<ProductForDetail | undefined> {
-  const [[row], [applied], [aside]] = await db.batch([
-    db.select().from(products).where(eq(products.id, productId)).limit(1),
+  // Its own link, when that read did not go to the product (`read_ok`
+  // false). On a `done` product that is a page that didn't agree with it
+  // (`pageAgreement`), since a page that could not be read fails the
+  // product instead. One link at most: a product holds a url once.
+  const itsLinkSetAside = and(
+    eq(productLinks.productId, products.id),
+    eq(productLinks.url, products.sourceUrl),
+    eq(productLinks.readOk, false),
+  );
+  const [[found], [applied]] = await db.batch([
+    db
+      .select({ row: products, setAsideUrl: productLinks.url })
+      .from(products)
+      .leftJoin(productLinks, itsLinkSetAside)
+      .where(eq(products.id, productId))
+      .limit(1),
     lastReadPage(db, productId),
-    setAsidePage(db, productId),
   ]);
-  if (row === undefined) return;
+  if (found === undefined) return;
+  const { row, setAsideUrl } = found;
   return {
     defaults: {
       weight: row.weight,
@@ -653,31 +667,9 @@ export async function getProductForDetail(
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
       sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
-      setAsideUrl: aside?.url,
+      setAsideUrl: setAsideUrl ?? undefined,
     },
   };
-}
-
-/**
- * The product's `source_url`, when its read did not go to the product
- * (`read_ok` false). On a `done` product that is a page that didn't agree
- * with it (`pageAgreement`), since a page that could not be read fails the
- * product instead.
- */
-// fallow-ignore-next-line code-duplication -- a product's link whose page was set aside; it rhymes with notifications' owedRuns only in query shape
-function setAsidePage(db: Db, productId: string) {
-  return db
-    .select({ url: productLinks.url })
-    .from(productLinks)
-    .innerJoin(products, eq(products.id, productLinks.productId))
-    .where(
-      and(
-        eq(productLinks.productId, productId),
-        eq(productLinks.url, products.sourceUrl),
-        eq(productLinks.readOk, false),
-      ),
-    )
-    .limit(1);
 }
 
 /**
