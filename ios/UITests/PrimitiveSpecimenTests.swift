@@ -36,8 +36,9 @@ final class PrimitiveSpecimenTests: XCTestCase {
   func testAnIconButtonHasItsNameAndRoomForAThumb() {
     let page = launchSpecimen("primitives", .light)
     let button = page.button("dialed.run")
-    XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-    XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+    // A frame is measured in fractions: 44 can read as 43.9999.
+    XCTAssertGreaterThan(button.frame.width, 43.99)
+    XCTAssertGreaterThan(button.frame.height, 43.99)
     XCTAssertTrue(page.text("9").exists)
     button.tap()
     XCTAssertTrue(page.text("10").waitForExistence(timeout: 2))
@@ -47,6 +48,9 @@ final class PrimitiveSpecimenTests: XCTestCase {
   func testASlowLabelHoldsItsPlaceAndItsName() {
     let page = launchSpecimen("primitives", .light)
     let label = page.button("2 hours ago")
+    // Before it is measured, since a tap scrolls to what is off screen.
+    page.app.swipeUp()
+    XCTAssertTrue(label.isHittable)
     let resting = label.frame
     label.tap()
     // Past the 300 ms after which it shows.
