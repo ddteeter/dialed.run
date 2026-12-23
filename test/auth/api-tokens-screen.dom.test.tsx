@@ -651,6 +651,31 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(copy).toHaveAttribute("data-state", "refused");
   });
 
+  it("starts no hold for a refused copy, which could cut the next copy's words short", async () => {
+    const { user, shown } = await shownOnce();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // As above: a hold that was started is never cancelled.
+    vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
+    const copy = within(shown).getByRole("button", { name: "Copy" });
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "refused");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.7);
+    });
+    await user.click(copy);
+    await waitFor(() => {
+      expect(copy).toHaveAttribute("data-state", "copied");
+    });
+    act(() => {
+      vi.advanceTimersByTime(COPIED_HOLD_MS * 0.5);
+    });
+    expect(copy).toHaveAttribute("data-state", "copied");
+  });
+
   it("holds a second copy's words for the whole hold, not the first one's rest", async () => {
     const { user, shown } = await shownOnce();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
