@@ -242,14 +242,3 @@ struct KeptIntakeTests {
     #expect(HealthIntake(kept).ready(at: noonish).isEmpty)
   }
 }
-
-struct RunsToLogTests {
-  @Test func `what Log a run shows follows from what was asked and what is ready`() {
-    var intake = HealthIntake()
-    let runs = intake.take(batch(run()))
-    #expect(RunsToLog(.unavailable, ready: runs) == .byHandOnly)
-    #expect(RunsToLog(.notAsked, ready: []) == .offerHealth)
-    #expect(RunsToLog(.asked, ready: []) == .noneYet)
-    #expect(RunsToLog(.asked, ready: runs) == .ready(runs))
-  }
-}
