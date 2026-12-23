@@ -31,11 +31,11 @@ import { placeStampsFromEnv } from "./place-stamp-env";
 import {
   completeOnboarding,
   currentSettings,
-  requiresOnboarding,
   saveFoundCalibration,
   saveFoundPlace,
   savePreferences,
 } from "./profile";
+import { requiresOnboarding } from "./ops";
 import { saveSharing, setPublicProfile } from "./public-profile";
 import { namedResult, namingOffer, namingSuggestions } from "./naming";
 import { isPrivacyReviewDue, markPrivacySeen } from "./privacy-review";

@@ -17,14 +17,18 @@
  *   other member stay behind, and no `Set-Cookie` leaves.
  * - **A refusal is a catalog code**, by `refusalOf`'s table, which reads
  *   only the status and Better Auth's code. One it does not name throws,
- *   and the frame reports its class alone (`serve.ts`).
+ *   and the frame reports its class alone (`serve.ts`). A limit's
+ *   refusal carries when to try again, as the limit that refused it says.
+ * - **An answer that cannot be handed on leaves no session** (#2035):
+ *   Better Auth has made the row by then, so it is ended before the throw.
  */
 import { z } from "zod";
 
 import type { apiSignedInSchema } from "../../lib/contracts/api-v1/auth";
 import { ACCOUNT_CLOSED_CODE } from "../../lib/contracts/access";
 import { ROW_ID_MAX } from "../../lib/ids";
-import { EMAIL_MAX_LENGTH, textUpTo } from "../../lib/sized";
+import { nowSeconds } from "../../lib/now";
+import { EMAIL_MAX_LENGTH, LAST_SECOND, textUpTo } from "../../lib/sized";
 import { Refused, WithBearer, type ForwardRefusal } from "./answers";
 
 /**
@@ -67,11 +71,20 @@ interface Credentials {
  */
 const upstreamSignedIn = z.object({
   user: z.object({
-    id: textUpTo(ROW_ID_MAX),
-    email: textUpTo(EMAIL_MAX_LENGTH),
+    // Neither empty, as `apiSignedInSchema` has them: an answer it would
+    // refuse is refused here, where the session can still be ended.
+    id: textUpTo(ROW_ID_MAX).min(1),
+    email: textUpTo(EMAIL_MAX_LENGTH).min(1),
     emailVerified: z.boolean(),
   }),
 });
+
+/**
+ * The session a sign-in's answer names, by its raw token: more than
+ * twice the 32 characters Better Auth makes one of.
+ */
+const SESSION_TOKEN_MAX = 128;
+const upstreamToken = z.object({ token: textUpTo(SESSION_TOKEN_MAX) });
 
 /**
  * What it reads of a refusal: Better Auth's code, when it sent one. A code
@@ -113,6 +126,36 @@ export function refusalOf(
 }
 
 /**
+ * The most digits a wait is read to: past a day of seconds, and short of
+ * a number no client could hold.
+ */
+const WAIT_DIGITS_MAX = 6;
+const upstreamWait = z
+  .string()
+  .max(WAIT_DIGITS_MAX)
+  .regex(/^\d+$/u)
+  .transform(Number);
+const upstreamUntil = z.object({ until: z.int().max(LAST_SECOND) });
+
+/**
+ * How many seconds until the limit that refused lets a try through:
+ * Better Auth's per address says it in `X-Retry-After`, the app's per
+ * account in its body's `until` (`auth/sign-in-limit.ts`). At least one,
+ * and nothing when neither said.
+ */
+export function retryAfterOf(
+  headers: Headers,
+  body: unknown,
+): number | undefined {
+  const wait = upstreamWait.safeParse(headers.get("x-retry-after"));
+  if (wait.success) return Math.max(1, wait.data);
+  const limit = upstreamUntil.safeParse(body);
+  return limit.success
+    ? Math.max(1, limit.data.until - nowSeconds())
+    : undefined;
+}
+
+/**
 The request the API's instance is sent for `path`.
 */
 export function forwardedRequest(
@@ -151,14 +194,26 @@ async function bodyOf(response: Response): Promise<unknown> {
 }
 
 /**
+ * The raw token of the session an answer made: what comes before the
+ * signature in its bearer, or the one its body names.
+ */
+function madeSession(bearer: string | null, body: unknown): string | undefined {
+  return bearer === null
+    ? upstreamToken.safeParse(body).data?.token
+    : bearer.split(".", 1)[0];
+}
+
+/**
  * Signs `credentials` in through `target`: the user and the session's
  * bearer, or the catalog's refusal. Anything else throws, naming only
- * the status.
+ * the status; a session it made that cannot be handed on is ended by
+ * `endSession` first, by its raw token.
  */
 export async function forwardSignIn(
   target: ForwardTarget,
   credentials: Credentials,
   connectingIp: string | undefined,
+  endSession: (token: string) => Promise<void>,
 ): Promise<WithBearer | Refused> {
   const response = await target.handler(
     forwardedRequest(target, "/sign-in/email", credentials, connectingIp),
@@ -169,11 +224,18 @@ export async function forwardSignIn(
     if (refusal === undefined) {
       throw new Error(`sign-in answered ${String(response.status)}`);
     }
-    return new Refused(refusal);
+    return refusal === "RATE_LIMITED"
+      ? new Refused(refusal, retryAfterOf(response.headers, body))
+      : new Refused(refusal);
   }
   const token = response.headers.get("set-auth-token");
-  if (token === null) throw new Error("sign-in answered no bearer");
-  const { user } = upstreamSignedIn.parse(body);
+  const signedIn = upstreamSignedIn.safeParse(body);
+  if (token === null || !signedIn.success) {
+    const made = madeSession(token, body);
+    if (made !== undefined) await endSession(made);
+    throw signedIn.error ?? new Error("sign-in answered no bearer");
+  }
+  const { user } = signedIn.data;
   const answered: z.input<ReturnType<typeof apiSignedInSchema>> = {
     user: {
       id: user.id,

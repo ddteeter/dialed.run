@@ -14,7 +14,7 @@ import {
 import type { LeavingView } from "./data/deletion";
 import type { TermsPromptView } from "./terms/terms-acceptance";
 import type { LegalDoc } from "./terms/legal-markdown";
-import type { HandleGateAnswer } from "./handles/username";
+import type { HandleGateAnswer } from "./ops/gate";
 import type { ViewerZone } from "../../lib/dates";
 
 /**

@@ -27,13 +27,17 @@
  *   answer holds it.
  * - A row documents the problems its scheme's frame can answer (for a
  *   session's row, those its gate can: `sessionGateRefusals()`), a body's
- *   ceiling when it takes one, and those it names as its own (its
- *   `problems`), by status, each a `Problem`.
+ *   ceiling when it takes one, NOT_FOUND when its path names a thing (an
+ *   id no thing could have matches no row), and those it names as its own
+ *   (its `problems`), by status, each a `Problem`. A 429 carries
+ *   `Retry-After`.
  * - A token's row, and a row that answers bytes (a stored photo), answer
  *   their 200 with an `ETag`, and a 304 with none of the body to a request
  *   whose `If-None-Match` names it (`./etag`, R2's own). Bytes are of the
  *   media type their schema says (`contentMediaType`), and never a
  *   component.
+ * - A row that creates (`repeats: "header-key"`) takes an
+ *   `Idempotency-Key` and answers 201 with `Location` in place of 200.
  * - A row that answers a session's bearer says so in its 200's
  *   `set-auth-token` header.
  * - What the API answers is written open, for a client built today to
@@ -53,6 +57,7 @@ import {
   apiTokenScopes,
   type ApiTokenScope,
 } from "../../lib/contracts/api-tokens";
+import { ulidSchema } from "../../lib/ids";
 import { API_VERSION } from "../../lib/contracts/api-v1/meta";
 import {
   API_PROBLEMS,
@@ -93,6 +98,10 @@ interface Documented {
   readonly body?: z.ZodType | undefined;
   readonly problems: readonly ApiProblemCode[];
   readonly answersBearer?: boolean;
+  /**
+  `header-key` for a row that creates, which takes a key and answers 201.
+  */
+  readonly repeats?: string | undefined;
 }
 
 /**
@@ -169,6 +178,48 @@ const BEARER_HEADERS = {
     schema: { type: "string" },
   },
 };
+
+/**
+What every 429 says beside its problem (D-252).
+*/
+const RETRY_AFTER_HEADERS = {
+  "Retry-After": {
+    description: "How many seconds to wait before trying again.",
+    required: true,
+    schema: { type: "integer", minimum: 1 },
+  },
+};
+
+/**
+What a row that creates answers beside its body: the path of what it made.
+*/
+const LOCATION_HEADERS = {
+  Location: {
+    description: "The path of what was created.",
+    required: true,
+    schema: { type: "string" },
+  },
+};
+
+/**
+ * The key a row that creates takes: one ULID per press, sent again on
+ * every retry of it, so a repeat makes nothing.
+ */
+function idempotencyKey(): Parameter {
+  return {
+    name: "Idempotency-Key",
+    in: "header",
+    required: true,
+    schema: bare(z.toJSONSchema(ulidSchema)),
+  };
+}
+
+/**
+Whether a row creates: it takes a key and answers 201.
+*/
+function isCreating(row: DocumentedRow): boolean {
+  return row.repeats === "header-key";
+}
 
 const JSON_TYPE = "application/json";
 
@@ -584,7 +635,7 @@ function isTagged(row: DocumentedRow, answer: Answer): boolean {
 /**
  * A row's responses: its 200, with the headers it carries, its 304 if
  * its answer is tagged, and one problem response per status its frame,
- * its body or the row itself can answer, described by that status's
+ * its body, its path or the row itself can answer, described by that status's
  * codes, each once.
  */
 function responsesOf(
@@ -594,6 +645,7 @@ function responsesOf(
   const codes = new Set([
     ...frameProblems(row),
     ...(row.body === undefined ? [] : (["PAYLOAD_TOO_LARGE"] as const)),
+    ...(row.path.includes(":") ? (["NOT_FOUND"] as const) : []),
     ...row.problems,
   ]);
   const byStatus = Map.groupBy(codes, (code) => API_PROBLEMS[code].status);
@@ -601,10 +653,11 @@ function responsesOf(
   const headers = {
     ...tagged,
     ...(row.answersBearer === true && BEARER_HEADERS),
+    ...(isCreating(row) && LOCATION_HEADERS),
   };
   return {
-    "200": {
-      description: "OK",
+    [isCreating(row) ? "201" : "200"]: {
+      description: isCreating(row) ? "Created" : "OK",
       ...(Object.keys(headers).length > 0 && { headers }),
       content: { [answer.mediaType]: { schema: answer.schema } },
     },
@@ -614,6 +667,9 @@ function responsesOf(
         status,
         {
           description: ofStatus.join(", "),
+          ...(ofStatus.includes("RATE_LIMITED") && {
+            headers: RETRY_AFTER_HEADERS,
+          }),
           content: {
             "application/problem+json": {
               schema: { $ref: "#/components/schemas/Problem" },
@@ -646,6 +702,7 @@ function operationOf(row: DocumentedRow, into: Into): unknown {
       ...parametersOf(row, "path"),
       ...parametersOf(row, "query"),
       ...conditionalOf(isTagged(row, answer)).parameters,
+      ...(isCreating(row) ? [idempotencyKey()] : []),
     ],
     ...requestBodyOf(row),
     security: securityOf(row.scheme),

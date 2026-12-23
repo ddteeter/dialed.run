@@ -83,12 +83,19 @@ export function problemResponse<Code extends ApiProblemCode>(
 }
 
 /**
-`body` as a 200 JSON response.
+`body` as a JSON response: a 200, unless `made` says what it created.
 */
-export function jsonResponse(body: unknown): Response {
+export function jsonResponse(
+  body: unknown,
+  made?: {
+    readonly status: number;
+    readonly headers: Readonly<Record<string, string>>;
+  },
+): Response {
   return Response.json(body, {
-    status: 200,
+    status: made?.status ?? 200,
     headers: {
+      ...made?.headers,
       "content-type": "application/json",
       "cache-control": NEVER_STORED,
     },

@@ -54,7 +54,7 @@
     "src/modules/closet/**/*.tsx,src/modules/account/**/*.tsx,src/modules/email/**/*.tsx,src/modules/products/**/*.tsx",
     "src/modules/feed/**/*.tsx,src/modules/runs/**/*.tsx,src/modules/onboarding/**/*.tsx",
     "src/modules/account/terms/**/*.ts",
-    "src/modules/account/route-decisions.ts,src/modules/account/inputs.ts,src/modules/account/index.ts,src/modules/account/client.ts,src/modules/account/theme.ts,src/modules/account/theme-answer.ts,src/modules/account/use-go-home.ts,src/modules/account/use-saved-page.ts,src/modules/account/handles/**/*.ts,src/modules/account/access/**/*.ts,src/modules/account/export-build/**/*.ts,src/modules/account/verification/**/*.ts,src/modules/account/data/**/*.ts,src/modules/account/purge/**/*.ts,!src/modules/account/functions.ts",
+    "src/modules/account/route-decisions.ts,src/modules/account/inputs.ts,src/modules/account/index.ts,src/modules/account/client.ts,src/modules/account/theme.ts,src/modules/account/theme-answer.ts,src/modules/account/use-go-home.ts,src/modules/account/use-saved-page.ts,src/modules/account/handles/**/*.ts,src/modules/account/access/**/*.ts,src/modules/account/export-build/**/*.ts,src/modules/account/verification/**/*.ts,src/modules/account/data/**/*.ts,src/modules/account/ops/**/*.ts,src/modules/account/purge/**/*.ts,!src/modules/account/functions.ts",
     "src/modules/api/**/*.ts",
     "src/modules/auth/**/*.ts,!src/modules/auth/functions.ts,!src/modules/auth/index.ts,!src/modules/auth/require-user.ts",
     "src/modules/call/**/*.ts,src/modules/call/**/*.tsx,!src/modules/call/functions.ts",

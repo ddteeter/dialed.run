@@ -132,7 +132,7 @@ function row(overrides: Partial<EntryItemRow> = {}): EntryItemRow {
   return {
     entryId: "entry-1",
     itemId: "item-1",
-    createdAt: NOW,
+    wornAt: NOW,
     verdict: 0,
     distanceM: 5000,
     retired: false,
@@ -181,8 +181,8 @@ describe("summarizeByItem", () => {
 
   it("keeps the most recent wear, whatever order the rows arrive in", () => {
     const { summaries } = summarizeByItem([
-      row({ entryId: "a", createdAt: NOW }),
-      row({ entryId: "b", createdAt: NOW - DAY }),
+      row({ entryId: "a", wornAt: NOW }),
+      row({ entryId: "b", wornAt: NOW - DAY }),
     ]);
     expect(summaries.get("item-1")?.lastWornAt).toBe(NOW);
   });

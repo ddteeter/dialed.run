@@ -43,7 +43,6 @@ import {
   compactConditions,
   conditionsHome,
   consensusAt,
-  garmentBandCountOrNone,
   garmentBandsInput,
 } from "./consensus";
 import {
@@ -89,7 +88,7 @@ import {
   takedownPress,
 } from "../safety";
 import { requireAdmin } from "../safety/rules";
-import { unitsFor } from "./conditions";
+import { garmentBandCountOrNone, unitsFor } from "./ops";
 import { publicKitForPage, publicProfileForPage } from "./public-web";
 import { nowSeconds } from "../../lib/now";
 import { purgePublicPagesFor } from "../ops/public-web";

@@ -9,7 +9,7 @@ import { requireUserId } from "../auth";
 import { captureException } from "../ops/sentry";
 import { isDeniedLink } from "../safety/rules";
 import { readLinkInput, linkReadInput } from "./inputs";
-import { readProductLink, startingValuesFor } from "./link-reads";
+import { readProductLink, startingValuesFor } from "./ops";
 
 /**
  * F's paste (Design 390.1). An unconfirmed runner reads too, counted in

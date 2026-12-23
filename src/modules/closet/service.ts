@@ -667,7 +667,10 @@ export function classifyPerformance(
 export interface EntryItemRow {
   entryId: string;
   itemId: string;
-  createdAt: number;
+  /**
+  When the run was, not when its kit was logged (#2071).
+  */
+  wornAt: number;
   verdict: number | null;
   distanceM: number;
   /**
@@ -686,7 +689,7 @@ async function fetchUserEntryItemRows(
         // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag
         entryId: outfitEntries.id,
         itemId: outfitEntryItems.itemId,
-        createdAt: outfitEntries.createdAt,
+        wornAt: runs.startedAt,
         // fallow-ignore-next-line code-duplication -- fallow 3.34 matches drizzle's select/from/join/where grammar across tables; fetchUserEntryItemRows reads a runner's worn items with each run's verdict and distance and the item's retired flag
         verdict: outfitEntries.verdict,
         distanceM: runs.distanceM,
@@ -750,8 +753,8 @@ export function summarizeByItem(rows: EntryItemRow[]): {
     if (row.verdict !== null) countVerdict(summary, row.verdict);
     summary.lastWornAt =
       summary.lastWornAt === undefined
-        ? row.createdAt
-        : Math.max(summary.lastWornAt, row.createdAt);
+        ? row.wornAt
+        : Math.max(summary.lastWornAt, row.wornAt);
     summary.mileageM += row.distanceM;
     summaries.set(row.itemId, summary);
 

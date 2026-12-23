@@ -18,8 +18,8 @@ import { unsubscribeUrl } from "../../src/modules/email/unsubscribe";
 import {
   accountPage,
   accountView,
-  ownAddressView,
 } from "../../src/modules/account/data/account-view";
+import { ownAddressView } from "../../src/modules/account/ops";
 import { acceptanceOf } from "../../src/modules/account/terms/terms-acceptance";
 import { newUlid } from "../../src/lib/ids";
 import { changedSinceLoaded } from "../../src/lib/seen-revision";

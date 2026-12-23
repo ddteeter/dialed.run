@@ -26,3 +26,11 @@ unexpected-methods = ["get", "put", "post", "delete", "options", "patch", "query
 [[operations]]
 include-operation-id = ["pieces", "pieceRuns", "runs"]
 checks.positive_data_acceptance.enabled = false
+
+# A shop's link has a rule JSON Schema has no word for (a host with a dot
+# that is not ours, on http or https: `productLinkSchema`), so text that
+# is no link is refused, a 400 as the document says. Every other check
+# holds on these rows.
+[[operations]]
+include-operation-id = ["startLinkRead", "addClosetPiece"]
+checks.positive_data_acceptance.enabled = false

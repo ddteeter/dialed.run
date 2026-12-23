@@ -41,6 +41,7 @@ function listedPiece(id: string, name: string, retiredAt?: string) {
     model: NULL,
     category: "shoes",
     type: NULL,
+    retired: retiredAt !== undefined,
     retiredAt: retiredAt ?? NULL,
     addedAt: "2026-11-01T07:00:00.000Z",
     onSharedRun: false,

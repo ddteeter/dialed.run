@@ -34,7 +34,7 @@ import {
   tokenSearch,
   unsubscribeSearch,
 } from "../../src/modules/account/route-decisions";
-import type { HandleGate } from "../../src/modules/account/handles/username";
+import type { HandleGate } from "../../src/modules/account/ops/gate";
 
 /**
  * What `startHandleIfNeeded` threw for `pathname`, or `undefined`.

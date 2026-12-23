@@ -1,17 +1,13 @@
 /**
  * The Call's server functions (design 361). Route files import from here;
- * the work is `call/tab`'s, so this file is glue: the gate, the parse, and
- * the dependencies only a request has (the clock, the forecast counted
- * against the runner's budget, Sentry).
+ * the work is `call/ops`'s, which the app's `/v1/call` calls too, so this
+ * file is glue: the gate and the parse.
  */
 import { createServerFn } from "@tanstack/react-start";
 
-import { nowSeconds } from "../../lib/now";
 import { requireUserId } from "../auth";
-import { captureException } from "../ops/sentry";
-import { forecastFor } from "../weather";
 import { callAskSchema } from "./ask";
-import { callTab } from "./tab";
+import { callTabNow } from "./ops";
 
 /**
  * The Call tab for the hour and effort asked (`/call`'s search params):
@@ -19,11 +15,4 @@ import { callTab } from "./tab";
  */
 export const callTabQuery = createServerFn({ method: "GET" })
   .validator((input: unknown) => callAskSchema.parse(input))
-  .handler(async ({ data }) => {
-    const userId = await requireUserId();
-    return callTab(userId, data, {
-      now: nowSeconds(),
-      forecast: forecastFor(userId),
-      report: captureException,
-    });
-  });
+  .handler(async ({ data }) => callTabNow(await requireUserId(), data));

@@ -62,6 +62,7 @@ model {
       data = module 'account/data'
       exportBuild = module 'account/export-build'
       handles = module 'account/handles'
+      ops = module 'account/ops'
       purge = module 'account/purge'
       terms = module 'account/terms'
       verification = module 'account/verification'
@@ -77,6 +78,7 @@ model {
       ask = module 'call/ask'
       contract = module 'call/contract'
       evidence = module 'call/evidence'
+      ops = module 'call/ops'
       replay = module 'call/replay'
       request = module 'call/request'
       scorer = module 'call/scorer'
@@ -94,6 +96,7 @@ model {
     email = module 'email'
     enrichment = module 'enrichment' {
       linkReads = module 'enrichment/link-reads'
+      ops = module 'enrichment/ops'
     }
     feed = module 'feed' {
       attach = module 'feed/attach'
@@ -102,10 +105,15 @@ model {
       entries = module 'feed/entries'
       following = module 'feed/following'
       moderation = module 'feed/moderation'
+      ops = module 'feed/ops'
       publicWeb = module 'feed/public-web'
     }
-    notifications = module 'notifications'
-    onboarding = module 'onboarding'
+    notifications = module 'notifications' {
+      ops = module 'notifications/ops'
+    }
+    onboarding = module 'onboarding' {
+      ops = module 'onboarding/ops'
+    }
     ops = module 'ops' {
       createKeys = module 'ops/create-keys'
       daily = module 'ops/daily'
@@ -201,7 +209,6 @@ model {
   cf.app.account.exportBuild -[imports]-> cf.app.ops.owedEmail
   cf.app.account.exportBuild -[imports]-> cf.app.ops.sentry
   cf.app.account.exportBuild -[imports]-> cf.app.weather
-  cf.app.account.handles -[imports]-> cf.app.account.terms
   cf.app.account.handles -[imports]-> cf.app.notifications
   cf.app.account.handles -[imports]-> cf.app.ops.createKeys
   cf.app.account.handles -[imports]-> cf.app.ops.limits
@@ -212,6 +219,9 @@ model {
   cf.app.account.handles -[imports]-> cf.app.safety.review
   cf.app.account.handles -[imports]-> cf.app.safety.runners
   cf.app.account.handles -[imports]-> cf.app.safety.screening
+  cf.app.account.ops -[imports]-> cf.app.account.data
+  cf.app.account.ops -[imports]-> cf.app.account.handles
+  cf.app.account.ops -[imports]-> cf.app.account.terms
   cf.app.account.purge -[imports]-> cf.app.account.access
   cf.app.account.purge -[imports]-> cf.app.account.data
   cf.app.account.purge -[imports]-> cf.app.feed
@@ -234,11 +244,17 @@ model {
   cf.app.account.verification -[imports]-> cf.app.ops.outbox
   cf.app.account.verification -[imports]-> cf.app.ops.owedEmail
   cf.app.api -[imports]-> cf.app.account.data
+  cf.app.api -[imports]-> cf.app.account.ops
   cf.app.api -[imports]-> cf.app.auth.apiSessions
   cf.app.api -[imports]-> cf.app.auth.apiTokens
+  cf.app.api -[imports]-> cf.app.call.ops
   cf.app.api -[imports]-> cf.app.closet
   cf.app.api -[imports]-> cf.app.closet.ops
+  cf.app.api -[imports]-> cf.app.enrichment.ops
+  cf.app.api -[imports]-> cf.app.feed.ops
   cf.app.api -[imports]-> cf.app.feed.publicWeb
+  cf.app.api -[imports]-> cf.app.notifications.ops
+  cf.app.api -[imports]-> cf.app.onboarding.ops
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
@@ -263,9 +279,12 @@ model {
   cf.app.auth.apiTokens -[imports]-> cf.app.ops.outbox
   cf.app.auth.apiTokens -[imports]-> cf.app.ops.sentry
   cf.app.call -[wiring]-> cf.app.auth
-  cf.app.call -[wiring]-> cf.app.ops.sentry
-  cf.app.call -[wiring]-> cf.app.weather
   cf.app.call.evidence -[imports]-> cf.app.call.contract
+  cf.app.call.ops -[imports]-> cf.app.call.ask
+  cf.app.call.ops -[imports]-> cf.app.call.screen
+  cf.app.call.ops -[imports]-> cf.app.call.tab
+  cf.app.call.ops -[imports]-> cf.app.ops.sentry
+  cf.app.call.ops -[imports]-> cf.app.weather
   cf.app.call.replay -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.call.contract
   cf.app.call.request -[imports]-> cf.app.closet.pieces
@@ -353,6 +372,7 @@ model {
   cf.app.enrichment.linkReads -[imports]-> cf.app.products
   cf.app.enrichment.linkReads -[imports]-> cf.app.products.links
   cf.app.enrichment.linkReads -[imports]-> cf.app.products.matching
+  cf.app.enrichment.ops -[imports]-> cf.app.enrichment.linkReads
   cf.app.feed -[wiring]-> cf.app.auth
   cf.app.feed -[wiring]-> cf.app.ops.publicWeb
   cf.app.feed -[wiring]-> cf.app.ops.sentry
@@ -415,6 +435,8 @@ model {
   cf.app.feed.moderation -[imports]-> cf.app.safety.rules
   cf.app.feed.moderation -[imports]-> cf.app.safety.screening
   cf.app.feed.moderation -[imports]-> cf.app.safety.takedowns
+  cf.app.feed.ops -[imports]-> cf.app.feed.conditions
+  cf.app.feed.ops -[imports]-> cf.app.feed.consensus
   cf.app.feed.publicWeb -[imports]-> cf.app.account.handles
   cf.app.feed.publicWeb -[imports]-> cf.app.closet
   cf.app.feed.publicWeb -[imports]-> cf.app.feed.conditions

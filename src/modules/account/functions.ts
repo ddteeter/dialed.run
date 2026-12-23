@@ -32,7 +32,7 @@ import { turnstileAttempt } from "../ops/edge";
 import { settleOwedEmail } from "../ops/owed-email";
 import { requireAdmin } from "../safety/rules";
 import { confirmAccessAsk, requestAccess } from "./access/access";
-import { accountPage, accountView, ownAddressView } from "./data/account-view";
+import { accountPage, accountView } from "./data/account-view";
 import { requestExport } from "./data/data-exports";
 import {
   deletionEffectsFromEnv,
@@ -78,10 +78,10 @@ import {
   leavingSearch,
 } from "./route-decisions";
 import { acceptTerms, termsPromptView } from "./terms/terms-acceptance";
+import { handleGate, ownAddressView } from "./ops";
 import { ownTheme, setOwnTheme } from "./theme";
 import {
   claimUsername,
-  handleGate,
   keepPlaceholder,
   renameNoticeOf,
   usernameOf,

@@ -62,6 +62,7 @@ const PLUMBING = new Set([
   "db",
   "coreDb",
   "primaryCoreDb",
+  "optionalUserId",
   "requireUserId",
   "verifiedUserId",
   "requireUserIdBeforeTerms",

@@ -285,7 +285,7 @@ describe("a row's method", () => {
       expect(row.body, row.id).toBeUndefined();
     }
     // A token's rows read; the app's session rows sign in and out, and
-    // read the closet.
+    // read the account and the closet, and add to it.
     expect(table.map(({ id, method }) => [id, method])).toStrictEqual([
       ["meta", "GET"],
       ["pieces", "GET"],
@@ -296,6 +296,15 @@ describe("a row's method", () => {
       ["sign-in", "POST"],
       ["sign-out", "POST"],
       ["session", "GET"],
+      ["account", "GET"],
+      ["accountGate", "GET"],
+      ["accountOnboarding", "GET"],
+      ["accountPreferences", "GET"],
+      ["startLinkRead", "POST"],
+      ["linkRead", "GET"],
+      ["addClosetPiece", "POST"],
+      ["closetPieceBands", "GET"],
+      ["call", "GET"],
       ["closet", "GET"],
       ["closetPiece", "GET"],
       ["closetPhoto", "GET"],

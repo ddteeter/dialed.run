@@ -23,6 +23,7 @@ import {
   garmentCategories,
   garmentFabrics,
   garmentLayers,
+  garmentSchema,
   garmentVisibilities,
   garmentWeights,
   performanceBuckets,
@@ -158,8 +159,6 @@ function closetPieceShape<Photo extends z.ZodType>(photo: Photo) {
   const label = z.string().max(LABEL_MAX).nullable();
   return {
     ...pieceCoreShape(),
-    // Retired, whether or not it says when: a piece retired before
-    // `retiredAt` was kept has none.
     retired: z.boolean(),
     group: z.enum(uiGroups),
     generic: z.boolean(),
@@ -331,5 +330,30 @@ export function photoBytesSchema() {
   return z.string().max(maxPhotoBytes).meta({
     format: "binary",
     contentMediaType: "image/webp",
+  });
+}
+
+/**
+ * `POST /v1/closet/pieces`' body: the piece, in the one garment contract
+ * every write goes through. Its key is the request's `Idempotency-Key`.
+ */
+export function newPieceBodySchema() {
+  return z.strictObject({ garment: garmentSchema });
+}
+
+/**
+The piece a save made: its id, which a repeat of the save answers too.
+*/
+export function addedPieceSchema() {
+  return z.strictObject({ data: z.strictObject({ id: apiIdSchema() }) });
+}
+
+/**
+ * How many temperature bands a piece has a record in, for what deleting it
+ * would cost. Left out when it could not be counted.
+ */
+export function closetPieceBandsSchema() {
+  return z.strictObject({
+    data: z.strictObject({ bandCount: countSchema().optional() }),
   });
 }

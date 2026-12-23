@@ -16,11 +16,11 @@ import {
   completeOnboarding,
   currentSettings,
   hasOnboarded,
-  requiresOnboarding,
   saveCalibration,
   savePlace,
   savePreferences,
 } from "../../src/modules/onboarding/profile";
+import { requiresOnboarding } from "../../src/modules/onboarding/ops";
 import { makeUser, resetTables } from "../feed/helpers";
 import { NO_ZONE } from "./zone-deps";
 

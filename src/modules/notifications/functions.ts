@@ -5,6 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 
+import { coreDb } from "../../env";
 import { requireUserId, requireUserIdBeforeTerms } from "../auth";
 import { runnerVisibleToViewer } from "../safety/rules";
 import { runsAwaitingVerdict } from "../runs";
@@ -15,7 +16,7 @@ import {
   listNotifications,
   markAllNotificationsRead,
 } from "./service";
-import { viewerZone } from "./viewer-zone";
+import { viewerZone } from "./ops";
 
 export const listNotificationsFn = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -33,7 +34,7 @@ export const listNotificationsFn = createServerFn({ method: "GET" }).handler(
  * a time that is not a run's (R-96 (3)).
  */
 export const viewerZoneFn = createServerFn({ method: "GET" }).handler(
-  async () => viewerZone(notificationsDb(), await requireUserId()),
+  async () => viewerZone(coreDb(), await requireUserId()),
 );
 
 export const markAllNotificationsReadFn = createServerFn({ method: "POST" })

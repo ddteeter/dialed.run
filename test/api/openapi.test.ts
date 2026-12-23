@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { ulidSchema } from "../../src/lib/ids";
 import { apiMetaSchema } from "../../src/lib/contracts/api-v1/meta";
 import {
   apiProblemCodes,
@@ -206,7 +207,14 @@ describe("a row with no token", () => {
     });
     expect(document.components.schemas.Meta).toStrictEqual({
       type: "object",
-      properties: { apiVersion: { type: "number", const: 1 } },
+      properties: {
+        apiVersion: { type: "number", const: 1 },
+        minimumAppVersion: {
+          type: "string",
+          maxLength: 20,
+          pattern: String.raw`^\d+\.\d+\.\d+$`,
+        },
+      },
       required: ["apiVersion"],
     });
   });
@@ -378,6 +386,14 @@ describe("a token's row", () => {
       ["500", "INTERNAL"],
     ]);
     expect(responses?.["401"]?.content).toStrictEqual(PROBLEM);
+    expect(responses?.["429"]?.headers).toStrictEqual({
+      "Retry-After": {
+        description: "How many seconds to wait before trying again.",
+        required: true,
+        schema: { type: "integer", minimum: 1 },
+      },
+    });
+    expect(responses?.["401"]).not.toHaveProperty("headers");
   });
 
   it("tags its 200, and answers a 304 with the tag and no body", () => {
@@ -416,6 +432,22 @@ describe("a token's row", () => {
     expect(responses?.["429"]?.description).toBe("RATE_LIMITED");
     expect(responses?.["503"]).toStrictEqual({
       description: "UPSTREAM_UNAVAILABLE",
+      content: PROBLEM,
+    });
+  });
+
+  it("answers NOT_FOUND where its path names a thing, though the row says none", () => {
+    const poll: DocumentedRow = {
+      ...pieces,
+      id: "poll",
+      path: "/v1/polls/:pollId",
+      params: z.strictObject({ pollId: z.string().max(26) }),
+    };
+    const { responses } =
+      documentOf([poll]).paths["/v1/polls/{pollId}"]?.get ?? {};
+
+    expect(responses?.["404"]).toStrictEqual({
+      description: "NOT_FOUND",
       content: PROBLEM,
     });
   });
@@ -685,6 +717,43 @@ describe("a row that takes a body", () => {
     expect(documentOf([meta]).paths["/v1/meta"]?.get).not.toHaveProperty(
       "requestBody",
     );
+  });
+});
+
+describe("a row that creates", () => {
+  it("takes its key in a header, and answers 201 with where it is", () => {
+    const creating: DocumentedRow = {
+      ...sessionRow("requireUserId"),
+      id: "add",
+      method: "POST",
+      path: "/v1/things",
+      body: z.strictObject({ name: z.string().max(10) }),
+      repeats: "header-key",
+    };
+    const operation = documentOf([creating]).paths["/v1/things"]?.post;
+
+    expect(operation?.parameters).toStrictEqual([
+      {
+        name: "Idempotency-Key",
+        in: "header",
+        required: true,
+        schema: z.toJSONSchema(z.string().max(0).or(ulidSchema)).anyOf?.[1],
+      },
+    ]);
+    expect(operation?.responses).not.toHaveProperty("200");
+    expect(operation?.responses["201"]).toMatchObject({
+      description: "Created",
+      headers: {
+        Location: {
+          description: "The path of what was created.",
+          required: true,
+          schema: { type: "string" },
+        },
+      },
+    });
+    const other = documentOf([{ ...creating, repeats: "natural-key" }]);
+    expect(other.paths["/v1/things"]?.post?.parameters).toStrictEqual([]);
+    expect(other.paths["/v1/things"]?.post?.responses).toHaveProperty("200");
   });
 });
 
