@@ -950,7 +950,7 @@
     },
     {
       "name": "@fast-check/vitest",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "licence": "MIT",
       "project": "https://github.com/dubzzz/fast-check/tree/main/packages/vitest#readme"
     },
@@ -962,7 +962,7 @@
     },
     {
       "name": "@playwright/test",
-      "version": "1.65.2",
+      "version": "1.66.0",
       "licence": "Apache-2.0",
       "project": "https://playwright.dev"
     },
@@ -1046,7 +1046,7 @@
     },
     {
       "name": "@testing-library/user-event",
-      "version": "14.6.14",
+      "version": "14.6.15",
       "licence": "MIT",
       "project": "https://github.com/testing-library/user-event#readme"
     },
@@ -1064,7 +1064,7 @@
     },
     {
       "name": "@types/node",
-      "version": "24.19.4",
+      "version": "24.19.5",
       "licence": "MIT",
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node"
     },
@@ -1076,7 +1076,7 @@
     },
     {
       "name": "@types/react",
-      "version": "19.3.3",
+      "version": "19.3.4",
       "licence": "MIT",
       "project": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react"
     },
@@ -1130,13 +1130,13 @@
     },
     {
       "name": "canvas",
-      "version": "3.2.4",
+      "version": "3.2.5",
       "licence": "MIT",
       "project": "https://github.com/Automattic/node-canvas"
     },
     {
       "name": "dependency-cruiser",
-      "version": "18.9.0",
+      "version": "18.9.1",
       "licence": "MIT",
       "project": "https://github.com/sverweij/dependency-cruiser"
     },
@@ -1148,19 +1148,19 @@
     },
     {
       "name": "eslint",
-      "version": "10.16.0",
+      "version": "10.17.0",
       "licence": "MIT",
       "project": "https://eslint.org"
     },
     {
       "name": "eslint-config-prettier",
-      "version": "10.1.9",
+      "version": "10.2.0",
       "licence": "MIT",
       "project": "https://github.com/prettier/eslint-config-prettier#readme"
     },
     {
       "name": "eslint-plugin-better-tailwindcss",
-      "version": "4.11.0",
+      "version": "4.12.0",
       "licence": "MIT",
       "project": "https://github.com/schoero/eslint-plugin-better-tailwindcss#readme"
     },
@@ -1184,7 +1184,7 @@
     },
     {
       "name": "fallow",
-      "version": "3.54.0",
+      "version": "3.58.0",
       "licence": "MIT",
       "project": "https://fallow.tools/docs/"
     },
@@ -1201,7 +1201,7 @@
     },
     {
       "name": "knip",
-      "version": "6.53.0",
+      "version": "6.56.0",
       "licence": "ISC",
       "project": "https://knip.dev"
     },
@@ -1231,7 +1231,7 @@
     },
     {
       "name": "prettier",
-      "version": "3.10.2",
+      "version": "3.10.3",
       "licence": "MIT",
       "project": "https://prettier.io"
     },
@@ -1243,7 +1243,7 @@
     },
     {
       "name": "tsx",
-      "version": "4.23.15",
+      "version": "4.23.16",
       "licence": "MIT",
       "project": "https://tsx.hirok.io"
     },
@@ -1255,13 +1255,13 @@
     },
     {
       "name": "typescript-eslint",
-      "version": "8.75.0",
+      "version": "8.76.0",
       "licence": "MIT",
       "project": "https://typescript-eslint.io/packages/typescript-eslint/"
     },
     {
       "name": "vite",
-      "version": "8.4.1",
+      "version": "8.4.4",
       "licence": "MIT",
       "project": "https://vite.dev"
     },
