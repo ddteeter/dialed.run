@@ -17,10 +17,12 @@ exports, T1 and the guesses to `ios/DesignContract/contract.json`.
 `--report-provisional`). The Swift is then written from `contract.json`
 alone.
 
-**Two PRs.** The contract first, with no Swift. The Swift files, their
-`ContractTests`, the use-site scan with `unused.txt` and
-`icons-allowlist.txt`, and the font table follow once Swift may be written
-here (D-258).
+`scripts/design/ios-swift.ts` writes that Swift, ten files in
+`DialedDesignCore`'s `Generated/`.
+
+**Two PRs.** The contract first, with no Swift. The Swift, its
+`ContractTests` and the use-site scan follow once Swift may be written here
+(D-258).
 
 ### Decisions
 
@@ -64,7 +66,8 @@ here (D-258).
   copy is named with both values; each contract the generator cannot read
   stops it by name; the report lists every guess.
 - With the Swift: `ContractTests` decodes `contract.json` against every
-  constant, the use-site scan, and a generated-header test.
+  constant, both ways; the committed files are what the contract gives, byte
+  for byte, with no other file beside them; and the use-site scan.
 
 ## Issues
 
@@ -74,45 +77,97 @@ here (D-258).
 
 None.
 
-## The Swift, for when it may be written
+## The Swift
 
 No new package: `DialedDesignCore` (from `_template-logic`, under the bar) and
 `DialedDesignSystem` (from `_template-ios`, exempt). One new edge,
 `DialedDesignSystem` on `DialedDesignCore`. `Generated/` is exempt by path.
 
-| issue | public types                                                                                                                 | package      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| #1945 | hand-written `TypeStep`, `Shadow`, `Curve`, `ColorPair`, `Glyph`; generated tables of them, and the `Role`, `IconName` enums | core         |
-| #1946 | `Typography`: one modifier a step                                                                                            | system       |
-| #1947 | `Ground`, `Palette.color(_:scheme:ground:)`; `.ground(_:)`, `Theme`                                                          | core; system |
-| #1948 | `PathParser`, `PathCommand`, `StrokeWidth`; `Icon(name:size:)`                                                               | core; system |
-| #1949 | `MotionPlan` (a move, with Reduce Motion applied); `Motion`, `.breathe()`, `Haptics`                                         | core; system |
+| issue | public types                                                                                                   | package      |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ------------ |
+| #1945 | (built) `TypeStep`, `Role`, `Shadow`, `Curve`, `Breathe`, `Glyph`, `HapticEvent`, and generated tables of them | core         |
+| #1946 | `FontWeight`, `FontCut`, `FontFamily`; `.typeStep(_:_:)`                                                       | core; system |
+| #1947 | `Theme`, `Ground`, `Surface`; `.role(_:)`, `.ground(_:)`, `.lifted(in:)`                                       | core; system |
+| #1948 | `PathCommand`, `Glyph.commands()`, `Glyph.strokeWidth(atSize:)`; `Icon(_:size:beside:)`                        | core; system |
+| #1949 | `Move`, `MotionPlan`; `.flips`, `.moves`, `.breathes`, `.haptic`, `Arrival`                                    | core; system |
 
 - **The generator writes data, never logic.** Each generated file is a table
   of a type somebody wrote and tested, so the exempt folder has nothing to
   mutate.
-- **`Palette` answers a colour and the edge it needs.** An inverted block is
-  the other column on a light page. On a dark one it keeps the dark column,
-  moves its ground to `panel` and takes a hairline (R50·143.1), which the
-  workplan's "`data-ground="ink"` inverts" leaves out.
+- **A name is a constant of its type** (`Role.ink`, `TypeStep.body`,
+  `Glyph.feed`), and `all` lists them. The first draft had an enum for each,
+  which needs a switch over 83 glyphs to reach a value.
+- **The input hashes stay in `contract.json`.** The workplan put them on every
+  generated file, so any change in `design/` would touch all ten. The check
+  compares the files whole, which a hash on them adds nothing to.
+- **`unused.txt` lists the names no screen draws yet**, which is all of them
+  today. A name leaves it when it is first used, and the scan fails until it
+  does. There is no `icons-allowlist.txt`: item 7h allows no system symbol in
+  our own content.
+- **Not in Swift:** `navigation` and `foreignMarks`, which no code would read.
+- **The generator holds the table of font files**, by PostScript name, and
+  stops on a weight no file draws. A test on macOS then opens the bundled files
+  and reads each one's own family and weight, so a wrong file under a right
+  name fails too.
+- **One modifier, `.typeStep(.body, .semibold)`**, not one a step: the step is
+  data. A family with no cut at the weight is drawn in its regular one. The
+  text-size cap sits outside the modifier that reads the size, so the line
+  height and tracking stop growing with the font.
+- **The line height is exact points**, the scaled size times the step's ratio,
+  as CSS reads it.
+- **The specimen is a debug screen**: a Debug build launched with
+  `DIALED_SPECIMEN=type` shows it in place of the app.
+- **Fonts are upstream's static files**, unmodified, with their licences
+  beside them (`ios/App/Resources/Fonts/SOURCES.md`). The owner confirmed
+  bundling them on 2026-12-21. Where a person reads those licences is #2141.
+- **A `Ground` on a page gives a `Surface`**, which answers every role's colour,
+  the edge the block needs, and how it lifts. An inverted block is the other
+  column on a light page. On a dark one it keeps the dark column, moves its
+  ground to `panel` and takes a hairline (R50·143.1), which the workplan's
+  "`data-ground="ink"` inverts" leaves out.
+- **Four grounds: page, ink, press and paper.** `night` is the Desk's, which
+  the app does not have.
+- **A role is a `ShapeStyle`**, `.foregroundStyle(.role(.muted))`, that reads
+  the ground and the theme where it is drawn, so no view picks a colour.
+- **`Colors.xcassets` holds only what iOS draws without our views**: the launch
+  screen, which is `ground`, and the accent of its own controls, which is
+  `ink` (item 7a). `design-gen` writes it, and `--check` holds it.
+- **No theme preference yet.** The friends build follows the device
+  (`08-screens.md`); the setting is FEAT-09b's, with the screen that sets it.
+- **`mono-xs` is drawn at 11 points**, the iOS floor (item 4). The generator
+  applies it; `contract.json` keeps the web's 10 beside the floor.
 - **Reduce Motion is decided in core**, so the 90 ms rule is tested on macOS
-  and the view only plays the plan.
+  and the view only plays the plan. As on the web, what would travel is in its
+  place at once and fades in.
+- **Six moves, named for what they do** (`flip`, `arrive`, `leave`, `shift`,
+  `collapse`, `payoff`), each the duration and curve `motion.js` gives its
+  surfaces. A view names a move and cannot give a time or a curve.
+- **A silent haptic plays nothing**, so an event the contract keeps silent can
+  be named at its call site like any other.
 - **Stroke width** follows `src/ui/icons.tsx`: 2 from 28, 1.75 from 20, else
-  1.5, asked with the size after Dynamic Type.
+  1.5, on the glyph's own 24-point square, asked with the size after Dynamic
+  Type.
+- **The parser reads what the icons use**: M, L, H, V, C, S, A and Z, and only
+  arcs of a circle. Q and T, which the workplan lists, are in no glyph, so
+  they are an error like any other letter.
+- **An icon grows with a named step**, `Icon(.feed, beside: .body)`, to that
+  step's cap (`ICON_SCALING`, item 10l), and VoiceOver skips it.
+- **Six glyphs are also images**, the four tabs, "+" and the bell, since a
+  system bar draws only an image. `design-gen` writes them as template SVGs.
+  The Call tab is the `call` glyph, as the ruled board draws it (item 7a);
+  the web still draws `verdictPending` there.
 
 Tests, all Swift Testing on macOS unless named:
 
-- #1945: `ContractTests` decodes `contract.json` against every constant, both
-  ways; vitest compares the regenerated Swift, holds each header to its
-  hashes, and runs the use-site scan.
 - #1946: every step's scaled size at each Dynamic Type size follows the map
   and stops at its cap. On a simulator: every font name resolves.
-- #1947: every role in both columns, inverted and night; the WCAG ratios of
+- #1947: every role on every ground in both themes; the WCAG ratios of
   `contrast.dom.test.tsx`.
 - #1948: each path command, absolute and relative; compact arc flags; a bad
-  path is an error with its position; every glyph parses and stays in 3 to 21.
+  path is an error with its position; every glyph parses and
+  its line stays on its square.
 - #1949: each curve's control points; nothing over 400 ms; every move under
   Reduce Motion is 90 ms of opacity, and the breathe holds still.
 
-Until guardrails ships its fix (its #426), `DialedDesignSystem` cannot use an
-iOS-only API, so the haptics view and the font check wait on it.
+`DialedDesignSystem` declares iOS alone since guardrails 0.27.1, so it may use
+iOS-only APIs, and `swift test` does not run it: no logic goes there.

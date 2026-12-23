@@ -80,27 +80,27 @@ All vitest `node` or Swift Testing; nothing here needs a browser.
   `TimeZone(identifier:)` accept different odd names, so the vectors hold
   only IANA names and plain nonsense.
 
-## The Swift, for when it may be written
+## The Swift
 
 No new package. All of it goes in three of 32b's packages, each already made
-from `_template-logic`, so each is under the bar: `DialedDomain`,
-`DialedPlatform` and `DialedTestSupport`. New edges in the manifests:
+from `_template-logic`: `DialedDomain` and `DialedPlatform`, both under the bar,
+and `DialedTestSupport`, which is not. New edges in the manifests:
 `DialedPlatform` and `DialedTestSupport` on `DialedDomain`. The import rules
 that need to know are 32b's to change.
 
-### #1961, `DialedDomain/Measures/`
+### #1961, `DialedDomain/Measures/` (built)
 
-| public type                    | holds                                                                           |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `TempUnit`, `DistanceUnit`     | `f`/`c`, `mi`/`km`; the raw values are the API's                                |
-| `Forms`                        | `shown` and `said`, so a view cannot take one half                              |
-| `Temperature`, `Band`          | `whole`, `label`, `toCelsius`; a band's floor, middle, label and forms          |
-| `Distance`, `Pace`, `Wind`     | labels and forms; `Pace` is `nil` with no distance                              |
-| `RunDuration`                  | `clock` ("1:03:41") and `spoken`                                                |
-| `ThermalOffset`                | label and said form                                                             |
-| `RunDay`                       | the observed zone, else the runner's, else UTC; day, prose day and clock labels |
-| `Audience`, `WritableAudience` | the stored set, `writable`, `word`, `isSeenByStrangers`                         |
-| `Verdict`                      | −2 to 2, `token`, `label`, and its hue as role names (`fill`, `onFill`, `text`) |
+| public type                    | holds                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `TempUnit`, `DistanceUnit`     | `f`/`c`, `mi`/`km`; the raw values are the API's                                             |
+| `Forms`                        | `shown` and `said`, so a view cannot take one half                                           |
+| `Temperature`, `Band`          | `whole`, `label`, and an `init` from a number a runner set; a band's floor, middle and forms |
+| `Distance`, `Pace`, `Wind`     | labels and forms; `Pace` is `nil` with no distance                                           |
+| `RunDuration`                  | `clock` ("1:03:41") and `spoken`                                                             |
+| `ThermalOffset`                | forms                                                                                        |
+| `RunDay`                       | the observed zone, else the runner's, else UTC; day, prose day and clock labels              |
+| `Audience`, `WritableAudience` | the stored set, `writable`, `word`, `isSeenByStrangers`                                      |
+| `Verdict`, `VerdictHue`        | −2 to 2, `token`, `label`; and its hue as role names (`fill`, `onFill`, `text`)              |
 
 - **Two internal rounding functions, and no other rounding.** A half goes up:
   the floor, plus one when what is left is 0.5 or more. (`floor(x + 0.5)` is
@@ -112,33 +112,46 @@ that need to know are 32b's to change.
 - **A hue is a role's name**, not a `Role`: `DialedDomain` does not depend on
   the design packages. A web test holds each name to the design contract.
 
-Tests: one parameterised test for each group of each vector file, and one that
-fails when a file has a group no test replays. The bundle reads `Golden/` as a
-test resource.
+- **One `init` finds a band**, from a reading or from a stored middle: a middle
+  is inside its own band, so the web's `bandFloorC` and `bandFloorOf` agree
+  there.
+- **No singular "degree".** No band's end and no offset is one degree, so the
+  branch could not be tested. The first measure that needs it (`rangeForms`)
+  adds it, with its vectors.
 
-### #1956, `DialedDomain/Workout/`
+Tests: every row of every group is replayed, and one test fails when a file has
+a group the test's types do not read. `Golden/` is a test resource. Beside the
+vectors: ties at a tenth that only look like ties, every whole degree a runner
+can set, and all twelve months. Mistakes planted in a scratch copy (Swift's own
+rounding, a hyphen for the minus, noon as morning, UTC for the run's zone) each
+fail a test.
 
-| public type           | package             | holds                                                                                        |
-| --------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
-| `WorkoutRecord`       | `DialedDomain`      | what an adapter read, in plain values: id, kind, start, end, distance, indoor, effort, start |
-| `StartPoint`          | `DialedDomain`      | latitude and longitude, rounded to two decimals in `init`, so no precise one can be held     |
-| `WorkoutCandidate`    | `DialedDomain`      | a record that passed; made only by `candidate(from:now:known:)`                              |
-| `WorkoutRefusal`      | `DialedDomain`      | why not: not running, multisport, too old, already known                                     |
-| `KnownRun`, `Overlap` | `DialedDomain`      | a cached run's interval; `Overlap.share` = 0.5 of the shorter run                            |
-| `Freshness`           | `DialedDomain`      | `window` = 12 hours from the end                                                             |
-| `HealthRunPayload`    | `DialedDomain`      | the Health data rule's fields, and nothing else                                              |
-| `WorkoutAnchor`       | `DialedDomain`      | opaque bytes, or `startingNow` on first authorisation                                        |
-| `WorkoutSource`       | `DialedPlatform`    | `workouts(after:)`, giving records and the next anchor                                       |
-| `FakeWorkoutSource`   | `DialedTestSupport` | named fixtures, for tests and `-FakeHealth`                                                  |
+### #1956, `DialedDomain/Workout/` (built)
 
-- `indoor` is an optional: absent is unknown and stays absent in the payload.
-- A refusal is a value, so a test and a device log can both say which rule.
+| public type                          | package             | holds                                                                                         |
+| ------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------- |
+| `WorkoutRecord`                      | `DialedDomain`      | what an adapter read, in plain values: id, kind, start, end, distance, setting, effort, start |
+| `WorkoutSetting`                     | `DialedDomain`      | `indoors`, `outdoors` or `unknown`                                                            |
+| `StartPoint`                         | `DialedDomain`      | latitude and longitude, rounded to two decimals in `init`, so no precise one can be held      |
+| `WorkoutCandidate`                   | `DialedDomain`      | a record that passed; its `init` throws the refusal, and `isRecent` is the 12 hours           |
+| `WorkoutRefusal`                     | `DialedDomain`      | why not: not running, multisport, too old, no length, already known                           |
+| `RunInterval`                        | `DialedDomain`      | a run's start and length; `isSameRun(as:)` with `sharedPart` = 0.5 of the shorter             |
+| `HealthRunPayload`                   | `DialedDomain`      | the Health data rule's fields, and nothing else                                               |
+| `WorkoutAnchor`, `WorkoutBatch`      | `DialedDomain`      | `startingNow`, or opaque bytes; the records since one, and the next                           |
+| `WorkoutSource`                      | `DialedPlatform`    | `workouts(after:)`, giving a batch                                                            |
+| `HealthFixture`, `FakeWorkoutSource` | `DialedTestSupport` | seven named fixtures, for tests and `-FakeHealth`                                             |
+
+- **`unknown` is a case, not a missing boolean**, so a view that switches on the
+  setting has to say what it does with it. It is left out of the payload.
+- **A run already known is known by its time alone.** The reads the app caches
+  carry no Health identifier, and the server answers a repeated one itself.
+- `-FakeHealth` is read by `DialedDebugHooks`, with PLAT-04's composition.
 
 Tests: a table of records to candidate or refusal; the 12-hour edge on both
 sides; overlap is symmetric, holds at exactly half and not a second under, and
 a run inside another matches; rounding on both sides of zero; a payload with
 every field encodes exactly the rule's keys; a payload with unknowns leaves
-their keys out.
+their keys out. Eleven mistakes planted in a scratch copy each fail one.
 
 **The other end's answers** (33a, 2026-12-21, for #1915; design 379 records
 them). The Health data rule's list does not change.

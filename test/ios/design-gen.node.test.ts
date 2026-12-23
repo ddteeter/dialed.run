@@ -3,7 +3,14 @@
  * 382), and the generator stops, naming the field, on a contract it cannot
  * read.
  */
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -18,11 +25,16 @@ import {
 } from "../../scripts/design/ios-contract";
 import {
   CONTRACT,
+  COLOR_ASSETS,
   contractText,
+  GENERATED,
+  generatedDifferences,
+  ICON_ASSETS,
   PROVISIONAL,
   readContract,
   readJson,
 } from "../../scripts/design/ios-contract-files";
+import { colorAssets, iconAssets, swiftFiles } from "../../scripts/design/ios-swift";
 import { GOLDEN_FOLDER } from "../../scripts/ios/golden-vectors";
 
 const hues = z.object({ fill: z.string(), onFill: z.string(), text: z.string() });
@@ -168,6 +180,81 @@ describe("the committed contract", () => {
         "hiviz-text": { light: "#0b0b0e", dark: "#f5ff3d" },
       },
     });
+  });
+});
+
+/**
+ * The committed contract with some of it changed.
+ */
+function contractWith(changes: object): object {
+  return Object.assign({}, readJson(CONTRACT), changes);
+}
+
+describe("the generated Swift", () => {
+  it("is what the contract gives", () => {
+    const swift = swiftFiles(readJson(CONTRACT));
+    expect(
+      generatedDifferences(".", GENERATED, swift),
+      "Run ios/scripts/design-gen.",
+    ).toStrictEqual([]);
+  });
+
+  it("names a file edited by hand, one missing and one nothing writes", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "design-swift-"));
+    const folder = path.join(root, GENERATED);
+    mkdirSync(folder, { recursive: true });
+    cpSync(GENERATED, folder, { recursive: true });
+    writeFileSync(path.join(folder, "Space.swift"), "public enum Space {}\n");
+    writeFileSync(path.join(folder, "Extra.swift"), "");
+    rmSync(path.join(folder, "Type.swift"));
+    const swift = swiftFiles(readJson(CONTRACT));
+    expect(new Set(generatedDifferences(root, GENERATED, swift))).toStrictEqual(
+      new Set([
+        "Extra.swift is not generated: delete it",
+        "Space.swift is not what the contract gives",
+        "Type.swift is not what the contract gives",
+      ]),
+    );
+  });
+
+  it("has the app's launch and accent colours as the contract gives them", () => {
+    const assets = colorAssets(readJson(CONTRACT));
+    expect(generatedDifferences(".", COLOR_ASSETS, assets)).toStrictEqual([]);
+    // The launch screen is `--ground`, #F4F3EF, and a wrong value is no
+    // build error, so the format is pinned once by hand.
+    expect(assets.get("LaunchBackground.colorset/Contents.json")).toContain(
+      `"blue": "0xEF",
+          "green": "0xF3",
+          "red": "0xF4"`,
+    );
+    expect(() => colorAssets(contractWith({ palette: {} }))).toThrow(
+      "the palette has no ink",
+    );
+  });
+
+  it("has the bars' glyphs as images the system can tint", () => {
+    const assets = iconAssets(readJson(CONTRACT));
+    expect(generatedDifferences(".", ICON_ASSETS, assets)).toStrictEqual([]);
+    expect(assets.get("call.imageset/call.svg")).toContain('stroke="#000000"');
+    expect(assets.get("call.imageset/Contents.json")).toContain(
+      '"template-rendering-intent": "template"',
+    );
+    expect(() => iconAssets(contractWith({ icons: {} }))).toThrow(
+      "the contract has no feed",
+    );
+  });
+
+  it("stops on a step with no text size to grow with", () => {
+    const contract = readJson(CONTRACT);
+    expect(() =>
+      swiftFiles(Object.assign({}, contract, { dynamicType: {} })),
+    ).toThrow("dynamicType has no display");
+  });
+
+  it("stops on a weight no font file draws", () => {
+    const weight = { resting: {}, boldText: { text: { 400: 500 } } };
+    const contract = Object.assign({}, readJson(CONTRACT), { weight });
+    expect(() => swiftFiles(contract)).toThrow("no font file draws text at 500");
   });
 });
 

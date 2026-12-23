@@ -164,6 +164,14 @@ jobs:
           set +a
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-$(echo "$IOS_RUNTIME" | tr . -)"
           udid="$(xcrun simctl create ci-iphone com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")"
+          # A new simulator ignores a test's switch to dark until simctl has
+          # switched it once (#2194). A restart alone does not fix it.
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" >/dev/null
+          xcrun simctl ui "$udid" appearance dark
+          sleep 2
+          xcrun simctl ui "$udid" appearance light
+          sleep 2
           status=0
           for plan in Hosted Screens; do
             xcodebuild test-without-building -project ios/Dialed.xcodeproj \

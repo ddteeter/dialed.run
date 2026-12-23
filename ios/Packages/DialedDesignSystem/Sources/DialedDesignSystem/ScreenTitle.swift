@@ -1,8 +1,8 @@
 public import DialedDomain
 public import SwiftUI
+import DialedDesignCore
 
-/// A screen's title, from its copy key. A placeholder primitive until the
-/// design system's first package (07-design.md) brings the tokens.
+/// A screen's title, from its copy key.
 public struct ScreenTitle: View {
   private let key: CopyKey
 
@@ -12,7 +12,7 @@ public struct ScreenTitle: View {
 
   public var body: some View {
     Text(key.text)
-      .font(.largeTitle)
+      .typeStep(.title)
       .accessibilityAddTraits(.isHeader)
   }
 }

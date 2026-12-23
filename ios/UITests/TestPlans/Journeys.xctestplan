@@ -19,7 +19,11 @@
   "testTargets": [
     {
       "skippedTests": [
-        "PlaceholderScreenTests"
+        "ColorSpecimenTests",
+        "IconSpecimenTests",
+        "MotionSpecimenTests",
+        "PlaceholderScreenTests",
+        "TypeSpecimenTests"
       ],
       "target": {
         "containerPath": "container:Dialed.xcodeproj",

@@ -35,6 +35,8 @@ packages:
     path: Packages/DialedPlatform
   DialedDesignSystem:
     path: Packages/DialedDesignSystem
+  DialedDesignCore:
+    path: Packages/DialedDesignCore
   Shell:
     path: Packages/Features/Shell
   ShellFeatureUI:
@@ -70,8 +72,19 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
+        # The files in App/Resources/Fonts (DES-06).
+        UIAppFonts:
+          - Archivo-Regular.ttf
+          - Archivo-SemiBold.ttf
+          - Archivo-Bold.ttf
+          - Archivo-ExtraBold.ttf
+          - ArchivoBlack-Regular.ttf
+          - IBMPlexMono-Regular.ttf
+          - IBMPlexMono-Medium.ttf
         UIBackgroundModes: [fetch, processing]
-        UILaunchScreen: {}
+        # Colors.xcassets, written by design-gen (DES-07).
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     entitlements:
@@ -87,6 +100,9 @@ targets:
         # place, which a sandboxed script cannot: Xcode refuses an output that
         # is also an input. Off for this target only.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # There is no icon yet. Remove this line when it lands (#1968).
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
     postBuildScripts:
@@ -111,6 +127,8 @@ targets:
     dependencies:
       - target: Dialed
       - package: DialedDebugHooks
+      - package: DialedDesignCore
+      - package: DialedDesignSystem
       - package: DialedDomain
       - package: Shell
   DialedUITests:

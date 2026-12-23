@@ -3,7 +3,7 @@
  * written to (DES-05, #1945; design 382).
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -71,4 +71,49 @@ export async function readContract(
 
 export function contractText(contract: object): string {
   return `${JSON.stringify(contract, undefined, 2)}\n`;
+}
+
+/**
+ * Where the generated Swift goes, from the repo's root.
+ */
+export const GENERATED =
+  "ios/Packages/DialedDesignCore/Sources/DialedDesignCore/Generated";
+
+/**
+ * The glyphs the system draws in its own bars, as images it can tint.
+ */
+export const ICON_ASSETS = "ios/App/Resources/Icons.xcassets";
+
+function filesIn(folder: string): readonly string[] {
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(folder, path.join(entry.parentPath, entry.name)),
+    );
+}
+
+/**
+ * The colours iOS itself draws with, which only an asset catalog can hold.
+ */
+export const COLOR_ASSETS = "ios/App/Resources/Colors.xcassets";
+
+/**
+ * Each generated file that is not what the contract gives now: changed,
+ * missing, or in the folder with nothing that writes it.
+ */
+export function generatedDifferences(
+  root: string,
+  generated: string,
+  expected: ReadonlyMap<string, string>,
+): readonly string[] {
+  const folder = path.join(root, generated);
+  const names = new Set([...expected.keys(), ...filesIn(folder)]);
+  return Array.from(names, (name) => {
+    const text = expected.get(name);
+    if (text === undefined) return `${name} is not generated: delete it`;
+    const file = path.join(folder, name);
+    return existsSync(file) && readFileSync(file, "utf8") === text
+      ? undefined
+      : `${name} is not what the contract gives`;
+  }).filter((difference) => difference !== undefined);
 }

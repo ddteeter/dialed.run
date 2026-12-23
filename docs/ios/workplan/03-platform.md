@@ -8,6 +8,8 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | -------- | ----------------------------------------------------------- | ------ | ------- | ----- |
 | PLAT-01  | Signing and capability skeleton                             | done   | –       | –     |
 | PLAT-02  | Workout domain package                                      | open   | friends | P5    |
+| PLAT-01  | Signing and capability skeleton                             | open   | friends | P3    |
+| PLAT-02  | Workout domain package                                      | done   | –       | –     |
 | PLAT-03a | Local notifications, permission flow and run-finished route | open   | friends | P5    |
 | PLAT-03b | Bell-kind routes, badge and per-kind switches               | open   | ios-v1  | P8    |
 | PLAT-04  | HealthKit adapter, run-finished prompt and device proof     | open   | friends | P5    |
@@ -23,7 +25,7 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | PLAT-12a | TestFlight readiness                                        | open   | friends | P6    |
 | PLAT-12b | App Store review readiness                                  | open   | ios-v1  | P8    |
 | PLAT-13  | API client package and Keychain session store               | open   | friends | P5    |
-| PLAT-14  | Units, formatters and golden vectors                        | open   | friends | P5    |
+| PLAT-14  | Units, formatters and golden vectors                        | done   | –       | –     |
 | PLAT-15  | Location adapter                                            | open   | ios-v1  | P8    |
 
 ## Done
@@ -31,6 +33,13 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 - **PLAT-01**: design 375 (wave 32, lane 32b). Differs from the section
   below: only the `Personal` configuration exists. `Team.xcconfig` and its
   half of "done when" are PLAT-09a's (#1963).
+- **PLAT-02** (done, design 381): `ios/Packages/DialedDomain/Sources/DialedDomain/Workout/`,
+  `WorkoutSource` in `DialedPlatform`, and `FakeWorkoutSource` in `DialedTestSupport`. Reading the
+  `-FakeHealth` argument is left to PLAT-04, which composes the source.
+- **PLAT-14** (done, design 381): `ios/Packages/DialedDomain/Sources/DialedDomain/Measures/`, with
+  the vectors in the package's `Tests/DialedDomainTests/Golden/`, written by
+  `scripts/ios-golden-vectors.ts`. `measuredLine`, `rangeForms` and `worksAtForms` are left to the
+  first screen that draws them.
 
 ## Design
 
@@ -71,7 +80,7 @@ The app requests read access only, to `HKObjectType.workoutType()`, `HKSeriesTyp
 
 1. At launch the app delegate calls `enableBackgroundDelivery(for: workoutType, frequency: .immediate)` and starts an `HKObserverQuery` with `HKQuery.predicateForWorkouts(with: .running)`. Observer queries are created in `application(_:didFinishLaunchingWithOptions:)`.
 2. The handler runs an anchored query (`HKAnchoredObjectQueryDescriptor`). The anchor is persisted (`HKQueryAnchor` is `NSSecureCoding`). First authorisation sets the anchor to now, so history is never replayed into prompts.
-3. A workout becomes a `WorkoutCandidate` only if it is a whole running workout (multisport ignored, S-16), ended within 12 hours (S-16, D-256), and is not already known (dedupe pre-check against cached recent runs).
+3. A workout becomes a `WorkoutCandidate` only if it is a whole running workout (multisport ignored, S-16), ended within 12 hours (S-16, D-256), and is not already known (dedupe pre-check against cached recent runs). A candidate stays on the phone: nothing about it is sent until the runner opens it to log, as the page before Health's sheet says (owner, 2026-12-21, round iOS-1).
 4. The app posts a local notification whose identifier is the workout's UUID, so a repeat replaces and never doubles. Its text is generic with no distance (X-08). The observer's completion handler is always called. If the store cannot be read, post nothing and set the check-on-unlock flag.
 5. Tapping the notification opens the attach-kit screen with the run filled in if no kit is attached, otherwise the verdict screen (S-15). No action buttons in v1.
 6. The start point is the first route point, rounded to two decimals on the device. Fallback chain: route point, then the runner's saved city, then the existing "No conditions" row. No route and no indoor key means "unknown location", not indoor. Indoor skips conditions. The prompt never waits for the route: it may not exist yet when the workout first appears ([Reading route data](https://developer.apple.com/documentation/healthkit/reading-route-data)).
