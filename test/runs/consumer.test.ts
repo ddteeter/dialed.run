@@ -2607,18 +2607,19 @@ describe("the Desk's Gave up (R-119)", () => {
 
   it("does not list a dead-lettered revoke, whose own row is its record", async () => {
     const revocationId = newUlid();
+    const { batch, wrapped } = fakeBatch([
+      { body: { type: "strava_revoke", revocationId } },
+    ]);
 
-    await handleImportsDlqBatch(
-      fakeBatch([{ body: { type: "strava_revoke", revocationId } }]).batch,
-      makeDeps(),
-      4,
-    );
+    await handleImportsDlqBatch(batch, makeDeps(), 4);
 
     const rows = await coreDb()
       .select()
       .from(gaveUp)
       .where(eq(gaveUp.subjectId, revocationId));
     expect(rows).toStrictEqual([]);
+    // Finished with: a handler that throws would have its message retried.
+    expect(wrapped[0]?.wasAcked).toBe(true);
   });
 });
 
