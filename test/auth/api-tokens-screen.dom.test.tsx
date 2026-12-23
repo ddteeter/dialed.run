@@ -670,6 +670,8 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
 
   it("closes only on Done, and the token leaves the page with it", async () => {
     const { user, shown } = await shownOnce();
+    // No ✕ to press: a stray one would lose the token (#2148).
+    expect(within(shown).queryByRole("button", { name: "Close" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(
       screen.getByRole("dialog", { name: "Copy your token" }),
@@ -687,6 +689,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     await fillAndCreate(user, sheet);
     const replay = await screen.findByRole("dialog", { name: "Home sheet" });
     expect(replay).toHaveTextContent("Already made");
+    expect(within(replay).queryByRole("button", { name: "Close" })).toBeNull();
     expect(replay).toHaveTextContent(SHOWN_ONCE_WORDS.replayed);
     expect(replay).toHaveTextContent("Home sheet · SHARED ONLY");
     // A replay whose token still works names no revoked day.

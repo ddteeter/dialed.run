@@ -181,15 +181,34 @@ function pluralHits(program: ts.Program, root: string): string[] {
 const PROBE = "/probe/probe.tsx";
 
 /**
+ * A probe imports nothing, so it is read with the language's own types
+ * and none of the app's ambient ones (the Workers runtime, Node, Vite),
+ * which are most of what a program this small would load.
+ */
+const PROBE_OPTIONS: ts.CompilerOptions = {
+  ...OPTIONS,
+  lib: ["lib.es2024.d.ts"],
+  types: [],
+};
+
+/**
+ * The scan type-checks the whole app: about 11 s of processor time, and
+ * 29 s measured with the machine at a load of 38 (2026-12-21), past the
+ * suite's 20 s. A timeout here says the machine is busy, not that a count
+ * is wrong, so the limit is four times that.
+ */
+const SCAN_LIMIT_MS = 120_000;
+
+/**
  * `code` as the one file of a program, read from memory, so the type
  * checker answers for it as it does for `src/`.
  */
 function probe(code: string): string[] {
-  const host = ts.createCompilerHost(OPTIONS);
+  const host = ts.createCompilerHost(PROBE_OPTIONS);
   const readFile = host.readFile.bind(host);
   host.readFile = (name) => (name === PROBE ? code : readFile(name));
   host.fileExists = (name) => name === PROBE || ts.sys.fileExists(name);
-  const program = ts.createProgram([PROBE], OPTIONS, host);
+  const program = ts.createProgram([PROBE], PROBE_OPTIONS, host);
   return pluralHits(program, "/probe/").map((hit) =>
     hit.replace(/^\/probe\/probe\.tsx:\d+ /u, ""),
   );
@@ -200,11 +219,15 @@ describe("#1348 · a count says its noun through counted()", () => {
     expect(SOURCES.length).toBeGreaterThan(500);
   });
 
-  it("finds no count followed by a fixed plural in src/", () => {
-    expect(
-      pluralHits(ts.createProgram(SOURCES, OPTIONS), "/src/"),
-    ).toStrictEqual([]);
-  });
+  it(
+    "finds no count followed by a fixed plural in src/",
+    () => {
+      expect(
+        pluralHits(ts.createProgram(SOURCES, OPTIONS), "/src/"),
+      ).toStrictEqual([]);
+    },
+    SCAN_LIMIT_MS,
+  );
 
   it("would notice a count before a plural, in a template and in JSX", () => {
     expect(

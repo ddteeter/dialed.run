@@ -57,20 +57,20 @@ interface ShownOnceProps {
  * After Create: Round 30 #6d's "Copy your token" for a token just made,
  * or Round 70 #411.6's ALREADY MADE for a press the server had answered
  * before, whose value it no longer holds. Done is the only way out
- * (`isLocked`): no scrim, no Escape, no ✕. Once it closes the value is
+ * (`isDoneOnly`): no scrim, no Escape, no ✕. Once it closes the value is
  * gone from the page, and the server never had more than its hash.
  */
 export function ShownOnceSheet(props: Readonly<ShownOnceProps>): JSX.Element {
   const { made, onDone } = props;
   const facts = factsOf(made, props.viewer.homeZone, nowSeconds());
   return made.status === "created" ? (
-    <Sheet open isLocked onClose={onDone} label="Copy your token">
+    <Sheet open isDoneOnly onClose={onDone} label="Copy your token">
       <TokenShown value={made.value} facts={facts} onDone={onDone} />
     </Sheet>
   ) : (
     <Sheet
       open
-      isLocked
+      isDoneOnly
       onClose={onDone}
       kicker="Already made"
       label={made.token.name}
