@@ -216,7 +216,22 @@ describe("sim", () => {
         .slice(before)
         .map((call) => subjectOf(call))
         .filter((verb) => verb !== "list"),
-    ).toStrictEqual(["shutdown", "erase", "boot", "bootstatus"]);
+    ).toStrictEqual(["shutdown", "erase", "boot", "bootstatus", "ui", "ui"]);
+  });
+
+  it("switches dark on and off after each boot, and not on a booted one", () => {
+    const machine = machineWithLane();
+    const switches = () =>
+      machine
+        .calls()
+        .filter((call) => call.includes("simctl ui"))
+        .map((call) => call.split(" ").at(-1));
+    command(machine, "sim", ["boot"]);
+    expect(switches()).toStrictEqual(["dark", "light"]);
+    command(machine, "sim", ["boot"]);
+    expect(switches()).toHaveLength(2);
+    command(machine, "sim", ["erase"]);
+    expect(switches()).toStrictEqual(["dark", "light", "dark", "light"]);
   });
 
   it("resets the app's own permissions, and fails with no lane or a bad verb", () => {
@@ -706,6 +721,7 @@ describe("shot and video", () => {
   it("shoots the booted simulator, and puts its appearance and size back", () => {
     const machine = bootedMachine();
     const file = path.join(machine.directory, "a.png");
+    const before = machine.calls().length;
     const run = command(machine, "shot", [
       "--appearance",
       "dark",
@@ -719,6 +735,7 @@ describe("shot and video", () => {
     expect(
       machine
         .calls()
+        .slice(before)
         .filter((call) => call.includes("simctl ui"))
         .map((call) => call.split(" ").slice(4).join(" ")),
     ).toStrictEqual([
@@ -762,6 +779,15 @@ describe("shot and video", () => {
     expect(run.status).toBe(7);
     expect(run.out).toMatch(/^VIDEO .*\/video\.mp4$/mu);
     expect(linesOf(run).at(-1)).toContain("RESULT video failed exit=7");
+  });
+
+  it("fails on a recording too short to show anything", () => {
+    const machine = bootedMachine();
+    machine.flag("short-video", true);
+    const run = command(machine, "video", ["--", "true"]);
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("is under a second long");
+    expect(run.out).not.toContain("VIDEO ");
   });
 
   it("says so when simctl does not start recording", () => {

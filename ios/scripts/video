@@ -50,6 +50,9 @@ stop() {
     sleep 0.1
   done
   [ -s "$file" ] || run_fail "video: $file is empty"
+  # simctl can leave a file that plays, with one frame in it.
+  seconds=$(avmediainfo "$file" | sed -n 's/^Duration: \([0-9]*\)[. ].*/\1/p')
+  [ "${seconds:-0}" -ge 1 ] || run_fail "video: $file is under a second long, so it shows nothing"
   echo "VIDEO $file"
 }
 

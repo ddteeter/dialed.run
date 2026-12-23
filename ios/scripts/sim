@@ -19,7 +19,15 @@ finish() {
 
 boot() {
   [ "$(sim_state)" = Booted ] && return 0
-  xcrun simctl boot "$SIM_UDID" && xcrun simctl bootstatus "$SIM_UDID" >/dev/null
+  xcrun simctl boot "$SIM_UDID" && xcrun simctl bootstatus "$SIM_UDID" >/dev/null && wake_appearance
+}
+# A new or erased simulator ignores a test's switch to dark until simctl has
+# switched it once (#2194); restarting it does not help.
+wake_appearance() {
+  for appearance in dark light; do
+    xcrun simctl ui "$SIM_UDID" appearance "$appearance" || return 1
+    sleep "${APPEARANCE_WAIT_S:-2}"
+  done
 }
 shutdown() {
   [ "$(sim_state)" = Shutdown ] || xcrun simctl shutdown "$SIM_UDID"
