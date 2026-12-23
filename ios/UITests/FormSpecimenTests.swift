@@ -171,7 +171,7 @@ final class FormSpecimenTests: XCTestCase {
   @MainActor
   func testBothThemesAreDrawnUpToTheLargestText() throws {
     for theme in [XCUIDevice.Appearance.light, .dark] {
-      try launchSpecimen("form", theme).app.performAccessibilityAudit(for: [.contrast, .hitRegion])
+      try launchSpecimen("form", theme).app.audit(for: [.contrast, .hitRegion])
       _ = launchSpecimen("form", theme, size: "UICTContentSizeCategoryAccessibilityXXXL")
     }
   }

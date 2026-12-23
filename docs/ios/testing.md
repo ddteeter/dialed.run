@@ -116,6 +116,58 @@ them after every screen test and journey has run, and fails on a `ScreenID`
 with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
 and on a listed one that was visited, so the list only shrinks.
 
+An `audit` line also has `detail`, Apple's longer description. At the largest
+text size (`--size ax5`) the audit does not run; `ax5` lines and the
+screenshots of every state are written instead, and the transcript is compared
+with the default size's.
+
+## Checking a screen
+
+A test reaches the app through a page object in `ios/UITests/Support/Screens/`,
+which waits for its screen, and calls `checkScreen(app, .<screen>, state: "…")`
+on arrival and after each action that changes what is shown:
+
+- `RunOptions.current.launch(scenario:)` launches the app at the size and
+  appearance the run asked for.
+- A new state needs its transcript: run it once with `--record`, read the file
+  under `ios/UITests/Transcripts/`, and commit it.
+- A new test class outside `UITests/Journeys/` goes in `Journeys.xctestplan`'s
+  `skippedTests`.
+- A view's root is `Screen(.<screen>) { … }`, once per screen.
+
+## What the checks can see
+
+`HarnessScreenTests` plants one defect per launch and holds this table (iPhone
+17, iOS 26.5). The last three are held elsewhere: an icon button takes its
+label as an argument, and the design system's rules hold the traits.
+
+| planted defect                      | found by                               |
+| ----------------------------------- | -------------------------------------- |
+| low contrast                        | the audit, `contrast`                  |
+| a shape with no label               | the audit, `sufficientElementDescription` |
+| text cut off by its frame           | the audit, `textClipped`               |
+| a font that ignores the text size   | the audit, `dynamicType`               |
+| a button under 44 points            | the target walk                        |
+| a symbol with only its own name     | nothing                                |
+| text that acts as a button          | nothing                                |
+| bold text that is not a heading     | nothing                                |
+
+**Audit with `app.audit(for:)`**, never `performAccessibilityAudit`: it asks
+for contrast first. Apple's contrast check loops forever over a text with less
+than 5 pixels on screen, and the Dynamic Type check moves a scrolled page a few
+points, which left one. On three new simulators, contrast asked for last got
+stuck 6 of 6 times on one view of the harness, and asked for first 0 of 6.
+
+**A test that runs out of time in the audit** may have stopped the page with a
+sliver of text at the edge: scroll it a little further. The time limit is what
+fails it, so an audit with no answer never passes. The loop keeps a core of the
+Mac busy until the simulator shuts down.
+
+The audit's "Label not human-readable" is ignored for the label "dialed.run",
+the wordmark's name, and for nothing else (owner, 2026-12-23).
+`a11y-audit-baseline.json` is a protected path: a change to it needs the
+owner's label.
+
 ## Measured limits
 
 **Not measured yet** (#1936). `SIM_SLOTS=2` in `toolchain.env` is the plan's
