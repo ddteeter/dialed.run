@@ -160,6 +160,7 @@ public extension Glyph {
   static let close = Glyph(name: "close", path: "M5 5l14 14M19 5L5 19")
   static let back = Glyph(name: "back", path: "M15 5l-7 7 7 7")
   static let forward = Glyph(name: "forward", path: "M9 5l7 7-7 7")
+  static let openWeb = Glyph(name: "openWeb", path: "M6 18L18 6M8 6h10v10")
   static let check = Glyph(name: "check", path: "M4 13l5 5L20 6")
   static let drag = Glyph(name: "drag", path: "M8 8h8M8 12h8M8 16h8")
   static let undo = Glyph(name: "undo", path: "M4 9h11a5 5 0 010 10h-6M4 9l4-4M4 9l4 4")
@@ -232,9 +233,9 @@ public extension Glyph {
     .neckGaiter, .sportsBra, .armSleeves, .clear, .partlyCloudy, .cloudy, .rainLight, .rainHeavy, .snow,
     .wind, .humidity, .dawn, .night, .thermometer, .verdictDialed, .verdictCold, .verdictWarm,
     .verdictMixed, .verdictPending, .add, .camera, .edit, .remove, .search, .filter, .sort, .share,
-    .save, .duplicate, .more, .close, .back, .forward, .check, .drag, .undo, .follow, .useful, .comment,
-    .discover, .mention, .bell, .people, .settings, .link, .sync, .offline, .warning, .info, .lock,
-    .generic, .laundry, .calendar, .stats, .location, .clock, .bracket, .bracketLeft, .bracketRight,
-    .trip, .home, .pack
+    .save, .duplicate, .more, .close, .back, .forward, .openWeb, .check, .drag, .undo, .follow, .useful,
+    .comment, .discover, .mention, .bell, .people, .settings, .link, .sync, .offline, .warning, .info,
+    .lock, .generic, .laundry, .calendar, .stats, .location, .clock, .bracket, .bracketLeft,
+    .bracketRight, .trip, .home, .pack
   ]
 }

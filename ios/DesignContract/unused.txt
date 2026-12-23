@@ -85,6 +85,7 @@ Glyph.more
 Glyph.close
 Glyph.back
 Glyph.forward
+Glyph.openWeb
 Glyph.check
 Glyph.drag
 Glyph.undo

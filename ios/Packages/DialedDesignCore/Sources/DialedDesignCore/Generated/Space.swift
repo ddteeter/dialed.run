@@ -12,7 +12,7 @@ public enum Space {
   public static let step10: Double = 40
   public static let step12: Double = 48
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "1": step1, "2": step2, "3": step3, "4": step4, "5": step5, "6": step6, "8": step8, "10": step10,
     "12": step12
   ]

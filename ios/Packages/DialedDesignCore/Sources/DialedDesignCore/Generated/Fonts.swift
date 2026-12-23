@@ -7,7 +7,7 @@ public extension FontWeight {
   static let black = FontWeight(value: 400)
 }
 
-extension FontWeight {
+public extension FontWeight {
   static let contract: [String: FontWeight] = [
     "regular": .regular, "semibold": .semibold, "bold": .bold, "black": .black
   ]

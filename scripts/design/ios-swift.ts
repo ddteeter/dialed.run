@@ -133,7 +133,7 @@ function numberTable(
         `public static let ${nameOf(name)}: Double = ${String(value)}`,
     ),
     "",
-    `static let contract: [String: Double] = [\n${indented([wrapped(table)])}\n]`,
+    `public static let contract: [String: Double] = [\n${indented([wrapped(table)])}\n]`,
   ]);
 }
 
@@ -224,7 +224,7 @@ function fontsFile({ weight: weights }: Contract): string {
       ([name, value]) =>
         `static let ${name} = FontWeight(value: ${String(value)})`,
     )),
-    block("extension FontWeight", [
+    block("public extension FontWeight", [
       `static let contract: [String: FontWeight] = [\n${indented([wrapped(table)])}\n]`,
     ]),
     block(
@@ -285,7 +285,7 @@ function motionFile({ motion }: Contract): string {
         ([name, [x1, y1, x2, y2]]) =>
           `static let ${swiftName(name)} = Curve(startX: ${String(x1)}, startY: ${String(y1)}, endX: ${String(x2)}, endY: ${String(y2)})`,
       )),
-    block("extension Curve", [
+    block("public extension Curve", [
       `static let contract: [String: Curve] = [${named.join(", ")}]`,
     ]),
     block("public extension Breathe", [

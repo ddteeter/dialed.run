@@ -17,7 +17,7 @@ public struct Move: Equatable, Sendable {
   /// The verdict locking, and the Call's reveal. Only these.
   public static let payoff = Move(seconds: MotionDuration.reveal, curve: .align)
 
-  static let all: [Move] = [.flip, .arrive, .leave, .shift, .collapse, .payoff]
+  public static let all: [Move] = [.flip, .arrive, .leave, .shift, .collapse, .payoff]
 }
 
 /// A move as this runner sees it. With Reduce Motion on nothing travels: it is

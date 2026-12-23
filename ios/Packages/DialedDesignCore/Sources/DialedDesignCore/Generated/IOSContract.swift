@@ -16,7 +16,7 @@ public extension HapticEvent {
 public enum FeedTiming {
   public static let staleMinutes: Double = 5
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "staleMinutes": staleMinutes
   ]
 }
@@ -27,7 +27,7 @@ public enum IPadOnly {
     public static let wide: Double = 720
     public static let desk: Double = 1040
 
-    static let contract: [String: Double] = [
+    public static let contract: [String: Double] = [
       "wide": wide, "desk": desk
     ]
   }
@@ -39,7 +39,7 @@ public enum IPadOnly {
     public static let aside: Double = 300
     public static let page: Double = 1180
 
-    static let contract: [String: Double] = [
+    public static let contract: [String: Double] = [
       "panel": panel, "column": column, "rail": rail, "aside": aside, "page": page
     ]
   }

@@ -7,7 +7,7 @@ public enum MotionDuration {
   public static let move: Double = 0.22
   public static let reveal: Double = 0.32
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "instant": instant, "quick": quick, "move": move, "reveal": reveal
   ]
 }
@@ -17,7 +17,7 @@ public enum MotionTravel {
   public static let element: Double = 24
   public static let frame: Double = 8
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "element": element, "frame": frame
   ]
 }
@@ -36,7 +36,7 @@ public extension Curve {
   static let align = Curve(startX: 0.6, startY: 0, endX: 0.2, endY: 1)
 }
 
-extension Curve {
+public extension Curve {
   static let contract: [String: Curve] = ["snap": .snap, "exit": .exit, "align": .align]
 }
 

@@ -6,7 +6,7 @@ public enum Height {
   public static let control: Double = 48
   public static let field: Double = 50
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "target": target, "control": control, "field": field
   ]
 }

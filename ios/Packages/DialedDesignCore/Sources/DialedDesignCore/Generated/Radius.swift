@@ -9,7 +9,7 @@ public enum Radius {
   public static let card: Double = 12
   public static let pill: Double = 999
 
-  static let contract: [String: Double] = [
+  public static let contract: [String: Double] = [
     "none": none, "tight": tight, "field": field, "tile": tile, "card": card, "pill": pill
   ]
 }
