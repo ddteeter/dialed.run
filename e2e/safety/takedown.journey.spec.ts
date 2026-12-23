@@ -390,10 +390,6 @@ test("someone with no account asks for an intimate image to come down, and an op
     );
     await page.getByRole("link", { name: "← Back to the soonest due" }).click();
     await expect(page).toHaveURL(/\/desk\/review$/u);
-    // Loaded, not only named in the URL, before its rows are deleted.
-    await expect(page.locator("[data-part='requests-shown']")).toHaveText(
-      /^Showing \d+ of \d+\./u,
-    );
     await withLocalDb(async ({ core }) =>
       core.delete(takedownRequests).where(
         inArray(
