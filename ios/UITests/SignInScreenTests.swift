@@ -15,7 +15,10 @@ final class SignInScreenTests: XCTestCase {
   func testAWrongPasswordSaysSoAndKeepsWhatWasTyped() {
     let page = launchStubbed("wrongPassword", on: "logIn")
     signIn(page)
-    expect(page.text(containing: "That password doesn't match this email."), "the reason")
+    let reason = page.text(containing: "That password doesn't match this email.")
+    expect(reason, "the reason")
+    // Focus goes back to the password a moment later, and the reason stays.
+    XCTAssertFalse(reason.waitForNonExistence(timeout: 2), "the reason went")
     XCTAssertEqual(page.field("Email").value as? String, "runner@example.com")
     keepScreenshot(of: page.app, "wrong password")
   }
