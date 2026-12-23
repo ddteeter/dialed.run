@@ -511,10 +511,6 @@ function bodyStep<Body extends z.core.$ZodLooseShape>(
 }
 
 /**
-The header a creating row's key comes in, as a 400 names it.
-*/
-
-/**
  * The press's key, then the body: a key that is missing or no ULID is
  * `invalid` before the body is read.
  */
