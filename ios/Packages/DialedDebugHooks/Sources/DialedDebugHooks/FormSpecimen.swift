@@ -21,6 +21,7 @@
 
     private enum Answer: String, CaseIterable {
       case oneFix = "One fix"
+      case lastFix = "Last fix"
       case threeFixes = "Three fixes"
       case dropped = "Dropped"
       case saved = "Saved"
@@ -101,6 +102,7 @@
       submits += 1
       switch answer {
       case .oneFix: refuse([.email])
+      case .lastFix: refuse([.note])
       case .threeFixes: refuse([.email, .color, .note])
       case .dropped: form.fail(saying: "Your connection dropped.")
       case .saved: form.succeed(saying: "Run logged.")

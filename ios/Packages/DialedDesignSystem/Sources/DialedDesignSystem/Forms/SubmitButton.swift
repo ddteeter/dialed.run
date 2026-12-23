@@ -70,6 +70,8 @@ struct WorkingLabel: View {
 
   private func bracket(_ side: String) -> some View {
     Text(verbatim: side).breathes(isWorking)
+      // In a button, ignoring children does not hide them.
+      .accessibilityHidden(true)
   }
 }
 

@@ -30,6 +30,35 @@ final class FormSpecimenTests: XCTestCase {
     keepScreenshot(of: page.app, "one fix")
   }
 
+  /// Focus coming back to a marked field is no edit, though the field writes
+  /// its text again.
+  @MainActor
+  func testAMessageStaysUntilItsFieldChanges() {
+    let page = launchSpecimen("form", .light)
+    page.button("One fix").tap()
+    page.field("Email").tap()
+    page.field("Email").typeText("ab")
+    page.button("Save").tap()
+    assertHeard("Nothing saved. One field needs a fix.", on: page)
+    XCTAssertTrue(page.takesKeyboard(page.field("Email")))
+    XCTAssertFalse(page.text("Check the email.").waitForNonExistence(timeout: 2))
+    page.field("Email").typeText("c")
+    XCTAssertTrue(page.text("Check the email.").waitForNonExistence(timeout: 2))
+  }
+
+  /// The same where Return sends the form and the keyboard was already there.
+  @MainActor
+  func testAMessageStaysAfterReturn() {
+    let page = launchSpecimen("form", .light)
+    page.button("Last fix").tap()
+    page.field("Note").tap()
+    page.field("Note").typeText("ab\n")
+    assertHeard("Nothing saved. One field needs a fix.", on: page)
+    XCTAssertFalse(page.text("Check the note.").waitForNonExistence(timeout: 2))
+    page.field("Note").typeText("c")
+    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: 2))
+  }
+
   @MainActor
   func testMoreFixesAreListedAndEachGoesToItsField() {
     let page = launchSpecimen("form", .light)
@@ -89,6 +118,7 @@ final class FormSpecimenTests: XCTestCase {
     XCTAssertTrue(button.waitForExistence(timeout: 2))
     XCTAssertEqual(button.frame.size, resting.size)
     XCTAssertTrue(button.isEnabled)
+    XCTAssertFalse(page.text("[").exists)
     button.tap()
     XCTAssertTrue(page.text("Submits 1").exists)
     page.field("Email").tap()
