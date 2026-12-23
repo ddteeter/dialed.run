@@ -29,9 +29,15 @@ that ask and close the same way. Without these parts each lane builds its own.
   a swipe ask the same question (owner, 2026-12-22), and the screen says when,
   and in which words. iOS reports a refused swipe only to the presentation's
   UIKit delegate, a place SwiftUI holds, so `RefusedSwipe` takes it and passes
-  on what SwiftUI is told of a sheet closing.
+  on what SwiftUI is told of a sheet closing. iOS reports one only after a long
+  pull: 118 points never did and 200 did, and a short sheet at the foot of the
+  screen has about 120. So `RefusedSwipe` also watches the drag, and
+  `SheetSwipe` decides: the sheet sank, and the finger was heading past half its
+  height. Measured on a simulator (iOS 26.5), it asks for each of the drags
+  tried that closes a sheet free to close, and for none that leaves one open.
 
-`DialedDomain` gains `AppTab`, the four tabs in order.
+`DialedDesignCore` gains `SheetSwipe`, and `DialedDomain` gains `AppTab`, the
+four tabs in order.
 
 ## Left out
 
