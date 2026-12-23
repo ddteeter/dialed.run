@@ -29,9 +29,13 @@ export const verdictSearch = z.object({
  * The entry, back from Change pieces with its kit saved (Round 65 · 380):
  * `?saved=true` on D's own URL, so D says "Pieces saved." under the kit
  * and in its status region. Anything but `true` reads as nothing to say.
+ *
+ * `?report=true` is the same page with the report sheet open (#2164), for
+ * a reader sent here to report the run, as the iPhone app's Report does.
  */
 export const entrySearch = z.object({
   saved: z.boolean().optional().catch(undefined),
+  report: z.boolean().optional().catch(undefined),
 });
 
 /**

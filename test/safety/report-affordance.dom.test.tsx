@@ -385,3 +385,119 @@ describe("report waits for a confirmed address (round 26 #11; SAF-15)", () => {
     ).not.toHaveAttribute("aria-busy", "true");
   });
 });
+
+/**
+The control on a page whose address asked for the sheet.
+*/
+function asked(overrides: Partial<Props> = {}) {
+  const onAnswered = vi.fn<NonNullable<Props["onAnswered"]>>();
+  return {
+    onAnswered,
+    ...renderAffordance({ isAsked: true, onAnswered, ...overrides }),
+  };
+}
+
+describe("open on arrival, when the address asked for it (#2164)", () => {
+  const SPAM = "It's an ad, or it's spam";
+
+  it("is open with nothing pressed", () => {
+    const { onAnswered } = asked();
+
+    expect(isSheetOpen()).toBe(true);
+    expect(onAnswered).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: REPORT, hidden: true }),
+    ).not.toHaveFocus();
+  });
+
+  it("is answered once when it is closed, and gives the foot link focus", async () => {
+    const user = userEvent.setup();
+    const { onAnswered } = asked();
+    const link = screen.getByRole("button", {
+      name: "Report this entry",
+      hidden: true,
+    });
+    const focus = vi.spyOn(link, "focus");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => {
+      expect(isSheetOpen()).toBe(false);
+    });
+    expect(onAnswered).toHaveBeenCalledOnce();
+    expect(link).toHaveFocus();
+    // The page stays where it was, rather than scrolling to its foot.
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+
+    // Opened again from the link, it is no longer the address's to answer.
+    await user.click(link);
+    expect(isSheetOpen()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(isSheetOpen()).toBe(false);
+    });
+    expect(onAnswered).toHaveBeenCalledOnce();
+  });
+
+  it("is not answered by a report that went: the page stays under its reader", async () => {
+    const user = userEvent.setup();
+    const { fileReport, onAnswered } = asked();
+    const link = screen.getByRole("button", { name: REPORT, hidden: true });
+    const sheetAtFocus: boolean[] = [];
+    vi.spyOn(link, "focus").mockImplementation(() => {
+      sheetAtFocus.push(isSheetOpen());
+    });
+
+    await user.click(screen.getByRole("radio", { name: SPAM }));
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+
+    await waitFor(() => {
+      expect(isSheetOpen()).toBe(false);
+    });
+    expect(fileReport).toHaveBeenCalledOnce();
+    expect(onAnswered).not.toHaveBeenCalled();
+    // The link takes focus once the sheet has shut: under an open one it
+    // is inert, and a browser would refuse.
+    await waitFor(() => {
+      expect(sheetAtFocus.at(-1)).toBe(false);
+    });
+  });
+
+  it("closes for a page that takes no answer, and gives the foot link focus", async () => {
+    const user = userEvent.setup();
+    renderAffordance({ isAsked: true });
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: REPORT })).toHaveFocus();
+    });
+    expect(isSheetOpen()).toBe(false);
+  });
+
+  it("answers nothing for a sheet the link opened", async () => {
+    const user = userEvent.setup();
+    const { onAnswered } = asked({ isAsked: undefined });
+    expect(isSheetOpen()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: REPORT }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => {
+      expect(isSheetOpen()).toBe(false);
+    });
+    expect(onAnswered).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the entry's author", "author-1"],
+    ["someone signed out", undefined],
+  ])("draws nothing for %s", (_who, viewerId) => {
+    asked({ viewerId });
+
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: REPORT }),
+    ).not.toBeInTheDocument();
+  });
+});
