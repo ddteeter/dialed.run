@@ -13,7 +13,7 @@ import {
   NOW,
   resetTables,
 } from "../feed/helpers";
-import { bodyOf, call } from "./helpers";
+import { answeredBy, bodyOf, call } from "./helpers";
 
 /**
 `GET /v1/runs/{runId}` (design 379), through the real frame.
@@ -106,6 +106,16 @@ describe("GET /v1/runs/{runId}", () => {
       .where(eq(runs.id, id));
     expect(await bodyOf(`/v1/runs/${id}`, bearer)).toMatchObject({
       data: { canSetConditions: true, hasPlace: false },
+    });
+  });
+
+  it("answers through a table built for the call", async () => {
+    const { userId } = await signedIn();
+    const runId = await makeRun({ userId, weatherStatus: "pending" });
+    expect(
+      await answeredBy("run", userId, { params: { runId } }),
+    ).toMatchObject({
+      body: { data: { id: runId, weatherStatus: "pending" } },
     });
   });
 
