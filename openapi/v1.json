@@ -4999,7 +4999,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED",
+            "description": "DAILY_LIMIT",
             "headers": {
               "Retry-After": {
                 "description": "How many seconds to wait before trying again.",
@@ -5077,6 +5077,7 @@
                   "PAYLOAD_TOO_LARGE",
                   "LINK_DENIED",
                   "RATE_LIMITED",
+                  "DAILY_LIMIT",
                   "INTERNAL",
                   "UPSTREAM_UNAVAILABLE"
                 ]
@@ -5110,6 +5111,11 @@
                 "code"
               ]
             }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
           }
         },
         "required": [

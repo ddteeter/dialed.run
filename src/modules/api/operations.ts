@@ -169,6 +169,7 @@ export type OperationResult =
       readonly answer: "refused";
       readonly code: RowRefusal;
       readonly retryAfterS: number | undefined;
+      readonly limit: number | undefined;
     }
   | { readonly answer: "served"; readonly response: Response };
 
@@ -617,8 +618,8 @@ function resultOf(
 ): OperationResult {
   if (body === NOT_FOUND) return namedBy(spec, "NOT_FOUND", NOT_FOUND);
   if (body instanceof Refused) {
-    const { code, retryAfterS } = body;
-    return namedBy(spec, code, { answer: "refused", code, retryAfterS });
+    const { code, retryAfterS, limit } = body;
+    return namedBy(spec, code, { answer: "refused", code, retryAfterS, limit });
   }
   if (body instanceof Unreadable) {
     return {

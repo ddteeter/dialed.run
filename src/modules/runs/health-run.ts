@@ -61,7 +61,11 @@ export interface SavedHealthRun extends CreatedRun {
 
 export type HealthRunSave =
   | { readonly state: "saved"; readonly run: SavedHealthRun }
-  | { readonly state: "over-limit"; readonly until: number };
+  | {
+      readonly state: "over-limit";
+      readonly until: number;
+      readonly limit: number;
+    };
 
 function savedAs(
   run: Pick<RunRow, "id" | "weatherStatus">,
@@ -130,7 +134,13 @@ async function createHealthRun(
     HEALTH_RUNS_PER_DAY,
     DAY_S,
   );
-  if (!claim.isAllowed) return { state: "over-limit", until: claim.until };
+  if (!claim.isAllowed) {
+    return {
+      state: "over-limit",
+      until: claim.until,
+      limit: HEALTH_RUNS_PER_DAY,
+    };
+  }
   const there = await runAlreadyThere(db, userId, draft, runId);
   if (there !== undefined) return there;
 

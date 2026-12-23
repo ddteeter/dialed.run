@@ -132,7 +132,8 @@ export async function addHealthRun({
     },
   );
   if (saved.state === "over-limit") {
-    return new Refused("RATE_LIMITED", Math.max(1, saved.until - now));
+    const { until, limit } = saved;
+    return new Refused("DAILY_LIMIT", Math.max(1, until - now), limit);
   }
   const { id, deduplicated, weatherStatus } = saved.run;
   const made: z.input<ReturnType<typeof savedHealthRunSchema>> = {

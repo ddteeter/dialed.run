@@ -51,7 +51,9 @@ saved place, as a typed one does. `rpe` prefills `effort` (`effortFromWatch`).
 - A run synced late has its five hours of weather tries from when it was sent,
   read from its key's row, not from when it ran.
 - Thirty a day a runner, on a count of its own, so Health runs never use up what
-  may be typed (owner, 2026-12-21), then `RATE_LIMITED`.
+  may be typed (owner, 2026-12-21), then `DAILY_LIMIT`: a 429 of its own, so
+  the app can tell it from a minute's limit, with `Retry-After` and the number
+  as `limit`. The app says it from that number (owner, 2026-12-22, #1972).
 
 ### Counting
 

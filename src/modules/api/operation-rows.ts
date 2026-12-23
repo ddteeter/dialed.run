@@ -502,7 +502,7 @@ export function operationRows(
       ...noInput(),
       body: healthRunBodySchema(),
       response: savedHealthRunSchema(),
-      problems: ["CONFLICT", "RATE_LIMITED"],
+      problems: ["CONFLICT", "DAILY_LIMIT"],
       run: addHealthRun,
     }),
   ];

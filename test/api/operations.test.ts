@@ -137,7 +137,7 @@ describe("the operation table", () => {
       ["savedConditions", []],
       ["kitPhoto", ["NOT_FOUND"]],
       ["run", ["NOT_FOUND"]],
-      ["healthRun", ["CONFLICT", "RATE_LIMITED"]],
+      ["healthRun", ["CONFLICT", "DAILY_LIMIT"]],
     ]);
     // Those that name a thing and never say it is missing: a poll of no
     // read is a miss, and a run, a kit or a piece not the runner's has
@@ -604,6 +604,7 @@ describe("a row's answer", () => {
       answer: "refused",
       code: "RATE_LIMITED",
       retryAfterS: undefined,
+      limit: undefined,
     });
   });
 
@@ -770,6 +771,7 @@ describe("what a row's run may answer beside a body", () => {
       answer: "refused",
       code: "CONFLICT",
       retryAfterS: undefined,
+      limit: undefined,
     });
     const silent = openOperation({ ...spec, run });
     await expect(silent.handle(input)).rejects.toBe(refusal);

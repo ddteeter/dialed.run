@@ -696,7 +696,7 @@ function responsesOf(
         status,
         {
           description: ofStatus.join(", "),
-          ...(ofStatus.includes("RATE_LIMITED") && {
+          ...(status === 429 && {
             headers: RETRY_AFTER_HEADERS,
           }),
           content: {

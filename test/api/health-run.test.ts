@@ -375,7 +375,7 @@ describe("the day's limit", () => {
     const refused = await send(bearer, body);
     expect(refused).toMatchObject({
       status: 429,
-      body: { code: "RATE_LIMITED" },
+      body: { code: "DAILY_LIMIT", limit: HEALTH_RUNS_PER_DAY },
     });
     const wait = Number(refused.headers.get("retry-after"));
     expect(wait).toBeGreaterThan(DAY - 120);
