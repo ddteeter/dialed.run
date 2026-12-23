@@ -184,6 +184,10 @@ export default defineConfig({
   // a human-managed config file for a suite that currently runs in ~11s, so
   // it waits until the suite is slow enough to pay for it.
   workers: 1,
+  // Most waits are on a server's answer, and a CI runner can stall for
+  // longer than the default 5 s (#2189). A wait still ends as soon as it is
+  // met, so only a failing test takes longer.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${String(port)}`,
     // The browser's zone reaches the server in its cookie (#1110), and a

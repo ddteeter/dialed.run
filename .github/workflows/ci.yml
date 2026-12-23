@@ -275,6 +275,20 @@ jobs:
         run: npx playwright test
         env:
           E2E_SERVER: ${{ matrix.server }}
+      # What the page held when a test failed (#2189; owner, 2026-12-22).
+      # Anyone can download this, so it stays safe only while this job is
+      # given no secret: every row is seeded and `.dev.vars` above holds
+      # placeholders. The raw coverage is left out for its size.
+      - if: failure() && env.RUN == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          # The attempt, since a re-run cannot reuse a name.
+          name: test-results-${{ matrix.server }}-${{ github.run_attempt }}
+          path: |
+            test-results/
+            !test-results/a11y/coverage/
+          if-no-files-found: ignore
+          retention-days: 3
 
   # The workflows themselves: expressions, permissions, and every `run:`
   # through shellcheck. They hold the deploy keys and the automation App,
