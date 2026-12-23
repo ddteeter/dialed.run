@@ -17,7 +17,7 @@ struct ClosetTests {
     ]
     var piece: [String: Any] = [
       "id": "P1", "name": "Tee", "category": "top", "group": "tops", "generic": true,
-      "retired": false, "reading": false, "addedAt": "2026-12-01T12:00:00Z",
+      "retired": false, "reading": false, "addedAt": "2026-12-01T12:00:00.000Z",
       "stated": facts, "effective": facts
     ]
     for key in ["brand", "type", "retiredAt", "layer", "size", "color", "colorName", "colorHex"] {

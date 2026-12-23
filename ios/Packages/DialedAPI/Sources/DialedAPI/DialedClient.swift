@@ -32,7 +32,8 @@ public struct DialedClient: Sendable {
   init(server: URL, sessions: SessionStore, transport: any ClientTransport) {
     self.sessions = sessions
     api = Client(
-      serverURL: server, transport: transport,
+      serverURL: server, configuration: Configuration(dateTranscoder: ServerDates()),
+      transport: transport,
       middlewares: [SessionMiddleware(sessions: sessions)]
     )
   }
