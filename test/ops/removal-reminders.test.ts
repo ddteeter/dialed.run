@@ -20,6 +20,7 @@ import {
   oweRemovalReminders,
   REQUEST_REMINDERS_PER_FIRING,
 } from "../../src/modules/ops/daily/removal-reminders";
+import { emailSpy } from "../email-spy";
 
 /**
  * C6's 40-hour reminder: an undecided removal is emailed to every
@@ -679,9 +680,7 @@ describe("the hourly firing", () => {
     );
     for (const operator of operators) await addAccount(operator, true);
     Reflect.set(env, "ADMIN_USER_IDS", operators.join(","));
-    const send = vi
-      .spyOn(env.EMAIL, "send")
-      .mockRejectedValue(new Error("sender down"));
+    const send = emailSpy().mockRejectedValue(new Error("sender down"));
     vi.spyOn(console, "error").mockImplementation(() => {
       // The failed sends are reported; keep the output quiet.
     });

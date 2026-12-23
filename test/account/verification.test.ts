@@ -1,10 +1,17 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { countRow, countedKeys } from "../rate-limit-rows";
 import { beforeNextWriteBatch } from "../before-write-batch";
 
 import { session, user, verification } from "../../src/db/schema-auth";
-import { env } from "../../src/env";
 import { EMAIL_SENDS_PER_HOUR } from "../../src/lib/contracts/email";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
@@ -43,6 +50,7 @@ import {
 } from "../email/helpers";
 import { Uncounted } from "../../src/modules/ops/limits";
 import { limitsOff, limitsOn } from "../limits-posture";
+import { emailSpy } from "../email-spy";
 
 /**
  * Confirming and changing an address (ACC-3, ACC-8; round 26 #11) on real
@@ -52,6 +60,10 @@ import { limitsOff, limitsOn } from "../limits-posture";
 
 const db = core();
 const NOW = 1_800_000_000;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 beforeEach(async () => {
   await db.batch([
@@ -275,7 +287,7 @@ describe("confirmEmail", () => {
   });
 
   it("confirms nothing for a change link whose account is gone, before ever touching the outbox", async () => {
-    const send = vi.spyOn(env.EMAIL, "send");
+    const send = emailSpy();
     const ghost = await issueEmailLink(
       db,
       {
@@ -290,7 +302,6 @@ describe("confirmEmail", () => {
       state: "expired",
     });
     expect(send).not.toHaveBeenCalled();
-    send.mockRestore();
   });
 
   it("says a link has run out after 24 hours, and confirms nothing", async () => {
@@ -382,9 +393,7 @@ describe("confirmEmail", () => {
       { userId, purpose: "change", email: "moved@example.com" },
       NOW,
     );
-    const send = vi
-      .spyOn(env.EMAIL, "send")
-      .mockRejectedValue(new Error("sender down"));
+    emailSpy().mockRejectedValue(new Error("sender down"));
     const reports: Record<string, string>[] = [];
 
     await confirmEmail(
@@ -398,7 +407,6 @@ describe("confirmEmail", () => {
       NOW,
     );
 
-    send.mockRestore();
     const after = await emailOf(userId);
     expect(after.email).toBe("moved@example.com");
     const rows = await db.select().from(outbox);
@@ -611,9 +619,7 @@ describe("confirmEmail, when two open one link (law 2)", () => {
       { userId, purpose: "change", email: "twice@example.com" },
       NOW,
     );
-    const send = vi
-      .spyOn(env.EMAIL, "send")
-      .mockResolvedValue({ messageId: "sent-once" });
+    const send = emailSpy().mockResolvedValue({ messageId: "sent-once" });
 
     const landings = await Promise.all([
       confirmEmail(db, token, {}, NOW + 1),
@@ -626,7 +632,6 @@ describe("confirmEmail, when two open one link (law 2)", () => {
         .toSorted((a, b) => a.localeCompare(b)),
     ).toStrictEqual(["confirmed", "used"]);
     expect(send).toHaveBeenCalledTimes(1);
-    send.mockRestore();
     expect(await db.select().from(outbox)).toHaveLength(0);
     const moved = await emailOf(userId);
     expect(moved.email).toBe("twice@example.com");
@@ -710,13 +715,12 @@ describe("confirmEmail, when two open one link (law 2)", () => {
         .where(eq(emailVerifications.tokenHash, link.tokenHash));
       return db.batch(items);
     });
-    const send = vi.spyOn(env.EMAIL, "send");
+    const send = emailSpy();
 
     expect(await confirmEmail(db, token, {}, NOW + 1)).toStrictEqual({
       state: "used",
     });
     expect(send).not.toHaveBeenCalled();
-    send.mockRestore();
     const unmovedEmail = await emailOf(userId);
     expect(unmovedEmail.email).not.toBe("late@example.com");
     expect(await db.select().from(outbox)).toHaveLength(0);

@@ -25,10 +25,6 @@ vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
  */
 const AT = 1_800_000_000;
 const NETWORK = "f".repeat(64);
-/**
-How long a form may take to hand its answer over once it has announced it.
-*/
-const SETTLED_MS = 5000;
 
 const address: TakedownBlockListed = {
   key: "r@example.com",
@@ -107,12 +103,9 @@ describe("Review · Blocked", () => {
     expect(unblock).toHaveBeenCalledWith({
       data: { key: NETWORK, createdAt: AT },
     });
-    await waitFor(
-      () => {
-        expect(inRow.queryByRole("button")).toBeNull();
-      },
-      { timeout: SETTLED_MS },
-    );
+    await waitFor(() => {
+      expect(inRow.queryByRole("button")).toBeNull();
+    });
     expect(inRow.getByRole("status")).toHaveTextContent(/^Unblocked\.$/u);
     // The question took the focused button with it, so focus goes to what
     // it answered, out of the tab order (#1636 A41).
@@ -208,12 +201,9 @@ describe("Review · Blocked", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Unblock" }));
     await user.click(screen.getByRole("button", { name: "Unblock" }));
-    await waitFor(
-      () => {
-        expect(screen.queryByRole("button")).toBeNull();
-      },
-      { timeout: SETTLED_MS },
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("button")).toBeNull();
+    });
     expect(screen.getByRole("status")).toHaveTextContent(
       /^That block is already lifted\.$/u,
     );

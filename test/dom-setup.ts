@@ -6,9 +6,9 @@
  * query.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { createCanvas, loadImage } from "canvas";
-import { afterAll, afterEach, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, vi } from "vitest";
 import { z } from "zod";
 
 /**
@@ -94,6 +94,24 @@ Object.defineProperties(HTMLCanvasElement.prototype, {
 
 afterEach(() => {
   cleanup();
+});
+
+/**
+ * How many waits as long as `waitFor` allows fit in one test's deadline.
+ *
+ * Testing Library gives up a `waitFor` or a `findBy` after one second,
+ * whatever the test's deadline is, so on a loaded machine a wait ran out
+ * in a test with most of its minute left (#1290, #1396). At a twelfth of
+ * the deadline it is five seconds, which the waits that had set their own
+ * already used. A thing that never comes still fails its test, with the
+ * wait's own message (`test/ui/dom-waits.dom.test.tsx`).
+ *
+ * Not longer: a mutant that a wait catches takes this long to be caught.
+ */
+const WAITS_IN_A_TEST = 12;
+
+beforeEach(({ task }) => {
+  configure({ asyncUtilTimeout: task.timeout / WAITS_IN_A_TEST });
 });
 
 /**

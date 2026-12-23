@@ -125,12 +125,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
-How long a submit may take to settle when the whole suite loads the
-machine: the default second is not always enough (#1408's key test).
-*/
-const SETTLED_MS = 5000;
-
 describe("ResendLink", () => {
   it("is the band's text link unless asked for the sheet's pill (round 29 #12)", () => {
     render(
@@ -1233,34 +1227,22 @@ describe("ChangeEmail (ACC-8)", () => {
     request.mockRejectedValueOnce(new Error("down"));
     await fillChange(user, "mistyped@example.com");
     await user.click(sendLink());
-    const again = await screen.findByRole(
-      "button",
-      { name: "Try again" },
-      {
-        timeout: SETTLED_MS,
-      },
-    );
+    const again = await screen.findByRole("button", { name: "Try again" });
     // The failure moves focus to Try again a beat after the band shows
     // (use-form-submit's `DURATION.instant`), so a key typed before then
     // loses every key after it to the button. On a loaded machine the
     // typing outlasts the beat, the address goes out cut short, and the
     // schema stops the second send (#1569).
-    await waitFor(
-      () => {
-        expect(again).toHaveFocus();
-      },
-      { timeout: SETTLED_MS },
-    );
+    await waitFor(() => {
+      expect(again).toHaveFocus();
+    });
     await user.clear(newEmailField());
     await user.type(newEmailField(), "meant@example.com");
     await user.click(sendLink());
 
-    await waitFor(
-      () => {
-        expect(request).toHaveBeenCalledTimes(2);
-      },
-      { timeout: SETTLED_MS },
-    );
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledTimes(2);
+    });
     // The first may have landed with its answer lost: its key would
     // answer the corrected address as sent, and send it nothing.
     const [first, corrected] = keysSent(request);
