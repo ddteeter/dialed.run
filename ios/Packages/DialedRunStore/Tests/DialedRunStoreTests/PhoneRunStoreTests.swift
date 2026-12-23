@@ -121,6 +121,17 @@ final class PhoneRunStoreTests {
     #expect(try await store.runs().isEmpty)
   }
 
+  @Test func `a run past the day's limit stays, to be sent another day`() async throws {
+    let new = run()
+    let store = await store(noticing: new)
+    await server.refuse(with: RunRefusal.dailyLimit(30))
+    await #expect(throws: RunRefusal.dailyLimit(30)) { try await store.send(new.id) }
+    #expect(try await store.runs().map(\.id) == [new.id])
+    await server.refuse(with: nil)
+    _ = try await store.send(new.id)
+    #expect(await server.sent.count == 1)
+  }
+
   @Test func `a run already there is shown as the server has it`() async throws {
     let new = run()
     let store = await store(noticing: new)

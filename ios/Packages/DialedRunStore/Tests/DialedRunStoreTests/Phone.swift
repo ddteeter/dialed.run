@@ -77,7 +77,7 @@ actor Server: Outbox, RunSource {
     runs[id] = run
   }
 
-  func refuse(with error: any Error) {
+  func refuse(with error: (any Error)?) {
     refusal = error
   }
 

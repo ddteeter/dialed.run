@@ -22,7 +22,8 @@ public protocol RunStore: Sendable {
   /// Sends the run, once, however often it is called. Answers nothing when it
   /// turns out to have a verdict already. Throws `NotSendable`, or what the
   /// `Outbox` throws. After `RunRefusal.conflict` the run is gone from the
-  /// list: the server will never take it, and does not say why.
+  /// list: the server will never take it, and does not say why. After any
+  /// other error it stays, and can be sent again.
   func send(_ workout: UUID) async throws -> LoggableRun?
 
   /// The runner attached a kit, so the run opens at its verdict from now on.
