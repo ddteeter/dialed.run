@@ -41,6 +41,9 @@ const settings = npmrc
   .split("\n")
   .filter((line) => line.trim() !== "" && !line.startsWith("#"));
 
+const isLatest24 = (block: string): boolean =>
+  /node-version: "?24"?\n/u.test(block) && block.includes("check-latest: true");
+
 describe("install scripts", () => {
   it("fail the install unless allowed, on an npm that knows the rule", () => {
     expect(settings.toSorted(byName)).toStrictEqual([
@@ -75,8 +78,11 @@ describe("install scripts", () => {
   });
 
   it("run on a Node that meets the floor in every workflow", () => {
-    // Without check-latest, setup-node takes a cached Node 24 that may
-    // predate 24.20, and engine-strict then fails the install.
+    // On a bare `24` without check-latest, setup-node takes a cached Node
+    // 24 that may predate 24.20, and engine-strict then fails the install.
+    // The floor itself as the version needs no check-latest: a cached Node
+    // below it does not match (owner, 2026-12-22, for `mutation.yml`).
+    const floor = manifest.engines.node.replace(/ \|\| .+$/u, "");
     const setups = Object.values(workflows).flatMap((source) =>
       Array.from(
         source.matchAll(/uses: actions\/setup-node@.+\n(?: {8}.+\n){1,5}/gu),
@@ -86,8 +92,7 @@ describe("install scripts", () => {
     expect(setups.length).toBeGreaterThanOrEqual(7);
     const loose = setups.filter(
       (block) =>
-        !/node-version: "?24"?\n/u.test(block) ||
-        !block.includes("check-latest: true"),
+        !isLatest24(block) && !block.includes(`node-version: "${floor}"\n`),
     );
     expect(loose).toStrictEqual([]);
   });

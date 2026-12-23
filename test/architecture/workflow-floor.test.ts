@@ -549,11 +549,25 @@ describe("the Mutation matrix", () => {
     );
   });
 
-  it("runs at most 24 shards at once on main, and a PR's uncapped (design 360)", () => {
+  it("runs at most 24 shards at once on main, 8 on a Dependabot PR, and another PR's uncapped (design 360, #1888)", () => {
     expect(mutate).toContain(
-      "      max-parallel: ${{ github.event_name == 'push' && 24 || 256 }}\n",
+      "      max-parallel: ${{ github.event_name == 'push' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}\n",
     );
   });
+
+  it.each(["scopes", "mutate"])(
+    "caps %s's setup steps at ten minutes and looks up no newer Node (#2045)",
+    (job) => {
+      const code = codeOf(jobIn(workflowNamed("mutation.yml"), job));
+      expect(code).toContain(
+        "      - uses: actions/setup-node@v7.1.0\n        timeout-minutes: 10\n",
+      );
+      expect(code).toContain(
+        "      - name: Install dependencies\n        timeout-minutes: 10\n        run: npm ci\n",
+      );
+      expect(code).not.toContain("check-latest");
+    },
+  );
 
   it("passes the gate when skipped, and fails it when a kept shard fails", () => {
     const gate = codeOf(jobIn(workflowNamed("mutation.yml"), "gate"));
@@ -588,6 +602,9 @@ describe("a PR's mutation shard", () => {
   it("is seeded from a push run on main, measured under its dependencies, keeping only its kills", () => {
     expect(mutate).toContain("      actions: read");
     expect(mutate).toContain(
+      "          DEPS: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && needs.scopes.outputs.toolchain || needs.scopes.outputs.deps }}\n          DIGEST_FILE: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'stryker-toolchain.txt' || 'stryker-deps.txt' }}\n",
+    );
+    expect(mutate).toContain(
       'if ! found=$(sh scripts/main-mutation-reports.sh "$DEPS" "$seed" "$SLUG"); then',
     );
     expect(mutate).not.toContain('.conclusion == "success"');
@@ -600,7 +617,11 @@ describe("a PR's mutation shard", () => {
     expect(mutate).toContain(
       `printf '%s\\n' "$DEPS" >reports/stryker-deps.txt`,
     );
+    expect(mutate).toContain(
+      `printf '%s\\n' "$TOOLCHAIN" >reports/stryker-toolchain.txt`,
+    );
     expect(mutate).toContain("            reports/stryker-deps.txt\n");
+    expect(mutate).toContain("            reports/stryker-toolchain.txt\n");
     expect(mutate).toContain("          retention-days: 7\n");
   });
 });

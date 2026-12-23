@@ -80,6 +80,7 @@ jobs:
       list: ${{ steps.read.outputs.list }}
       relevant: ${{ steps.read.outputs.relevant }}
       deps: ${{ steps.deps.outputs.digest }}
+      toolchain: ${{ steps.deps.outputs.toolchain }}
     steps:
       # Audit first (design 196): reports the hosts this job reaches and
       # blocks none. It moves to `block` once that list is known and short.
@@ -95,13 +96,25 @@ jobs:
 
       # The shard selector cruises the import graph with dependency-cruiser
       # and runs under tsx, so this job installs what the shards do.
+      #
+      # A cap on each setup step (#2045, design 376). Across 2,613 shard jobs
+      # in the week to 2026-12-20, setup-node took a median 9 s and `npm ci`
+      # a median 18 s (at most 30 s), but one setup-node hung for six hours
+      # after its Node download timed out, held a runner until the job's
+      # cap and cancelled main's whole run. Ten minutes fails such a step
+      # while leaving Stryker's own time alone. No `check-latest`, but the
+      # `engines` floor as the version: the Node in the runner's tool cache
+      # is used when it meets the floor, and one is fetched only when it
+      # does not. `check-latest` fetches one for every job, which is where
+      # that download hung (owner, 2026-12-20 and 2026-12-22).
       - uses: actions/setup-node@v7.1.0
+        timeout-minutes: 10
         with:
-          node-version: 24
-          check-latest: true
+          node-version: "^24.20.0"
           cache: npm
 
       - name: Install dependencies
+        timeout-minutes: 10
         run: npm ci
 
       # The cache key hashed the whole lockfile, which meant a prettier or
@@ -118,22 +131,30 @@ jobs:
       # Deliberately conservative on `dependencies`: a zod or drizzle bump
       # genuinely can flip a verdict, so all of them count. The saving is
       # from devDependencies, which is where the churn is.
+      #
+      # `toolchain` is a second digest over the test stack alone. A
+      # Dependabot PR seeds by it (see the seed step), so a runtime bump
+      # re-tests nothing but still runs every shard's dry run, and a bump
+      # to the stack that runs the tests stays cold (owner, 2026-12-15,
+      # #1888).
       - id: deps
         run: |
-          echo "digest=$(node -p '
+          node -e '
             const fs = require("node:fs");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
             const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
             const RUNS_THE_TESTS = /^(@stryker-mutator\/|vitest$|@vitest\/|@cloudflare\/vitest-pool-workers$|@testing-library\/|happy-dom$|jsdom$)/;
-            const names = [
-              ...Object.keys(pkg.dependencies ?? {}),
-              ...Object.keys(pkg.devDependencies ?? {}).filter((name) => RUNS_THE_TESTS.test(name)),
-            ].sort();
-            const pinned = names
-              .map((name) => `${name}@${lock.packages?.[`node_modules/${name}`]?.version ?? "missing"}`)
-              .join(",");
-            require("node:crypto").createHash("sha256").update(pinned).digest("hex").slice(0, 16);
-          ')" >> "$GITHUB_OUTPUT"
+            const testStack = Object.keys(pkg.devDependencies ?? {}).filter((name) => RUNS_THE_TESTS.test(name));
+            const digest = (names) => {
+              const pinned = [...names]
+                .sort()
+                .map((name) => `${name}@${lock.packages?.[`node_modules/${name}`]?.version ?? "missing"}`)
+                .join(",");
+              return require("node:crypto").createHash("sha256").update(pinned).digest("hex").slice(0, 16);
+            };
+            console.log(`digest=${digest([...Object.keys(pkg.dependencies ?? {}), ...testStack])}`);
+            console.log(`toolchain=${digest(testStack)}`);
+          ' >> "$GITHUB_OUTPUT"
 
       # One shard per entry of stryker.conf.json's `mutate` array, and on a
       # PR only the shards its diff can affect (design 259). Mutation is
@@ -249,12 +270,18 @@ jobs:
       actions: read
     # A push to main runs every shard cold, for hours, and at most 24 at
     # once, so PR jobs (lint, tests, this matrix) still find runners in
-    # the account's 40 (owner, 2026-12-07; design 360). A PR is not capped:
-    # 256 is GitHub's limit on a matrix. On the two full runs before the
-    # cap, 24 at once moved main's run from about 3h35 to 4h.
+    # the account's 40 (owner, 2026-12-07; design 360). On the two full
+    # runs before the cap, 24 at once moved main's run from about 3h35 to
+    # 4h. A Dependabot PR that moves the dependency digest runs every
+    # shard, and Dependabot rebases its open PRs minutes after each
+    # merge, so they are capped at 8: in the week to 2026-12-20 their
+    # shards waited a median 43 minutes for a runner and held other PRs'
+    # jobs behind them (owner, 2026-12-20; #1888, design 376). Any other
+    # PR is not capped:
+    # 256 is GitHub's limit on a matrix.
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'push' && 24 || 256 }}
+      max-parallel: ${{ github.event_name == 'push' && 24 || github.event.pull_request.user.login == 'dependabot[bot]' && 8 || 256 }}
       matrix:
         include: ${{ fromJSON(needs.scopes.outputs.list) }}
     steps:
@@ -268,13 +295,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # Each setup step is capped as in `scopes` above (#2045).
       - uses: actions/setup-node@v7.1.0
+        timeout-minutes: 10
         with:
-          node-version: 24
-          check-latest: true
+          node-version: "^24.20.0"
           cache: npm
 
       - name: Install dependencies
+        timeout-minutes: 10
         run: npm ci
 
       # packages.microsoft.com sometimes answers 403 on its apt index on the
@@ -307,7 +336,16 @@ jobs:
       # The seed is this shard's report from the newest completed run on
       # `main` whose dependency digest (`scopes` above, recorded beside the
       # report) is this run's: a stryker or vitest bump invalidates every
-      # stored result. The shard may have passed or failed there. Its
+      # stored result. A Dependabot PR matches on the test-stack digest
+      # instead (`toolchain`, recorded as stryker-toolchain.txt), so a
+      # runtime bump keeps main's kills and a test-stack bump runs cold.
+      # That trades soundness for hours: a bump that flips a verdict is
+      # caught by main's cold run after the merge (owner, 2026-12-15; the
+      # week to 2026-12-20 had 12 cold Dependabot runs at about 60 runner-
+      # hours each; #1888). The PR's author decides it, not its branch
+      # name, which anyone can choose.
+      #
+      # The shard may have passed or failed there. Its
       # Survived and NoCoverage results are dropped before stryker reads
       # it, so they are tested again (stryker reuses a cached survivor of
       # module-level code even after a killing test lands, stryker-js#6119)
@@ -328,7 +366,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SHARD: "Mutation score: ${{ matrix.name }}"
           SLUG: ${{ matrix.slug }}
-          DEPS: ${{ needs.scopes.outputs.deps }}
+          DEPS: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && needs.scopes.outputs.toolchain || needs.scopes.outputs.deps }}
+          DIGEST_FILE: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'stryker-toolchain.txt' || 'stryker-deps.txt' }}
         run: |
           set -euo pipefail
           seed="$RUNNER_TEMP/seed"
@@ -406,13 +445,18 @@ jobs:
         if: "!cancelled() && github.event_name == 'push' && hashFiles('reports/stryker-incremental.json') != ''"
         run: node ./node_modules/guardrails-core/dist/cli.mjs mutation-fingerprint
 
-      # The dependency digest the report was measured under, for a PR's
-      # seed above. Not `.json`, so the local seed reader passes over it.
+      # The dependency digests the report was measured under, for a PR's
+      # seed above: the whole one, and the test stack's alone that a
+      # Dependabot PR matches. Not `.json`, so the local seed reader passes
+      # over them.
       - name: Record the dependency digest
         if: "!cancelled() && github.event_name == 'push' && hashFiles('reports/stryker-incremental.json') != ''"
         env:
           DEPS: ${{ needs.scopes.outputs.deps }}
-        run: printf '%s\n' "$DEPS" >reports/stryker-deps.txt
+          TOOLCHAIN: ${{ needs.scopes.outputs.toolchain }}
+        run: |
+          printf '%s\n' "$DEPS" >reports/stryker-deps.txt
+          printf '%s\n' "$TOOLCHAIN" >reports/stryker-toolchain.txt
 
       # Seven days, so a PR opened after a quiet spell on main still finds
       # a seed (owner, 2026-11-22).
@@ -425,6 +469,7 @@ jobs:
             reports/stryker-incremental.json
             reports/stryker-incremental.fingerprint.json
             reports/stryker-deps.txt
+            reports/stryker-toolchain.txt
           retention-days: 7
           if-no-files-found: error
 

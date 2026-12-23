@@ -159,9 +159,13 @@ local action under `.github/actions/` it could call) is on the list. A
 shards, about 17 runner-hours, until design 376. A test that names a
 workflow file still keeps the shards its report lists, as any changed
 file's readers do.
+
+`package.json` and the lockfile are not on it (design 400): a dependency
+that can change a verdict moves the digest the workflow asks for main's
+reports by, and then no report is found and every shard is kept for that.
+A linter bump leaves the digest alone, and it ran all 48 shards.
 */
 const EVERY_SHARD: readonly RegExp[] = [
-  /^package(?:-lock)?\.json$/u,
   /^\.npmrc$/u,
   /^mise\.toml$/u,
   /^stryker\.conf\.json$/u,
