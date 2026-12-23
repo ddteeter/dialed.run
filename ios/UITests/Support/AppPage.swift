@@ -31,6 +31,36 @@ struct AppPage {
     app.secureTextFields[label].firstMatch
   }
 
+  /// Waits for the page to be in the theme asked for: the first screens after
+  /// a switch are still in the old one. It looks at the edge of the page, where
+  /// there is only its ground.
+  func isDrawn(in theme: XCUIDevice.Appearance) -> Bool {
+    let end = Date.now.addingTimeInterval(10)
+    repeat {
+      let light = lightness(atTheEdgeOf: app.screenshot().image)
+      if let light, (light < 0.5) == (theme == .dark) {
+        return true
+      }
+      RunLoop.current.run(until: .now.addingTimeInterval(0.25))
+    } while Date.now < end
+    return false
+  }
+
+  /// From 0, black, to 1, white.
+  private func lightness(atTheEdgeOf image: UIImage) -> Double? {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    format.preferredRange = .standard
+    let dot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+      image.draw(at: CGPoint(x: -4, y: -image.size.height / 2))
+    }
+    // The second byte is a color's in every order a pixel is kept in, and a
+    // ground is near enough to gray for one color to say how light it is.
+    guard let bytes = dot.cgImage?.dataProvider?.data as Data?, bytes.count > 1 else { return nil }
+    return Double(bytes[1]) / 255
+  }
+
   /// A closet piece, by what is said first: its name.
   func piece(_ name: String) -> XCUIElement {
     app.descendants(matching: .any)
@@ -53,6 +83,7 @@ extension XCTestCase {
     app.launch()
     let page = AppPage(app: app)
     XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 10), screen)
+    XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page
   }
 
