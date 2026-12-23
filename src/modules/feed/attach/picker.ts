@@ -12,7 +12,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 
 import { wardrobeItems } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
-import { photoUrlFor, typeWordOf } from "../../closet";
+import { photoUrlFor, typeWordOf, type WardrobeItemRow } from "../../closet";
 import type { Conditions } from "../conditions";
 import type { UiGroup } from "../groups";
 import { uiGroupFor } from "../groups";
@@ -21,8 +21,8 @@ interface PickerItem {
   id: string;
   name: string;
   brand: string | null;
-  category: string;
-  layer: string | null;
+  category: WardrobeItemRow["category"];
+  layer: WardrobeItemRow["layer"];
   matches: boolean;
   untested: boolean;
   /**

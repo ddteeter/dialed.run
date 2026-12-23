@@ -52,7 +52,7 @@ const LABEL_MAX = 40;
 /**
 A link, or the name of the site a link was read from.
 */
-const LINK_MAX = 2048;
+export const LINK_MAX = 2048;
 
 /**
 `#rrggbb`.
@@ -60,9 +60,10 @@ const LINK_MAX = 2048;
 const HEX_LENGTH = 7;
 
 /**
-A photo's API path: `/v1/closet/pieces/{id}/photos/{size}?v={version}`.
+A photo's API path: `/v1/closet/pieces/{id}/photos/{size}?v={version}`, or a
+kit's, which is shorter.
 */
-const PHOTO_PATH_MAX = 120;
+export const PHOTO_PATH_MAX = 120;
 
 /**
 A composition's text, as `products` holds it.
@@ -79,7 +80,7 @@ The pieces a "pairs with" row names at most (`closet/service.ts`' limit).
 */
 const PAIRS_MAX = 3;
 
-function countSchema() {
+export function countSchema() {
   return z.number().int().min(0).max(COUNT_MAX);
 }
 
@@ -286,15 +287,24 @@ export function photoSizeSchema() {
 }
 
 /**
- * A temperature as a query gives it: degrees Celsius, to the hundredth,
- * so what the document says a caller may send is all it may send.
+ * A number in `range` as a query gives it, to the hundredth. The document
+ * shows the number and not the text, so it says the step too: what it says
+ * a caller may send is all it may send.
  */
-function celsiusQuery() {
-  const decimal = z
+export function hundredthsQuery(range: z.ZodNumber) {
+  return z
     .string()
     .max(7)
-    .regex(/^-?\d{1,3}(?:\.\d{1,2})?$/u);
-  return decimal.transform(Number).pipe(celsius().multipleOf(0.01));
+    .regex(/^-?\d{1,3}(?:\.\d{1,2})?$/u)
+    .transform(Number)
+    .pipe(range.multipleOf(0.01));
+}
+
+/**
+A temperature as a query gives it, in degrees Celsius.
+*/
+export function celsiusQuery() {
+  return hundredthsQuery(celsius());
 }
 
 /**
@@ -322,14 +332,16 @@ export function closetQueryShape() {
 }
 
 /**
- * What the closet photo's row answers: the stored image's bytes, as the
- * web's photo route serves them. Never parsed: the frame sends the
+ * What a photo's row answers: the stored image's bytes, as the
+ * web's photo route serves them, a closet piece's or a kit's. Never parsed: the frame sends the
  * object as it is, and the OpenAPI document writes it as binary.
  */
-export function photoBytesSchema() {
+export function photoBytesSchema(
+  mediaType: "image/webp" | "image/jpeg" = "image/webp",
+) {
   return z.string().max(maxPhotoBytes).meta({
     format: "binary",
-    contentMediaType: "image/webp",
+    contentMediaType: mediaType,
   });
 }
 

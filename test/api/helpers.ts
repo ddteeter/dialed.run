@@ -3,11 +3,17 @@ import { z } from "zod";
 
 import { apiTokens } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
+import { API_ORIGIN } from "../../src/lib/api-origin";
 import type { Audience } from "../../src/lib/contracts/audience";
 import type { ApiTokenScope } from "../../src/lib/contracts/api-tokens";
 import { runsPageSchemas } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
-import type { BodyReader } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
+import type {
+  BodyReader,
+  OperationInput,
+  OperationResult,
+} from "../../src/modules/api/operations";
 import { apiDeps } from "../../src/modules/api/deps";
 import { runDeps, type RunDeps } from "../../src/modules/api/runs";
 import { serveApi } from "../../src/modules/api/serve";
@@ -83,6 +89,22 @@ export const BARE = {
   ifNoneMatch: undefined,
   idempotencyKey: undefined,
 };
+
+/**
+ * What a session row answers `userId`, from a table built for the test.
+ * The Worker builds its table once, so a row that calls nothing would
+ * still answer every test after the first in a file.
+ */
+export async function answeredBy(
+  id: string,
+  userId: string,
+  sent: Partial<OperationInput>,
+): Promise<OperationResult | undefined> {
+  const row = operationRows().find((candidate) => candidate.id === id);
+  if (row?.scheme !== "session") return undefined;
+  const session = { userId, sessionId: newUlid() };
+  return row.handle({ ...BARE, params: {}, query: {}, ...sent, session });
+}
 
 /**
  * The run reads' deps for a holder whose `garmin` runs are served or
@@ -177,4 +199,45 @@ The ids on the page of runs `path` answers an `everything` token.
 export async function runIdsOf(path: string, token: string): Promise<string[]> {
   const { data } = await runsPageOf(path, token, "everything");
   return data.map(({ id }) => id);
+}
+
+/**
+ * What `path` answers the app, through the real frame: a `GET` with
+ * `bearer`, or a `POST` of `sent.body` under `sent.key`.
+ */
+export async function responseOf(
+  path: string,
+  bearer: string,
+  sent?: { body: unknown; key?: string },
+): Promise<Response> {
+  const headers = new Headers({ authorization: `Bearer ${bearer}` });
+  if (sent !== undefined) headers.set("content-type", "application/json");
+  if (sent?.key !== undefined) headers.set("idempotency-key", sent.key);
+  return serveApi(
+    new Request(`${API_ORIGIN}${path}`, {
+      headers,
+      ...(sent !== undefined && {
+        method: "POST",
+        body: JSON.stringify(sent.body),
+      }),
+    }),
+    { ...apiDeps(), keepAlive: vi.fn() },
+  );
+}
+
+/**
+`responseOf`, with its JSON body read.
+*/
+export async function call(...asked: Parameters<typeof responseOf>) {
+  const response = await responseOf(...asked);
+  const body: unknown = await response.json();
+  return { status: response.status, headers: response.headers, body };
+}
+
+/**
+What a `GET` of `path` answers, whatever its status.
+*/
+export async function bodyOf(path: string, bearer: string): Promise<unknown> {
+  const { body } = await call(path, bearer);
+  return body;
 }

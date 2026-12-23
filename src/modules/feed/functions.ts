@@ -30,33 +30,19 @@ import {
   userIdInput,
 } from "./inputs";
 import {
-  attachContext,
   attachRunInput,
   changePieces,
   piecesContext,
-  prefillForRun,
   saveBacklogRow,
   unjudgedRunCount,
   verdictBacklog,
 } from "./attach";
+import { garmentBandsInput } from "./consensus";
 import {
-  compactConditions,
-  conditionsHome,
-  consensusAt,
-  garmentBandsInput,
-} from "./consensus";
-import {
-  attachKit,
-  entryDetailForViewer,
-  itemBandWearStat,
   judgeKit,
   recordVerdictPrompted,
   shouldPromptForVerdict,
-  submitVerdict,
-  verdictBandCounts,
-  bandSignalsForEntry,
   bandRunsInput,
-  recentRunsInBand,
   photoUploadFrom,
   uploadPhotoAnswer,
   deleteEntryPhoto,
@@ -65,7 +51,6 @@ import {
   setUsefulReaction,
 } from "./entries";
 import {
-  followingFeed,
   follow,
   unfollow,
   ownProfile,
@@ -88,7 +73,23 @@ import {
   takedownPress,
 } from "../safety";
 import { requireAdmin } from "../safety/rules";
-import { garmentBandCountOrNone, unitsFor } from "./ops";
+import {
+  attachContext,
+  attachKit,
+  bandSignalsForEntry,
+  compactConditions,
+  conditionsHome,
+  consensusAt,
+  entryDetailForViewer,
+  followingFeed,
+  garmentBandCountOrNone,
+  itemBandWearStat,
+  prefillForRun,
+  recentRunsInBand,
+  saveVerdict,
+  unitsFor,
+  verdictBandCounts,
+} from "./ops";
 import { publicKitForPage, publicProfileForPage } from "./public-web";
 import { nowSeconds } from "../../lib/now";
 import { purgePublicPagesFor } from "../ops/public-web";
@@ -125,7 +126,7 @@ export const submitVerdictAction = createServerFn({ method: "POST" })
   .validator((input: unknown) => submitVerdictInput.parse(input))
   .handler(async ({ data }) => {
     const userId = await requireUserId();
-    await submitVerdict({ userId, ...data }, purgePublicPagesFor(userId));
+    await saveVerdict({ userId, ...data });
   });
 
 // ---- Change pieces (Round 65 · 380, #1258) ---------------------------------

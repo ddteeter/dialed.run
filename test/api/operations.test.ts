@@ -8,11 +8,11 @@ import { newUlid } from "../../src/lib/ids";
 import { Created, Refused, WithBearer } from "../../src/modules/api/answers";
 import { matchOperation, rawQueryOf } from "../../src/modules/api/match";
 import { apiMeta } from "../../src/modules/api/meta";
+import { operationRows } from "../../src/modules/api/operation-rows";
+import { operations } from "../../src/modules/api/operation-table";
 import {
   NOT_FOUND,
   openOperation,
-  operationRows,
-  operations,
   tokenOperation,
 } from "../../src/modules/api/operations";
 
@@ -40,6 +40,8 @@ describe("the operation table", () => {
       ["sign-out", "creates-nothing"],
       ["startLinkRead", "natural-key"],
       ["addClosetPiece", "header-key"],
+      ["attachKit", "header-key"],
+      ["submitVerdict", "natural-key"],
     ]);
   });
 
@@ -68,6 +70,22 @@ describe("the operation table", () => {
       ["closet", "/v1/closet/pieces", "session"],
       ["closetPiece", "/v1/closet/pieces/:pieceId", "session"],
       ["closetPhoto", "/v1/closet/pieces/:pieceId/photos/:size", "session"],
+      ["kitOptions", "/v1/runs/:runId/kit-options", "session"],
+      ["suggestedKit", "/v1/runs/:runId/suggested-kit", "session"],
+      ["runRemovals", "/v1/runs/:runId/removals", "session"],
+      ["attachKit", "/v1/kits", "session"],
+      ["kit", "/v1/kits/:kitId", "session"],
+      ["submitVerdict", "/v1/kits/:kitId/verdict", "session"],
+      ["kitSignals", "/v1/kits/:kitId/signals", "session"],
+      ["bandRuns", "/v1/band-runs", "session"],
+      ["bandVerdicts", "/v1/band-verdicts", "session"],
+      ["closetPieceWear", "/v1/closet/pieces/:pieceId/wear", "session"],
+      ["accountTotals", "/v1/account/totals", "session"],
+      ["feed", "/v1/feed", "session"],
+      ["feedPlace", "/v1/feed/place", "session"],
+      ["feedConditions", "/v1/feed/conditions", "session"],
+      ["savedConditions", "/v1/feed/conditions/saved", "session"],
+      ["kitPhoto", "/v1/kits/:kitId/photos/:photoId", "session"],
     ]);
   });
 
@@ -99,13 +117,39 @@ describe("the operation table", () => {
       ["closet", []],
       ["closetPiece", ["NOT_FOUND"]],
       ["closetPhoto", ["NOT_FOUND"]],
+      ["kitOptions", ["NOT_FOUND"]],
+      ["suggestedKit", []],
+      ["runRemovals", []],
+      ["attachKit", ["NOT_FOUND", "CONFLICT"]],
+      ["kit", ["NOT_FOUND"]],
+      ["submitVerdict", ["NOT_FOUND", "CONFLICT"]],
+      ["kitSignals", []],
+      ["bandRuns", []],
+      ["bandVerdicts", []],
+      ["closetPieceWear", []],
+      ["accountTotals", []],
+      ["feed", []],
+      ["feedPlace", []],
+      ["feedConditions", []],
+      ["savedConditions", []],
+      ["kitPhoto", ["NOT_FOUND"]],
     ]);
-    // The two that name a thing and never say it is missing: a poll of no
-    // read is a miss, and a piece not the runner's has a record in none.
-    const answersAnyId = new Set(["linkRead", "closetPieceBands"]);
+    // Those that name a thing and never say it is missing: a poll of no
+    // read is a miss, and a run, a kit or a piece not the runner's has
+    // nothing of theirs to list or count.
+    const answersAnyId = new Set([
+      "linkRead",
+      "closetPieceBands",
+      "suggestedKit",
+      "runRemovals",
+      "kitSignals",
+      "closetPieceWear",
+    ]);
     for (const row of operationRows()) {
       expect(row.problems.includes("NOT_FOUND"), row.id).toBe(
-        row.path.includes(":") && !answersAnyId.has(row.id),
+        (row.path.includes(":") && !answersAnyId.has(row.id)) ||
+          // Its body names the run.
+          row.id === "attachKit",
       );
     }
   });

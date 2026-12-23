@@ -37,31 +37,10 @@
  *   the OpenAPI document can read it.
  *
  * Each row keeps its schemas, so the table can be read (an OpenAPI
- * document, #765) without running it. The table is built on first use.
+ * document, #765) without running it. The rows are in
+ * `operation-rows.ts`, and the built table in `operation-table.ts`.
  */
 import { z } from "zod";
-
-import { env } from "../../env";
-import {
-  apiAccountGateSchema,
-  apiAccountSchema,
-  apiOnboardingSchema,
-  apiPreferencesSchema,
-} from "../../lib/contracts/api-v1/account";
-import {
-  apiSessionViewSchema,
-  apiSignedInSchema,
-  apiSignedOutSchema,
-  apiSignInBodySchema,
-} from "../../lib/contracts/api-v1/auth";
-import { apiBands, bandsSchemas } from "../../lib/contracts/api-v1/bands";
-import { apiCallSchema, callQueryShape } from "../../lib/contracts/api-v1/call";
-import {
-  apiLinkReadSchema,
-  linkReadBodySchema,
-  linkReadIdSchema,
-} from "../../lib/contracts/api-v1/links";
-import { apiMetaSchema } from "../../lib/contracts/api-v1/meta";
 import type {
   ApiProblem,
   ApiProblemCode,
@@ -70,33 +49,8 @@ import type {
   ApiSession,
   SessionGateName,
 } from "../../lib/contracts/api-v1/sessions";
-import {
-  addedPieceSchema,
-  closetPieceBandsSchema,
-  closetQueryShape,
-  closetSchemas,
-  newPieceBodySchema,
-  photoBytesSchema,
-  photoSizeSchema,
-} from "../../lib/contracts/api-v1/closet";
-import {
-  apiIdSchema,
-  apiSchemaNames,
-  onePieceSchemas,
-  pageQueryShape,
-  pieceSchemas,
-  piecesPageSchemas,
-  type ApiSchemaNames,
-} from "../../lib/contracts/api-v1/reads";
-import {
-  pieceRunsQueryShape,
-  runSchemas,
-  runsPageSchemas,
-  runsQueryShape,
-} from "../../lib/contracts/api-v1/runs";
 import type { ApiTokenScope } from "../../lib/contracts/api-tokens";
 import { ulidSchema } from "../../lib/ids";
-import { apiAuth, endApiSessionOf } from "../auth/api-sessions";
 import type { TokenHolder } from "../auth/api-tokens";
 import {
   Created,
@@ -107,26 +61,6 @@ import {
   type RowRefusal,
 } from "./answers";
 import { refusalOf } from "./thrown";
-import {
-  accountAnswer,
-  accountGate,
-  accountPreferences,
-  onboardingAnswer,
-} from "./account";
-import { callAnswer } from "./call";
-import { linkRead, startLinkRead } from "./links";
-import { apiMeta } from "./meta";
-import { forwardSignIn } from "./auth-forward";
-import {
-  addPiece,
-  closetPhoto,
-  closetPiece,
-  closetPieceBands,
-  closetPieces,
-} from "./closet";
-import { onePiece, piecesPage } from "./pieces";
-import { pieceRunsPage, runDeps, runsPage } from "./runs";
-import { sessionView, signOut } from "./session-view";
 
 /**
 A query as it arrives: each parameter once, or every value of a repeated one.
@@ -894,279 +828,32 @@ export const sessionOperation = builderOf<
 }));
 
 /**
-The table, once built.
-*/
-const table: { rows?: readonly Operation[] } = {};
-
-/**
  * What a row with no path parameters and no query takes: neither, so any
  * parameter a caller adds is refused.
  */
-function noInput() {
+export function noInput() {
   return { params: z.strictObject({}), query: z.strictObject({}) };
 }
 
 /**
- * What a read of the runner's own account takes: a GET with no input,
- * behind the signed-in gate.
+ * What a runner's read takes: a GET behind the signed-in gate, with the
+ * ids its path names and the query it reads.
  */
-function ownRead() {
+export function signedInRead<
+  Params extends z.core.$ZodLooseShape,
+  Query extends z.core.$ZodLooseShape,
+>(params: Params, query: Query) {
   return {
     method: "GET",
     gate: "requireUserId",
-    ...noInput(),
+    params: z.strictObject(params),
+    query: z.strictObject(query),
   } as const;
 }
 
 /**
- * Every row the API answers, built afresh on each call: `operations()`
- * keeps the first, and a test that reads a row builds its own. `names`
- * is where the schemas two answers hold are named (each scope's piece
- * and run): the OpenAPI document's build hands in its own and reads the
- * names back; the Worker's are never read.
- */
-export function operationRows(
-  names: ApiSchemaNames = apiSchemaNames(),
-): readonly Operation[] {
-  const pieces = pieceSchemas(names);
-  const runs = runsPageSchemas(runSchemas(names));
-  const closet = closetSchemas(names);
-  return [
-    openOperation({
-      id: "meta",
-      method: "GET",
-      path: "/v1/meta",
-      ...noInput(),
-      response: apiMetaSchema,
-      run: () => apiMeta(),
-    }),
-    tokenOperation({
-      id: "pieces",
-      path: "/v1/pieces",
-      params: z.strictObject({}),
-      query: z.strictObject(pageQueryShape()),
-      response: piecesPageSchemas(pieces),
-      run: ({ holder, query }) => piecesPage(holder, query),
-    }),
-    tokenOperation({
-      id: "piece",
-      path: "/v1/pieces/:pieceId",
-      params: z.strictObject({ pieceId: apiIdSchema() }),
-      query: z.strictObject({}),
-      problems: ["NOT_FOUND"],
-      response: onePieceSchemas(pieces),
-      run: async ({ holder, params }) =>
-        (await onePiece(holder, params.pieceId)) ?? NOT_FOUND,
-    }),
-    tokenOperation({
-      id: "pieceRuns",
-      path: "/v1/pieces/:pieceId/runs",
-      params: z.strictObject({ pieceId: apiIdSchema() }),
-      query: z.strictObject(pieceRunsQueryShape()),
-      problems: ["NOT_FOUND", "UPSTREAM_UNAVAILABLE"],
-      response: runs,
-      run: async ({ holder, params, query: { asOf, ...window } }) =>
-        (await pieceRunsPage(
-          holder,
-          params.pieceId,
-          { ...window, through: asOf },
-          runDeps(env, holder.userId),
-        )) ?? NOT_FOUND,
-    }),
-    tokenOperation({
-      id: "runs",
-      path: "/v1/runs",
-      params: z.strictObject({}),
-      query: z.strictObject(runsQueryShape()),
-      problems: ["UPSTREAM_UNAVAILABLE"],
-      response: runs,
-      run: ({ holder, query: { to, ...window } }) =>
-        runsPage(
-          holder,
-          { ...window, through: to },
-          runDeps(env, holder.userId),
-        ),
-    }),
-    tokenOperation({
-      id: "bands",
-      path: "/v1/bands",
-      params: z.strictObject({}),
-      query: z.strictObject({}),
-      response: bandsSchemas(),
-      run: ({ holder }) => ({ data: apiBands(), scope: holder.scope }),
-    }),
-    // The app's session (design 370 §A3). Sign-in is open: it makes the
-    // session the other two hold.
-    openOperation({
-      id: "sign-in",
-      method: "POST",
-      repeats: "creates-nothing",
-      path: "/v1/auth/sign-in/email",
-      ...noInput(),
-      body: apiSignInBodySchema(),
-      answersBearer: true,
-      problems: ["CREDENTIALS_REFUSED", "RATE_LIMITED", "ACCOUNT_UNAVAILABLE"],
-      response: apiSignedInSchema(),
-      run: ({ body, connectingIp }) =>
-        forwardSignIn(apiAuth(), body, connectingIp, endApiSessionOf),
-    }),
-    // Any session a purge has not reached may end, as on the web.
-    sessionOperation({
-      id: "sign-out",
-      method: "POST",
-      repeats: "creates-nothing",
-      path: "/v1/auth/sign-out",
-      gate: "requireUserIdWhileLeaving",
-      ...noInput(),
-      response: apiSignedOutSchema(),
-      run: signOut,
-    }),
-    // A runner behind on the terms is told who they are; the next row
-    // that needs the terms says so.
-    sessionOperation({
-      id: "session",
-      method: "GET",
-      path: "/v1/session",
-      gate: "requireUserIdBeforeTerms",
-      ...noInput(),
-      response: apiSessionViewSchema(),
-      run: sessionView,
-    }),
-    // What the app asks at launch (design 378). The gate answers every
-    // runner a purge has not reached: "leaving" and "needs-terms" are
-    // answers here, not refusals, so one read says which it is.
-    sessionOperation({
-      id: "account",
-      path: "/v1/account",
-      ...ownRead(),
-      response: apiAccountSchema(),
-      run: accountAnswer,
-    }),
-    sessionOperation({
-      id: "accountGate",
-      method: "GET",
-      path: "/v1/account/gate",
-      gate: "requireUserIdWhileLeaving",
-      ...noInput(),
-      response: apiAccountGateSchema(),
-      run: accountGate,
-    }),
-    sessionOperation({
-      id: "accountOnboarding",
-      path: "/v1/account/onboarding",
-      ...ownRead(),
-      response: apiOnboardingSchema(),
-      run: onboardingAnswer,
-    }),
-    sessionOperation({
-      id: "accountPreferences",
-      path: "/v1/account/preferences",
-      ...ownRead(),
-      response: apiPreferencesSchema(),
-      run: accountPreferences,
-    }),
-    // Add by link (design 378 §B): the read a pasted link starts, its
-    // poll, and the save.
-    sessionOperation({
-      id: "startLinkRead",
-      method: "POST",
-      path: "/v1/link-reads",
-      gate: "requireUserId",
-      repeats: "natural-key",
-      ...noInput(),
-      body: linkReadBodySchema(),
-      response: apiLinkReadSchema(),
-      problems: ["LINK_DENIED", "RATE_LIMITED"],
-      run: startLinkRead,
-    }),
-    sessionOperation({
-      id: "linkRead",
-      method: "GET",
-      path: "/v1/link-reads/:readId",
-      gate: "requireUserId",
-      params: z.strictObject({ readId: linkReadIdSchema() }),
-      query: z.strictObject({}),
-      response: apiLinkReadSchema(),
-      run: linkRead,
-    }),
-    sessionOperation({
-      id: "addClosetPiece",
-      method: "POST",
-      path: "/v1/closet/pieces",
-      gate: "requireUserId",
-      repeats: "header-key",
-      ...noInput(),
-      body: newPieceBodySchema(),
-      response: addedPieceSchema(),
-      problems: ["CONFLICT", "LINK_DENIED"],
-      run: addPiece,
-    }),
-    sessionOperation({
-      id: "closetPieceBands",
-      method: "GET",
-      path: "/v1/closet/pieces/:pieceId/bands",
-      gate: "requireUserId",
-      params: z.strictObject({ pieceId: apiIdSchema() }),
-      query: z.strictObject({}),
-      response: closetPieceBandsSchema(),
-      run: closetPieceBands,
-    }),
-    sessionOperation({
-      id: "call",
-      method: "GET",
-      path: "/v1/call",
-      gate: "requireUserId",
-      params: z.strictObject({}),
-      query: z.strictObject(callQueryShape()),
-      response: apiCallSchema(),
-      run: callAnswer,
-    }),
-    // The app's closet (design 374): the web's closet, through the same
-    // `closet/ops` reads, for a runner on the terms as the web asks.
-    sessionOperation({
-      id: "closet",
-      method: "GET",
-      path: "/v1/closet/pieces",
-      gate: "requireUserId",
-      params: z.strictObject({}),
-      query: z.strictObject(closetQueryShape()),
-      response: closet.list,
-      run: closetPieces,
-    }),
-    sessionOperation({
-      id: "closetPiece",
-      method: "GET",
-      path: "/v1/closet/pieces/:pieceId",
-      gate: "requireUserId",
-      params: z.strictObject({ pieceId: apiIdSchema() }),
-      query: z.strictObject({}),
-      problems: ["NOT_FOUND"],
-      response: closet.one,
-      run: async (input) => (await closetPiece(input)) ?? NOT_FOUND,
-    }),
-    // The photo's version rides the path as the web's does (`v`), for the
-    // cache alone: the row reads the stored photo whatever it says.
-    sessionOperation({
-      id: "closetPhoto",
-      method: "GET",
-      path: "/v1/closet/pieces/:pieceId/photos/:size",
-      gate: "requireUserId",
-      params: z.strictObject({
-        pieceId: apiIdSchema(),
-        size: photoSizeSchema(),
-      }),
-      query: z.strictObject({ v: z.string().max(40).optional() }),
-      problems: ["NOT_FOUND"],
-      response: photoBytesSchema(),
-      run: async (input) => (await closetPhoto(input)) ?? NOT_FOUND,
-    }),
-  ];
-}
-
-/**
-Every row the API answers, built on first use.
+A read of the runner's own that takes nothing.
 */
-export function operations(): readonly Operation[] {
-  table.rows ??= operationRows();
-  return table.rows;
+export function ownRead() {
+  return signedInRead({}, {});
 }

@@ -24,7 +24,7 @@ unexpected-methods = ["get", "put", "post", "delete", "options", "patch", "query
 # so text of a cursor's shape that it did not make is refused (a 400) as
 # the document's 400 says. Every other check holds on these rows.
 [[operations]]
-include-operation-id = ["pieces", "pieceRuns", "runs"]
+include-operation-id = ["pieces", "pieceRuns", "runs", "feed"]
 checks.positive_data_acceptance.enabled = false
 
 # A shop's link has a rule JSON Schema has no word for (a host with a dot

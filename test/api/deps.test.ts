@@ -4,7 +4,8 @@ import { z } from "zod";
 import { env } from "../../src/env";
 import { nowSeconds } from "../../src/lib/now";
 import { apiDeps } from "../../src/modules/api/deps";
-import { operations, tokenOperation } from "../../src/modules/api/operations";
+import { operations } from "../../src/modules/api/operation-table";
+import { tokenOperation } from "../../src/modules/api/operations";
 import { serveApi } from "../../src/modules/api/serve";
 import { apiGet, liveToken, ANY_SCOPED } from "./helpers";
 

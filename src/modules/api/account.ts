@@ -11,11 +11,12 @@ import type {
   apiOnboardingSchema,
   apiPreferencesSchema,
 } from "../../lib/contracts/api-v1/account";
+import type { apiAccountTotalsSchema } from "../../lib/contracts/api-v1/kits";
 import type { ApiSession } from "../../lib/contracts/api-v1/sessions";
 import { handleGate, ownAddressView } from "../account/ops";
 import { unitsFor } from "../feed/ops";
 import { viewerZone } from "../notifications/ops";
-import { requiresOnboarding } from "../onboarding/ops";
+import { countsInTotals, requiresOnboarding } from "../onboarding/ops";
 
 interface InSession {
   readonly session: ApiSession;
@@ -62,4 +63,13 @@ export async function onboardingAnswer({
   session,
 }: InSession): Promise<z.input<ReturnType<typeof apiOnboardingSchema>>> {
   return { required: await requiresOnboarding(coreDb(), session.userId) };
+}
+
+/**
+`GET /v1/account/totals`.
+*/
+export async function accountTotals({
+  session,
+}: InSession): Promise<z.input<ReturnType<typeof apiAccountTotalsSchema>>> {
+  return countsInTotals(coreDb(), session.userId);
 }

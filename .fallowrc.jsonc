@@ -158,6 +158,12 @@
       // ignore covers the table and not the code that reads it -- same
       // shape as `tap-list-data.ts` (R-34). Owner-approved 2026-12-12.
       "eslint/fetch-sinks-data.ts", // fetch registry: sink rows and their types only, no behaviour
+      // The API's operation rows (design 383): one per `/v1` endpoint, so
+      // every row has the shape of every other. Split from `operations.ts`
+      // so the ignore covers the rows and not the builders beside them.
+      // `test/architecture/operation-rows.node.test.ts` refuses anything in
+      // the file but imports and rows. Owner-approved 2026-12-21.
+      "src/modules/api/operation-rows.ts", // operation table: rows only, no behaviour
     ],
   },
 }

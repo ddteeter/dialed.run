@@ -16,7 +16,7 @@ import { nameItem } from "../closet";
 import { purgePublicPagesFor } from "../ops/public-web";
 import { captureException } from "../ops/sentry";
 import { climateNormalsFor, findCities, timeZoneAtFor } from "../weather";
-import { countsInTotals, setCountInTotals } from "./aggregate-prefs";
+import { setCountInTotals } from "./aggregate-prefs";
 import {
   brandPrefixInput,
   calibrationInput,
@@ -35,7 +35,7 @@ import {
   saveFoundPlace,
   savePreferences,
 } from "./profile";
-import { requiresOnboarding } from "./ops";
+import { countsInTotals, requiresOnboarding } from "./ops";
 import { saveSharing, setPublicProfile } from "./public-profile";
 import { namedResult, namingOffer, namingSuggestions } from "./naming";
 import { isPrivacyReviewDue, markPrivacySeen } from "./privacy-review";

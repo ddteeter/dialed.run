@@ -4,10 +4,8 @@ import { z } from "zod";
 
 import { linkReads, wardrobeItems } from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
-import { API_ORIGIN } from "../../src/lib/api-origin";
 import type { linkValuesSchema } from "../../src/lib/contracts/api-v1/links";
 import { newUlid } from "../../src/lib/ids";
-import { apiDeps, serveApi } from "../../src/modules/api";
 import { Refused, Unreadable } from "../../src/modules/api/answers";
 import { linkReadOf } from "../../src/modules/api/links";
 import { deleteItem } from "../../src/modules/closet/service";
@@ -15,6 +13,7 @@ import type { LinkFill } from "../../src/modules/enrichment/link-reads";
 import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { signedIn } from "../auth/app-sessions";
 import { makeEntry, makeRun } from "../feed/helpers";
+import { bodyOf, call } from "./helpers";
 
 /**
  * Adding one piece by a pasted link (design 378 §B), through the real
@@ -24,33 +23,6 @@ const db = primaryCoreDb();
 
 const readSchema = z.object({ readId: z.string().max(26) });
 const addedSchema = z.object({ data: z.object({ id: z.string().max(26) }) });
-
-async function call(
-  path: string,
-  bearer: string,
-  sent?: { body: unknown; key?: string },
-) {
-  const headers = new Headers({ authorization: `Bearer ${bearer}` });
-  if (sent !== undefined) headers.set("content-type", "application/json");
-  if (sent?.key !== undefined) headers.set("idempotency-key", sent.key);
-  const response = await serveApi(
-    new Request(`${API_ORIGIN}${path}`, {
-      headers,
-      ...(sent !== undefined && {
-        method: "POST",
-        body: JSON.stringify(sent.body),
-      }),
-    }),
-    { ...apiDeps(), keepAlive: vi.fn() },
-  );
-  const body: unknown = await response.json();
-  return { status: response.status, headers: response.headers, body };
-}
-
-async function bodyOf(path: string, bearer: string): Promise<unknown> {
-  const { body } = await call(path, bearer);
-  return body;
-}
 
 /**
 A domain the Desk has denied, and a link on it.

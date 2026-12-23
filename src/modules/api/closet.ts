@@ -60,11 +60,22 @@ function orNone<Value>(value: Value | null | undefined): Value | undefined {
 }
 
 /**
- * The app's path to `item`'s photo at `size`, versioned as the web's
+ * The app's path to a piece's photo at `size`, versioned as the web's
  * address is, so a replaced photo is a new path.
  */
-function photoPath(itemId: string, photoKey: string, size: PhotoSize): string {
-  return `/v1/closet/pieces/${itemId}/photos/${size}?v=${garmentVersionId(photoKey)}`;
+function photoPath(itemId: string, version: string, size: PhotoSize): string {
+  return `/v1/closet/pieces/${itemId}/photos/${size}?v=${version}`;
+}
+
+/**
+The app's paths to one version of a piece's photo, at each size the web serves.
+*/
+export function photoPathsOf(itemId: string, version: string) {
+  return {
+    thumb: photoPath(itemId, version, "thumb"),
+    card: photoPath(itemId, version, "card"),
+    full: photoPath(itemId, version, "full"),
+  };
 }
 
 /**
@@ -75,9 +86,7 @@ function photoOf(item: WardrobeItemRow): WirePiece["photo"] {
   const { id, photoKey } = item;
   if (photoKey === null) return undefined;
   return {
-    thumb: photoPath(id, photoKey, "thumb"),
-    card: photoPath(id, photoKey, "card"),
-    full: photoPath(id, photoKey, "full"),
+    ...photoPathsOf(id, garmentVersionId(photoKey)),
     checking: isPhotoBeingChecked(item),
   };
 }

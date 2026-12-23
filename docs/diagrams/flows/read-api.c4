@@ -15,7 +15,7 @@ views {
         description 'The observation at each run\'s place and hour, and the band its runner set'
       }
 
-    // source: src/server.ts dispatchOf; src/modules/api/serve.ts serveApi; src/modules/api/match.ts matchOperation; src/modules/api/operations.ts operationRows, tokenOperation
+    // source: src/server.ts dispatchOf; src/modules/api/serve.ts serveApi; src/modules/api/match.ts matchOperation; src/modules/api/operation-rows.ts operationRows; src/modules/api/operations.ts tokenOperation
     runner -> cf.app.api.serve 'asks GET /v1/runs on the API\'s host, with a read token' {
       notes '''
         **Guard: a read and nothing else.** A token\'s rows answer GET alone. A path the operation table does not name is a 404, and a method its rows do not answer is a 405, both before a token is looked at.

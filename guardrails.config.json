@@ -84,6 +84,11 @@
   ],
   "sanctionedSuppressions": [
     {
+      "key": "src/modules/api/kits.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- one helper's tail and kitOptions' head; they rhyme with kitCardOf's tail and oneKit's head only as a read, a miss and a wrapped answer",
+      "reason": "Design 383, PR 3b (#1913): semantic mode matches the end of unlessNotTheirs and the start of kitOptions with the end of kitCardOf and the start of oneKit. The two handlers call different reads (attachContext, entryDetailForViewer), take different ids and answer different wire shapes; they share only the handler's form: await one read, answer nothing for a miss, wrap the rest in data. No reason to change together. Owner's call, 2026-12-21.",
+      "count": 1
+    },
+    {
       "key": "src/modules/products/service.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- forgetMaker's update and newRowsFor's signature and first read; they rhyme with feed's bandSignals only in shape",
       "reason": "Design 369 (#1757): newRowsFor gained a gender parameter, and semantic mode then matched forgetMaker's tail and newRowsFor's head with feed/entries/band-signals.ts bandSignals: a drizzle update builder, then an async function of four parameters, the last optional, opening with an awaited read. A shared-row count and a kit's band signals: unrelated purposes, no reason to change together. Owner's call, 2026-12-13.",
       "count": 1

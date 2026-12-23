@@ -16,7 +16,7 @@ import {
 } from "../auth/api-tokens";
 import { apiSessionGate } from "../auth/api-sessions";
 import { captureException, captureReport } from "../ops/sentry";
-import { operations } from "./operations";
+import { operations } from "./operation-table";
 import { isWithinReadLimit } from "./rate-limit";
 import type { ApiDeps } from "./serve";
 

@@ -102,6 +102,22 @@ export function verdictWords() {
 }
 
 /**
+Each wire word's verdict: `verdictWords` read back.
+*/
+export function verdictValues() {
+  return {
+    way_cold: -2,
+    a_bit_cold: -1,
+    dialed: 0,
+    a_bit_warm: 1,
+    way_warm: 2,
+  } as const satisfies Record<
+    ReturnType<typeof verdictWords>[VerdictValue],
+    VerdictValue
+  >;
+}
+
+/**
  * A run's sort key as a cursor: its start, padded so every cursor is one
  * length, a dot and its id, in base64, unpadded.
  */
@@ -114,7 +130,7 @@ export function runCursorOf(startedAt: number, id: string): string {
  * A `cursor` as a run query gives it, as the sort key it names. One the
  * API did not make is refused as `cursor` (a 400).
  */
-function runCursorSchema() {
+export function runCursorSchema() {
   return z
     .string()
     .length(RUN_CURSOR_LENGTH)
@@ -138,7 +154,7 @@ function runCursorSchema() {
  * keeps three of its digits, and `.000001` is past the second all the
  * same.
  */
-function whenSchema(edge: "from" | "through") {
+export function whenSchema(edge: "from" | "through") {
   // Each end's own reading, by name: the second of a day it stands for,
   // and whether a fraction moves it to the next second.
   const { daySecond, isNextPastFraction } = {

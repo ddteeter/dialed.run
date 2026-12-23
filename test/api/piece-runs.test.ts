@@ -6,7 +6,7 @@ import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import { runCursorOf } from "../../src/lib/contracts/api-v1/runs";
 import { newUlid } from "../../src/lib/ids";
-import { operationRows } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
 import { pieceRunsPage } from "../../src/modules/api/runs";
 import { UpstreamUnavailable } from "../../src/modules/api/unavailable";
 import {

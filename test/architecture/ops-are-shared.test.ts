@@ -50,7 +50,7 @@ const ANSWERS_APART_PIN = 1;
 
 /**
  * What a mirrored function may call besides its one shared call: its
- * gate, the D1 handle, the server function's own builder and validator,
+ * gate, the D1 handle, the clock, the server function's own builder and validator,
  * and a route's request: its header, its address (`URL`), and its
  * `Response`.
  */
@@ -62,6 +62,7 @@ const PLUMBING = new Set([
   "db",
   "coreDb",
   "primaryCoreDb",
+  "nowSeconds",
   "optionalUserId",
   "requireUserId",
   "verifiedUserId",
@@ -124,6 +125,15 @@ function callsIn(body: string): string[] {
 }
 
 /**
+ * `body` with a schema that is built on call (`placeInput().parse(`) read
+ * as one that is not (`placeInput.parse(`): the validator, not a call
+ * beside the gate.
+ */
+function withInputsNamed(body: string): string {
+  return body.replaceAll(/\b(\w+Input)\(\)\.parse\(/gu, "$1.parse(");
+}
+
+/**
 `routes/closet/photo.$itemId.$size.ts GET` → `routes/closet/photo.$itemId.$size.ts`.
 */
 function fileOf(name: string): string {
@@ -140,7 +150,9 @@ function sharedCallOf(
   opsImports: Sharing["opsImports"],
 ): { name: string } | { failure: string } {
   const shared = new Set(opsImports[fileOf(fn.name)]);
-  const calls = callsIn(fn.body).filter((call) => !PLUMBING.has(call));
+  const calls = callsIn(withInputsNamed(fn.body)).filter(
+    (call) => !PLUMBING.has(call),
+  );
   const extra = calls.filter((call) => !shared.has(call));
   if (extra.length > 0) {
     return {
@@ -274,7 +286,7 @@ function realSharing(): Sharing {
         opsImportsOf(source),
       ]),
     ),
-    rows: rowsIn(apiSources["../../src/modules/api/operations.ts"] ?? ""),
+    rows: rowsIn(apiSources["../../src/modules/api/operation-rows.ts"] ?? ""),
     declarations: new Map(
       declarationsIn(apiSources).map(({ name, body }) => [
         name.slice(name.lastIndexOf(" ") + 1),
@@ -392,6 +404,33 @@ describe("one body, two doors, over fixtures", () => {
         ],
       }),
     ).toStrictEqual(["things/functions.ts listFn calls audit beside its gate"]);
+  });
+
+  it("reads an input schema built on call as the validator, and no other call", () => {
+    const sharing = fixture();
+    const failuresOf = (validated: string) =>
+      sharingFailures({
+        ...sharing,
+        functions: [
+          ...serverFunctionsIn({
+            "../../src/modules/things/functions.ts": SHARED.replace(
+              "input.parse(data)",
+              () => validated,
+            ),
+          }),
+          ...sharing.functions.slice(1),
+        ],
+      });
+    expect(failuresOf("listInput().parse(data)")).toStrictEqual([]);
+    expect(failuresOf("listInput().parse(tidied(data))")).toStrictEqual([
+      "things/functions.ts listFn calls tidied beside its gate",
+    ]);
+    expect(failuresOf("listInput(1).parse(data)")).toStrictEqual([
+      "things/functions.ts listFn calls listInput beside its gate",
+    ]);
+    expect(failuresOf("other().parse(data)")).toStrictEqual([
+      "things/functions.ts listFn calls other beside its gate",
+    ]);
   });
 
   it("fails a mirrored function that calls no shared name, or two", () => {

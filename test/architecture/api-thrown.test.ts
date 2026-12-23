@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ControlRefusal } from "../../src/lib/control-refusal";
 import { refusalOf } from "../../src/modules/api/thrown";
 import { DeniedLinkError } from "../../src/modules/closet/ops";
+import { UnusablePieceError } from "../../src/modules/feed/ops";
 
 /**
  * Every error class the server throws, against what the app's API says of
@@ -17,7 +18,7 @@ const sources: Record<string, string> = import.meta.glob(
 /**
 The classes `refusalOf` answers with a code.
 */
-const REFUSALS = ["ControlRefusal", "DeniedLinkError"];
+const REFUSALS = ["ControlRefusal", "DeniedLinkError", "UnusablePieceError"];
 
 /**
  * The classes that stay a reported 500, or that a row's own code answers
@@ -97,6 +98,7 @@ describe("the API's thrown refusals", () => {
   it("answers each refusal's code, and nothing for any other throw", () => {
     expect(refusalOf(new DeniedLinkError())).toBe("LINK_DENIED");
     expect(refusalOf(new ControlRefusal("moved on"))).toBe("CONFLICT");
+    expect(refusalOf(new UnusablePieceError("retired"))).toBe("CONFLICT");
     expect(refusalOf(new Error("broken"))).toBeUndefined();
     expect(refusalOf("broken")).toBeUndefined();
   });

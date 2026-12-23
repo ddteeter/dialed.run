@@ -117,6 +117,14 @@ export interface AttachKitInput {
 }
 
 /**
+ * A kit that names a garment it cannot hold: one the runner does not own,
+ * or has retired. Apart from any other `ForbiddenError`, so the app's API
+ * can say "this changed" of a stale picker, and nothing of another's run
+ * (design 383).
+ */
+export class UnusablePieceError extends ForbiddenError {}
+
+/**
  * Refuses a kit that names a garment the runner does not own, or one they
  * have retired.
  */
@@ -139,7 +147,7 @@ async function requireUsableItems(
   );
   for (const itemId of itemIds) {
     if (!ownedIds.has(itemId)) {
-      throw new ForbiddenError("picker may only use the user's own items");
+      throw new UnusablePieceError("picker may only use the user's own items");
     }
   }
   // A retired garment is kept for the entries it is already on, never
@@ -147,7 +155,7 @@ async function requireUsableItems(
   // — a stale suggestion, a replayed request — is refused here rather
   // than trusted to the screen.
   if (owned.some((row) => row.retired)) {
-    throw new ForbiddenError("a retired garment cannot join a new kit");
+    throw new UnusablePieceError("a retired garment cannot join a new kit");
   }
 }
 
@@ -452,6 +460,9 @@ export async function submitVerdict(
   const flagOf = new Map(
     applicableFlags.map((itemFlag) => [itemFlag.itemId, itemFlag.flag]),
   );
+  // One row per tag however often it is sent: the table takes a tag once an
+  // entry, and a second would roll the whole save back.
+  const tags = [...new Set(input.tags)];
 
   // Decision D-50: an unconfirmed runner's entry stays private whatever
   // the toggle said (task 126; `./share-default`).
@@ -479,11 +490,11 @@ export async function submitVerdict(
     database
       .delete(entryTagsTable)
       .where(eq(entryTagsTable.entryId, input.entryId)),
-    ...(input.tags.length > 0
+    ...(tags.length > 0
       ? [
           database
             .insert(entryTagsTable)
-            .values(input.tags.map((tag) => ({ entryId: input.entryId, tag }))),
+            .values(tags.map((tag) => ({ entryId: input.entryId, tag }))),
         ]
       : []),
     ...[...flagOf].map(([itemId, flag]) =>

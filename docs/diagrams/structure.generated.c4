@@ -143,6 +143,7 @@ model {
       blur = module 'safety/blur'
       limits = module 'safety/limits'
       notices = module 'safety/notices'
+      ops = module 'safety/ops'
       reports = module 'safety/reports'
       review = module 'safety/review'
       rules = module 'safety/rules'
@@ -258,6 +259,7 @@ model {
   cf.app.api -[imports]-> cf.app.ops.edge
   cf.app.api -[imports]-> cf.app.ops.sentry
   cf.app.api -[imports]-> cf.app.runs.garmin
+  cf.app.api -[imports]-> cf.app.safety.ops
   cf.app.api -[imports]-> cf.app.safety.rules
   cf.app.api -[imports]-> cf.app.weather
   cf.app.auth -[imports]-> cf.app.account.access
@@ -435,8 +437,12 @@ model {
   cf.app.feed.moderation -[imports]-> cf.app.safety.rules
   cf.app.feed.moderation -[imports]-> cf.app.safety.screening
   cf.app.feed.moderation -[imports]-> cf.app.safety.takedowns
+  cf.app.feed.ops -[imports]-> cf.app.feed.attach
   cf.app.feed.ops -[imports]-> cf.app.feed.conditions
   cf.app.feed.ops -[imports]-> cf.app.feed.consensus
+  cf.app.feed.ops -[imports]-> cf.app.feed.entries
+  cf.app.feed.ops -[imports]-> cf.app.feed.following
+  cf.app.feed.ops -[imports]-> cf.app.ops.publicWeb
   cf.app.feed.publicWeb -[imports]-> cf.app.account.handles
   cf.app.feed.publicWeb -[imports]-> cf.app.closet
   cf.app.feed.publicWeb -[imports]-> cf.app.feed.conditions
@@ -531,6 +537,8 @@ model {
   cf.app.safety.limits -[imports]-> cf.app.safety.rules
   cf.app.safety.notices -[imports]-> cf.app.notifications
   cf.app.safety.notices -[imports]-> cf.app.safety.rules
+  cf.app.safety.ops -[imports]-> cf.app.safety.rules
+  cf.app.safety.ops -[imports]-> cf.app.safety.takedowns
   cf.app.safety.reports -[imports]-> cf.app.ops.createKeys
   cf.app.safety.reports -[imports]-> cf.app.ops.limits
   cf.app.safety.reports -[imports]-> cf.app.ops.outbox

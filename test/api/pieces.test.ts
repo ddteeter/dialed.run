@@ -17,7 +17,7 @@ import {
 } from "../../src/lib/contracts/api-v1/reads";
 import { newUlid } from "../../src/lib/ids";
 import { piecesSelect } from "../../src/modules/api/pieces";
-import { operationRows } from "../../src/modules/api/operations";
+import { operationRows } from "../../src/modules/api/operation-rows";
 import {
   makeEntry,
   makeItem,
