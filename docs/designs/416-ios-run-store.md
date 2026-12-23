@@ -42,11 +42,14 @@ A logic package, `DialedRunStore`:
   | a start with a session                       | nothing yet     | shown, unless they were hidden           |
   | the server says who is signed in, every time | `signedIn(as:)` | kept if theirs, gone if another runner's |
 
-  Runs with no word of whose they are are forgotten. While they are hidden Health is not read either, so a run finished then is
-  noticed when they are back. An answer on its way at a change is dropped.
+  Runs with no record of whose they are are forgotten. While they are hidden,
+  Health is not read either, so a run finished then is noticed when they are
+  back. An answer on its way at a change is dropped.
 
 - **A run the server refuses for good leaves the list** (`CONFLICT`, design
   379). It does not say why, so no screen may say the runner deleted it.
+  After any other failure, the day's limit included, it stays and can be sent
+  again.
 - **Both files stay out of backups**: they hold what Health said. A file this
   build cannot read counts as none; one it may not read yet (a locked phone)
   throws.
