@@ -99,7 +99,9 @@ and `--appearance dark` too.
 | `{"check": "<state>"}`            | takes a picture, `<state>.png`                                   |
 
 A step that finds nothing to act on fails the probe, and the pictures taken
-before it are still printed. How long a probe takes is **not measured yet**.
+before it are still printed. With the app already built, a probe took 18
+seconds on a booted simulator, 33 from shut down and 50 on an erased one
+(2026-12-23).
 
 ## A demo for a PR
 
