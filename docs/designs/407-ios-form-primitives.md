@@ -34,9 +34,11 @@ happens after a submit in a package that `swift test` covers.
 - **Issues that name no field of the form are a failure**, never "0 fields need
   a fix".
 - **Read-only while sending.** SwiftUI has no read-only field, and `.disabled`
-  drops focus. The field's binding refuses the change. Whether the box shows
-  the refused letter for a moment is what
-  `testWhileItIsSendingNothingChangesAndNothingIsDisabled` is for.
+  drops focus. The field's binding refuses the change. A field keeps showing
+  a refused letter until its text changes, so it shows a draft, which is put
+  back.
+- **The whole box takes a tap.** SwiftUI's field is as tall as its text, too
+  small to aim at, so the box behind it moves the keyboard to it.
 - **A message is the field's hint as well as text under it**, since iOS has no
   invalid state to say. Hints can be turned off, so the text stays reachable.
 - **Return skips a field that is not typed in**, such as a row of chips.

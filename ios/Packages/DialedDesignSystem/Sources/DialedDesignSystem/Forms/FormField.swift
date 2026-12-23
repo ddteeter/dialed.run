@@ -19,8 +19,8 @@ public struct FormField<Field: FormFieldName>: View {
   }
 
   public var body: some View {
-    FieldFrame(field: field, form: scope.form, hint: hint) {
-      TextField(text: scope.editing(field, $text)) { EmptyView() }
+    FieldFrame(field: field, scope: scope, hint: hint) {
+      Drafted(field: field, scope: scope, text: $text) { TextField(text: $0) { EmptyView() } }
         .modifier(Typed(field: field, scope: scope, hint: hint))
     }
   }
@@ -44,8 +44,8 @@ public struct SecureFormField<Field: FormFieldName>: View {
   }
 
   public var body: some View {
-    FieldFrame(field: field, form: scope.form, hint: hint) {
-      input
+    FieldFrame(field: field, scope: scope, hint: hint) {
+      Drafted(field: field, scope: scope, text: $text, input: input)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .modifier(Typed(field: field, scope: scope, hint: hint))
@@ -60,13 +60,48 @@ public struct SecureFormField<Field: FormFieldName>: View {
     }
   }
 
-  @ViewBuilder private var input: some View {
-    let value = scope.editing(field, $text)
+  @ViewBuilder private func input(_ value: Binding<String>) -> some View {
     if isShown {
       TextField(text: value) { EmptyView() }
     } else {
       SecureField(text: value) { EmptyView() }
     }
+  }
+}
+
+/// What the box shows. A field draws a letter before its form can refuse it,
+/// and draws again only when its text changes, so the letter goes into a draft
+/// that is then put back.
+private struct Drafted<Field: FormFieldName, Input: View>: View {
+  @State private var draft: String
+  @Binding private var text: String
+  private let field: Field
+  private let scope: FormScope<Field>
+  private let input: (Binding<String>) -> Input
+
+  init(
+    field: Field, scope: FormScope<Field>, text: Binding<String>,
+    @ViewBuilder input: @escaping (Binding<String>) -> Input
+  ) {
+    self.field = field
+    self.scope = scope
+    self.input = input
+    _text = text
+    _draft = State(initialValue: text.wrappedValue)
+  }
+
+  var body: some View {
+    let kept = scope.editing(field, $text)
+    input(
+      Binding {
+        draft
+      } set: { typed in
+        draft = typed
+        kept.wrappedValue = typed
+      }
+    )
+    .onChange(of: draft) { draft = text }
+    .onChange(of: text) { draft = text }
   }
 }
 
@@ -92,13 +127,16 @@ private struct Typed<Field: FormFieldName>: ViewModifier {
       .accessibilityLabel(field.label)
       .accessibilityHint(scope.form.messages[field] ?? hint ?? "")
       .accessibilityFocused(scope.reading, equals: .field(field))
+      // The field is as tall as its text; the box is what is aimed at.
+      .frame(minHeight: Height.field)
+      .contentShape(.accessibility, .rect)
   }
 }
 
 /// A field's label over its box, and its hint or its message under it.
 private struct FieldFrame<Field: FormFieldName, Input: View>: View {
   let field: Field
-  let form: FormModel<Field>
+  let scope: FormScope<Field>
   let hint: String?
   @ViewBuilder let input: Input
 
@@ -109,9 +147,13 @@ private struct FieldFrame<Field: FormFieldName, Input: View>: View {
       HStack(spacing: Space.step3) { input }
         .padding(.horizontal, Space.step4)
         .frame(maxWidth: .infinity, minHeight: Height.field)
-        .background(.role(.panel), in: box)
+        .background {
+          box.fill(.role(.panel))
+            .onTapGesture { scope.typing.wrappedValue = field }
+            .accessibilityHidden(true)
+        }
         .overlay { edge }
-      FieldFooter(message: form.messages[field], hint: hint)
+      FieldFooter(message: scope.form.messages[field], hint: hint)
     }
   }
 
@@ -120,7 +162,7 @@ private struct FieldFrame<Field: FormFieldName, Input: View>: View {
   }
 
   @ViewBuilder private var edge: some View {
-    if form.messages[field] == nil {
+    if scope.form.messages[field] == nil {
       ControlEdge(shape: box)
     } else {
       // Weight is the mark. It is drawn inwards, so the box does not grow.

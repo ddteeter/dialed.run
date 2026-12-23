@@ -128,6 +128,15 @@ final class FormSpecimenTests: XCTestCase {
   }
 
   @MainActor
+  func testAFieldTakesATapAnywhereInItsBox() {
+    let page = launchSpecimen("form", .light)
+    let field = page.field("Email")
+    XCTAssertGreaterThan(field.frame.height, 43.99)
+    field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.05)).tap()
+    XCTAssertTrue(page.takesKeyboard(field))
+  }
+
+  @MainActor
   func testAPickIsSaidAsSelected() {
     let page = launchSpecimen("form", .light)
     page.button("Navy").tap()
