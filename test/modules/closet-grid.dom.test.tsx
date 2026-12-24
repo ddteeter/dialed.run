@@ -808,10 +808,13 @@ describe("ClosetGrid: the tile's photo and record (board C, round 27 #31b)", () 
     expect(saidText(record)).toBe("No verdict yet, 229 kilometres");
   });
 
-  it("leaves the mileage off until there is a first mile", async () => {
+  it.each([
+    ["no distance", 0],
+    ["less than half a unit, which would print 0 (#2245)", 499],
+  ])("leaves the mileage off at %s", async (_, mileageM) => {
     const indoorsOnly = itemView({
       ...harrier,
-      performance: performance({ mileageM: 0 }),
+      performance: performance({ mileageM }),
     });
     await renderWithRouter(
       <ClosetGrid

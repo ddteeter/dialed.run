@@ -9,10 +9,7 @@ import type {
 } from "../../../lib/contracts";
 import { coverageOfVerdicts } from "../../../lib/contracts";
 import { photoAcceptAttribute } from "../../../lib/photo-constraints";
-import {
-  wholeDistanceForms,
-  worksAtForms,
-} from "../../../lib/contracts/measures";
+import { mileageForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
   Bracketed,
   COLUMN,
@@ -375,8 +372,8 @@ function summaryOf(detail: Detail): typeof NEVER_WORN {
 
 /**
  * The stats' record (C-17, N1-06): the mileage in the runner's own unit,
- * to the whole unit and only once there is a first mile, as the closet's
- * tile prints it, then how often the piece was dialed. A piece with
+ * to the whole unit and only once that is not 0, as the closet's tile
+ * prints it, then how often the piece was dialed. A piece with
  * neither says so as the tile does: "No runs yet", or "No verdict yet"
  * once it has run.
  */
@@ -390,10 +387,7 @@ function RecordLine({
   const verdicts = summary.verdictCount;
   const dialed = String(summary.dialedCount);
   // "412 mi logged" drawn, "412 miles logged" said (#1581).
-  const logged =
-    summary.mileageM === 0
-      ? undefined
-      : wholeDistanceForms(summary.mileageM, distanceUnit);
+  const logged = mileageForms(summary.mileageM, distanceUnit);
   if (logged === undefined && verdicts === 0) {
     return <>{summary.runCount === 0 ? "No runs yet" : "No verdict yet"}</>;
   }

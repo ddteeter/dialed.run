@@ -82,7 +82,7 @@ export async function applyReadTo(
       );
     return "apart";
   }
-  await applyExtraction(db, productId, extracted, rung);
+  await applyExtraction(db, productId, extracted, rung, read.url);
   // The brand's own page names the product (design 364 §3).
   if (landed !== undefined) {
     await takeBrandName(db, productId, landed, extracted.name);

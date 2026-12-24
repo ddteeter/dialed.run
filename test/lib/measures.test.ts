@@ -25,6 +25,7 @@ import {
   tempUnitMark,
   thermalAnswer,
   UNIT_NAMES,
+  mileageForms,
   wholeDistanceForms,
 } from "../../src/lib/contracts/measures";
 import { thermalScale } from "../../src/lib/contracts/profile";
@@ -40,6 +41,17 @@ describe("distanceNumber", () => {
     expect(distanceNumber(9978, "mi")).toBe("6.2");
     expect(distanceNumber(9978, "km")).toBe("10.0");
     expect(distanceNumber(0, "km")).toBe("0.0");
+  });
+});
+
+describe("mileageForms", () => {
+  it("is the whole distance once it rounds to one, and nothing before (#2245)", () => {
+    expect(mileageForms(499, "km")).toBeUndefined();
+    expect(mileageForms(500, "km")).toStrictEqual({
+      shown: "1 km",
+      said: "1 kilometre",
+    });
+    expect(mileageForms(500, "mi")).toBeUndefined();
   });
 });
 
