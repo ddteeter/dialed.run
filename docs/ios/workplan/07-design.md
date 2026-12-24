@@ -14,13 +14,13 @@ and `09-order.md` holds the order the packages run in.
 | DES-03  | Round iOS-1: send and import                             | open    | `friends` | P4    |
 | DES-04  | Shared T1 parser (web side)                              | done    | –         | –     |
 | DES-05  | Design contract generator and drift tests                | done    | –         | –     |
-| DES-06  | Typography and fonts                                     | open    | `friends` | P4    |
+| DES-06  | Typography and fonts                                     | done    | –         | –     |
 | DES-07  | Colour roles, grounds and theme                          | open    | `friends` | P4    |
 | DES-08  | Icons: path parser, `Icon` view, template images         | open    | `friends` | P4    |
-| DES-09  | Motion and haptics                                       | open    | `friends` | P4    |
+| DES-09  | Motion and haptics                                       | done    | –         | –     |
 | DES-10  | iOS design lint pack                                     | open    | `friends` | P4    |
 | DES-11  | Core content primitives and the announcement measurement | open    | `friends` | P4    |
-| DES-12  | Form primitives                                          | open    | `friends` | P4    |
+| DES-12  | Form primitives                                          | done    | –         | –     |
 | DES-13  | Scaffold, shell and sheets                               | open    | `friends` | P4    |
 | DES-14  | Conformance, transcripts and styling-audit tooling       | open    | `friends` | P4    |
 | DES-15  | Round iOS-2: send and import                             | open    | `friends` | P4    |
@@ -38,6 +38,13 @@ and `09-order.md` holds the order the packages run in.
 - **DES-05** (done, design 382): `ios/scripts/design-gen` writes `contract.json` and
   `DialedDesignCore/Generated/`. The font table and its check moved to DES-06, and the input
   hashes are in `contract.json` alone.
+- **DES-06** (done, #1946): seven static cuts in `ios/App/Resources/Fonts/`, and
+  `Typography.swift`. Apple's audit calls four steps clipped that the screenshots show whole;
+  `TypeSpecimenTests` names them.
+- **DES-09** (done, #1949, design 418): `Motion.swift` holds the moves and the haptics. A test
+  run asks for Reduce Motion with `-reduceMotion`.
+- **DES-12** (done, design 407): `Forms/` in both design packages. The pressed secondary button
+  and a Clear button are a Design ask (#2207).
 
 ## Design
 
@@ -307,7 +314,7 @@ DialedDesignCoreTests` passes on macOS.
 
 ### DES-06 Typography and fonts
 
-- **Status:** open. **Cut:** `friends`. **Phase:** P4.
+- **Status:** done.
 - **Goal:** fonts are registered, and every type and mono step renders with Dynamic Type,
   tracking from the scaled size, line height, uppercase where the step says, and Bold Text cuts.
 - **Paths (new):** `ios/App/Resources/Fonts/` with `SOURCES.md`; the XcodeGen `project.yml`
@@ -374,7 +381,7 @@ DialedDesignCoreTests` passes on macOS.
 
 ### DES-09 Motion and haptics
 
-- **Status:** open. **Cut:** `friends`. **Phase:** P4.
+- **Status:** done.
 - **Goal:** the `Motion` API is the only way to animate brand content; Reduce Motion collapses
   it; `.breathe()`, `RollingDigits` support and `Haptics` exist.
 - **Paths (new):** `DialedDesignSystem/Motion.swift`, `Breathe.swift`, `Haptics.swift`, tests.
@@ -434,7 +441,7 @@ DialedDesignCoreTests` passes on macOS.
 
 ### DES-12 Form primitives
 
-- **Status:** open. **Cut:** `friends`. **Phase:** P4.
+- **Status:** done.
 - **Goal:** the forms contract on iOS, with the submit state machine in the pure package.
 - **Paths (new):** `DialedDesignCore/Forms/FormModel.swift`; `DialedDesignSystem/Forms/*`.
 - **Depends on:** DES-11. The error shape it reads exists: API problem details carrying `code`

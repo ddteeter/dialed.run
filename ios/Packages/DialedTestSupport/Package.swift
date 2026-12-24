@@ -37,7 +37,8 @@ let package = Package(
       name: "DialedTestSupportTests",
       dependencies: [
         "DialedTestSupport",
-        .product(name: "DialedDomain", package: "DialedDomain")
+        .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedPlatform", package: "DialedPlatform")
       ],
       swiftSettings: strict
     )

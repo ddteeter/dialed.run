@@ -17,6 +17,16 @@ public struct TypeStep: Equatable, Sendable {
   public let largest: LargestTextSize
 }
 
+public extension TypeStep {
+  /// The step in the display face and capitals, for the product's own button.
+  var inDisplayCapitals: TypeStep {
+    TypeStep(
+      name: name, family: .display, size: size, lineHeight: lineHeight, tracking: tracking,
+      isUppercase: true, relativeTo: relativeTo, largest: largest
+    )
+  }
+}
+
 /// A weight text is set in, by its number in the contract.
 public struct FontWeight: Hashable, Sendable {
   public let value: Int

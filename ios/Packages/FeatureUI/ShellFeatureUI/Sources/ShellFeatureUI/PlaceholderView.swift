@@ -13,7 +13,7 @@ public struct PlaceholderView: View {
   }
 
   public var body: some View {
-    ScreenTitle(model.title)
+    Heading(model.title, .screen)
       .onAppear(perform: model.appeared)
   }
 }

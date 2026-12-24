@@ -1,6 +1,19 @@
 public import DialedDesignCore
 public import SwiftUI
 
+public extension EnvironmentValues {
+  /// Motion as if Reduce Motion is on. A test run asks for it in a Debug
+  /// build, since nothing else can turn the setting on in a simulator.
+  @Entry var forcesReducedMotion = false
+}
+
+extension EnvironmentValues {
+  /// Whether this runner sees less motion: the one value a move reads.
+  var isMotionReduced: Bool {
+    accessibilityReduceMotion || forcesReducedMotion
+  }
+}
+
 /// The only way brand content moves. The system's own animations are springs,
 /// which the brand does not have.
 public extension View {
@@ -13,6 +26,12 @@ public extension View {
   /// Content finds its new place when the value changes.
   func moves(_ move: Move = .shift, with value: some Equatable) -> some View {
     modifier(Moves(move: move, value: value))
+  }
+
+  /// A number turns over to its new value, as a meter does. With Reduce Motion
+  /// on it swaps at once (iOS-1 item 7h).
+  func rolls(with value: Int) -> some View {
+    modifier(Rolls(value: value))
   }
 
   /// The one waiting device: brackets fading there and back. The label beside
@@ -45,7 +64,7 @@ public struct Arrival: Transition {
 }
 
 private struct ArrivalPhase: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let edge: Edge
   let phase: TransitionPhase
 
@@ -70,7 +89,7 @@ private struct ArrivalPhase: ViewModifier {
 }
 
 private struct Moves<Value: Equatable>: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let move: Move
   let value: Value
 
@@ -87,8 +106,19 @@ private struct Moves<Value: Equatable>: ViewModifier {
   }
 }
 
+private struct Rolls: ViewModifier {
+  @Environment(\.isMotionReduced) private var isReduced
+  let value: Int
+
+  func body(content: Content) -> some View {
+    content
+      .contentTransition(isReduced ? .identity : .numericText(value: Double(value)))
+      .animation(isReduced ? nil : Animation(MotionPlan(.arrive, isReduced: false)), value: value)
+  }
+}
+
 private struct Breathes: ViewModifier {
-  @Environment(\.accessibilityReduceMotion) private var isReduced
+  @Environment(\.isMotionReduced) private var isReduced
   let isWaiting: Bool
 
   func body(content: Content) -> some View {

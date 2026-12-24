@@ -14,12 +14,47 @@ struct SpecimenPage {
     app.staticTexts.allElementsBoundByIndex
   }
 
+  /// The labels VoiceOver stops at. It says a button by its label alone, while
+  /// XCUITest lists the texts drawn inside one, hidden or not.
+  func spoken() throws -> [String] {
+    var labels: [String] = []
+    var waiting: [any XCUIElementSnapshot] = try [app.snapshot()]
+    while let element = waiting.popLast() {
+      if [.button, .staticText].contains(element.elementType) {
+        labels.append(element.label)
+      } else {
+        waiting += element.children
+      }
+    }
+    return labels
+  }
+
   func text(_ label: String) -> XCUIElement {
     app.staticTexts[label].firstMatch
   }
 
   func button(_ label: String) -> XCUIElement {
     app.buttons[label]
+  }
+
+  func field(_ label: String) -> XCUIElement {
+    app.textFields[label]
+  }
+
+  func secureField(_ label: String) -> XCUIElement {
+    app.secureTextFields[label]
+  }
+
+  /// Whether typing goes to it, or does before long.
+  func takesKeyboard(_ element: XCUIElement) -> Bool {
+    let focused = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
+    )
+    return XCTWaiter().wait(for: [focused], timeout: 3) == .completed
+  }
+
+  func toggle(_ label: String) -> XCUIElement {
+    app.switches[label]
   }
 
   func tab(_ label: String) -> XCUIElement {

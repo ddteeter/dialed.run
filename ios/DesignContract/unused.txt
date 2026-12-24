@@ -1,36 +1,14 @@
 # Names of the iOS design contract no screen draws yet, in the contract's order.
 # test/ios/design-use-sites.node.test.ts reads this: take a name out when you use it.
-Role.panel
-Role.tint
-Role.hairline
-Role.hairline2
-Role.muted
-Role.label
-Role.quiet
 Role.placeholder
 Role.photo
 Role.dialedText
-Role.coldText
 Role.unread
-Role.action
-Role.actionHover
-Role.inkHover
-Role.failure
 Role.hivizText
 Role.dialedTint
 Role.teal
-Role.accentInk
 TypeStep.display
-TypeStep.heading
 TypeStep.lead
-TypeStep.body
-TypeStep.small
-TypeStep.micro
-TypeStep.field
-TypeStep.monoXs
-TypeStep.monoSm
-TypeStep.monoMd
-TypeStep.monoLg
 Glyph.feed
 Glyph.closet
 Glyph.log

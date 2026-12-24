@@ -20,9 +20,11 @@
     {
       "skippedTests": [
         "ColorSpecimenTests",
+        "FormSpecimenTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
         "PlaceholderScreenTests",
+        "PrimitiveSpecimenTests",
         "TypeSpecimenTests"
       ],
       "target": {
