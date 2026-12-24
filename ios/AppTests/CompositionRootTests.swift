@@ -69,6 +69,15 @@ struct CompositionRootTests {
     await model.askAgain()
     #expect(model.screen == .finishFirst(.terms))
   }
+
+  @MainActor
+  @Test func `a build knows its own version, and stops where it is too old`() async {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "tooOld"])
+    #expect(root.version != nil)
+    let model = root.rootModel()
+    await model.askAgain()
+    #expect(model.screen == .update)
+  }
 }
 
 @MainActor

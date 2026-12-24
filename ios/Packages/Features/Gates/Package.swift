@@ -21,16 +21,20 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "Gates", targets: ["Gates"])],
   dependencies: [
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDomain"),
     .package(path: "../../DialedPlatform"),
+    .package(path: "../../DialedRunStore"),
     .package(path: "../../DialedTestSupport")
   ],
   targets: [
     .target(
       name: "Gates",
       dependencies: [
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
-        .product(name: "DialedPlatform", package: "DialedPlatform")
+        .product(name: "DialedPlatform", package: "DialedPlatform"),
+        .product(name: "DialedRunStore", package: "DialedRunStore")
       ],
       swiftSettings: strict
     ),
@@ -38,8 +42,10 @@ let package = Package(
       name: "GatesTests",
       dependencies: [
         "Gates",
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedPlatform", package: "DialedPlatform"),
+        .product(name: "DialedRunStore", package: "DialedRunStore"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport")
       ],
       swiftSettings: strict

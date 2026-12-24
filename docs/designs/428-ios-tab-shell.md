@@ -31,12 +31,18 @@ in four PRs, so there is something to use after the first.
 what happened, as the table in #1970 says. It is an argument of its own, apart
 from the step that removes the photos and the closet's copy.
 
-- Sign-out calls `forgetAll()` first. If that throws, the runner stays signed in
-  and can press again.
+- Sign-out calls `forgetAll()` first. If a step throws, the runner stays signed
+  in and can press again, and `signedIn(as:)` shows what is left of their runs.
+- Until #1972 wires the real store, `App/` passes `NoRunsYet`: no build notices
+  runs, so there are none to hide.
 - `hide()` ends before sign-in can be shown, so no new token can come first.
 - A phone not unlocked yet throws, and is asked again at the front.
-- Update required is asked of `GET /v1/meta` before anything else. No answer
-  is not a refusal: the app goes on.
+- Update required is asked of `GET /v1/meta` with the gate, and outranks it.
+  With no answer, what the server last said holds, from the start on. If it
+  never said, the app goes on, and stops if the answer then says too old. A page
+  of the website that is open is not closed for it: it is asked again after.
+- No answer from the server holds up a sign-in, a sign-out or a session that
+  ends: `run()` acts on each change at once, and asks beside its loop.
 
 **3. A session that ends in a form (S-12).** The root knows whether a form holds
 something typed, through a value forms set.

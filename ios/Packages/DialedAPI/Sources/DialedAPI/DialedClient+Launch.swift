@@ -18,6 +18,12 @@ public extension DialedClient {
     }
   }
 
+  /// The oldest version of the app the server still answers, where it names
+  /// one. It is asked with nobody signed in too.
+  func oldestVersion() async throws -> String? {
+    try await answered { try await api.meta().ok.body.json.minimumAppVersion }
+  }
+
   /// Whether the runner has yet to finish onboarding.
   func needsOnboarding() async throws -> Bool {
     try await answered { try await api.accountOnboarding().ok.body.json.required }

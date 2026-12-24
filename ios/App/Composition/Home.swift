@@ -6,7 +6,7 @@ extension CompositionRoot {
     HomeModel {
       await root.askAgain()
     } signOut: {
-      await root.signOut()
+      try await root.signOut()
     }
   }
 }

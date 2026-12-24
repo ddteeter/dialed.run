@@ -39,11 +39,7 @@ final class TabsScreenTests: XCTestCase {
       "closetFull", on: "closet", size: "UICTContentSizeCategoryAccessibilityXXXL"
     )
     page.tab("You").tap()
-    let signOut = page.button("Sign out, On this iPhone")
-    for _ in 0 ..< 6 where !signOut.isHittable {
-      page.app.swipeUp()
-    }
-    XCTAssertTrue(signOut.isHittable, "Sign out")
+    XCTAssertTrue(page.reach(page.button("Sign out, On this iPhone")), "Sign out")
     keepScreenshot(of: page.app, "you, largest text")
   }
 

@@ -15,6 +15,10 @@
     case newTerms
     case notSetUp
     case leaving
+    /// The phone refuses to end the session, on a screen with Sign out.
+    case signOutFails
+    /// The server answers only newer versions.
+    case tooOld
     case closetEmpty
     case closetOnePiece
     /// Pieces of each kind, with every tag and record a tile can have.

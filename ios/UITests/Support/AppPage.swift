@@ -23,6 +23,14 @@ struct AppPage {
     app.buttons[label].firstMatch
   }
 
+  /// Scrolls down until `element` can be pressed, and says whether it can.
+  func reach(_ element: XCUIElement) -> Bool {
+    for _ in 0 ..< 6 where !element.isHittable {
+      app.swipeUp()
+    }
+    return element.isHittable
+  }
+
   func tab(_ name: String) -> XCUIElement {
     app.tabBars.buttons[name].firstMatch
   }

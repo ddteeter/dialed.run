@@ -2,6 +2,7 @@
 /// coverage file and the router name screens by these cases.
 public enum ScreenID: String, CaseIterable, Sendable {
   case placeholder
+  case update
   case logIn
   case finishFirst
   case closet

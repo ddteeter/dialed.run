@@ -33,6 +33,17 @@ struct LaunchTests {
     #expect(try await client.accountGate() == .open)
   }
 
+  @Test(arguments: [
+    (#", "minimumAppVersion": "1.4.0""#, "1.4.0"), ("", nil)
+  ] as [(String, String?)])
+  func `the oldest version answered is the one the server names`(
+    sent: String, oldest: String?
+  ) async throws {
+    let client = try await client(answering: #"{"apiVersion": 1\#(sent)}"#)
+    #expect(try await client.oldestVersion() == oldest)
+    #expect(server.requests.map(\.path) == ["/v1/meta"])
+  }
+
   @Test(arguments: [true, false])
   func `onboarding is owed when the server says so`(owed: Bool) async throws {
     let client = try await client(answering: #"{"required": \#(owed)}"#)

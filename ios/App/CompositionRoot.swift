@@ -2,8 +2,10 @@ import DialedAdapters
 import DialedAPI
 import DialedClosetStore
 import DialedDebugHooks
+import DialedDomain
 import DialedMedia
 import DialedPlatform
+import DialedRunStore
 import Foundation
 
 /// Builds the real dependencies once. The models screens bind to are made in
@@ -22,6 +24,11 @@ struct CompositionRoot {
   let services: any AppServices
   let closet: any ClosetStore
   let photos: PhotoLoader
+  /// The runs waiting to be logged, told who is signed in.
+  let runs: any RunOwnership = NoRunsYet()
+  /// This build's own. Nothing where it is not one the server could name.
+  let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
+    .flatMap(AppVersion.init)
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
 

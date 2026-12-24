@@ -40,12 +40,15 @@
     }
 
     func signOut() async throws {
+      if scenario == .signOutFails {
+        throw APIFailure.locked
+      }
       try await sessions.signOut()
     }
 
     func accountGate() async throws -> AccountGate {
       switch scenario {
-      case .noUsername: .needsHandle
+      case .noUsername, .signOutFails: .needsHandle
       case .newTerms: .needsTerms
       case .leaving: .leaving
       default: .open
@@ -54,6 +57,14 @@
 
     func needsOnboarding() async throws -> Bool {
       scenario == .notSetUp
+    }
+
+    func oldestVersion() async throws -> String? {
+      scenario == .tooOld ? "999.0.0" : nil
+    }
+
+    func runner() async throws -> String {
+      "stub"
     }
 
     func closet() async throws -> [ClosetPiece] {

@@ -1,3 +1,4 @@
+public import DialedDesignCore
 public import DialedDomain
 public import Observation
 
@@ -9,6 +10,7 @@ public final class FinishFirstModel {
   public let unfinished: Unfinished
   /// The page of the website that is open over this screen.
   public var page: WebPage?
+  public private(set) var signingOut = ControlModel()
 
   private let root: RootModel
 
@@ -27,6 +29,12 @@ public final class FinishFirstModel {
   }
 
   public func signOut() async {
-    await root.signOut()
+    guard signingOut.begin() else { return }
+    do {
+      try await root.signOut()
+      signingOut.finish()
+    } catch {
+      signingOut.fail(because: CopyKey.auth(.ourEndFailed).text)
+    }
   }
 }

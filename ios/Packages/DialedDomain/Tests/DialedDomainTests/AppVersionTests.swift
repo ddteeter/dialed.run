@@ -1,4 +1,4 @@
-import DialedAPI
+import DialedDomain
 import Testing
 
 /// When the app says it must be updated (D-255).

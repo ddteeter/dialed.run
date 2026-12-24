@@ -37,6 +37,7 @@ public struct RootView<LogIn: View, FinishFirst: View, Home: View>: View {
   @ViewBuilder private var screen: some View {
     switch model.screen {
     case .starting: Color.clear.ground(.page)
+    case .update: UpdateView()
     case .logIn: logIn()
     case let .finishFirst(unfinished): finishFirst(unfinished).id(unfinished)
     case .home: home()

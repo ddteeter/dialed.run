@@ -1,5 +1,6 @@
 public import Gates
 public import SwiftUI
+import DialedDesignCore
 import DialedDesignSystem
 import DialedDomain
 
@@ -17,12 +18,19 @@ public struct FinishFirstView: View {
       Heading(model.unfinished.title, .screen)
       Words(model.unfinished.why)
       WebButton(model.unfinished.action, .ink, action: model.open)
-      ActionButton(.gate(.signOut), .secondary) {
-        Task { await model.signOut() }
+      ControlAction(model.signingOut, ifItFails: .you(.stillSignedIn), run: signOut) {
+        SubmitButton(
+          ButtonWords(.gate(.signOut), working: .you(.signingOut)), .secondary,
+          isSending: model.signingOut.isSending, action: signOut
+        )
       }
     }
     .webPage($model.page) {
       Task { await model.pageClosed() }
     }
+  }
+
+  private func signOut() {
+    Task { await model.signOut() }
   }
 }

@@ -25,6 +25,14 @@ struct LiveServices: AppServices {
     try await client.needsOnboarding()
   }
 
+  func oldestVersion() async throws -> String? {
+    try await client.oldestVersion()
+  }
+
+  func runner() async throws -> String {
+    try await client.account().id
+  }
+
   func closet() async throws -> [ClosetPiece] {
     try await client.closet()
   }
