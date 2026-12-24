@@ -37,6 +37,7 @@ import {
 } from "../../../db/schema-core";
 import { coreDb, primaryCoreDb, type PrimaryCoreDb } from "../../../env";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { columnQuery } from "../../../lib/sql/keyed-read";
 import { rowWhere } from "../../../lib/sql/row-where";
 import type {
@@ -1058,8 +1059,6 @@ export async function getEntryDetail(
     .from(reactions)
     .where(countedUsefulOf(eq(reactions.entryId, entryId)));
 
-  const observations = await observationsForRuns([run]);
-
   // Per-item flags are never public (docs/contracts.md): only the
   // entry's own owner sees them, regardless of the entry's share state.
   // Equivalent mutant on the first operand: `undefined === entry.userId`
@@ -1068,6 +1067,11 @@ export async function getEntryDetail(
   // things to a reader.
   // Stryker disable next-line ConditionalExpression
   const isOwner = viewerId !== undefined && viewerId === entry.userId;
+
+  // Their own run's weather may be what they just set, so it is never read
+  // from a replica that lags (#2248). Anyone else may read a stale one.
+  if (isOwner) pinPrimary("weather");
+  const observations = await observationsForRuns([run]);
 
   return {
     id: entry.id,

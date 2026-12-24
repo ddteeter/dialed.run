@@ -1157,15 +1157,64 @@ describe("retimeRun: A1's time correction", () => {
         },
       };
 
-      expect(await retime(racing, userId, runId, START + 1800)).toBe(
-        "no-weather",
-      );
+      // The move stood, with its weather in, and the answer says so (#2248).
+      expect(await retime(racing, userId, runId, START + 1800)).toBe("moved");
       expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
         startedAt: START + 1800,
         weatherStatus: settled,
       });
     },
   );
+
+  it("says no weather when the run was corrected to a third start in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb()
+          .update(runs)
+          .set({ startedAt: START + 3600, weatherStatus: "attached" })
+          .where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 3600,
+    });
+  });
+
+  it("says no weather when the run was deleted in the meantime", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "failed" });
+    const racing = {
+      attach: async () => {
+        await primaryCoreDb().delete(runs).where(eq(runs.id, runId));
+        return "pending";
+      },
+    };
+    expect(await retime(racing, userId, runId, START + 1800)).toBe(
+      "no-weather",
+    );
+  });
+
+  it("keeps the new time when another call had settled its weather already (#2248)", async () => {
+    const userId = newUlid();
+    const runId = await aRun(userId, { weatherStatus: "attached" });
+    expect(
+      await retime(
+        fakeWeather("skipped-resolved"),
+        userId,
+        runId,
+        START + 1800,
+      ),
+    ).toBe("moved");
+    expect(await getRun(primaryCoreDb(), userId, runId)).toMatchObject({
+      startedAt: START + 1800,
+    });
+  });
 
   it("keeps the new time when its hours are only too recent to fetch yet (D-156)", async () => {
     // Weather owed is not weather refused: the run stays pending at the new

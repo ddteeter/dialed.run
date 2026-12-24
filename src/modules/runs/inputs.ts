@@ -126,15 +126,14 @@ export const disconnectStravaInput = z.object({
 const CALLBACK_VALUE_MAX = 1024;
 
 /**
- * The callback's *search params*, which are looser than the input above on
- * purpose.
+ * The callback's *search params*.
  *
  * `validateSearch` runs before anything else and throws if it refuses, so
  * a redirect carrying `?code=` with nothing after it would blow up the
  * route rather than reach `stravaCallbackOutcome`, whose whole job is to
- * answer "no" politely. The tightening lives in `stravaCallbackInput`,
- * which the server function validates with. Only the length is held here
- * too: a value longer than any of Strava's is refused by both.
+ * answer "no" politely. `stravaCallbackInput`, which the server function
+ * validates with, lets an empty one through for the same reason (#2248).
+ * A value longer than any of Strava's is refused by both.
  */
 export const stravaCallbackSearch = z.object({
   code: textUpTo(CALLBACK_VALUE_MAX).optional(),
@@ -143,8 +142,8 @@ export const stravaCallbackSearch = z.object({
 });
 
 export const stravaCallbackInput = z.object({
-  code: z.string().min(1).max(CALLBACK_VALUE_MAX).optional(),
-  state: z.string().min(1).max(CALLBACK_VALUE_MAX).optional(),
+  code: z.string().max(CALLBACK_VALUE_MAX).optional(),
+  state: z.string().max(CALLBACK_VALUE_MAX).optional(),
   error: z.string().max(CALLBACK_VALUE_MAX).optional(),
 });
 

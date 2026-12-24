@@ -137,13 +137,12 @@ export function stravaCallbackOutcome(callback: {
   // undefined` is the case it cannot make on its own: with no cookie and
   // no `state` on the callback, undefined equals undefined and a forged
   // link would pass. A separate `state === undefined` arm would be
-  // redundant — an absent state can never equal a present cookie.
-  const expected = callback.expectedState;
-  return expected === undefined ||
-    callback.code === undefined ||
-    callback.state !== expected
+  // redundant — an absent state can never equal a present cookie. An empty
+  // value is an absent one, on either side.
+  const { expectedState: expected = "", code = "", state } = callback;
+  return expected === "" || code === "" || state !== expected
     ? { ok: false, reason: "That connection link expired. Try again." }
-    : { ok: true, code: callback.code };
+    : { ok: true, code };
 }
 
 /**

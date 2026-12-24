@@ -10,6 +10,7 @@ import { coreDb, primaryCoreDb } from "../../../env";
 import { observationsForEntries, observationsForRuns } from "../conditions";
 import { attachKit } from "../entries";
 import { changedSinceLoaded } from "../../../lib/seen-revision";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nearestMatch, type BestMatch, type HistoryEntry } from "./prefill";
 import type {
@@ -214,6 +215,8 @@ export async function verdictBacklog(userId: string): Promise<Backlog> {
   // The runner's saved zone is read beside them: a row with no observed
   // zone is dated in it, as every other screen dates such a run (#1578).
   const history = await ownHistory(userId);
+  // The runner's own runs, whose weather they may have just set (#2248).
+  pinPrimary("weather");
   const [rowConditions, historyConditions, home] = await Promise.all([
     observationsForRuns(unjudged),
     observationsForEntries(database, history),
