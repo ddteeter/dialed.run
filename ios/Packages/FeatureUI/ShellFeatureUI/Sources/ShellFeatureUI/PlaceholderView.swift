@@ -1,6 +1,7 @@
 public import Shell
 public import SwiftUI
 import DialedDesignSystem
+import DialedDomain
 
 /// The example screen's view (docs/ios/workplan/05-testing.md, section 3):
 /// it binds `PlaceholderModel`, lays out primitives and calls its intents,
@@ -13,7 +14,9 @@ public struct PlaceholderView: View {
   }
 
   public var body: some View {
-    Heading(model.title, .screen)
-      .onAppear(perform: model.appeared)
+    Screen(.placeholder) {
+      Heading(model.title, .screen)
+    }
+    .onAppear(perform: model.appeared)
   }
 }

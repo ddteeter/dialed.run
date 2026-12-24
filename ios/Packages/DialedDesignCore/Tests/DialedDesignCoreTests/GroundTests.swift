@@ -16,6 +16,8 @@ struct GroundTests {
     (.ink, .dark, Surface(column: .dark, fill: .panel, edge: .hairline)),
     (.press, .light, Surface(column: .dark, fill: .ground, edge: nil)),
     (.press, .dark, Surface(column: .light, fill: .ground, edge: nil)),
+    (.sheet, .light, Surface(column: .light, fill: .panel, edge: nil)),
+    (.sheet, .dark, Surface(column: .dark, fill: .panel, edge: nil)),
     (.paper, .light, Surface(column: .light, fill: .ground, edge: nil)),
     (.paper, .dark, Surface(column: .light, fill: .ground, edge: nil))
   ])

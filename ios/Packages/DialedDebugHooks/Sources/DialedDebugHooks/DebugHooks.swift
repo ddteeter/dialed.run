@@ -35,6 +35,8 @@
     case icon
     case motion
     case primitives
+    case sheets
+    case shell
     case type
   }
 #else
