@@ -42,8 +42,14 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    changed behind an unchanged UI — invoke the `pr-demo-video` skill: a
    throwaway spec in `e2e/scratch/`, scoped to the change. Work with no
    user-visible effect needs no video.
-   A PR that changes an iOS screen, permission or notification also runs
-   the `apple-standards` skill, and its findings go in the body.
+   A PR that changes an iOS screen, permission or notification records its
+   video with the `pr-demo-video-ios` skill instead, and also runs the
+   `apple-standards` skill, whose findings go in the body.
+   **Any PR that touches `ios/`** runs `ios/scripts/check` before it ships,
+   with `--ui` when a screen changed: the push gate runs no simulator test.
+   Its body names the API change (`none`, `additive`, or `breaking` with the
+   new minimum version, D-255), and it commits no `Package.resolved` change
+   it did not mean to make.
 4. **Test kinds.** Check every test the branch adds against the table in
    `.claude/rules/testing.md` §Which kind of test. A new e2e spec that a
    dom test could replace gets rewritten as one. A flow the branch changed

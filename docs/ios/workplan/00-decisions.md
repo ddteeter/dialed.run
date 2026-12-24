@@ -197,31 +197,16 @@ governs anything); `ios-v1` (governs only work after the friends build).
 
 ## Open
 
-Decisions still to be made. Each blocks the work named; ask the owner
-before building past it.
+Nothing is open here. What this section used to ask, and where each answer
+is recorded:
 
-- **Where do shared operation bodies live now that modules have
-  sub-modules?** Q-01 and C-6 said one `ops.ts` per module, before design
-  261 gave modules sub-modules, each with its own door. Blocks API-10 (the
-  shared-body pattern) and every API operation after it that shares a body
-  with a web server function.
-- **One closet read or two?** `GET /v1/pieces` serves personal API tokens
-  today and returns no photos. The app needs the closet with photos under
-  a session. Either that operation grows to serve both, or the session
-  read is a second operation. Blocks API-10, and through it the closet
-  screen.
-- **The `health` run source and `external_id`.** The run source list has
-  no `health` value, and de-duplication (S-08) needs an `external_id`
-  column and its index. That is a contract and schema change, so the
-  schema protocol's stop applies (`.claude/rules/schema.md`). A second
-  question rides with it: whether Health intake has its own path or goes
-  through `submitManualRun` with a new source. Blocks API-15a, and through
-  it the friends build's run logging and the Q-05 on-device proof.
-- **Do the handle step and onboarding hand off to the web in the friends
-  build?** The plan has every root gate except signed out and update
-  required open a "finish this on the web" hand-off. Blocks FEAT-02a and
-  API-11a.
-- **Does the read-only feed open profiles?** Profiles are `ios-v1`
-  (API-13b, FEAT-07b). If an author's name in the friends feed opens a
-  profile, it opens the web or the profile read moves into the friends
-  cut. Blocks FEAT-07a and the scope of API-13a.
+- **Where shared operation bodies live:** one `ops/` sub-module per module
+  (D-274).
+- **One closet read or two:** the app has session rows of its own (D-275).
+- **The `health` run source and `external_id`:** both exist, and Health
+  intake has its own path (D-278, design 379).
+- **The handle step and onboarding in the friends build:** both open the
+  website (round 73, item 13).
+- **Whether the read-only feed opens profiles:** it doesn't. The website's
+  feed and run page don't link a runner's name, and round 73 (items 8 and 9)
+  adds no link.
