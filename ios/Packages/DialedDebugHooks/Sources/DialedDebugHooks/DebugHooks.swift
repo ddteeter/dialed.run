@@ -14,7 +14,8 @@
         apiBaseURL: environment["API_BASE_URL"].flatMap { URL(string: $0) },
         stubScenario: environment["DIALED_STUB_SCENARIO"],
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
-        isMotionReduced: arguments.contains("-reduceMotion")
+        isMotionReduced: arguments.contains("-reduceMotion"),
+        testSession: environment["DIALED_TEST_SESSION"]
       )
     }
   }
@@ -26,6 +27,9 @@
     public let specimen: Specimen?
     /// Whether the app moves as if Reduce Motion is on.
     public let isMotionReduced: Bool
+    /// A bearer token a journey starts signed in with. It is held in memory
+    /// and never reaches the Keychain.
+    public let testSession: String?
   }
 
   /// A screen that shows every value of one design contract.
@@ -51,5 +55,6 @@
   public struct DebugSettings: Equatable, Sendable {
     public let apiBaseURL: URL? = nil
     public let stubScenario: String? = nil
+    public let testSession: String? = nil
   }
 #endif

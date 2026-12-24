@@ -120,6 +120,7 @@ exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
 const SWIFT = `#!/bin/sh
 name=$(basename "$PWD")
 echo "swift $1 $name PLANT_FAIL=\${PLANT_FAIL:-}" >>"$MACHINE/calls"
+[ -z "\${DIALED_API_URL:-}" ] || echo "api DIALED_API_URL=$DIALED_API_URL SEED_URL=$SEED_URL" >>"$MACHINE/calls"
 while [ "$#" -gt 0 ]; do
   [ "$1" != --event-stream-output-path ] || events=$2
   shift
@@ -143,8 +144,8 @@ echo xcodegen >>"$MACHINE/calls"
 
 /**
  * `wrangler` records its call. `vite` becomes a server on the port it was
- * given, with a child of its own as vite has workerd, unless the test asks
- * for one that exits.
+ * given, with a child of its own as vite has workerd, and `tsx` the seed
+ * server for that port, unless the test asks for one that exits.
  */
 const NPX = `#!/bin/sh
 echo "npx $*" >>"$MACHINE/calls"
@@ -156,6 +157,9 @@ vite)
   sleep 300 &
   echo $! >"$MACHINE/grandchild"
   exec "$NODE" "$MACHINE/server.cjs" "$5" ;;
+tsx)
+  if [ -e "$MACHINE/no-seed" ]; then echo "seed: broken"; exit 1; fi
+  exec "$NODE" "$MACHINE/seed-server.cjs" "$DIALED_E2E_PORT" ;;
 esac
 `;
 
@@ -166,6 +170,19 @@ require("node:http")
     response.end();
   })
   .listen(Number(process.argv[2]));
+`;
+
+/**
+ * The seed server's `/health` and its port, the Worker's + 100
+ * (`e2e/support/seed-server.ts`).
+ */
+const SEED_SERVER = `
+require("node:http")
+  .createServer((request, response) => {
+    response.statusCode = request.url === "/health" ? 200 : 404;
+    response.end();
+  })
+  .listen(Number(process.argv[2]) + 100, "127.0.0.1");
 `;
 
 const PREFLIGHT = `#!/bin/sh
@@ -283,6 +300,7 @@ export function newMachine(): Machine {
   executable(path.join(bin, "swift"), SWIFT);
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
+  writeFileSync(path.join(directory, "seed-server.cjs"), SEED_SERVER);
   writeFileSync(callLog, "");
   writeFileSync(state, JSON.stringify({ devices: {} }));
   fillRepo(repo);

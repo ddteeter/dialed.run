@@ -15,6 +15,11 @@ lane_load() {
   set -a
   # shellcheck source=/dev/null
   . "$LANE_ENV"
+  # The seed server's port follows the Worker's (e2e/support/seed-server.ts),
+  # so it is worked out here and not kept in lane.env.
+  SEED_PORT=$((DIALED_E2E_PORT + 100))
+  SEED_URL="http://127.0.0.1:$SEED_PORT"
+  export SEED_PORT SEED_URL
   set +a
 }
 

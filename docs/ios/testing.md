@@ -18,12 +18,13 @@ The commands an agent works with (design 392). Each is a script in
 | `test-logic [<package>… \| --changed]`       | the logic packages' tests, on the Mac: no simulator, no slot                                   |
 | `test-hosted`                                | `AppTests/`, inside the app                                                                    |
 | `test-screens`                               | the screen tests                                                                               |
-| `journeys`                                   | the journeys, one at a time                                                                    |
-| `results <xcresult>… [--json]`               | reads result bundles again                                                                     |
+| `journeys`                                   | the journeys, one at a time, against the lane's Worker, which it starts                        |
+| `test-api`                                   | `DialedAPI`'s tests on the Mac against the lane's Worker, which it starts                      |
+| `results <xcresult>… [--coverage] [--json]`  | reads result bundles again                                                                     |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
-| `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker                                           |
+| `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker and seed server                           |
 
 `test-hosted`, `test-screens` and `journeys` take:
 
@@ -43,6 +44,24 @@ booted for a run is shut down after it.
 
 Each boot switches the simulator to dark and back once. A new or erased one
 ignores a test's own switch to dark until that is done (#2194).
+
+## Against the real Worker
+
+`journeys` and `test-api` start the lane's Worker and seed server when they
+are not up (design 411), and leave them up. `lane-env stop` or `lane-down`
+stops them. Their logs are `ios/.derived/worker/log` and `seed/log`; one that
+would not start leaves `worker-failed.log` or `seed-failed.log`, and the run
+ends `RESULT journeys failed at=lane-env`, exit 3.
+
+A journey makes its own account through `SeedClient` in
+`ios/UITests/Support/`, which reads `SEED_URL`, then launches the app with
+`API_BASE_URL` and `DIALED_TEST_SESSION`. The scenarios it can ask for are in
+`docs/designs/410-seed-scenarios.md`. A journey goes in
+`ios/UITests/Journeys/`, and its class name in `Screens.xctestplan`'s
+`skippedTests`; a screen test's class name goes in `Journeys.xctestplan`'s.
+A test in `DialedAPI` that needs the
+Worker is skipped when `DIALED_API_URL` is unset, as it is under
+`test-logic`.
 
 ## Before you ship
 
@@ -72,8 +91,8 @@ It goes on by itself when one ends. Start a long run in the background.
 ## The check files
 
 `checkScreen` (TEST-05) writes what it finds as `*.jsonl` files in the folder
-`DIALED_CHECKS_DIR` names, one JSON object per line. Any of them fails the
-run. `screen` and `state` are on each but `coverage`, which has `screen`.
+`DIALED_CHECKS_DIR` names, one JSON object per line with `kind`, `screen` and
+`state`. Any of them but a `visit` fails the run.
 
 | `kind`       | other fields                                    |
 | ------------ | ----------------------------------------------- |
@@ -81,7 +100,12 @@ run. `screen` and `state` are on each but `coverage`, which has `screen`.
 | `target`     | `type`, `id`, `label`, `width`, `height`        |
 | `transcript` | `diff`                                          |
 | `ax5`        | `id`, `maxX`, `width`                           |
-| `coverage`   |                                                 |
+| `visit`      |                                                 |
+
+`checkScreen` writes a `visit` each time it runs. `results --coverage` reads
+them after every screen test and journey has run, and fails on a `ScreenID`
+with no visit unless `ios/UITests/a11y-coverage.json` lists it with a reason,
+and on a listed one that was visited, so the list only shrinks.
 
 ## Measured limits
 
