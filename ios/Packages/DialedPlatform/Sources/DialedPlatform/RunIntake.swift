@@ -35,9 +35,8 @@ public actor RunIntake {
     self.clock = clock
   }
 
-  /// Looks for new runs and asks about each. Call it whenever there may be
-  /// one: at launch, on an alert, when the phone is unlocked, when the app
-  /// comes to the front.
+  /// Looks for new runs and asks about each. The app calls `RunWatch.look()`,
+  /// which says when, and an alert calls this.
   public func check() async -> Check {
     await inTurn { await $0.readNew() }
   }

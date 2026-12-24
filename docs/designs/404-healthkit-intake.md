@@ -24,6 +24,10 @@ Everything that decides is in a logic package; the adapters only call Apple.
 
 - **One check at a time.** Launch, the observer, unlocking and coming to the
   front all call `check()`, and two at once would read from the same anchor.
+- **The alerts start once the runner has been asked, not at a launch before
+  it.** Apple refuses an observer until then, and "from now on" is set by the
+  first look. So `RunWatch.look()` does both: at launch, at the front, on
+  unlock, and as soon as `ask()` returns. The app wiring calls it at each.
 - **Saved, then asked.** A crash between the two loses a notification, never
   the run: the list is the guaranteed path.
 - **One run, one prompt, though two apps wrote it.** A watch and Garmin
