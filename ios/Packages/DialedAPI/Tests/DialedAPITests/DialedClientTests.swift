@@ -4,6 +4,7 @@ import DialedTestSupport
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
+import Synchronization
 import Testing
 
 struct DialedClientTests {
@@ -99,7 +100,7 @@ struct DialedClientTests {
   }
 
   @Test func `signing out forgets the session, whatever the server says`() async throws {
-    for answer in [nil, Self.problem("AUTH_REQUIRED", 401), .init(body: "{}")] {
+    for answer in [nil, Self.problem("AUTH_REQUIRED", 401), .init(body: #"{"signedOut": true}"#)] {
       try await startSession()
       server.answer = answer
       try await client.signOut()
@@ -108,6 +109,30 @@ struct DialedClientTests {
       #expect(await changes.next() == .signedOut)
     }
     #expect(server.requests.allSatisfy { $0.headerFields[.authorization] == "Bearer old" })
+  }
+
+  @Test func `signing out does not wait for the server`() async throws {
+    try await startSession()
+    server.answer = .init(body: #"{"signedOut": true}"#, headers: ["set-auth-token": "swapped"])
+    let sessions = sessions
+    let held = Mutex<[SessionToken?]>([])
+    server.during {
+      let token = try? await sessions.token()
+      held.withLock { $0.append(token) }
+      // Someone else signs in before the answer comes.
+      try? await sessions.signIn(#require(SessionToken("next")))
+    }
+    try await client.signOut()
+    #expect(held.withLock(\.self) == [nil])
+    #expect(server.requests.map { $0.headerFields[.authorization] } == ["Bearer old"])
+    #expect(try await sessions.token()?.bearer == "next")
+  }
+
+  @Test func `signing out with nobody signed in asks the server nothing`() async throws {
+    try await client.signOut()
+    #expect(server.requests.isEmpty)
+    var changes = sessions.changes.makeAsyncIterator()
+    #expect(await changes.next() == .signedOut)
   }
 
   @Test func `a locked phone is not signed out, and nothing is sent`() async throws {
@@ -217,12 +242,13 @@ struct DialedClientTests {
     }
   }
 
-  @Test func `the operations with no session are the contract's`() throws {
+  @Test func `the server and the operations with no session are the contract's`() throws {
     let contract = URL(filePath: #filePath).deletingLastPathComponent()
       .appending(path: "../../../../../openapi/v1.json").standardized
     let file = try JSONDecoder().decode(Contract.self, from: Data(contentsOf: contract))
     let open = file.paths.values.flatMap(\.values).filter { ($0.security ?? []).isEmpty }
     #expect(Set(open.map(\.operationId)) == SessionMiddleware.withoutSession)
+    #expect(file.servers.map(\.url) == [DialedClient.contractServer])
   }
 
   @Test func `the app's own transport can be made`() throws {
@@ -231,6 +257,11 @@ struct DialedClientTests {
 }
 
 private struct Contract: Decodable {
+  struct Server: Decodable {
+    let url: URL?
+  }
+
+  let servers: [Server]
   let paths: [String: [String: Operation]]
 }
 

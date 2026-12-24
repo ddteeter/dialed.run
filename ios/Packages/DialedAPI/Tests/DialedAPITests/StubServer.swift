@@ -19,6 +19,7 @@ final class StubServer: ClientTransport {
     var answer: Answer?
     var failure: any Error = URLError(.notConnectedToInternet)
     var requests: [HTTPRequest] = []
+    var during: (@Sendable () async -> Void)?
   }
 
   private let state = Mutex(State())
@@ -38,11 +39,20 @@ final class StubServer: ClientTransport {
     state.withLock(\.requests)
   }
 
+  /// Does `work` after each request arrives, before its answer leaves.
+  func during(_ work: @escaping @Sendable () async -> Void) {
+    state.withLock { $0.during = work }
+  }
+
   @concurrent func send(
     _ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String
   ) async throws -> (HTTPResponse, HTTPBody?) {
-    let answer = try state.withLock { state in
+    let during = state.withLock { state in
       state.requests.append(request)
+      return state.during
+    }
+    await during?()
+    let answer = try state.withLock { state in
       guard let answer = state.answer else { throw state.failure }
       return answer
     }

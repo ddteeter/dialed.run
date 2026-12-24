@@ -65,10 +65,14 @@ public actor SessionStore {
     announce.yield(.signedIn)
   }
 
-  /// Forgets the session on this device, whatever the server said.
-  public func signOut() throws {
+  /// Forgets the session on this device, and gives the token it had, for
+  /// telling the server.
+  @discardableResult
+  public func signOut() throws -> SessionToken? {
+    let ended = try token()
     try forget()
     announce.yield(.signedOut)
+    return ended
   }
 
   /// Keeps a token the server sent in place of `old`, unless someone has

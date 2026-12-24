@@ -10,6 +10,9 @@ public struct DialedClient: Sendable {
   /// The contract's own limit, in bytes.
   private static let largestPhoto = 10_485_760
 
+  /// Where the contract says the API is.
+  public static let contractServer = try? Servers.Server1.url()
+
   private let sessions: SessionStore
   let api: Client
 
@@ -53,11 +56,12 @@ public struct DialedClient: Sendable {
     )
   }
 
-  /// Ends the session here whatever the server says: with no signal it stays
-  /// open there until it runs out.
+  /// Ends the session here at once, then tells the server. What it says
+  /// changes nothing: with no signal the session stays open there until it
+  /// runs out.
   public func signOut() async throws {
-    _ = try? await api.signOut()
-    try await kept { try await sessions.signOut() }
+    guard let ended = try await kept({ try await sessions.signOut() }) else { return }
+    _ = try? await SessionMiddleware.$ended.withValue(ended) { try await api.signOut() }
   }
 
   /// Who the session belongs to, asked of the server.
@@ -92,9 +96,9 @@ public struct DialedClient: Sendable {
 
   /// Runs a change to the session. The Keychain refuses one only while the
   /// phone is locked.
-  private func kept(_ change: () async throws -> Void) async throws {
+  private func kept<Answer>(_ change: () async throws -> Answer) async throws -> Answer {
     do {
-      try await change()
+      return try await change()
     } catch {
       throw APIFailure.locked
     }

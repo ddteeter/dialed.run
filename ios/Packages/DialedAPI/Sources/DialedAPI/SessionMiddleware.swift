@@ -12,6 +12,9 @@ struct SessionMiddleware: ClientMiddleware {
   /// A problem is a few hundred bytes. More than this is not one.
   private static let largestRefusal = 64 * 1024
 
+  /// The session a sign-out tells the server about. It is no longer held.
+  @TaskLocal static var ended: SessionToken?
+
   let sessions: SessionStore
 
   @concurrent func intercept(
@@ -44,6 +47,9 @@ struct SessionMiddleware: ClientMiddleware {
 
   /// A Keychain that cannot be read yet is its own failure, never signed out.
   private func token() async throws -> SessionToken? {
+    if let ended = Self.ended {
+      return ended
+    }
     do {
       return try await sessions.token()
     } catch {
