@@ -21,7 +21,8 @@
       "skippedTests": [
         "HarnessJourneyTests",
         "ProbeTests",
-        "SignInJourneyTests"
+        "SignInJourneyTests",
+        "WebsiteJourneyTests"
       ],
       "target": {
         "containerPath": "container:Dialed.xcodeproj",

@@ -90,4 +90,14 @@ struct ClosetPieceTests {
     #expect(Set(WebPage.allCases.map(\.id)).count == WebPage.allCases.count)
     #expect(WebPage.username.id == "/onboarding/handle")
   }
+
+  @Test func `a page that turns a visitor away is reached through log-in`() throws {
+    let website = try #require(URL(string: "https://app.dialed.run"))
+    let addresses = WebPage.allCases.map { $0.address(on: website).absoluteString }
+    #expect(addresses == [
+      "/auth/signup", "/account/forgot", "/privacy", "/onboarding/handle",
+      "/auth/login?redirect=/account/terms", "/auth/login?redirect=/",
+      "/auth/login?redirect=/account/leaving", "/closet/new"
+    ].map { "https://app.dialed.run\($0)" })
+  }
 }

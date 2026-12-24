@@ -1,3 +1,5 @@
+public import Foundation
+
 /// A page of the website the app opens in a browser sheet.
 public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case signUp = "/auth/signup"
@@ -12,5 +14,18 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
 
   public var id: String {
     rawValue
+  }
+
+  /// Where the page is on `website`. The browser sheet has a session of its
+  /// own, and these three pages send a visitor to the front page, so they are
+  /// reached through log-in, which sends on whoever is signed in.
+  public func address(on website: URL) -> URL {
+    switch self {
+    case .leaving, .setUp, .terms:
+      website.appending(path: "/auth/login")
+        .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
+    case .addPiece, .forgotPassword, .privacy, .signUp, .username:
+      website.appending(path: rawValue)
+    }
   }
 }

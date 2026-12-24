@@ -17,7 +17,8 @@ struct CompositionRootTests {
     #expect(root.debug.specimen == nil)
     #expect(!root.debug.isMotionReduced)
     #expect(root.debug.testSession == nil)
-    #expect(root.website.absoluteString == "https://dialed.run")
+    #expect(root.website.absoluteString == "https://app.dialed.run")
+    #expect(root.api.absoluteString == "https://api.dialed.run")
   }
 
   @Test func `a run can ask for Reduce Motion`() {
@@ -30,6 +31,7 @@ struct CompositionRootTests {
     )
     #expect(try await root.sessions.token()?.bearer == "seeded")
     #expect(root.website.absoluteString == "http://localhost:8787")
+    #expect(root.api.absoluteString == "http://localhost:8787")
   }
 
   @MainActor
@@ -42,9 +44,28 @@ struct CompositionRootTests {
   }
 
   @MainActor
+  @Test func `the browser sheet's data goes with the rest of what is kept`() async {
+    let data = CountedWebsiteData()
+    let root = CompositionRoot(
+      environment: ["DIALED_STUB_SCENARIO": "signedOut"], websiteData: data
+    )
+    await root.rootModel().askAgain()
+    #expect(data.clears == 1)
+  }
+
+  @MainActor
   @Test func `a stubbed start goes from the root to its screen`() async {
     let model = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "newTerms"]).rootModel()
     await model.askAgain()
     #expect(model.screen == .finishFirst(.terms))
+  }
+}
+
+@MainActor
+private final class CountedWebsiteData: WebsiteData {
+  private(set) var clears = 0
+
+  func clear() async {
+    clears += 1
   }
 }

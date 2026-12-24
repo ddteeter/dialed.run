@@ -13,8 +13,11 @@ import Foundation
 struct CompositionRoot {
   let debug: DebugSettings
   let clock = SystemClock()
-  /// The website, whose pages the app opens and whose API it calls.
+  /// The website, whose pages the app opens.
   let website: URL
+  /// The API, which is on a host of its own (D-252).
+  let api: URL
+  let websiteData: any WebsiteData
   let sessions: SessionStore
   let services: any AppServices
   let closet: any ClosetStore
@@ -22,12 +25,17 @@ struct CompositionRoot {
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
 
-  init(environment: [String: String]) {
+  init(
+    environment: [String: String], websiteData: any WebsiteData = SystemWebsiteData()
+  ) {
+    self.websiteData = websiteData
     debug = DialedDebugHooks.configure(environment)
+    // A lane's own Worker is both.
     website = debug.apiBaseURL ?? Self.production
+    api = debug.apiBaseURL ?? DialedClient.contractServer ?? website
     sessions = SessionStore(keychain: debug.keychain() ?? SystemKeychain())
     services = debug.services(sessions)
-      ?? LiveServices(client: DialedClient(server: website, sessions: sessions))
+      ?? LiveServices(client: DialedClient(server: api, sessions: sessions))
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
@@ -38,5 +46,6 @@ struct CompositionRoot {
     )
   }
 
-  private static let production = URL(string: "https://dialed.run") ?? URL(filePath: "/")
+  /// `dialed.run` itself is the marketing site (D-99).
+  private static let production = URL(string: "https://app.dialed.run") ?? URL(filePath: "/")
 }

@@ -24,7 +24,7 @@ private struct WebSheet: ViewModifier {
 
   func body(content: Content) -> some View {
     content.sheet(item: $page, onDismiss: closed) { page in
-      if let address = website?.appending(path: page.rawValue) {
+      if let address = website.map(page.address(on:)) {
         Browser(address: address).ignoresSafeArea()
       }
     }

@@ -25,23 +25,35 @@ So the slice can sign out only from the item 13 screens.
 **The root** (`RootModel`, in `Gates`) asks whether there is a session, then the
 account gate, then whether set-up is finished.
 
-- With no answer, the runner stays where they are. At a start that is the last
-  answer, kept in a file, so no signal is not a way past the terms.
+- A start shows the last answer at once, kept in a file, and asks behind it. With
+  no answer the runner stays where they are, so no signal is not a way past the
+  terms.
+- It asks again when the app comes to the front, but not while a page of the
+  website is open over one of these screens: a new screen would close it on the
+  runner. It asks when the page closes. The newest question's answer wins.
+- The browser sheet has a session of its own. The terms, set-up and leaving pages
+  send a visitor to the front page, so they are opened through the website's Log
+  in, which sends on whoever is signed in there.
 - A gate this build does not know counts as open. It could only be shown as a
   page with no words. The server still refuses what the gate forbids, and a gate
   that must stop everything raises the minimum version instead.
-- Each change of session removes the photos, the closet's copy and the last
-  answer before the next screen shows. A start with nobody signed in does it
+- Each change of session removes the photos, the closet's copy, the browser
+  sheet's data and the last answer before the next screen shows. A start with nobody signed in does it
   too, which finishes a sign-out the app was closed during.
 - A phone not unlocked since it restarted cannot read its session. The app shows
   neither the closet nor sign-in, and asks again when it comes to the front.
+- Signing out ends the session on the phone at once, and tells the server after.
+- Pages open on `app.dialed.run` and calls go to `api.dialed.run` (D-99, D-252). A
+  run against a lane's Worker uses its one address for both.
 
 **Log in** (`SignInModel`) checks nothing itself. The server refuses a value by
 its field and a code, and the app has the website's sentence for each.
 
 **The closet** (`ClosetModel` over `ClosetStore`, a protocol) shows the copy on the phone at
 once, then the server's answer. When that fails it says why, how old the copy is,
-and offers Try again. Its first screen has no filters, sort or badges, and leaves
+and offers Try again. It is read again when the app comes to the front and when a
+page of the website closes, and each read that works asks again for the photos
+that did not load. Its first screen has no filters, sort or badges, and leaves
 retired pieces out; #1971 adds them. "Add a piece" opens the website, with the
 arrow, until #1971's screen.
 
@@ -73,7 +85,7 @@ change on the website fails here.
 - Simulator, against stubs: each screen in every state above, with the
   accessibility audit, at the largest text size, dark, and with Reduce Motion.
 - Journeys, against the local Worker: log in to the closet; a seeded session to a
-  closet with one piece.
+  closet with one piece; each runner logs in for themselves in the browser sheet.
 - The real app's times go in `docs/ios/testing.md`.
 - The owner, on an iPhone with VoiceOver.
 
