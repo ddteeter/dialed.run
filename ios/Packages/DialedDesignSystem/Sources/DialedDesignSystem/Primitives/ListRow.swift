@@ -33,6 +33,7 @@ public struct WebRow: View {
 /// A ruled list's row that does something: only its verb answers a tap, and is
 /// heard with what it acts on (round 55, item 182.2).
 public struct ActionRow: View {
+  @Environment(\.dynamicTypeSize) private var size
   private let name: CopyKey
   private let words: ButtonWords
   private let isWorking: Bool
@@ -51,14 +52,19 @@ public struct ActionRow: View {
   public var body: some View {
     RowLayout(name, nil) {
       Button(action: action) {
-        WorkingLabel(words: words, isWorking: isWorking)
+        WorkingLabel(words: words, isWorking: isWorking, alignment: edge)
           .lettered(TypeStep.body, .coldText, .bold)
-          .frame(minWidth: Height.target, minHeight: Height.target, alignment: .trailing)
+          .frame(minWidth: Height.target, minHeight: Height.target, alignment: edge)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel(said)
     }
+  }
+
+  /// The row's own edge: its end, or its start once the verb is under the name.
+  private var edge: Alignment {
+    size.isAccessibilitySize ? .leading : .trailing
   }
 
   private var said: String {

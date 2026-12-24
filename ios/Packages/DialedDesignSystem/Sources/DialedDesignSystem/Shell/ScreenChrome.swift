@@ -1,4 +1,5 @@
 public import DialedDomain
+import DialedDesignCore
 import SwiftUI
 
 /// What a screen has at its top (iOS-1 item 7b, iOS-2 item 5).
@@ -30,8 +31,21 @@ struct ScreenBar: ViewModifier {
     case .band:
       content.toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-    case .signedOut, .tabRoot, .untitled:
+    case .signedOut, .tabRoot:
+      content.navigationBarTitleDisplayMode(.inline).overlay(alignment: .top) { BehindTheClock() }
+    case .untitled:
       content.navigationBarTitleDisplayMode(.inline)
     }
+  }
+}
+
+/// The page's ground behind the clock, so nothing scrolls into view there. No
+/// scroll edge style of the system's covers it on a screen whose bar is empty.
+private struct BehindTheClock: View {
+  var body: some View {
+    Color.clear.frame(height: 0)
+      .background(.role(.ground), ignoresSafeAreaEdges: .top)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }

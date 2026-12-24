@@ -52,6 +52,26 @@ something typed, through a value forms set.
 `ios/parity/screens.json`: every screen that opens the web has its page. This is
 #1969's step 6.
 
+## The page's edges
+
+A page scrolls under the clock, and under Log a run and the tab bar. Measured on
+a test app, iPhone 17, iOS 26.5, default text size, as still pictures: the
+label's lowest contrast with the pixels beside it. WCAG asks for 4.5.
+
+| "Log a run", over                      | light: stripes | white | black | dark: stripes | white | black |
+| -------------------------------------- | -------------- | ----- | ----- | ------------- | ----- | ----- |
+| the system's default edge              | 1.5            | 19.2  | 15.8  | 7.4           | 1.1   | 15.4  |
+| the default, the label held to the ink | 8.3            | 19.2  | 1.1   | 7.4           | 1.1   | 15.4  |
+| the page's colour behind the label     | 11.8           | 17.6  | 19.7  | 11.9          | 17.9  | 15.9  |
+| **the hard edge, which we use**        | 18.3           | 19.3  | 18.3  | 14.6          | 13.7  | 15.2  |
+
+- **The hard edge** is one modifier on `Screen`, and keeps the button the
+  system's. Apple's Layout page prefers it: "Instead of applying a solid or
+  semi-opaque background color beneath controls, use a scroll edge effect".
+- **At the top**, none of the system's edge styles covers the text on a screen
+  whose bar is empty. `ScreenBar` puts the page's ground behind the clock there.
+  Pushed screens have the system's bar.
+
 ## Contract touches
 
 - Schema, bindings, `/v1`: **none**. New package or dependency: **none**.
