@@ -499,6 +499,9 @@ describe("handleImportsBatch (102 §4, §8)", () => {
 
     expect(raced.fired()).toBe(true);
     expect(first.wrapped[0]?.wasRetried).toBe(true);
+    expect(deps.exceptions.map(({ error }) => error)).toStrictEqual([
+      new Error("import: the run it duplicates was deleted meanwhile"),
+    ]);
     const state = () =>
       deps.db
         .select({ status: imports.status, runId: imports.runId })

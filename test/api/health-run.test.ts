@@ -335,6 +335,20 @@ describe("two sends at once", () => {
     expect(await runsOf(userId)).toHaveLength(1);
   });
 
+  it("under one key answer the run that key made, whatever each sent", async () => {
+    const userId = newUlid();
+    const id = newUlid();
+    const earlier = saving(userId, { startedAt: NOW - DAY });
+    const raced = beforeNextWriteBatch(() => earlier.save(id));
+    const run = { id, weatherStatus: "none", deduplicated: false };
+    expect(await saving(userId).save(id)).toStrictEqual({
+      state: "saved",
+      run,
+    });
+    expect(raced.fired()).toBe(true);
+    expect(await runsOf(userId)).toMatchObject([{ id, startedAt: NOW - DAY }]);
+  });
+
   it("find a run typed in between", async () => {
     const userId = newUlid();
     const { save } = saving(userId);
