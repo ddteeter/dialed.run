@@ -534,6 +534,9 @@ export function VerdictBacklog({
     // A key the table does not claim stays the browser's — Tab above all,
     // which is how the outfit cell is reached at all.
     if (action === undefined) return;
+    // Enter on Use, Pick or a verdict presses that control: only the row
+    // itself saves with it (#2241).
+    if (action.kind === "save" && event.target !== event.currentTarget) return;
     event.preventDefault();
     if (action.kind === "move") {
       setSelected(rowAfterMove(here, action.by, rows.length));

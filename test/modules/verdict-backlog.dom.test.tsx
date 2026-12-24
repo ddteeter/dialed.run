@@ -705,6 +705,39 @@ describe("VerdictBacklog: the keyboard", () => {
   });
 });
 
+describe("VerdictBacklog: Enter on a control inside the row (#2241)", () => {
+  it.each([
+    ["Use", () => useIn(0)],
+    ["Pick", () => screen.getByRole("link", { name: /^Pick/u })],
+    ["a verdict", () => slot(/^Way warm$/u)],
+  ])("is left to %s, and saves nothing", async (_name, control) => {
+    const saveRow = await renderTable([row()]);
+    fireEvent.keyDown(here(), { key: "3" });
+
+    // `fireEvent` answers false when the event was prevented: the browser
+    // then never presses the control.
+    expect(fireEvent.keyDown(control(), { key: "Enter" })).toBe(true);
+
+    expect(saveRow).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).not.toHaveTextContent("Pick an outfit");
+  });
+
+  it("still saves nothing when the row has all it needs", async () => {
+    const saveRow = await renderTable([row()]);
+    fireEvent.click(useIn(0));
+    fireEvent.keyDown(here(), { key: "3" });
+
+    fireEvent.keyDown(slot(/^Way warm$/u), { key: "Enter" });
+    expect(saveRow).not.toHaveBeenCalled();
+  });
+
+  it("leaves the arrows and the digits to the row wherever focus is in it", async () => {
+    await renderTable([row(), bare]);
+    fireEvent.keyDown(useIn(0), { key: "ArrowDown" });
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+  });
+});
+
 describe("VerdictBacklog: saving", () => {
   it("sends the kit and the verdict, then moves on", async () => {
     const saveRow = await renderTable([row(), bare]);
