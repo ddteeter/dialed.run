@@ -482,90 +482,147 @@ describe("answerOf", () => {
 describe("decisionOn", () => {
   const root = "/t/tree";
   const decide = (name: string, args: object) =>
-    decisionOn(root, JSON.stringify({ toolCall: { name, args } })).decision;
+    decisionOn(root, JSON.stringify({ toolCall: { name, args } }));
   const shell = (CommandLine: string) => decide("run_command", { CommandLine });
 
   it.each([
-    "grep -rn 'db.batch' src",
-    "grep -rnE 'a|b$' src | head -20",
-    String.raw`grep -rn "db\.batch(" src 2>/dev/null`,
-    "rg -n --glob '*.ts' claim src && wc -l src/a.ts",
-    "ls -la; cat docs/contracts.md",
-    "grep -rn x src  2>&1 | head",
-    "ls 2>/dev/null\nwc -l a",
-    "find src -name '*.ts' -type f",
-    "cat /t/tree/src/a.ts",
-  ])("allows %s", (line) => {
-    expect(shell(line)).toBe("allow");
+    ["grep -rn 'db.batch' src", "grep '-rn' 'db.batch' 'src' </dev/null"],
+    [
+      "grep -rnE 'a|b$' src | head -20",
+      "grep '-rnE' 'a|b$' 'src' </dev/null | head '-20'",
+    ],
+    [
+      String.raw`grep "db\.x(" src 2>/dev/null`,
+      String.raw`grep 'db\.x(' 'src' </dev/null 2>/dev/null`,
+    ],
+    [String.raw`grep "a\"b\$c$" src`, `grep 'a"b$c$' 'src' </dev/null`],
+    [`grep "don't" src`, `grep 'don'"'"'t' 'src' </dev/null`],
+    [
+      "grep -rn --include '*.ts' claim src && wc -l src/a.ts",
+      "grep '-rn' '--include' '*.ts' 'claim' 'src' </dev/null && wc '-l' 'src/a.ts' </dev/null",
+    ],
+    ["ls -la; cat a.md", "ls '-la' </dev/null ; cat 'a.md' </dev/null"],
+    [
+      "ls 2>&1|head\nwc -l a",
+      "ls </dev/null 2>&1 | head ; wc '-l' 'a' </dev/null",
+    ],
+    ["cat 2>/dev/null a", "cat 'a' </dev/null 2>/dev/null"],
+    ["cat a'b'\"c\"d", "cat 'abcd' </dev/null"],
+    ["cat 'a # b' '*'", "cat 'a # b' '*' </dev/null"],
+    ["cat || cat", "cat </dev/null || cat </dev/null"],
+    ["cat /t/tree/src/a.ts", "cat '/t/tree/src/a.ts' </dev/null"],
+  ])("runs %s with every word in quotes", (line, CommandLine) => {
+    expect(shell(line)).toEqual({
+      decision: "allow",
+      overwrite: { CommandLine },
+    });
   });
 
   it.each([
-    "touch a",
-    "git log",
-    "npm test",
-    "",
-    "grep x src > out.txt",
-    "grep x src >> out.txt",
-    "grep x src | tee out.txt",
-    "grep x src; rm -rf src",
-    "grep x src && rm -rf src",
-    "grep x src\nrm -rf src",
-    "grep x src & rm -rf src",
-    "cat $(touch a)",
-    "cat `touch a`",
-    'cat "$(touch a)"',
-    'cat "$HOME/.ssh/config"',
-    "cat <(touch a)",
-    String.raw`cat \/etc/passwd`,
-    'cat "\\\n/etc/passwd"',
-    "FOO=1 grep x src",
-    "find . -exec touch a",
-    "find . -delete",
-    "find . -fprint a",
-    "rg --pre sh x",
-    "rg --pre=sh x",
-    "rg -nz x",
-    "rg -Fz x",
-    "rg -0z x",
-    "ls\n2>/dev/null sh -c 'touch a'",
-    "ls\n2>&1 sh -c 'touch a'",
-    "ls\n 2>/dev/null sh -c 'touch a'",
-    "2>/dev/null touch a",
-    "cat /etc/passwd",
-    "ls /",
-    "cat ~/.ssh/config",
-    "cat ../a",
-    "cat src/../../a",
-    "cat /t/tree/../a",
-    "cat /t/tree-2/a",
-    "cat '/etc'/passwd",
-    "grep --file=/etc/passwd x",
-    "grep -f/etc/passwd x",
-    "constructor",
-  ])("refuses %s", (line) => {
-    expect(shell(line)).toBe("deny");
+    ["another program", "touch a"],
+    ["git", "git log"],
+    ["ripgrep, whose options run programs", "rg x src"],
+    ["nothing", ""],
+    ["a property every object has", "constructor"],
+    ["a redirect", "grep x src > out.txt"],
+    ["an appending redirect", "grep x src >> out.txt"],
+    ["a pipe into a writer", "grep x src | tee out.txt"],
+    ["a second command", "grep x src; rm -rf src"],
+    ["a second command after &&", "grep x src && rm -rf src"],
+    ["a second line", "grep x src\nrm -rf src"],
+    ["a second line that starts with a redirect", "ls\n2>/dev/null sh -c 'x'"],
+    ["the same with the other redirect", "ls\n2>&1 sh -c 'x'"],
+    ["a background job", "grep x src & rm -rf src"],
+    ["a trailing separator", "ls ;"],
+    ["a substitution", "cat $(touch a)"],
+    ["backticks", "cat `touch a`"],
+    ["a substitution in quotes", 'cat "$(touch a)"'],
+    ["a variable in quotes", 'cat "$HOME/x"'],
+    ["a process substitution", "cat <(touch a)"],
+    ["an escape", String.raw`cat \/etc/passwd`],
+    ["a joined line", 'cat "\\\n/etc/passwd"'],
+    ["an assignment", "FOO=1 grep x src"],
+    ["a comment that hides a line break", "cat a # don't\ntouch b # don't"],
+    ["a comment that hides one in double quotes", 'cat a #"\ntouch b\n#"'],
+    ["a glob", "cat .?/outside.txt"],
+    ["another glob", "grep hi */*"],
+    ["a glob set", "cat .[.]/outside.txt"],
+    ["braces", "cat {a,../b}"],
+    ["a no-break space after a redirect", "ls 2>&1\u{A0}b"],
+    ["a carriage return", "ls 2>&1\r\nls"],
+    ["a NUL", "cat .\0./outside.txt"],
+    ["find -exec", "find . -exec touch a"],
+    ["find -delete", "find . '-delete'"],
+    ["find -fprint", "find . -fprint a"],
+    ["tail that never ends", "tail -5f a"],
+    ["the same with a plus", "tail +5f a"],
+    ["wc's output library", "wc --libxo=x a"],
+    ["an absolute path", "cat /etc/passwd"],
+    ["the root", "ls /"],
+    ["the home folder", "cat ~/x"],
+    ["the parent", "cat ../a"],
+    ["a path through the parent", "cat src/../../a"],
+    ["the parent of the worktree", "cat /t/tree/../a"],
+    ["a folder beside the worktree", "cat /t/tree-2/a"],
+    ["a path in joined quotes", "cat '/etc'/passwd"],
+    ["a long option's path", "grep --file=/etc/passwd x"],
+    ["a short option's path", "grep -f/etc/passwd x"],
+    ["a short option's parent path", "grep -nf../a x"],
+    ["a short option's path after =", "grep -f=/etc/passwd x"],
+    ["a short option's path after a dot", "grep -.f/etc/passwd x"],
+    ["find's parent path", "find -f.. -- -maxdepth 1"],
+  ])("refuses %s", (_, line) => {
+    expect(shell(line).decision).toBe("deny");
   });
 
-  it("lets a file tool read inside the worktree only", () => {
-    expect(decide("view_file", { AbsolutePath: "/t/tree/a", EndLine: 9 })).toBe(
-      "allow",
-    );
-    expect(decide("view_file", { AbsolutePath: "/etc/passwd" })).toBe("deny");
+  it("leaves nothing for zsh to expand in a word that starts with =", () => {
+    expect(shell("cat =wc")).toEqual({
+      decision: "allow",
+      overwrite: { CommandLine: "cat '=wc' </dev/null" },
+    });
   });
 
-  it.each(["write_to_file", "search_web", "invoke_subagent"])(
+  it("refuses an argument it doesn't know, such as another folder", () => {
+    for (const extra of [{ Cwd: "/t" }, { commandLine: "touch a" }]) {
+      const args = { CommandLine: "ls", ...extra };
+      expect(decide("run_command", args).decision).toBe("deny");
+    }
+  });
+
+  it("lets the file tool read inside the worktree", () => {
+    const args = { Path: "/t/tree/a.ts", StartLine: 1, EndLine: 9 };
+    expect(decide("read_file", args)).toEqual({ decision: "allow" });
+  });
+
+  it.each([
+    "/etc/passwd",
+    "/t/tree-2/a",
+    "/t/tree/../a",
+    "file:///etc/passwd",
+    " /etc/passwd",
+    "~/x",
+    "a.ts",
+    "/t/tree/%2e%2e/a",
+    String.raw`/t/tree/..\a`,
+    "/t/tree/a\n",
+  ])("refuses the file tool %j", (Path) => {
+    expect(decide("read_file", { Path }).decision).toBe("deny");
+  });
+
+  it.each(["write_file", "search_web", "invoke_subagent", "run_workflow"])(
     "refuses the tool %s",
     (name) => {
-      expect(decide(name, {})).toBe("deny");
+      expect(decide(name, {}).decision).toBe("deny");
     },
   );
 
-  it.each(["not json", "{}", ""])("refuses unreadable input %s", (input) => {
+  it.each(["not json", "{}", ""])("refuses unreadable input %j", (input) => {
     expect(decisionOn(root, input).decision).toBe("deny");
   });
 
   it("refuses everything without a worktree", () => {
-    const call = { toolCall: { name: "view_file", args: {} } };
-    expect(decisionOn("", JSON.stringify(call)).decision).toBe("deny");
+    const call = { name: "read_file", args: { Path: "/a" } };
+    const input = JSON.stringify({ toolCall: call });
+    expect(decisionOn("", input).decision).toBe("deny");
   });
 });

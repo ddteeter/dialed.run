@@ -352,7 +352,7 @@ export function fallbackPrompt(instructions: string): string {
   return [
     `The change under review is the diff in \`${DIFF_FILE}\`, and this working tree is the code with the change applied. Read the whole diff first, then the code around what it touches.`,
     "",
-    `You can read files, and search with these commands only: ${READERS.join(", ")}. Give paths relative to this folder and put search patterns in single quotes. Pipes work; changing folder, redirects, substitutions and every other command are refused. If a call is refused, find another way and go on.`,
+    `You can read files, and search with these commands only: ${READERS.join(", ")}. Give paths relative to this folder and put search patterns and globs in single quotes. Pipes work; changing folder, redirects, substitutions and every other command are refused. If a call is refused, find another way and go on.`,
     "",
     instructions.trim(),
     "",

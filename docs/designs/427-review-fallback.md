@@ -22,15 +22,21 @@ both readings.
   counts as no budget.
 - **It cannot change the repo.** Three layers, each on its own:
   1. It works in a detached worktree under the temp folder, with the diff
-     in a file, and the worktree is always removed.
+     in a file, and the worktree is always removed. A link the branch
+     commits arrives there as a plain file, so none leads out.
   2. agy runs in plan mode with its terminal sandbox. Its permission rules
-     allow reading that worktree and nine search commands, and deny
+     allow reading that worktree and the commands in `READERS`, and deny
      writing, MCP and fetching.
   3. A hook (`agy-hook.ts`, decided in `tool-policy.ts`) sees every tool
-     call first and refuses all but reading and searching inside the
-     worktree. A call the rules alone would stop ends agy's run, and a
-     call the hook refuses doesn't, so the review goes on. agy ignores a
+     call first. It allows agy's file reader and `READERS`, inside the
+     worktree, and refuses the rest, so the review goes on. agy ignores a
      hook that fails, so the script first checks that it refuses a write.
+     The branch's own agy folders are removed, and the hook runs outside
+     the worktree, so the branch can't bring or change a hook.
+- **The line that was checked is the line that runs.** The hook takes a
+  shell line apart, checks each word, and hands agy a new line with every
+  word in quotes. The first version judged the line as written, and a
+  second reader found six ways the shell read it differently.
 - **An unfinished run is not a clean review.** agy reports `SUCCESS` when
   it stops half-way at a refused call, and a clean review is also a short
   answer. So the prompt asks for a closing line, and an answer without it
@@ -49,7 +55,7 @@ makes it unnecessary.
 
 All in `test/scripts/codex-review.test.ts`, vitest: the models, the floors,
 the usage reading, the rules, the closing line, and the commands the hook
-allows and refuses. The glue that runs git and agy is tried by hand, as
+allows, rewrites and refuses. The glue that runs git and agy is tried by hand, as
 the Codex glue is.
 
 ## Issues

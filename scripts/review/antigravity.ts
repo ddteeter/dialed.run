@@ -34,6 +34,14 @@ The Antigravity CLI: where `agy update` installs it, or `AGY_BIN`.
 */
 const AGY = process.env.AGY_BIN ?? path.join(homedir(), ".local/bin/agy");
 const LIMIT_MINUTES = 40;
+/**
+ * agy lets a call through when its hook is late, and this Mac can be busy.
+ */
+const HOOK_LIMIT_SECONDS = 120;
+/**
+ * Where agy looks for a project's own hooks, plugins and settings.
+ */
+const AGY_FOLDERS = [".agents", ".agent", "_agents", "_agent", ".gemini"];
 const ESCAPED_QUOTE = String.raw`'\''`;
 
 /**
@@ -61,27 +69,32 @@ export interface FallbackReview {
 
 /**
  * The hook's shell command, run by the Node and tsx that run this script:
- * a worktree need not have its own `node_modules`.
+ * a worktree need not have its own `node_modules`. It leaves the reviewer's
+ * worktree first, where agy starts it, or tsx would take the branch's
+ * `tsconfig.json`, whose `paths` can replace the hook's imports.
  */
 function hookCommand(tree: string): string {
-  return [
+  const words = [
     process.execPath,
     createRequire(import.meta.url).resolve("tsx/cli"),
     path.join(import.meta.dirname, "agy-hook.ts"),
     tree,
-  ]
-    .map((word) => `'${word.replaceAll("'", () => ESCAPED_QUOTE)}'`)
-    .join(" ");
+  ];
+  const quoted = [import.meta.dirname, ...words].map(
+    (word) => `'${word.replaceAll("'", () => ESCAPED_QUOTE)}'`,
+  );
+  return `cd ${quoted[0] ?? ""} && ${quoted.slice(1).join(" ")}`;
 }
 
 /**
  * Stops the review unless the hook refuses a write: agy lets every call
  * through when its hook doesn't run.
  */
-function checkHook(command: string): void {
+function checkHook(command: string, cwd: string): void {
   const probe = spawnSync("/bin/sh", ["-c", command], {
+    cwd,
     encoding: "utf8",
-    timeout: 30_000,
+    timeout: HOOK_LIMIT_SECONDS * 1000,
     input: JSON.stringify({
       toolCall: { name: "run_command", args: { CommandLine: "touch x" } },
     }),
@@ -115,6 +128,9 @@ export function reviewWithAntigravity(review: FallbackReview): string {
     run("git", [
       "-C",
       review.root,
+      // A link the branch commits becomes a plain file, so none leads out.
+      "-c",
+      "core.symlinks=false",
       "worktree",
       "add",
       "--detach",
@@ -122,17 +138,19 @@ export function reviewWithAntigravity(review: FallbackReview): string {
       "HEAD",
     ]);
     writeFileSync(path.join(tree, DIFF_FILE), review.diff);
-    // The branch's own `.agents` could hold hooks: only this one runs.
-    rmSync(path.join(tree, ".agents"), { recursive: true, force: true });
-    mkdirSync(path.join(tree, ".agents"));
-    const hook = hookCommand(tree);
-    checkHook(hook);
+    // The branch's own hooks could run anything: only this one runs.
+    for (const folder of AGY_FOLDERS) {
+      rmSync(path.join(tree, folder), { recursive: true, force: true });
+    }
+    const hooks = path.join(tree, ".agents");
+    mkdirSync(hooks);
+    const command = hookCommand(tree);
+    checkHook(command, hooks);
+    const handler = { command, timeout: HOOK_LIMIT_SECONDS };
     writeFileSync(
-      path.join(tree, ".agents/hooks.json"),
+      path.join(hooks, "hooks.json"),
       JSON.stringify({
-        "read-only": {
-          PreToolUse: [{ matcher: "*", hooks: [{ command: hook }] }],
-        },
+        "read-only": { PreToolUse: [{ matcher: "*", hooks: [handler] }] },
       }),
     );
     const result = spawnSync(

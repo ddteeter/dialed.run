@@ -8,5 +8,11 @@ import { readFileSync } from "node:fs";
 import { decisionOn } from "./tool-policy";
 
 const root = process.argv[2] ?? "";
-const decision = decisionOn(root, readFileSync(0, "utf8"));
+let input = "";
+try {
+  input = readFileSync(0, "utf8");
+} catch {
+  // No input is refused, and agy lets a call through when its hook fails.
+}
+const decision = decisionOn(root, input);
 console.log(JSON.stringify(decision));
