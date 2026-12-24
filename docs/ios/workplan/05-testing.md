@@ -172,6 +172,8 @@ The seed server (S-33, TEST-07) listens on `127.0.0.1` at the lane port + 100:
 | `POST /accounts`        | `{journey}`         | `{email, password, userId, handle, token}`: a real account and a real bearer, never a session minted in the database |
 | `POST /seed/<scenario>` | `{userId, …params}` | `{ids: {…}}`, rows owned by that user                                                                                |
 
+The scenarios are listed in `docs/designs/410-seed-scenarios.md`, one file per feature in `e2e/support/seed-scenarios/`. `POST /accounts` also takes `stopAt`, `unconfirmed` or `no-handle`, for a journey about that gate.
+
 Every sign-up is placed: the Worker's access gate takes the placement from the request it answers, and only a test's in-process gate may place sign-ups nowhere (`signUpPlacement`, held by `test/architecture/sign-up-placement.test.ts`; both built, unmerged, on the sessions branch, `feat/ios-api-sessions`, #1799). The seed server signs up through the Worker, so it needs no exception.
 
 A journey launches the app with `DIALED_TEST_SESSION` and `API_BASE_URL`, so it starts signed in; only the sign-in journey signs in through the UI, and the app does not sign up in the friends build (D-251). One fresh account per journey (reasons in `e2e/support/accounts.ts`). Journeys in a lane run serially, since one Worker writes one local D1 file. Each lane has its own Worker, port, seed server, D1 state and simulator. None of this needs the paid Apple Developer account.
