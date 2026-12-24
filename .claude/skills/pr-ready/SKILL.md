@@ -17,7 +17,9 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
    0.172 or later, logged in. When the Codex seat is out of budget it
    reviews with Antigravity (`agy`, logged in) instead, which takes about
-   12 minutes. A flagged PR is not sent to Antigravity unless the
+   12 minutes. Every security fix runs with `--astra`, flagged in the brief
+   or not: the script can't tell one, and would send its diff to
+   Antigravity. A flagged PR is not sent to Antigravity unless the
    coordinator says to add `--allow-antigravity`. It prints one last line:
    - `review: <file> (<model>)`: the findings, in a file under the OS temp folder.
      Never copy them into the repo. Treat each finding as a review comment,
