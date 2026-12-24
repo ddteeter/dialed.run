@@ -9,14 +9,21 @@
 #
 # Not the run on the merge-base itself: `main` runs queue behind each other
 # and a newer push replaces a pending one, so most merge commits never get a
-# run. The newest completed `main` run whose commit this branch contains is
+# run. The newest measured `main` run whose commit this branch contains is
 # the closest honest measurement. Guardrails checks each report's
 # fingerprint (stryker version, config, lockfile) and drops any kill whose
 # test file this branch changed, so an older run can't vouch for a newer
 # test.
 set -eu
 : "${GUARDRAILS_SEED_DIR:?}"
-for run in $(sh "$(dirname "$0")/main-mutation-runs.sh" HEAD 10); do
+looked=10
+tried=0
+if ! runs=$(sh "$(dirname "$0")/main-mutation-runs.sh" HEAD "$looked"); then
+  echo "WARNING: Stryker will run COLD: main's mutation runs could not be listed. A cold push can take over an hour." >&2
+  exit 1
+fi
+for run in $runs; do
+  tried=$((tried + 1))
   # A run from before the upload step, or one whose every shard crashed,
   # has no artifact; try the next older one.
   if gh run download "$run" --pattern 'stryker-incremental-*' \
@@ -24,5 +31,5 @@ for run in $(sh "$(dirname "$0")/main-mutation-runs.sh" HEAD 10); do
     exit 0
   fi
 done
-echo "no completed mutation run on main that this branch contains has a seed" >&2
+echo "WARNING: Stryker will run COLD: none of main's measured mutation runs ($tried in this branch's history, of the newest $looked) has a report to seed from. A cold push can take over an hour." >&2
 exit 1
