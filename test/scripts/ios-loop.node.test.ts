@@ -871,6 +871,7 @@ describe("shot and video", () => {
 
   it("takes the set: light, dark and the largest text", () => {
     const machine = bootedMachine();
+    const before = machine.calls().length;
     const run = command(machine, "shot", ["--set"]);
     expect(run.status).toBe(0);
     const files = linesOf(run)
@@ -880,6 +881,7 @@ describe("shot and video", () => {
     expect(
       machine
         .calls()
+        .slice(before)
         .filter((call) => /simctl (?:ui|io)/u.test(call))
         .map((call) => call.split(" ").slice(4, 6).join(" "))
         .map((call) => call.replace(/^screenshot .*/u, "screenshot")),
@@ -1159,7 +1161,7 @@ describe("probe", () => {
     const run = probe(machine, [{ seed: "full-closet" }, { check: "open" }]);
     expect(run.status).toBe(0);
     expect(callsOf(machine, "runner")).toContain(
-      "runner TEST_RUNNER_SEED_URL=http://127.0.0.1:3351",
+      `runner TEST_RUNNER_SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
     );
   }, 60_000);
 
