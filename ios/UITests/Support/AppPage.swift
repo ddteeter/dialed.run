@@ -23,6 +23,10 @@ struct AppPage {
     app.buttons[label].firstMatch
   }
 
+  func tab(_ name: String) -> XCUIElement {
+    app.tabBars.buttons[name].firstMatch
+  }
+
   func field(_ label: String) -> XCUIElement {
     app.textFields[label].firstMatch
   }

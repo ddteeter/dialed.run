@@ -31,6 +31,7 @@
         "SheetSpecimenTests",
         "ShellSpecimenTests",
         "SignInScreenTests",
+        "TabsScreenTests",
         "TypeSpecimenTests"
       ],
       "target": {

@@ -4,6 +4,7 @@ import DialedDebugHooks
 import DialedDesignSystem
 import Gates
 import GatesFeatureUI
+import ShellFeatureUI
 import SwiftUI
 
 /// The app's entry point. It holds no logic: `CompositionRoot` builds every
@@ -27,7 +28,14 @@ struct DialedApp: App {
         } finishFirst: { unfinished in
           FinishFirstView(model: FinishFirstModel(unfinished, root: model))
         } home: {
-          ClosetView(model: root.closetModel(root: model))
+          HomeView(model: root.homeModel(root: model)) { tab, home in
+            switch tab {
+            case .feed: UnbuiltTabView(.feed, model: home)
+            case .closet: ClosetView(model: root.closetModel(root: model))
+            case .call: UnbuiltTabView(.call, model: home)
+            case .you: YouView(model: home)
+            }
+          }
         }
         .environment(\.website, root.website)
       }

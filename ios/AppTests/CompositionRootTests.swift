@@ -41,6 +41,15 @@ struct CompositionRootTests {
     #expect(model.screen == .starting)
     #expect(root.signInModel().screen == .logIn)
     #expect(root.closetModel(root: model).screen == .closet)
+    #expect(root.homeModel(root: model).tab == .closet)
+  }
+
+  @MainActor
+  @Test func `signing out of the tabs ends the session`() async throws {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "closetEmpty"])
+    #expect(try await root.sessions.token() != nil)
+    await root.homeModel(root: root.rootModel()).signOut()
+    #expect(try await root.sessions.token() == nil)
   }
 
   @MainActor

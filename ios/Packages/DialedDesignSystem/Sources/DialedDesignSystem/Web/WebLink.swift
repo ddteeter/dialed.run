@@ -56,7 +56,8 @@ public struct WebButton: View {
   }
 }
 
-private extension CopyKey {
+extension CopyKey {
+  /// What VoiceOver says for whatever opens the website.
   var openingTheWeb: String {
     "\(text), \(CopyKey.action(.opensTheWeb).text)"
   }

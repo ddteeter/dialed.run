@@ -11,6 +11,14 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   case setUp = "/"
   case leaving = "/account/leaving"
   case addPiece = "/closet/new"
+  case logRun = "/runs/new"
+  case feed = "/feed"
+  case call = "/call"
+  case runs = "/runs"
+  case profile = "/feed/me"
+  case settings = "/onboarding/settings"
+  /// The terms to read. `terms` is where changed ones are accepted.
+  case rules = "/terms"
 
   public var id: String {
     rawValue

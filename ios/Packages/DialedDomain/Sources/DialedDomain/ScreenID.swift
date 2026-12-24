@@ -5,4 +5,7 @@ public enum ScreenID: String, CaseIterable, Sendable {
   case logIn
   case finishFirst
   case closet
+  case feed
+  case call
+  case you
 }

@@ -21,6 +21,7 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "Shell", targets: ["Shell"])],
   dependencies: [
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDomain"),
     .package(path: "../../DialedPlatform"),
     .package(path: "../../DialedTestSupport")
@@ -29,6 +30,7 @@ let package = Package(
     .target(
       name: "Shell",
       dependencies: [
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedPlatform", package: "DialedPlatform")
       ],
@@ -38,6 +40,7 @@ let package = Package(
       name: "ShellTests",
       dependencies: [
         "Shell",
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "DialedTestSupport", package: "DialedTestSupport")
       ],

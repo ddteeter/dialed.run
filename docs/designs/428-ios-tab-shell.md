@@ -18,7 +18,7 @@ in four PRs, so there is something to use after the first.
 **1. The tabs.** Home becomes `AppShell`. A tab's page comes from one table in
 `App/`, which each feature adds its screen to.
 
-- Closet is 415's screen.
+- Closet is 415's screen. The app opens on it until the Feed has a screen (#1975).
 - You is item 11's list: five rows that open the website, then Sign out, for
   this iPhone or every device. Signing out every device needs
   `/v1/auth/sign-out-everywhere`, and "Signed in as" needs the username; both

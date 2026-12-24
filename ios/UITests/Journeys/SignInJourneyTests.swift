@@ -8,7 +8,7 @@ import XCTest
 /// it. It needs a simulator that nobody is signed in on.
 final class SignInJourneyTests: XCTestCase {
   @MainActor
-  func testARunnerIsRefusedThenSignsInToTheirClosetAndStaysSignedIn() async throws {
+  func testARunnerSignsInGoesRoundTheTabsAndSignsOut() async throws {
     let seed = try SeedClient()
     let account = try await seed.account(journey: "sign-in")
     _ = try await seed.seed("onboarded", for: account)
@@ -34,6 +34,17 @@ final class SignInJourneyTests: XCTestCase {
     page.app.launch()
     XCTAssertTrue(page.screen("closet").waitForExistence(timeout: 20), "still signed in")
     XCTAssertTrue(page.piece("Journey shell").waitForExistence(timeout: 20), "the piece again")
+
+    for (tab, screen) in [("Feed", "feed"), ("Call", "call"), ("You", "you")] {
+      page.tab(tab).tap()
+      XCTAssertTrue(page.screen(screen).waitForExistence(timeout: 5), screen)
+      keepScreenshot(of: page.app, "tab, \(screen)")
+    }
+    page.button("Sign out, On this iPhone").tap()
+    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: 30), "signed out")
+    page.app.terminate()
+    page.app.launch()
+    XCTAssertTrue(page.screen("logIn").waitForExistence(timeout: 20), "still signed out")
   }
 
   @MainActor
