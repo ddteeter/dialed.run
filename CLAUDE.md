@@ -19,23 +19,30 @@ This file is what every agent needs on every turn. The rest loads when it is
 relevant, so read the file it names when you are doing that work and it has not
 appeared yet:
 
-| file                          | loads when you read or edit                                             | covers                                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `.claude/rules/schema.md`     | `src/db/**`, `drizzle-*.config.ts`                                      | the schema protocol, migration naming, laws 8 and 11                                                             |
-| `.claude/rules/routes.md`     | `src/routes/**`, the route tree, a module's `index.ts`                  | routes are glue, typed routing, the client-bundle rule, route-tree regeneration                                  |
-| `.claude/rules/ui.md`         | any `.tsx`, any `.css`, `e2e/**`                                        | the `@theme` index, contracts outrank artboards, placeholder protocol, icons, motion, forms                      |
-| `.claude/rules/server.md`     | `src/modules/**/*.ts`, `src/lib/**`, `src/env/**`                       | D1 discipline, trust boundaries, server functions, resilience laws 1–7, 8b, 8c, 9, 10                            |
-| `.claude/rules/publishing.md` | always                                                                  | what may land in the public repo, its issues and PRs: the never-list and the approve-list                        |
-| `.claude/rules/testing.md`    | `test/**`, any test, vitest/stryker config; read it when planning tests | which kind of test to write (vitest or e2e), the three vitest projects, the mutation ratchet, equivalent mutants |
-| `.claude/rules/diagrams.md`   | `docs/diagrams/**`                                                      | the LikeC4 model: load skill `architecture-diagrams`, `diagrams:check`, the generated structure, source comments |
-| skill `pr-ready`              | opening a PR, answering review comments                                 | self-review, PR body sections, deferring, pushing, review comments                                               |
-| skill `crushing-mutants`      | working through surviving mutants                                       | the procedure                                                                                                    |
-| skill `pr-demo-video`         | a user-visible change                                                   | recording the demo                                                                                               |
-| skill `styling-audit`         | a styling audit, or re-capturing a screen to confirm a styling finding  | the screenshot capture (`AUDIT_SHOTS`), the seeded captures, the finding format                                  |
-| skill `apple-standards`       | an iOS design choice for the owner, or a PR that changes an iOS screen  | Apple's guidelines and App Review rules, read live, and the finding format                                       |
-| skill `coordinating-a-wave`   | coordinating a wave of parallel lanes                                   | lane briefs, ownership, owner and Design rounds, merging, the record, traps                                      |
-| skill `diagram-audit`         | auditing a flow's story against the code, in a docs pass or when due    | choosing the flows, the deriving and comparing readers, the record, filing each difference                       |
-| skill `security-audit`        | a whole-app security audit, a round on its gaps, a re-check of findings | pinning code and libraries, the reviewer workflow and second pass, the private home, the index, tracking by id   |
+| file                           | loads when you read or edit                                                  | covers                                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `.claude/rules/schema.md`      | `src/db/**`, `drizzle-*.config.ts`                                           | the schema protocol, migration naming, laws 8 and 11                                                             |
+| `.claude/rules/routes.md`      | `src/routes/**`, the route tree, a module's `index.ts`                       | routes are glue, typed routing, the client-bundle rule, route-tree regeneration                                  |
+| `.claude/rules/ui.md`          | any `.tsx`, any `.css`, `e2e/**`                                             | the `@theme` index, contracts outrank artboards, placeholder protocol, icons, motion, forms                      |
+| `.claude/rules/server.md`      | `src/modules/**/*.ts`, `src/lib/**`, `src/env/**`                            | D1 discipline, trust boundaries, server functions, resilience laws 1–7, 8b, 8c, 9, 10                            |
+| `.claude/rules/publishing.md`  | always                                                                       | what may land in the public repo, its issues and PRs: the never-list and the approve-list                        |
+| `.claude/rules/testing.md`     | `test/**`, any test, vitest/stryker config; read it when planning tests      | which kind of test to write (vitest or e2e), the three vitest projects, the mutation ratchet, equivalent mutants |
+| `.claude/rules/diagrams.md`    | `docs/diagrams/**`                                                           | the LikeC4 model: load skill `architecture-diagrams`, `diagrams:check`, the generated structure, source comments |
+| `.claude/rules/web.md`         | `src/**`, `test/**`, `e2e/**`; read it when planning web work                | the web app's stack, and its architecture rules: modules, sub-modules, doors, direction, what may import what    |
+| `ios/CLAUDE.md`                | `ios/**`                                                                     | the iOS app: layout, toolchain, the Swift gates, lanes on one Mac                                                |
+| `.claude/rules/ios-swift.md`   | `ios/**/*.swift`, a `Package.swift`, `ios/project.yml`                       | packages, concurrency, dependencies handed in, decoding, errors, copy                                            |
+| `.claude/rules/ios-ui.md`      | the feature views, the design-system packages, asset catalogues              | tokens only, brackets, Dynamic Type, VoiceOver, targets, screens with no board                                   |
+| `.claude/rules/ios-testing.md` | `ios/**/Tests/**`, `ios/AppTests/**`, `ios/UITests/**`                       | which Swift test to write, the coverage and mutation bar, screen checks, flakes                                  |
+| `.claude/rules/ios-release.md` | `ios/project.yml`, `ios/Config/**`, entitlements, plists, the release script | signing and entitlements are stops, versions, what is never committed                                            |
+| `.claude/rules/ios-api.md`     | `openapi/**`, `ios/**/Generated/**`, `ios/scripts/regenerate-client`         | the contract and the client are generated, compatibility, the parity gate                                        |
+| skill `pr-ready`               | opening a PR, answering review comments                                      | self-review, PR body sections, deferring, pushing, review comments                                               |
+| skill `crushing-mutants`       | working through surviving mutants                                            | the procedure                                                                                                    |
+| skill `pr-demo-video`          | a user-visible change                                                        | recording the demo                                                                                               |
+| skill `styling-audit`          | a styling audit, or re-capturing a screen to confirm a styling finding       | the screenshot capture (`AUDIT_SHOTS`), the seeded captures, the finding format                                  |
+| skill `apple-standards`        | an iOS design choice for the owner, or a PR that changes an iOS screen       | Apple's guidelines and App Review rules, read live, and the finding format                                       |
+| skill `coordinating-a-wave`    | coordinating a wave of parallel lanes                                        | lane briefs, ownership, owner and Design rounds, merging, the record, traps                                      |
+| skill `diagram-audit`          | auditing a flow's story against the code, in a docs pass or when due         | choosing the flows, the deriving and comparing readers, the record, filing each difference                       |
+| skill `security-audit`         | a whole-app security audit, a round on its gaps, a re-check of findings      | pinning code and libraries, the reviewer workflow and second pass, the private home, the index, tracking by id   |
 
 A skill's scripts sit beside its `SKILL.md` as files. ESLint ignores
 `.claude/skills/` (owner, 2026-11-14): they are agent tooling, and nothing
@@ -43,88 +50,6 @@ the app ships imports them.
 
 Code comments that cite "CLAUDE.md law 8b", "§D1 discipline", "§Derive, don't
 mirror" and the like predate this split; the table says where each now lives.
-
-## Stack (fixed — do not substitute)
-
-- **Language**: TypeScript, strict. No `any`, no `as` casts at trust boundaries.
-- **Framework**: TanStack Start (React) on Cloudflare Workers via
-  `@cloudflare/vite-plugin`. SSR-first; file-based typed routes; server functions
-  for all mutations and data loading.
-- **Client state**: server-first via route loaders. TanStack Query only where a
-  route loader genuinely can't serve (polling fragments). No Redux/Zustand/etc.
-- **Data**: D1 via Drizzle ORM. Migrations via drizzle-kit.
-- **Storage**: R2 for photos. **Queues** for async work (imports, webhooks).
-  **Cron Triggers** for scheduled work.
-- **Auth**: Better Auth (email/password, Google, Strava OAuth).
-- **Validation**: zod at every trust boundary.
-- **Styling**: Tailwind v4 + the brand tokens. **`src/styles.css`'s `@theme
-inline` block is the index of what you may type** — Tailwind's defaults
-  (`text-sm`, `rounded-md`) are cleared (`.claude/rules/ui.md`).
-- **Tests**: Vitest, in the projects `vitest.config.ts` defines — `worker`
-  (workerd), `ui` (`*.dom.test.tsx`, happy-dom), `browser`
-  (`*.browser.test.ts`, Chromium), `node` (`*.node.test.ts`, Node, for
-  libraries workerd cannot load), `acceptance` (`acceptance/`, #1039's
-  shared specs through the in-process API driver) — plus Playwright in CI
-  (`.claude/rules/testing.md`).
-
-## Architecture rules (enforced by dependency-cruiser)
-
-```
-src/
-  env/        # ONLY module that reads bindings/env. Everything else imports from here.
-  db/         # Drizzle schema + migrations. See .claude/rules/schema.md.
-  routes/     # TanStack file routes, thin. One directory per lane. Loaders/actions
-              # call module server functions and render module components.
-  modules/    # Feature modules. Public API = the module's index.ts only.
-    auth/  closet/  products/  runs/  weather/  feed/  onboarding/  enrichment/  …
-  ui/         # Layout, shared components, design tokens, bracket-notation primitives.
-  lib/        # Shared code, foldered by WHERE IT MAY RUN, not by topic:
-    contracts/  # domain truth + derive-don't-mirror tables (barrel: lib/contracts.ts). Isomorphic.
-    sql/        # drizzle/D1 helpers + the server plumbing they serve. Server-only.
-    browser/    # localStorage, the inline head script. Client-only.
-    *.ts        # pure, isomorphic utilities (dates, ids, now, errors, photo keys, …).
-```
-
-- A module may import `db`, `env`, `lib`, `ui`, and **other modules only via
-  their `index.ts`**. Never deep-import another module's internals.
-- **Sub-modules.** A folder in a module with its own `index.ts` is a
-  sub-module: the rest of the module, and other modules, reach its files
-  only through that `index.ts`. Propose one in your design doc when your
-  lane adds a concern with its own tables or vocabulary to a module that
-  already holds several, when the module ratchet
-  (`test/architecture/module-shape.node.test.ts`) would go over a budget
-  or a pin, or when you are about to hand a dependency in through
-  `src/server.ts` because a barrel cannot export it. A new top-level
-  module is for code that belongs to no area: ask the owner. A pin is
-  never raised to pass the test.
-- **Import the narrowest door** (design 261, ruling 2). From another
-  module, take a name from the door of the sub-module it lives on
-  (`../ops/outbox`, `../safety/takedowns`), not from the parent's
-  `index.ts`. A parent door keeps only the names of files outside its
-  sub-modules, so a new import through it of a sub-module's name does not
-  compile.
-- **The modules have a direction** (D-207): no module reaches itself
-  through what it imports, components and type imports included. The
-  module ratchet counts the fewest imports to cut, and the count only
-  falls; `npm run modules:pin -- --print` names them. Each `functions.ts`
-  and the composers are outside it, and the floor units count apart from
-  their parents, so any module may import them: both lists are in
-  `scripts/modules/direction.ts`. A floor unit imports no feature module.
-- **A component never imports a server function.** `modules/*/functions.ts`
-  pulls TanStack Start's virtual entry, so anything that reaches it cannot be
-  imported by a test. Routes wire server functions and pass them down as props.
-- Nothing imports from `routes/`; route files import modules, never each other.
-  Each lane owns its `src/routes/<lane>/` directory exclusively.
-- **A route is in the client bundle**, so what it imports at module scope must
-  be reachable without `env` — and **construct on first use, never at module
-  scope**. Nothing but the production build sees a violation
-  (`.claude/rules/routes.md`).
-- `lib/sql/` is server-only and `lib/browser/` client-only; a new `lib` file
-  goes where its runtime constraint puts it. No circular imports. Only
-  `src/env/` touches Workers bindings.
-- **Every D1 query goes through `coreDb()`, `weatherDb()` or `primaryCoreDb()`**
-  from `src/env`; a check that authorizes a write reads the primary
-  (`.claude/rules/server.md`).
 
 ## Parse, don't validate
 
@@ -327,6 +252,9 @@ are stable because code cites them.
 - `.github/workflows/`, `.githooks/`, `guardrails.config.json`, ESLint/DC
   configs, `vite.config.ts` — human-managed.
 - `src/db/schema*.ts` + migrations — see `.claude/rules/schema.md`.
+- iOS: `ios/project.yml`, `ios/Config/`, entitlements, `Info.plist`,
+  `ExportOptions.plist`, `Package.resolved` and `ios/toolchain.env`; and
+  `openapi/**` unless the contract is your lane's job.
 - Another lane's `src/modules/<lane>/` or `src/routes/<lane>/` directory.
 - `design/` and `plan/` archives — read-only, never edited.
 - Secrets: never write a secret, token, or key into any file. Bindings only.

@@ -20,12 +20,15 @@
  *   same versions. The script holds the checksums.
  *
  * Build output (`.build/`, `.derived/`, DerivedData, `.swiftpm/`, the
- * generated `.xcodeproj`) is gitignored and not walked. REPO-04 adds its
- * assertions here.
+ * generated `.xcodeproj`) is gitignored and not walked.
+ *
+ * - Each stack loads its own rules (REPO-04): `ios/CLAUDE.md` stays within
+ *   its word cap, every glob of an `ios-*.md` rule starts with `ios/` or
+ *   `openapi/`, and no other rule's glob matches a file under `ios/`.
  *
  * In the `node` project because it reads the files from disk.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -38,6 +41,9 @@ const TOOLCHAIN = "ios/toolchain.env";
 const WORKFLOW = ".github/workflows/ios.yml";
 const SETUP = ".github/guardrails/swift-ci-setup.sh";
 const CONFIG = "guardrails.config.json";
+const RULES = ".claude/rules";
+const CONTEXT = "ios/CLAUDE.md";
+const CONTEXT_WORDS = 1200;
 const SOURCE_LINE = '. "$(dirname -- "$0")/lib/toolchain.sh"';
 
 const WEB_NAMES = new Set(["e2e", "src", "test", "tests"]);
@@ -238,6 +244,52 @@ function swiftStackTools(config: string): Readonly<Record<string, string>> {
   return stacks.find((stack) => stack.pack === "swift")?.tools ?? {};
 }
 
+/**
+ * One rule file: its name, and the globs its frontmatter loads it for.
+ */
+interface Rule {
+  readonly name: string;
+  readonly globs: readonly string[];
+}
+
+/**
+ * The `paths:` globs of a rule file, or none when it has no frontmatter and
+ * so loads always.
+ */
+function globsOf(text: string): readonly string[] {
+  const frontmatter = /^---\n([\s\S]*?)\n---\n/u.exec(text)?.[1] ?? "";
+  return frontmatter
+    .split("\n")
+    .map((line) => /^ {2}- "([^"]+)"$/u.exec(line)?.[1])
+    .filter((glob) => glob !== undefined);
+}
+
+/**
+ * Each rule that would load for the other stack, or, for an iOS rule, never.
+ */
+function ruleProblems(
+  rules: readonly Rule[],
+  iosFiles: readonly string[],
+): readonly string[] {
+  return rules.flatMap(({ name, globs }) => {
+    if (name.startsWith("ios-")) {
+      return [
+        ...(globs.length === 0 ? [`${name} names no paths`] : []),
+        ...globs
+          .filter((glob) => !/^(?:ios|openapi)\//u.test(glob))
+          .map((glob) => `${name} loads outside ios/ and openapi/: ${glob}`),
+      ];
+    }
+    return globs
+      .filter((glob) => iosFiles.some((file) => path.matchesGlob(file, glob)))
+      .map((glob) => `${name} loads for a file under ios/: ${glob}`);
+  });
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/u).filter((word) => word !== "").length;
+}
+
 describe("the rules themselves", () => {
   const env = [
     "# a comment",
@@ -377,6 +429,40 @@ describe("the rules themselves", () => {
     expect(isBuildOutput("Packages")).toBe(false);
   });
 
+  it("reads a rule's globs, and none from a rule that loads always", () => {
+    expect(
+      globsOf(
+        '---\npaths:\n  - "ios/**"\n  - "openapi/**"\n---\n\n  - "src/**"\n',
+      ),
+    ).toStrictEqual(["ios/**", "openapi/**"]);
+    expect(globsOf('# Always\n\n  - "src/**"\n')).toStrictEqual([]);
+  });
+
+  it("names a rule that loads for the other stack, or an iOS rule that never loads", () => {
+    const files = ["ios/App/DialedApp.swift"];
+    expect(
+      ruleProblems(
+        [
+          { name: "ios-swift.md", globs: ["ios/**/*.swift", "openapi/**"] },
+          { name: "ios-ui.md", globs: ["**/*.swift", "iostream/**"] },
+          { name: "ios-api.md", globs: [] },
+          { name: "ui.md", globs: ["src/**/*.tsx", "**/App/**"] },
+          { name: "publishing.md", globs: [] },
+        ],
+        files,
+      ),
+    ).toStrictEqual([
+      "ios-ui.md loads outside ios/ and openapi/: **/*.swift",
+      "ios-ui.md loads outside ios/ and openapi/: iostream/**",
+      "ios-api.md names no paths",
+      "ui.md loads for a file under ios/: **/App/**",
+    ]);
+  });
+
+  it("counts words, not the space around them", () => {
+    expect(wordCount("  one two\n\nthree \n")).toBe(3);
+  });
+
   it("refuses a script that skips the toolchain library", () => {
     expect(
       scriptProblems(`${SCRIPTS}/build`, "#!/bin/sh\nxcodebuild\n"),
@@ -434,6 +520,30 @@ describe("ios/", () => {
 
   it("holds no package.json, JavaScript or TypeScript", () => {
     expect(webFiles(entries)).toStrictEqual([]);
+  });
+
+  it(`keeps ${CONTEXT} to ${String(CONTEXT_WORDS)} words`, () => {
+    expect(wordCount(readFileSync(CONTEXT, "utf8"))).toBeLessThanOrEqual(
+      CONTEXT_WORDS,
+    );
+  });
+
+  it("loads the iOS rules for iOS paths only, and no web rule for ios/", () => {
+    const rules = readdirSync(RULES)
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => ({
+        name,
+        globs: globsOf(readFileSync(path.join(RULES, name), "utf8")),
+      }));
+    expect(
+      rules.map(({ name }) => name).filter((name) => name.startsWith("ios-")),
+    ).toHaveLength(5);
+    expect(
+      ruleProblems(
+        rules,
+        entries.filter((entry) => !entry.directory).map((entry) => entry.path),
+      ),
+    ).toStrictEqual([]);
   });
 
   it("pins one Xcode and one version of each tool in toolchain.env, ios.yml, the setup script and the Swift stack", () => {

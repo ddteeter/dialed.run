@@ -13,7 +13,7 @@ share one machine, iOS CI, the tracker, and the release path to TestFlight
 | REPO-01 | Web tools ignore `ios/`                  | done   | –       | –     |
 | REPO-02 | Tracker setup                            | partly | friends | P3    |
 | REPO-03 | Toolchain pin and preflight              | done   | –       | –     |
-| REPO-04 | Agent context for iOS                    | open   | friends | P3    |
+| REPO-04 | Agent context for iOS                    | done   | –       | –     |
 | REPO-05 | Lane harness and measurements            | partly | friends | P3    |
 | REPO-06 | Process skills and lane brief template   | open   | friends | P3    |
 | REPO-07 | Publishing rule for iOS                  | done   | –       | –     |
@@ -644,6 +644,22 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
     `*.certSigningRequest`, and the crash reports `*.ips` and `*.crash`),
     by the owner's REPO-07 answer.
   - REPO-07's rows are the owner's of 2026-12-20 (#1938).
+- **REPO-04** (#1935, wave 33). `ios/CLAUDE.md`, `ios/AGENTS.md` and the
+  five `ios-*` rules hold what an iOS lane needs; the root `CLAUDE.md` has
+  their rows and the iOS forbidden zones. Differs from the sections below:
+  - The root file's Stack and Architecture sections moved, word for word, to
+    `.claude/rules/web.md` (owner, 2026-12-22), which loads for `src/**`,
+    `test/**` and `e2e/**`.
+  - `ios-ui.md` also loads for `_template-ios`, `ios-testing.md` for
+    `ios/AppTests/**`, and `ios-release.md` for `PrivacyInfo.xcprivacy`.
+  - `test/architecture/ios-layout.node.test.ts` also fails a web rule whose
+    glob matches a file under `ios/`.
+  - A lane that edits a `test/architecture/ios-*` scan loads `web.md` and
+    `testing.md`, because those scans are Vitest files.
+  - `/context` lists only what loads at startup, so the load check reads the
+    session's transcript, which records each file loaded on a read. A
+    session in a worktree under `.claude/worktrees/` loads the worktree's
+    `CLAUDE.md` and not the main checkout's.
 - REPO-10 Land the plan in public docs: the PR that adds this file. It
   lands as `docs/ios/` (an index and `plan/`) instead of dated proposals,
   the decisions are D-250 to D-261, and there is no task packet per
