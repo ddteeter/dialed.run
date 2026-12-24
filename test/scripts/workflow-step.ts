@@ -131,7 +131,10 @@ const filtered = (jq, text) => {
     fs.rmSync(input, { force: true });
   }
 };
-const answer = (body) => {
+// As gh does, a list is cut to --limit before --jq reads it.
+const answer = (whole) => {
+  const limit = flag("--limit");
+  const body = Array.isArray(whole) && limit !== undefined ? whole.slice(0, Number(limit)) : whole;
   const text = typeof body === "string" ? body : JSON.stringify(body);
   const jq = flag("--jq");
   process.stdout.write(jq === undefined ? text : filtered(jq, text));

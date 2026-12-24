@@ -41,7 +41,7 @@ fail) exit 1 ;;
 none) exit 0 ;;
 esac
 case "$*" in
-"run list --workflow ci.yml --branch main --event push --status success --limit 1 "*)
+"run list --workflow ci.yml --branch main --event push --status success --limit 100 "*)
   echo "42:\${answer#lost }" ;;
 "api repos/owner/repo/actions/runs/42 --jq .head_sha")
   case "$answer" in lost*) exit 1 ;; esac
