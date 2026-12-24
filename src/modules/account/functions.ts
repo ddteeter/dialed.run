@@ -260,6 +260,7 @@ export const requestEmailChangeFn = createServerFn({ method: "POST" })
       {
         // Trusts the address, so it waits for a confirmed one (D-113).
         userId: await verifiedUserId(),
+        sessionId: await currentSessionId(),
         newEmail: data.email,
         currentPassword: data.currentPassword,
         idempotencyKey: data.idempotencyKey,

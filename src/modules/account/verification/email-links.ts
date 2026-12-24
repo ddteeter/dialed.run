@@ -115,19 +115,25 @@ export async function issueEmailLink(
 
 /**
  * `issueEmailLink`'s token and its write, unsent — for a caller whose
- * `db.batch()` the link must land in.
+ * `db.batch()` the link must land in. Written only while `heldTo` holds as
+ * the batch runs, over an earlier link as much as where there is none; the
+ * caller guards it.
  */
 export async function emailLinkWrite(
   db: Db,
   link: Readonly<{ userId: string; purpose: LinkPurpose; email: string }>,
   now = nowSeconds(),
+  heldTo: SQL = sql`1`,
 ) {
   const { token, values } = await freshLink(link, now);
+  const row = { userId: link.userId, purpose: link.purpose, ...values };
   return {
     token,
+    // batch-unguarded -- it misses only where the caller handed in `heldTo`,
+    // and that caller wraps this in `guarded()`
     write: db
       .insert(emailVerifications)
-      .values({ userId: link.userId, purpose: link.purpose, ...values })
+      .select(rowWhere(emailVerifications, row, heldTo))
       .onConflictDoUpdate({
         target: [emailVerifications.userId, emailVerifications.purpose],
         // A fresh link is an unspent one, whatever the last one was.
@@ -271,8 +277,12 @@ export async function withdrawClaimedLink(
 /**
  * The runner's open change-email link, withdrawn, unsent — for the
  * batches where the password changes hands (a reset, a change, Sign out
- * everywhere). A change requested before then must not still move the
- * account once its password has been replaced. Their other links stay.
+ * everywhere), or the account is closed or set to be deleted. Their other
+ * links stay.
+ *
+ * It goes in the batch that ends the sessions: a new link is held to the
+ * session that asked for it (`requestEmailChange`), so once they are gone
+ * there is no other to come.
  */
 export function changeLinkWithdrawal(db: Db, userId: string) {
   return db

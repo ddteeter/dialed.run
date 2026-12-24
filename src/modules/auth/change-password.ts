@@ -71,10 +71,9 @@ export async function changeOwnPassword(
 ): Promise<PasswordChange> {
   const proved = await checkOwnPassword(check, values.currentPassword, now);
   if (proved.status !== "own") return proved;
-  // Before the change, not after: a withdrawn link with the password
-  // unchanged (a breached new one) costs the runner a resend; a changed
-  // password with a change link still open would let whoever asked for it
-  // move the account anyway.
+  // Every session ends with the change, and the runner's open change-email
+  // link with them (`./create-auth`). Withdrawn here too, before and after:
+  // that needs a session to end, and this must hold where none is left.
   await changeLinkWithdrawal(check.db, check.userId);
   try {
     await check.auth.api.changePassword({
@@ -90,6 +89,8 @@ export async function changeOwnPassword(
       return { status: "breached" };
     }
     throw error;
+  } finally {
+    await changeLinkWithdrawal(check.db, check.userId);
   }
   return { status: "changed" };
 }

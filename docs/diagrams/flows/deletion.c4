@@ -23,12 +23,14 @@ views {
         **Guard: asked once.** A runner who has already asked is refused before this: through the week, Keep is the only thing they can do.
       '''
     }
-    // source: src/modules/account/data/deletion.ts requestAccountDeletion (runGuarded, onConflictDoNothing, outboxInsertWhere, keyRow "deletion-key"), repeatedRequest, pendingDeletionOf; src/modules/account/data/components/DeleteAccount.tsx DeleteSheet, useIdempotencyKey, FormFailureBand; src/modules/ops/create-keys/create-keys.ts keyRow, keyedTarget; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/ops/limits/rate-limit.ts DELETION_NOTICES_PER_DAY (3)
+    // source: src/modules/account/data/deletion.ts requestAccountDeletion (runGuarded, onConflictDoNothing, outboxInsertWhere, changeLinkWithdrawal, keyRow "deletion-key"), repeatedRequest, pendingDeletionOf; src/modules/account/data/components/DeleteAccount.tsx DeleteSheet, useIdempotencyKey, FormFailureBand; src/modules/ops/create-keys/create-keys.ts keyRow, keyedTarget; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/ops/limits/rate-limit.ts DELETION_NOTICES_PER_DAY (3)
     cf.app.account.deletionRequest -> cf.coreDb 'writes the claim, signs out every session, and owes the email, in one batch' {
       notes '''
         **Guard: one claim a runner.** Two requests that race keep the first one\'s date, a week after it was asked.
 
         **Guard: one press, one request.** The press\'s key is written in the same batch, naming the date. A repeat of the press, its password proved again, answers that date while the request still has it and writes nothing; after a Keep it is refused, so a late copy schedules nothing.
+
+        The same batch withdraws the runner\'s open change-email link. Their other links stay.
 
         **Bounded.** 3 "delete scheduled" emails a day. Past that the deletion is scheduled all the same, and no email is owed.
 
@@ -235,14 +237,14 @@ views {
         No link is sent: the Desk made this call.
       '''
     }
-    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded), moderationActionInsert, followRowsNaming, reporterNotices; src/modules/safety/notices/notices.ts reporterNotices; src/modules/account/data/deletion-link.ts ageClosure, theRowRead; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationAndRemoval, revocationOf; src/modules/ops/gave-up/gave-up.ts gaveUpClearPrefix
+    // source: src/modules/safety/runners/bans.ts banUser, openSince, ACCOUNT_CHANGED (runGuarded), moderationActionInsert, followRowsNaming, reporterNotices; src/modules/safety/notices/notices.ts reporterNotices; src/modules/account/data/deletion-link.ts ageClosure, theRowRead, changeLinkWithdrawal; src/lib/contracts/garments.ts DELETION_GRACE_S; src/modules/runs/strava/oauth.ts stravaDisconnectionOf; src/modules/runs/strava/deauthorize.ts disconnectionWrites, revocationAndRemoval, revocationOf; src/modules/ops/gave-up/gave-up.ts gaveUpClearPrefix
     cf.app.safety.closeAccount -> cf.coreDb 'closes it, signs it out, writes the claim, revokes Strava and owes the age email, in one batch' {
       notes '''
         **Guard: the open account the page showed.** The close lands only while the account is open and nothing has been closed or reopened on it since the page loaded, so a late duplicate after a Reopen writes nothing at all.
 
         **Guard: the deletion the read saw.** A runner whose own request is still there keeps its date and cause, and only that request is marked as closed for age. With none, a claim a week on is written only where none has appeared since. The email names the date the read saw.
 
-        The same batch records the closure, takes the follow rows that name the runner off others\' bells, and tells the runners who reported the profile that it went.
+        The same batch records the closure, takes the follow rows that name the runner off others\' bells, tells the runners who reported the profile that it went, and withdraws the runner\'s open change-email link.
 
         **Strava is disconnected at once**, not at the purge: the batch records the revocation of the grant in the runner\'s connection row and deletes that row, with their dead-lettered reminders on the Desk. The revocation is read from the row as the batch runs, so a connection gone since the read revokes nothing and never refuses the close, and one made since is revoked with the rest. The reminders go only while the connection is still that athlete\'s. No Strava email is sent: the age email is the one notice.
 
