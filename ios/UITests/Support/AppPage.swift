@@ -32,11 +32,13 @@ struct AppPage {
   }
 
   /// iOS offers to save a password that signed someone in, over the page. It
-  /// may not, so this waits for the offer and asks nothing of it.
+  /// may not, so this waits for the offer and asks nothing of it. A tap made
+  /// while the offer is still fading is lost, so it waits for that too.
   func declineToSaveThePassword() {
     let decline = button("Not Now")
     if decline.waitForExistence(timeout: 5) {
       decline.tap()
+      XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
     }
   }
 
