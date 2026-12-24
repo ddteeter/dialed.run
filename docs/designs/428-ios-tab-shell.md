@@ -1,0 +1,81 @@
+# Design: 428 the iOS tabs, the You list and a session that ends
+
+> Lane 33b, wave 34. #1970 (FEAT-02a), stacked on 408's shell (#1953) and
+> 415's slice (#1966). Plan: `docs/ios/workplan/08-screens.md`, "Root gates"
+> and FEAT-02a. Words: `docs/design-deltas/round-73.md`, items 11 to 14, 26.
+
+## Problem
+
+The slice signs a runner in and shows the closet alone. There is no way to the
+rest of the app or, from the closet, to sign out. A session that ends loses
+what was typed, and a build too old for the server is not told so.
+
+## Approach
+
+`RootModel` stays the one thing that picks a screen. It gains the parts below,
+in four PRs, so there is something to use after the first.
+
+**1. The tabs.** Home becomes `AppShell`. A tab's page comes from one table in
+`App/`, which each feature adds its screen to.
+
+- Closet is 415's screen.
+- You is item 11's list: five rows that open the website, then Sign out, for
+  this iPhone or every device. Signing out every device needs
+  `/v1/auth/sign-out-everywhere`, and "Signed in as" needs the username; both
+  are on 33a's branch. Until they merge, the list has the first Sign out only.
+- **Feed, Call and Log a run, until their screens are built,** open the
+  website: the tab shows its title and one row with its own name and the
+  arrow. That is scaffolding, in words the app already has.
+
+**2. Whose runs, and a build too old.** The root tells `RunOwnership` (416)
+what happened, as the table in #1970 says. It is an argument of its own, apart
+from the step that removes the photos and the closet's copy.
+
+- Sign-out calls `forgetAll()` first. If that throws, the runner stays signed in
+  and can press again.
+- `hide()` ends before sign-in can be shown, so no new token can come first.
+- A phone not unlocked yet throws, and is asked again at the front.
+- Update required is asked of `GET /v1/meta` before anything else. No answer
+  is not a refusal: the app goes on.
+
+**3. A session that ends in a form (S-12).** The root knows whether a form holds
+something typed, through a value forms set.
+
+- With something typed, the page stays and item 12's sheet lies over it. The
+  email is the account's and can't be changed. After sign-in the form's own
+  action runs again with the same key.
+- With nothing typed, "What you typed is still here" would be untrue, so it is
+  the ordinary Log in.
+- The API's refusals each go to one place: `ProblemRoute`, a pure function.
+
+**4. The website, from the ledger.** `WebPage` is checked against
+`ios/parity/screens.json`: every screen that opens the web has its page. This is
+#1969's step 6.
+
+## Contract touches
+
+- Schema, bindings, `/v1`: **none**. New package or dependency: **none**.
+- `ios/project.yml` (the owner's), if `App/` needs a package it does not list.
+
+## Test plan
+
+- `swift test`, at 100%: a test for each row and point of #1970's table, the
+  same runner and then another after an expiry, the order of the calls, each
+  gate, each `ProblemRoute`.
+- Simulator, against stubs: each tab, You, the sheet with its draft, update
+  required; audit, largest text, dark.
+- Journey, against the local Worker: extend `SignInJourneyTests` with the tabs
+  and Sign out. One account per gate in `FinishFirstScreenTests`.
+
+## Issues
+
+- Closes: #1970, with the fourth PR; and #1969's last step.
+
+## Open questions
+
+- **A web page opened from the app asks for sign-in once**, because the browser
+  sheet has cookies of its own. If it asks each time, that is the owner's call.
+- **The draft on disk** belongs to each form, and no form has one yet. The sheet
+  keeps it in memory; #1974 and #1971 add the file.
+- "Open TestFlight" opens the TestFlight app, not our page in it: the join link
+  is never published.
