@@ -41,7 +41,9 @@ both readings.
 - **An unfinished run is not a clean review.** agy reports `SUCCESS` when
   it stops half-way at a refused call, and a clean review is also a short
   answer. So the prompt asks for a closing line, and an answer without it
-  is an error.
+  is an error, which names the file its text is kept in. The line counts in
+  bold or with a full stop too: a finished review is never thrown away for
+  how the model wrote its last line.
 
 Not chosen: letting agy run `git`, as Codex does. Its sandbox stops
 writes, but `git` takes options that run other programs, and the diff file

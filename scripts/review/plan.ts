@@ -339,6 +339,10 @@ function percentUsed(remainingFraction: number): number {
 The last line of a finished answer: agy reports an unfinished one as a success.
 */
 export const DONE = "REVIEW COMPLETE";
+/**
+The same line as a model may dress it: in bold, in backticks, with a full stop.
+*/
+const CLOSING_LINE = new RegExp(String.raw`^[*\x60]*${DONE}[*\x60.]*$`);
 
 /**
 Where the diff is, in the reviewer's worktree.
@@ -356,7 +360,9 @@ export function fallbackPrompt(instructions: string): string {
     "",
     instructions.trim(),
     "",
-    `This is a review, not a coding task: don't write a plan and don't ask questions. Give the findings as your answer, and end it with the line ${DONE}.`,
+    `This is a review, not a coding task: don't write a plan and don't ask questions. Give the findings as your answer, and end it with this line, by itself:`,
+    "",
+    DONE,
     "",
   ].join("\n");
 }
@@ -384,7 +390,8 @@ const agyAnswer = z.object({
 });
 
 export type Answer =
-  { readonly findings: string } | { readonly failure: string };
+  | { readonly findings: string }
+  | { readonly failure: string; readonly unfinished?: string };
 
 /**
 The findings in agy's JSON answer, or why there are none to trust.
@@ -393,10 +400,14 @@ export function answerOf(text: string): Answer {
   const parsed = parseAs(agyAnswer, text);
   if (parsed === undefined) return { failure: "its answer could not be read" };
   const { status, response, denied_actions: denied } = parsed;
-  if (status !== "SUCCESS") return { failure: `it ended with ${status}` };
-  const answer = response.trimEnd();
-  if (answer.endsWith(DONE)) {
-    const findings = answer.slice(0, -DONE.length).trim();
+  const answer = response.trim();
+  const unfinished = answer === "" ? {} : { unfinished: `${answer}\n` };
+  if (status !== "SUCCESS") {
+    return { failure: `it ended with ${status}`, ...unfinished };
+  }
+  const lines = answer.split("\n");
+  if (CLOSING_LINE.test((lines.at(-1) ?? "").trim())) {
+    const findings = lines.slice(0, -1).join("\n").trim();
     return findings === ""
       ? { failure: "its answer was empty" }
       : { findings: `${findings}\n` };
@@ -406,5 +417,6 @@ export function answerOf(text: string): Answer {
       denied.length > 0
         ? `it stopped at a refused call (${denied.map(({ action }) => action).join(", ")})`
         : "it stopped before the end",
+    ...unfinished,
   };
 }

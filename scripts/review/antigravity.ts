@@ -124,6 +124,18 @@ function removeTree(root: string, tree: string): void {
 }
 
 /**
+ * Keeps what an unfinished review had found, outside the folder that is
+ * removed, and says where.
+ */
+function kept(unfinished: string | undefined): string {
+  if (unfinished === undefined) return "";
+  const folder = mkdtempSync(path.join(tmpdir(), "agy-unfinished-"));
+  const file = path.join(folder, "review.md");
+  writeFileSync(file, unfinished);
+  return `. What it wrote, which is not a whole review: ${file}`;
+}
+
+/**
  * Runs the review and returns the findings.
  */
 export function reviewWithAntigravity(review: FallbackReview): string {
@@ -193,7 +205,9 @@ export function reviewWithAntigravity(review: FallbackReview): string {
     }
     const answer = answerOf(result.stdout);
     if ("failure" in answer) {
-      throw new Error(`Antigravity gave no review: ${answer.failure}`);
+      throw new Error(
+        `Antigravity gave no review: ${answer.failure}${kept(answer.unfinished)}`,
+      );
     }
     return answer.findings;
   } finally {

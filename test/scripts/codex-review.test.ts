@@ -427,7 +427,7 @@ describe("fallbackPrompt", () => {
     expect(prompt).toContain(`the diff in \`${DIFF_FILE}\``);
     expect(prompt).toContain(READERS.join(", "));
     expect(prompt).toContain("\n\nReview it.\n\n");
-    expect(prompt.trimEnd().endsWith(`the line ${DONE}.`)).toBe(true);
+    expect(prompt.trimEnd().endsWith(`by itself:\n\n${DONE}`)).toBe(true);
   });
 });
 
@@ -455,6 +455,30 @@ describe("answerOf", () => {
     });
   });
 
+  it.each([
+    `${DONE}.`,
+    `**${DONE}**`,
+    `**${DONE}.**`,
+    `\`${DONE}\``,
+    `  ${DONE}`,
+  ])("takes %s as the closing line too", (line) => {
+    expect(answerOf(answer(`P1 a.ts:3 wrong\n\n${line}`))).toEqual({
+      findings: "P1 a.ts:3 wrong\n",
+    });
+  });
+
+  it.each([
+    `I can't say ${DONE} yet, because`,
+    `I can't say ${DONE}`,
+    `${DONE} is what I would say`,
+    `P1 a.ts:3 wrong\n${DONE}\nOne more file to read`,
+  ])("keeps %s as unfinished", (text) => {
+    expect(answerOf(answer(text))).toEqual({
+      failure: "it stopped before the end",
+      unfinished: `${text}\n`,
+    });
+  });
+
   it("keeps a finished review that had a call refused on the way", () => {
     const text = answer(`None.\n${DONE}`, {
       denied_actions: [{ action: "command" }],
@@ -463,19 +487,25 @@ describe("answerOf", () => {
   });
 
   it.each([
-    ["not json", "its answer could not be read"],
+    ["not json", { failure: "its answer could not be read" }],
     [
       JSON.stringify({ status: "ERROR", response: DONE }),
-      "it ended with ERROR",
+      { failure: "it ended with ERROR", unfinished: `${DONE}\n` },
     ],
-    [answer(DONE), "its answer was empty"],
-    [answer("I will start by reading"), "it stopped before the end"],
+    [answer(DONE), { failure: "its answer was empty" }],
+    [
+      answer("I will start by reading"),
+      {
+        failure: "it stopped before the end",
+        unfinished: "I will start by reading\n",
+      },
+    ],
     [
       answer("", { denied_actions: [{ action: "command" }] }),
-      "it stopped at a refused call (command)",
+      { failure: "it stopped at a refused call (command)" },
     ],
-  ])("never passes off %s as a review", (text, failure) => {
-    expect(answerOf(text)).toEqual({ failure });
+  ])("never passes off %s as a review", (text, failed) => {
+    expect(answerOf(text)).toEqual(failed);
   });
 });
 
