@@ -116,8 +116,17 @@ exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
  * `swift test` in a package: writes the test's `<package>.events` as the
  * event stream, prints its `<package>.log`, and exits with the number in its
  * `<package>.exit`.
+ *
+ * `swift build` is the client generator's: it prints `generator.log` and
+ * exits with `generator.exit`, and the tool it built is `GENERATOR`.
  */
 const SWIFT = `#!/bin/sh
+if [ "$1" = build ]; then
+  case "$*" in *--show-bin-path*) echo "$MACHINE/generator"; exit 0 ;; esac
+  echo "swift $*" >>"$MACHINE/calls"
+  cat "$MACHINE/generator.log" 2>/dev/null
+  exit "$(cat "$MACHINE/generator.exit" 2>/dev/null || echo 0)"
+fi
 name=$(basename "$PWD")
 echo "swift $1 $name PLANT_FAIL=\${PLANT_FAIL:-}" >>"$MACHINE/calls"
 [ -z "\${DIALED_API_URL:-}" ] || echo "api DIALED_API_URL=$DIALED_API_URL SEED_URL=$SEED_URL" >>"$MACHINE/calls"
@@ -135,6 +144,18 @@ exit "$(cat "$MACHINE/$name.exit" 2>/dev/null || echo 0)"
  */
 const PLUTIL = `#!/bin/sh
 exec cat "$6"
+`;
+
+/**
+ * Prints `generate.log`, writes what the test put in `generated/`, and
+ * exits with the number in `generate.exit`.
+ */
+const GENERATOR = `#!/bin/sh
+echo "generator $*" >>"$MACHINE/calls"
+for last; do :; done
+cat "$MACHINE/generate.log" 2>/dev/null
+[ ! -d "$MACHINE/generated" ] || cp -R "$MACHINE/generated/." "$last"
+exit "$(cat "$MACHINE/generate.exit" 2>/dev/null || echo 0)"
 `;
 
 const XCODEGEN = `#!/bin/sh
@@ -298,6 +319,11 @@ export function newMachine(): Machine {
   executable(path.join(bin, "xcodegen"), XCODEGEN);
   executable(path.join(bin, "plutil"), PLUTIL);
   executable(path.join(bin, "swift"), SWIFT);
+  mkdirSync(path.join(directory, "generator"));
+  executable(
+    path.join(directory, "generator/swift-openapi-generator"),
+    GENERATOR,
+  );
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
   writeFileSync(path.join(directory, "seed-server.cjs"), SEED_SERVER);

@@ -958,6 +958,27 @@ describe("check", () => {
     expect(testRuns(machine)).toStrictEqual([]);
   });
 
+  it.each([
+    "openapi/v1.json",
+    "ios/Tools/OpenAPIGenerator/openapi-generator-config.yaml",
+    "ios/Packages/DialedAPI/Sources/DialedAPI/Generated/Client.swift",
+  ])("holds the API client to its contract when %s changed", (file) => {
+    const machine = machineWithChange();
+    machine.write("repo/openapi/v1.json", "{}");
+    machine.git(machine.repo, "add", "openapi");
+    machine.git(machine.repo, "commit", "--quiet", "-m", "a contract");
+    machine.git(machine.repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+    machine.write("generated/Client.swift", "new");
+    machine.write(`repo/${file}`, '{"info": "changed"}');
+    const run = command(machine, "check");
+    expect(run.status).toBe(1);
+    expect(stepsOf(run)).toStrictEqual([
+      "preflight passed",
+      "regenerate-client failed",
+      "check failed",
+    ]);
+  });
+
   it("--ui adds the changed screen tests", () => {
     const machine = machineWithChange();
     machine.write("repo/ios/Packages/DialedDesignSystem/a.swift", "");

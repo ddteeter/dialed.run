@@ -112,6 +112,10 @@ jobs:
       # the branch changed.
       - name: Swift gate
         run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
+      # REPO-09: the committed client is what the generator makes of
+      # openapi/v1.json. It builds the generator first.
+      - name: The API client matches its contract
+        run: ios/scripts/regenerate-client --check
       - name: The entitlement check's own test
         run: ios/scripts/test-check-entitlements
 

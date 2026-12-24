@@ -21,6 +21,7 @@ The commands an agent works with (design 392). Each is a script in
 | `journeys`                                   | the journeys, one at a time, against the lane's Worker, which it starts                        |
 | `test-api`                                   | `DialedAPI`'s tests on the Mac against the lane's Worker, which it starts                      |
 | `results <xcresult>… [--coverage] [--json]`  | reads result bundles again                                                                     |
+| `regenerate-client [--check]`                | writes the API client from `openapi/v1.json`, or says how the committed one differs            |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
@@ -63,10 +64,18 @@ A test in `DialedAPI` that needs the
 Worker is skipped when `DIALED_API_URL` is unset, as it is under
 `test-logic`.
 
+## When `openapi/v1.json` changes
+
+Run `ios/scripts/regenerate-client` and commit `DialedAPI`'s `Generated/` in
+the same PR (design 396). Nobody edits that folder by hand. A construct the
+generator refuses or skips is fixed in the contract, on the web side. CI fails
+on a client that is not what the generator writes.
+
 ## Before you ship
 
-`ios/scripts/check` runs `preflight`, `test-logic --changed` and `build`, and
-with `--ui` also `test-screens --changed`. It prints each command's `RESULT`
+`ios/scripts/check` runs `preflight`, `regenerate-client --check` when the
+contract, the generator or the client changed, `test-logic --changed` and
+`build`, and with `--ui` also `test-screens --changed`. It prints each command's `RESULT`
 line and stops at the first that fails, with its findings and its exit code.
 Use `--ui` when a screen changed; it takes a simulator slot. The push gate
 does not run the simulator tests, and CI runs all of them.

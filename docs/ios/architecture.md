@@ -24,6 +24,8 @@ ios/
   AppTests/          hosted tests, run inside the app on a simulator
   UITests/           XCUITest; TestPlans/ holds the four plans
   Packages/          every line of Swift but App/, in local packages
+  Tools/             OpenAPIGenerator, which writes the API client; the app
+                     never links it
   scripts/           preflight, the loop (`testing.md`), lane-*,
                      check-entitlements, check-release; lib/
 ```
@@ -47,8 +49,8 @@ The two kinds are separate packages, never targets of one, because
 `swift test` builds every target in a package.
 
 Two more are not code the app runs. `Dependencies` declares every
-third-party package once, so its `Package.resolved` is the pin (D-259);
-it declares none yet. `_template-logic` and `_template-ios` are where a
+third-party package once, so its `Package.resolved` is the pin (D-259).
+The API client's runtime is there; its generator is in `ios/Tools/`. `_template-logic` and `_template-ios` are where a
 new package starts: copy the folder and rename it.
 
 ### Direction

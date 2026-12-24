@@ -1,8 +1,9 @@
 #!/bin/sh
 # shellcheck source-path=SCRIPTDIR
 # The one command to run before shipping iOS work (REPO-13):
-#   check        preflight, the logic tests of what changed since main and of
-#                what depends on it, then the build
+#   check        preflight; the API client against its contract, when either
+#                changed since main; the logic tests of what changed and of
+#                what depends on it; the build
 #   check --ui   and the screen tests of what changed
 # Prints each command's RESULT line and stops at the first that fails, with
 # its findings and its exit code: 1 a test or check, 2 the build, 3 the
@@ -42,6 +43,10 @@ step() {
 }
 
 step preflight
+files=$(changed_files) || run_fail "git: no merge base with origin/main; fix: git fetch origin"
+if echo "$files" | grep -qE '^(openapi/|ios/Tools/|ios/Packages/DialedAPI/Sources/DialedAPI/Generated/)'; then
+  step regenerate-client --check
+fi
 step test-logic --changed
 step build
 [ -z "$ui" ] || step test-screens --changed
