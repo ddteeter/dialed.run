@@ -1,10 +1,9 @@
-import { hostOn, signedUp } from "../../drivers/api";
-import { httpDriver } from "../../drivers/http";
+import { hostOnHttp } from "./callers";
 
-hostOn(
+hostOnHttp(
+  "closet",
   import.meta.glob("../../specs/closet/*.accept.ts", {
     eager: true,
     import: "default",
   }),
-  (home, weather) => httpDriver(() => signedUp(home, weather), weather.world),
 );

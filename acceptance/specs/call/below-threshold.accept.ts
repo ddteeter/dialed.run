@@ -1,4 +1,4 @@
-import { CALL_THRESHOLD, judgedRuns, pieceIn, spec } from "../../dsl";
+import { CALL_THRESHOLD, judgedAt, pieceIn, spec } from "../../dsl";
 
 /**
  * Covers: call.below-threshold
@@ -7,22 +7,16 @@ export default spec(
   "a runner a verdict short of the threshold gets no Call yet",
   { surfaces: ["api"] },
   async ({ runner, world, expect }) => {
-    await world.weatherHolds({ feelsLikeC: 12, precip: "dry" });
     const shoes = await pieceIn(runner, "Daily trainers", "shoes");
-    await judgedRuns(
-      runner,
-      CALL_THRESHOLD - 1,
-      { pieceIds: [shoes], verdict: 0 },
-      "2026-10-01",
-    );
+    const dialed = { feelsLikeC: 12, pieceIds: [shoes], verdict: 0 } as const;
+    await judgedAt(world, runner, {
+      ...dialed,
+      count: CALL_THRESHOLD - 1,
+      from: "2026-10-01",
+    });
     const short = await runner.call.forHour("2026-11-20T07:00:00Z");
 
-    await judgedRuns(
-      runner,
-      1,
-      { pieceIds: [shoes], verdict: 0 },
-      "2026-10-20",
-    );
+    await judgedAt(world, runner, { ...dialed, count: 1, from: "2026-10-20" });
     const reached = await runner.call.forHour("2026-11-20T07:00:00Z");
 
     expect(short.confidence).toBe("below-threshold");
