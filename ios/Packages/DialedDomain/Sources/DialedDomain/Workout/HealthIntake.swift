@@ -21,9 +21,8 @@ public struct WaitingRun: Equatable, Sendable {
     WorkoutCandidate.isRecent(endedAt: candidate.interval.end, now: now)
   }
 
-  /// A run with a kit waits for its verdict however old it is. A guess at how
-  /// the owner's answer on #1972 (2026-12-22) meets the 12 hours, which the
-  /// coordinator is confirming. This line is the only place it is decided.
+  /// A run with a kit waits for its verdict however old it is (owner,
+  /// 2026-12-22, #1972).
   fileprivate func isReady(at now: Date) -> Bool {
     hasKit || isRecent(at: now)
   }

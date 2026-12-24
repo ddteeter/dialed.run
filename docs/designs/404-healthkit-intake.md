@@ -30,9 +30,9 @@ Everything that decides is in a logic package; the adapters only call Apple.
   Connect can both save the same run, minutes apart. A run that matches one
   waiting, or one logged in the last 12 hours, is not asked about.
 - **A run is done when its verdict is saved** (owner, 2026-12-22, #1972).
-  `attachedKit(to:)` lifts the 12 hours, and `logged(_:)` ends the wait. That
-  a kit lifts them is a guess the coordinator is confirming, and it is one
-  line, `WaitingRun.isReady(at:)`. The Feed's line keeps its 12 hours:
+  "It stays in 'ready to log' until it has a verdict", so `attachedKit(to:)`
+  lifts the 12 hours (`WaitingRun.isReady(at:)`), and `logged(_:)` ends the
+  wait. The Feed's line keeps its 12 hours:
   `WaitingRun.isRecent(at:)`.
 - **A runner's runs go when they do.** `forgetAll()` waits its turn, so a look
   already under way can't save them back. It is not for a launch that finds
