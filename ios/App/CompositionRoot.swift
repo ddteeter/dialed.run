@@ -17,7 +17,7 @@ struct CompositionRoot {
   let website: URL
   let sessions: SessionStore
   let services: any AppServices
-  let closet: ClosetStore
+  let closet: any ClosetStore
   let photos: PhotoLoader
   /// Where the last answer about what is unfinished is kept.
   let gateMemory: URL
@@ -30,7 +30,7 @@ struct CompositionRoot {
       ?? LiveServices(client: DialedClient(server: website, sessions: sessions))
     let folder = debug.folder()
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
-    closet = ClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
+    closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
     gateMemory = kept.appending(path: "gate")
     photos = PhotoLoader(
       source: services, folder: (folder ?? .cachesDirectory).appending(path: "Photos"),

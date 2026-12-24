@@ -36,7 +36,7 @@ public final class ClosetModel {
   public var page: WebPage?
 
   private var copy: SavedCloset?
-  private let store: ClosetStore
+  private let store: any ClosetStore
   private let photos: PhotoLoader
   private let clock: any Clock
   private let zone: TimeZone
@@ -45,7 +45,7 @@ public final class ClosetModel {
   /// `askGate` asks the app's root what is unfinished, for a refusal that
   /// says something is.
   public init(
-    store: ClosetStore, photos: PhotoLoader, clock: any Clock, zone: TimeZone,
+    store: any ClosetStore, photos: PhotoLoader, clock: any Clock, zone: TimeZone,
     askGate: @escaping @MainActor () async -> Void
   ) {
     self.store = store

@@ -1,6 +1,5 @@
 import Closet
 import DialedAPI
-import DialedClosetStore
 import DialedDomain
 import DialedMedia
 import DialedTestSupport
@@ -8,45 +7,8 @@ import Foundation
 import Synchronization
 import Testing
 
-/// Answers as told, for the closet and its photos.
-private final class ToldCloset: ClosetSource, PhotoSource {
-  private struct State {
-    var answer: Result<[ClosetPiece], any Error> = .success([])
-    var reads = 0
-    var during: (@Sendable () async -> Void)?
-  }
-
-  private let state = Mutex(State())
-
-  var reads: Int {
-    state.withLock(\.reads)
-  }
-
-  func answer(_ pieces: [ClosetPiece]) {
-    state.withLock { $0.answer = .success(pieces) }
-  }
-
-  func fail(_ failure: any Error) {
-    state.withLock { $0.answer = .failure(failure) }
-  }
-
-  func during(_ work: @escaping @Sendable () async -> Void) {
-    state.withLock { $0.during = work }
-  }
-
-  func closet() async throws -> [ClosetPiece] {
-    let during = state.withLock { state in
-      state.reads += 1
-      return state.during
-    }
-    await during?()
-    return try state.withLock(\.answer).get()
-  }
-
-  func units() async throws -> Units {
-    Units(temperature: .fahrenheit, distance: .miles)
-  }
-
+/// A photo's bytes are its address.
+private struct EchoPhotos: PhotoSource {
   func bytes(of address: PhotoAddress) async throws -> Data {
     Data("\(address)".utf8)
   }
@@ -74,7 +36,9 @@ final class ClosetModelTests {
   /// Saturday 2026-12-19, 12:12 in UTC, and 6:12 AM in Chicago.
   private static let morning = Date(timeIntervalSince1970: 1_797_682_320)
 
-  private let source = ToldCloset()
+  private let store = FakeClosetStore(
+    units: Units(temperature: .fahrenheit, distance: .miles), readAt: morning
+  )
   private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
   private var asked = 0
 
@@ -85,14 +49,14 @@ final class ClosetModelTests {
   private func model(at now: Date = morning) throws -> ClosetModel {
     let clock = FixedClock(now)
     return try ClosetModel(
-      store: ClosetStore(source: source, file: folder.appending(path: "closet"), clock: clock),
-      photos: PhotoLoader(source: source, folder: folder.appending(path: "photos"), clock: clock),
+      store: store,
+      photos: PhotoLoader(source: EchoPhotos(), folder: folder, clock: clock),
       clock: clock, zone: #require(TimeZone(identifier: "America/Chicago"))
     ) { [weak self] in self?.asked += 1 }
   }
 
   private func tiles(_ pieces: ClosetPiece...) async throws -> [ClosetTile] {
-    source.answer(pieces)
+    await store.answer(pieces)
     let model = try model()
     await model.load()
     guard case let .pieces(tiles) = model.content else {
@@ -122,11 +86,11 @@ final class ClosetModelTests {
 
   @Test func `the title counts the pieces not retired`() async throws {
     let model = try model()
-    source.answer([piece(isRetired: true)])
+    await store.answer([piece(isRetired: true)])
     await model.load()
     #expect(model.content == .pieces([]))
     #expect(model.title.shown == "0 pieces")
-    source.answer([piece("1"), piece("2", isRetired: true)])
+    await store.answer([piece("1"), piece("2", isRetired: true)])
     await model.load()
     #expect(model.title == Forms(shown: "1 piece", said: "Closet, 1 piece"))
   }
@@ -185,7 +149,7 @@ final class ClosetModelTests {
   }
 
   @Test func `with no signal and no copy there is only the reason`() async throws {
-    source.fail(APIFailure.unreachable)
+    await store.fail(with: APIFailure.unreachable)
     let model = try model()
     await model.load()
     #expect(model.content == .nothing)
@@ -201,12 +165,12 @@ final class ClosetModelTests {
     later: TimeInterval, age: String
   ) async throws {
     _ = try await tiles(piece())
-    source.fail(APIFailure.unreachable)
+    await store.fail(with: APIFailure.unreachable)
     let model = try model(at: Self.morning + later)
     await model.load()
     #expect(model.title.shown == "1 piece")
     #expect(model.notice?.age == age)
-    source.answer([])
+    await store.answer([])
     await model.load()
     #expect(model.notice == nil)
     #expect(model.content == .empty)
@@ -216,7 +180,7 @@ final class ClosetModelTests {
     _ = try await tiles(piece())
     let model = try model(at: Self.morning + 60)
     let seen = Mutex<[String]>([])
-    source.during {
+    await store.during {
       let title = await model.title.shown
       seen.withLock { $0.append(title) }
       // A second press while it is on its way asks nothing.
@@ -224,14 +188,14 @@ final class ClosetModelTests {
     }
     await model.load()
     #expect(seen.withLock { $0.first } == "1 piece")
-    #expect(source.reads == 2)
+    #expect(await store.reads == 2)
   }
 
   @Test(arguments: [
     ("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1), ("INTERNAL", 0), ("AUTH_REQUIRED", 0)
   ])
   func `a refusal for something unfinished asks the root`(code: String, times: Int) async throws {
-    source.fail(refused(code))
+    await store.fail(with: refused(code))
     let model = try model()
     await model.load()
     #expect(model.notice?.cause.text == "Our end failed. Your closet is fine.")
@@ -239,7 +203,7 @@ final class ClosetModelTests {
   }
 
   @Test func `a cancelled read says nothing`() async throws {
-    source.fail(CancellationError())
+    await store.fail(with: CancellationError())
     let model = try model()
     await model.load()
     #expect(model.content == .loading)

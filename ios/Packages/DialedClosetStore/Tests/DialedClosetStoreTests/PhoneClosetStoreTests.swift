@@ -39,7 +39,7 @@ private final class ToldCloset: ClosetSource {
   }
 }
 
-final class ClosetStoreTests {
+final class PhoneClosetStoreTests {
   private static let piece = ClosetPiece(
     id: "1", name: "Tee", brand: nil, category: "top", type: nil, group: "tops",
     isRetired: false, isGeneric: true, isReading: false, worksAt: nil, record: nil, photo: nil
@@ -49,7 +49,7 @@ final class ClosetStoreTests {
 
   private let source = ToldCloset()
   private let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-  private let store: ClosetStore
+  private let store: PhoneClosetStore
 
   init() {
     store = Self.store(source, folder)
@@ -60,8 +60,8 @@ final class ClosetStoreTests {
     try? FileManager.default.removeItem(at: folder)
   }
 
-  private static func store(_ source: ToldCloset, _ folder: URL) -> ClosetStore {
-    ClosetStore(source: source, file: folder.appending(path: "closet"), clock: FixedClock(noon))
+  private static func store(_ source: ToldCloset, _ folder: URL) -> PhoneClosetStore {
+    PhoneClosetStore(source: source, file: folder.appending(path: "closet"), clock: FixedClock(noon))
   }
 
   @Test func `an answer is dated, and kept for the next start`() async throws {

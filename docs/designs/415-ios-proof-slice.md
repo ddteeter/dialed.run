@@ -39,7 +39,7 @@ account gate, then whether set-up is finished.
 **Log in** (`SignInModel`) checks nothing itself. The server refuses a value by
 its field and a code, and the app has the website's sentence for each.
 
-**The closet** (`ClosetModel` over `ClosetStore`) shows the copy on the phone at
+**The closet** (`ClosetModel` over `ClosetStore`, a protocol) shows the copy on the phone at
 once, then the server's answer. When that fails it says why, how old the copy is,
 and offers Try again. Its first screen has no filters, sort or badges, and leaves
 retired pieces out; #1971 adds them. "Add a piece" opens the website, with the
@@ -68,7 +68,7 @@ change on the website fails here.
 
 ## Test plan
 
-- macOS, at 100%: `SignInModelTests`, `RootModelTests`, `ClosetStoreTests`,
+- macOS, at 100%: `SignInModelTests`, `RootModelTests`, `PhoneClosetStoreTests`,
   `ClosetModelTests`, `ClosetPieceTests`.
 - Simulator, against stubs: each screen in every state above, with the
   accessibility audit, at the largest text size, dark, and with Reduce Motion.
