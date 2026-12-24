@@ -6,6 +6,7 @@ import DialedDomain
 
 /// The closet's grid (iOS-2 items 2 and 15).
 public struct ClosetView: View {
+  @Environment(\.scenePhase) private var phase
   @State private var model: ClosetModel
 
   /// It keeps the first model it is given for as long as it is on screen.
@@ -37,11 +38,20 @@ public struct ClosetView: View {
       }
     }
     .task { await model.load() }
-    .webPage($model.page, closed: load)
+    .onChange(of: phase) { before, _ in
+      if before == .background {
+        refresh()
+      }
+    }
+    .webPage($model.page, closed: refresh)
   }
 
   private func load() {
     Task { await model.load() }
+  }
+
+  private func refresh() {
+    Task { await model.refresh() }
   }
 }
 
@@ -50,7 +60,7 @@ private extension PieceTile {
     self.init(
       tile.name, word: tile.word,
       photo: tile.photo.map { address in
-        PhotoItem(id: "\(address)") { try await model.photo(address) }
+        PhotoItem(id: "\(address)", read: model.reads) { try await model.photo(address) }
       },
       tags: tile.tags, record: tile.record, range: tile.range
     )

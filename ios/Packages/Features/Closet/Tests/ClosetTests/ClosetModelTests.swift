@@ -191,6 +191,40 @@ final class ClosetModelTests {
     #expect(await store.reads == 2)
   }
 
+  @Test func `a change while the server is asked is read after it`() async throws {
+    let model = try model()
+    await store.fail(with: APIFailure.unreachable)
+    let store = store
+    let isFirst = Mutex(true)
+    await store.during {
+      let first = isFirst.withLock { isFirst in
+        defer { isFirst = false }
+        return isFirst
+      }
+      if first {
+        await model.refresh()
+      } else {
+        await store.answer([piece()])
+      }
+    }
+    await model.load()
+    #expect(await store.reads == 2)
+    #expect(model.title.shown == "1 piece")
+    // The first read failed, and nothing was said of it.
+    #expect(model.failures == 0)
+    #expect(model.reads == 1)
+  }
+
+  @Test func `coming back reads the closet again`() async throws {
+    let model = try model()
+    await model.load()
+    await store.answer([piece()])
+    await model.refresh()
+    #expect(model.title.shown == "1 piece")
+    #expect(await store.reads == 2)
+    #expect(model.reads == 2)
+  }
+
   @Test(arguments: [
     ("TERMS_NOT_ACCEPTED", 1), ("ACCOUNT_LEAVING", 1), ("INTERNAL", 0), ("AUTH_REQUIRED", 0)
   ])

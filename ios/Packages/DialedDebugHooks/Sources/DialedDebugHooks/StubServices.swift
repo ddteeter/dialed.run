@@ -7,12 +7,20 @@
   import DialedPlatform
   import Foundation
   import Gates
+  import Synchronization
   import UIKit
 
   /// The server's part, played for one scenario.
   struct StubServices: AppServices {
     let scenario: StubScenario
     let sessions: SessionStore
+    private let reads: Reads
+
+    init(scenario: StubScenario, sessions: SessionStore) {
+      self.scenario = scenario
+      self.sessions = sessions
+      reads = Reads()
+    }
 
     func signIn(email: String, password: String) async throws -> Account {
       switch scenario {
@@ -49,7 +57,9 @@
     }
 
     func closet() async throws -> [ClosetPiece] {
+      let read = reads.add()
       switch scenario {
+      case .closetComesBack where read == 1: throw APIFailure.unreachable
       case .closetLoading: try await Task.sleep(for: .seconds(600))
       case .closetOffTheShelf, .closetOffline: throw APIFailure.unreachable
       default: break
@@ -62,6 +72,9 @@
     }
 
     func bytes(of _: PhotoAddress) async throws -> Data {
+      if scenario == .closetComesBack, reads.count < 2 {
+        throw APIFailure.unreachable
+      }
       let square = CGRect(x: 0, y: 0, width: 200, height: 200)
       return UIGraphicsImageRenderer(size: square.size).pngData { context in
         UIColor.systemTeal.setFill()
@@ -77,6 +90,22 @@
       return APIFailure(
         status: 400, contentType: "application/problem+json", body: Data(body.utf8)
       )
+    }
+  }
+
+  /// Counts the times the closet was asked for.
+  private final class Reads: Sendable {
+    private let value = Mutex(0)
+
+    var count: Int {
+      value.withLock(\.self)
+    }
+
+    func add() -> Int {
+      value.withLock { value in
+        value += 1
+        return value
+      }
     }
   }
 #endif

@@ -8,10 +8,14 @@ import UIKit
 /// from: a screen passes its loader in.
 public struct PhotoItem: Identifiable, Sendable {
   public let id: String
+  fileprivate let read: Int
   private let load: @Sendable () async throws -> Data
 
-  public init(id: String, load: @escaping @Sendable () async throws -> Data) {
+  /// `read` counts the screen's successful reads: after another one the photo
+  /// is asked for again, so one that failed comes back with the signal.
+  public init(id: String, read: Int = 0, load: @escaping @Sendable () async throws -> Data) {
     self.id = id
+    self.read = read
     self.load = load
   }
 }
@@ -32,9 +36,10 @@ enum PhotoPhase {
   }
 }
 
-extension PhotoItem {
-  /// Fetches the photo and decodes it off the main thread.
-  func fetched() async -> PhotoPhase {
+private extension PhotoItem {
+  /// Fetches the photo and decodes it off the main thread. Nothing, when the
+  /// fetch was cancelled.
+  func fetched() async -> PhotoPhase? {
     do {
       let bytes = try await load()
       guard let image = await UIImage(data: bytes)?.byPreparingForDisplay() else {
@@ -42,7 +47,7 @@ extension PhotoItem {
       }
       return .shown(image)
     } catch is CancellationError {
-      return .loading
+      return nil
     } catch {
       return .failed
     }
@@ -52,9 +57,29 @@ extension PhotoItem {
 extension View {
   /// Loads the photo while the view is on screen.
   func loading(_ photo: PhotoItem, into phase: Binding<PhotoPhase>) -> some View {
-    task(id: photo.id) {
-      phase.wrappedValue = .loading
-      phase.wrappedValue = await photo.fetched()
+    modifier(PhotoLoading(photo: photo, phase: phase))
+  }
+}
+
+/// A picture on screen stays there while it is asked for again.
+private struct PhotoLoading: ViewModifier {
+  private struct Ask: Equatable {
+    let id: String
+    let read: Int
+  }
+
+  let photo: PhotoItem
+  @Binding var phase: PhotoPhase
+  @State private var shown: String?
+
+  func body(content: Content) -> some View {
+    content.task(id: Ask(id: photo.id, read: photo.read)) {
+      if shown != photo.id || phase.isFailed {
+        phase = .loading
+      }
+      guard let fetched = await photo.fetched() else { return }
+      phase = fetched
+      shown = photo.id
     }
   }
 }

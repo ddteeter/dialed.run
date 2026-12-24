@@ -23,6 +23,9 @@
     case closetOffline
     /// No signal, over a copy from an earlier start.
     case closetOffTheShelf
+    /// The same, until the closet is asked for a second time. Its photos wait
+    /// for that too.
+    case closetComesBack
 
     var startsSignedIn: Bool {
       switch self {
@@ -33,7 +36,7 @@
 
     var pieces: [ClosetPiece] {
       switch self {
-      case .closetFull: Self.full
+      case .closetComesBack, .closetFull: Self.full
       case .closetEmpty: []
       default: Array(Self.full.prefix(1))
       }
@@ -41,7 +44,7 @@
 
     /// What an earlier start of the app left on the phone.
     var saved: SavedCloset? {
-      guard self == .closetOffTheShelf else { return nil }
+      guard self == .closetOffTheShelf || self == .closetComesBack else { return nil }
       return SavedCloset(
         pieces: pieces, units: Self.units, readAt: Date(timeIntervalSince1970: 1_766_146_320)
       )

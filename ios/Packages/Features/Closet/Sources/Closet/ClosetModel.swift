@@ -31,11 +31,15 @@ public final class ClosetModel {
   /// Counts the reads that failed, so that each is said, even one like the
   /// last.
   public private(set) var failures = 0
+  /// Counts the reads that did not, so that photos are asked for again.
+  public private(set) var reads = 0
   public private(set) var isLoading = false
   /// The page of the website that is open over this screen.
   public var page: WebPage?
 
   private var copy: SavedCloset?
+  /// Whether something may have changed since the read on its way left.
+  private var isOutdated = false
   private let store: any ClosetStore
   private let photos: PhotoLoader
   private let clock: any Clock
@@ -75,8 +79,7 @@ public final class ClosetModel {
     }
   }
 
-  /// The screen appeared, Try again was pressed, or a page of the website
-  /// closed.
+  /// The screen appeared, or Try again was pressed. A read on its way will do.
   public func load() async {
     if isLoading {
       return
@@ -86,12 +89,31 @@ public final class ClosetModel {
     if copy == nil {
       copy = await store.saved()
     }
+    repeat {
+      isOutdated = false
+      await read()
+    } while isOutdated
+  }
+
+  /// The app came back to the front, or a page of the website closed, so the
+  /// closet may have changed. A read on its way may have missed it, and is
+  /// followed by another.
+  public func refresh() async {
+    isOutdated = isLoading
+    await load()
+  }
+
+  private func read() async {
     do {
       copy = try await store.read()
       notice = nil
+      reads += 1
     } catch is CancellationError {
       // The screen went away, or the runner did.
     } catch {
+      if isOutdated {
+        return
+      }
       notice = Notice(cause: cause(of: error), age: copy.map(age))
       failures += 1
       if isUnfinished(error) {

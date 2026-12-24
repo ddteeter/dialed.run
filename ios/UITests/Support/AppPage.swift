@@ -42,14 +42,52 @@ struct AppPage {
     }
   }
 
+  /// Logs in on the website, in the browser sheet.
+  func logInOnTheWebsite(as account: SeedClient.Account) {
+    XCTAssertTrue(field("Email").waitForExistence(timeout: 30), "the website's Log in")
+    field("Email").tap()
+    field("Email").typeText(account.email)
+    secureField("Password").tap()
+    secureField("Password").typeText("\(account.password)\n")
+    declineToSaveThePassword()
+    XCTAssertTrue(secureField("Password").waitForNonExistence(timeout: 30), "still on Log in")
+  }
+
+  /// Puts the browser sheet away. Its button's name is iOS's own, and has
+  /// changed between versions.
+  func closeTheWebsite() {
+    let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 5), "the sheet's own button")
+    close.tap()
+  }
+
   /// Waits for the page to be in the theme asked for: the first screens after
   /// a switch are still in the old one. It looks at the edge of the page, where
   /// there is only its ground.
   func isDrawn(in theme: XCUIDevice.Appearance) -> Bool {
+    becomesTrue {
+      let image = app.screenshot().image
+      // The second byte is a color's in every order a pixel is kept in, and a
+      // ground is near enough to gray for one color to say how light it is.
+      let light = pixel(of: image, at: CGPoint(x: 4, y: image.size.height / 2))?[1]
+      return light.map { ($0 < 128) == (theme == .dark) } ?? false
+    }
+  }
+
+  /// Waits for a tile's stubbed photo, in light. It is a strong color, and the
+  /// hatch and the ground are light grays, so one of its bytes is low.
+  func showsItsPhoto(_ tile: XCUIElement) -> Bool {
+    becomesTrue {
+      let image = tile.screenshot().image
+      let middle = CGPoint(x: image.size.width / 2, y: image.size.width / 2)
+      return pixel(of: image, at: middle)?.min().map { $0 < 100 } ?? false
+    }
+  }
+
+  private func becomesTrue(_ isTrue: () -> Bool) -> Bool {
     let end = Date.now.addingTimeInterval(10)
     repeat {
-      let light = lightness(atTheEdgeOf: app.screenshot().image)
-      if let light, (light < 0.5) == (theme == .dark) {
+      if isTrue() {
         return true
       }
       RunLoop.current.run(until: .now.addingTimeInterval(0.25))
@@ -57,19 +95,17 @@ struct AppPage {
     return false
   }
 
-  /// From 0, black, to 1, white.
-  private func lightness(atTheEdgeOf image: UIImage) -> Double? {
+  /// The four bytes of a pixel, one of which is always 255.
+  private func pixel(of image: UIImage, at point: CGPoint) -> [UInt8]? {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.opaque = true
     format.preferredRange = .standard
     let dot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
-      image.draw(at: CGPoint(x: -4, y: -image.size.height / 2))
+      image.draw(at: CGPoint(x: -point.x, y: -point.y))
     }
-    // The second byte is a color's in every order a pixel is kept in, and a
-    // ground is near enough to gray for one color to say how light it is.
-    guard let bytes = dot.cgImage?.dataProvider?.data as Data?, bytes.count > 1 else { return nil }
-    return Double(bytes[1]) / 255
+    guard let bytes = dot.cgImage?.dataProvider?.data as Data?, bytes.count >= 4 else { return nil }
+    return Array(bytes.prefix(4))
   }
 
   /// A closet piece, by what is said first: its name.
