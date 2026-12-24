@@ -43,6 +43,9 @@ struct AppPage {
     if decline.waitForExistence(timeout: 5) {
       decline.tap()
       XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
+      XCTAssertTrue(
+        tab("Feed").wait(for: \.isHittable, toEqual: true, timeout: 5), "the tabs, uncovered"
+      )
     }
   }
 
