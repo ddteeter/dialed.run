@@ -72,6 +72,7 @@ jobs:
       # Without a browser here that project fails and the unit job goes
       # red; the e2e job below has installed one all along.
       - name: Install the browser the vitest browser project drives
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       # `eslint .` sits at Node's default heap (about 4 GB) since #2065 and
@@ -220,10 +221,12 @@ jobs:
         name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - if: env.RUN == 'true'
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
       # The build leg also runs the CSP's WebKit spec (#849, design 366;
       # owner, 2026-12-10): playwright.config.ts's `webkit` project.
       - if: env.RUN == 'true' && matrix.server == 'preview'
+        timeout-minutes: 10
         run: npx playwright install --with-deps webkit
       # MediaPipe's WASM is gitignored and staged out of node_modules, and
       # the `browser` vitest project fetches it over HTTP. `npm test` stages
@@ -730,6 +733,7 @@ jobs:
       - name: Drop the Microsoft apt source
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - name: Install Chromium
+        timeout-minutes: 10
         run: npx playwright install --with-deps chromium
 
       - name: Smoke-test it through the version override
