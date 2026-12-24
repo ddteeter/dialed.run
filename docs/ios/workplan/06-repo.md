@@ -81,7 +81,7 @@ the API client package (package name from TEST-02).
 `ios/scripts/regenerate-client` runs swift-openapi-generator as a command
 (`swift run --package-path ios/Tools/OpenAPIGenerator …`), never as a
 build-tool plugin, because the Swift pack's package lock blocks plugins.
-CI regenerates and fails on `git diff --exit-code`. A PR that changes
+CI runs `regenerate-client --check`, which compares every file both ways. A PR that changes
 `openapi/**` regenerates the client in the same PR. The generated folder is
 excluded from the Swift linters, dead-code check and mutation runner.
 

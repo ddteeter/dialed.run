@@ -84,8 +84,12 @@ updates:
   # package ios/Packages/Dependencies (D-259: an owner-approved allowlist at
   # exact pins). A bump moves `exact:` and the stack's `allowlist` together,
   # or spm-lock refuses it, so none merges itself (design 375, GR-13).
+  # ios/Tools/OpenAPIGenerator is the tool that writes the API client, which
+  # the app never links; a bump also needs `ios/scripts/regenerate-client`.
   - package-ecosystem: swift
-    directory: /ios/Packages/Dependencies
+    directories:
+      - /ios/Packages/Dependencies
+      - /ios/Tools/OpenAPIGenerator
     schedule:
       interval: weekly
     cooldown:

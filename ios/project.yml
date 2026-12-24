@@ -7,6 +7,9 @@ options:
   bundleIdPrefix: run.dialed
   createIntermediateGroups: true
   developmentLanguage: en
+  # A build may not choose package versions itself, and Xcode reads them from
+  # a file inside the generated project. This puts the committed one there.
+  postGenCommand: mkdir -p Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp Packages/Dependencies/Package.resolved Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
   # iPhone only, iOS 26 and later, portrait only (S-17), set here once.
   deploymentTarget:
     iOS: "26.0"

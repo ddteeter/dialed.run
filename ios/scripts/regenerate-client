@@ -1,0 +1,100 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Writes the API client from openapi/v1.json with swift-openapi-generator
+# (REPO-09, design 396):
+#   regenerate-client           replaces DialedAPI's Generated/
+#   regenerate-client --check   changes nothing; names each file that is
+#                               stale, missing, or not the generator's
+# Never edit Generated/ by hand. The first run builds the generator, which
+# takes minutes; SWIFT_BUILD_JOBS limits how many jobs it uses. Exit 0, 1 when
+# --check finds a difference or the generator refuses the contract or leaves
+# part of it out, 3 on an environment failure.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/run.sh
+. "$IOS_DIR/scripts/lib/run.sh"
+
+case "${1:-}" in
+"") check="" ;;
+--check) check=1 ;;
+*) usage "regenerate-client [--check]" ;;
+esac
+run_begin regenerate-client
+
+tool="$IOS_DIR/Tools/OpenAPIGenerator"
+generated="$IOS_DIR/Packages/DialedAPI/Sources/DialedAPI/Generated"
+contract="$(dirname "$IOS_DIR")/openapi/v1.json"
+[ -f "$contract" ] || run_fail "contract: no openapi/v1.json"
+
+# Only the versions Package.resolved pins, and never a newer one.
+build() {
+  swift build --package-path "$tool" --scratch-path "$IOS_DIR/.derived/generator" \
+    --configuration release --product swift-openapi-generator \
+    --only-use-versions-from-resolved-file ${SWIFT_BUILD_JOBS:+--jobs "$SWIFT_BUILD_JOBS"} "$@"
+}
+build >"$RUN_DIR/build.log" 2>&1 || {
+  grep 'error:' "$RUN_DIR/build.log" | head -n 5
+  run_fail "generator: it did not build; log: $RUN_DIR/build.log"
+}
+bin=$(build --show-bin-path 2>/dev/null) || run_fail "generator: no build folder"
+
+new="$RUN_DIR/Generated"
+mkdir -p "$new"
+"$bin/swift-openapi-generator" generate "$contract" \
+  --config "$tool/openapi-generator-config.yaml" --output-directory "$new" \
+  >"$RUN_DIR/generate.log" 2>&1 || {
+  grep -i 'error' "$RUN_DIR/generate.log" | head -n 15
+  run_end 1 "the generator refused openapi/v1.json; log: $RUN_DIR/generate.log"
+}
+[ -n "$(ls -A "$new")" ] || run_fail "generator: it wrote nothing; log: $RUN_DIR/generate.log"
+
+# What the generator cannot express it leaves out with a warning, and the app
+# would never see the field. So each property of a named schema must be in the
+# output, which says where each came from, and nothing may be skipped. One the
+# contract says is always null carries nothing, so it may be.
+properties() {
+  jq -r --argjson null "$1" '.components.schemas // {} | to_entries[] | .key as $schema
+    | .value.properties // {} | to_entries[] | select((.value.type == "null") == $null)
+    | "#/components/schemas/\($schema)/\(.key)"' "$contract"
+}
+properties true >"$RUN_DIR/always-null.txt"
+properties false >"$RUN_DIR/properties.txt" || run_fail "contract: openapi/v1.json is not JSON"
+cat "$new"/*.swift | grep -oE '#/components/schemas/[^`]+' | sort -u >"$RUN_DIR/generated.txt"
+dropped=$(
+  {
+    grep -vxFf "$RUN_DIR/generated.txt" "$RUN_DIR/properties.txt"
+    # "… skipping [context: foundIn=<name> (<schema>)/<property>]"
+    sed -nE 's/.*skipping \[context: foundIn=[^(]*\(([^)]*)\)(.*)\]$/\1\2/p' "$RUN_DIR/generate.log"
+  } | sort -u | grep -vxFf "$RUN_DIR/always-null.txt"
+)
+if [ -n "$dropped" ]; then
+  echo "$dropped" | sed 's/^/FAIL contract: the generator leaves out /' | head -n 15
+  run_end 1 "count=$(echo "$dropped" | wc -l | tr -d ' ') fix: spell it another way in openapi/v1.json"
+fi
+
+if [ -z "$check" ]; then
+  rm -rf "$generated"
+  cp -R "$new" "$generated" || run_fail "client: could not write $generated"
+  run_end 0 "files=$(find "$generated" -type f | wc -l | tr -d ' ')"
+fi
+
+# Both ways, so a file git does not track yet is named too.
+mkdir -p "$RUN_DIR/committed"
+[ ! -d "$generated" ] || cp -R "$generated/." "$RUN_DIR/committed"
+differences=$(
+  { (cd "$new" && find . -type f) && (cd "$RUN_DIR/committed" && find . -type f); } |
+    sort -u | while IFS= read -r file; do
+    name=${file#./}
+    if [ ! -f "$RUN_DIR/committed/$name" ]; then
+      echo "FAIL client: Generated/$name is missing"
+    elif [ ! -f "$new/$name" ]; then
+      echo "FAIL client: Generated/$name is not the generator's"
+    elif ! cmp -s "$new/$name" "$RUN_DIR/committed/$name"; then
+      echo "FAIL client: Generated/$name is stale"
+    fi
+  done
+)
+[ -n "$differences" ] || run_end 0
+echo "$differences" | head -n 15
+run_end 1 "fix: run ios/scripts/regenerate-client and commit it"
