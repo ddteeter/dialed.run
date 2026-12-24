@@ -44,6 +44,13 @@ struct FakeWorkoutSourceTests {
     #expect(await records(of: .empty).isEmpty)
   }
 
+  @Test func `a workout can be read again by its id, and another's is not there`() async throws {
+    let record = try #require(await records(of: .outdoorRun).first)
+    let source = FakeWorkoutSource(.outdoorRun, clock: clock)
+    #expect(await source.workout(record.id) == record)
+    #expect(await source.workout(UUID()) == nil)
+  }
+
   private func records(of fixture: HealthFixture) async -> [WorkoutRecord] {
     let source = FakeWorkoutSource(fixture, clock: clock)
     return await source.workouts(after: source.workouts(after: .startingNow).next).records

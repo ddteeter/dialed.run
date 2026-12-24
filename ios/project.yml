@@ -50,6 +50,8 @@ packages:
     path: Packages/DialedDebugHooks
   DialedDomain:
     path: Packages/DialedDomain
+  DialedRunStore:
+    path: Packages/DialedRunStore
   DialedAPI:
     path: Packages/DialedAPI
   DialedOutbox:
@@ -90,6 +92,7 @@ targets:
       - package: ShellFeatureUI
       - package: DialedAdapters
       - package: DialedDebugHooks
+      - package: DialedRunStore
       - package: DialedAPI
       - package: DialedOutbox
       - package: DialedClosetStore
