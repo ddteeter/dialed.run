@@ -15,6 +15,7 @@ export const HTTP_CALLERS = {
   closet: ["app", "token"],
   countdown: ["app"],
   feed: ["app"],
+  health: ["app"],
   kit: ["app"],
   launch: ["app"],
   runs: ["token"],
