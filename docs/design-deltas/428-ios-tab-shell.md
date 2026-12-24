@@ -5,6 +5,6 @@
   the button. With the default effect the glass hid its own label over a white
   or a busy photo. The button is still the system's bottom accessory, in ink
   (round 73, item 26). The measurements are in design 428, "The page's edges".
-- **Behind the clock.** On a tab's first screen and on the signed-out screens,
-  the page's ground sits behind the clock, so text that scrolls up does not show
-  there. Not drawn on a board.
+- **Behind the clock.** On every screen without a bar title, such as a tab's
+  first screen and the signed-out screens, the page's ground sits behind the
+  clock, so text that scrolls up does not show there. Not drawn on a board.

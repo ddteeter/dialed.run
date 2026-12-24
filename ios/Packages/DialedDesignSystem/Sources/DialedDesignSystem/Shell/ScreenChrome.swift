@@ -31,10 +31,8 @@ struct ScreenBar: ViewModifier {
     case .band:
       content.toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-    case .signedOut, .tabRoot:
+    case .signedOut, .tabRoot, .untitled:
       content.navigationBarTitleDisplayMode(.inline).overlay(alignment: .top) { BehindTheClock() }
-    case .untitled:
-      content.navigationBarTitleDisplayMode(.inline)
     }
   }
 }
