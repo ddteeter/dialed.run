@@ -98,6 +98,53 @@ const BERLIN: City = {
   lng: 13.41,
   population: 3_426_354,
 };
+const UK = {
+  countryCode: "GB",
+  countryCode3: "GBR",
+  country: "United Kingdom",
+};
+const LONDON: City = {
+  id: 2_643_743,
+  name: "London",
+  regionCode: "ENG",
+  region: "England",
+  ...UK,
+  lat: 51.51,
+  lng: -0.13,
+  population: 8_961_989,
+};
+const LONDON_ONTARIO: City = {
+  id: 6_058_560,
+  name: "London",
+  regionCode: "08",
+  region: "Ontario",
+  countryCode: "CA",
+  countryCode3: "CAN",
+  country: "Canada",
+  lat: 42.98,
+  lng: -81.23,
+  population: 422_324,
+};
+const WASHINGTON: City = {
+  id: 4_140_963,
+  name: "Washington",
+  regionCode: "DC",
+  region: "District of Columbia",
+  ...US,
+  lat: 38.9,
+  lng: -77.04,
+  population: 689_545,
+};
+const WASHINGTON_PENNSYLVANIA: City = {
+  id: 5_218_802,
+  name: "Washington",
+  regionCode: "PA",
+  region: "Pennsylvania",
+  ...US,
+  lat: 40.17,
+  lng: -80.25,
+  population: 13_663,
+};
 const NOWHERE: City = {
   id: 1,
   name: "Nowhere",
@@ -249,6 +296,40 @@ describe("findCities", () => {
 
     expect(await addressesOf(label)).toStrictEqual([
       "Portland, Victoria, Australia",
+    ]);
+  });
+
+  it.each([
+    ["UK", "London, UK"],
+    ["UK, in lower case", "London, uk"],
+    ["UK with full stops", "London, U.K."],
+    ["UK after a region", "London, England, UK"],
+    ["its own code", "London, GB"],
+  ])("finds a British city by its country: %s", async (_case, label) => {
+    await seed(LONDON, LONDON_ONTARIO);
+
+    expect(await addressesOf(label)).toStrictEqual([
+      "London, England, United Kingdom",
+    ]);
+  });
+
+  it.each([
+    ["a region's code", "Washington, D.C."],
+    ["a region's code before a country", "Washington, D.C., U.S.A."],
+    ["a region's code without them", "Washington, DC"],
+  ])("reads initials with full stops as a code: %s", async (_case, label) => {
+    await seed(WASHINGTON, WASHINGTON_PENNSYLVANIA);
+
+    expect(await addressesOf(label)).toStrictEqual([
+      "Washington, DC, United States",
+    ]);
+  });
+
+  it("keeps the space in a region's name that has one letter by itself", async () => {
+    await seed(...towns(2));
+
+    expect(await addressesOf("Portland, Region 1")).toStrictEqual([
+      "Portland, R1, United States",
     ]);
   });
 
