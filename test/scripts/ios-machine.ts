@@ -64,7 +64,14 @@ case "$1 $2" in
   recordVideo)
     [ ! -e "$MACHINE/no-record" ] || exit 1
     trap 'echo finished >"$last"; exit 0' INT
-    echo "Recording started" >&2
+    if [ -e "$MACHINE/late-log" ]; then
+      log="$(dirname "$last")/simctl.log"
+      rm "$log"
+      sleep 0.3
+      echo "Recording started" >"$log"
+    else
+      echo "Recording started" >&2
+    fi
     while :; do sleep 0.05; done ;;
   esac ;;
 "xcresulttool get") cat "$6/$4.json" 2>/dev/null || cat "$5/$3.json" ;;

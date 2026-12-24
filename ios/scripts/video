@@ -25,9 +25,10 @@ start() {
     >"$RUN_DIR/simctl.log" 2>&1 </dev/null &
   echo "$! $RUN_DIR/video.mp4" >"$recording"
   set +m
-  # It says when the first frame is in.
+  # It says when the first frame is in. The background job creates the log,
+  # so the first look can come before there is one.
   tries=0
-  until grep -q 'Recording started' "$RUN_DIR/simctl.log"; do
+  until grep -qs 'Recording started' "$RUN_DIR/simctl.log"; do
     tries=$((tries + 1))
     if [ "$tries" -gt 100 ] || ! kill -0 "$(cut -d' ' -f1 "$recording")" 2>/dev/null; then
       rm -f "$recording"

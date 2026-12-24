@@ -781,6 +781,15 @@ describe("shot and video", () => {
     expect(linesOf(run).at(-1)).toContain("RESULT video failed exit=7");
   });
 
+  it("waits for a log that is not there yet, and says nothing of it", () => {
+    const machine = bootedMachine();
+    machine.flag("late-log", true);
+    const run = command(machine, "video", ["--", "true"]);
+    expect(run.status).toBe(0);
+    expect(run.out).not.toContain("No such file");
+    expect(run.out).toMatch(/^VIDEO .*\/video\.mp4$/mu);
+  });
+
   it("fails on a recording too short to show anything", () => {
     const machine = bootedMachine();
     machine.flag("short-video", true);
