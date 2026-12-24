@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { JSX, KeyboardEvent } from "react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import type { VerdictValue } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
@@ -436,6 +436,7 @@ export function VerdictBacklog({
   // The table read again (after a refused row) can be shorter than the
   // row the selection was on: it is then on the last row there is.
   const here = Math.min(selected, rows.length - 1);
+  const [keyMove, setKeyMove] = useState<object>();
   const [verdicts, setVerdicts] = useState<ReadonlyMap<string, VerdictValue>>(
     new Map(),
   );
@@ -468,7 +469,21 @@ export function VerdictBacklog({
     return row.kit ?? kits.get(row.runId);
   }
 
-  async function save(row: BacklogRow): Promise<void> {
+  /**
+  Selects the row `by` steps on, and takes focus there with it (#2242).
+  */
+  function moveFocus(by: number): void {
+    const next = rowAfterMove(here, by, rows.length);
+    if (next === here) return;
+    setSelected(next);
+    setKeyMove({});
+  }
+
+  /**
+   * `pressedOn` is the row Enter was pressed on: when focus is still there
+   * as the save lands, it goes on to the next row with the selection.
+   */
+  async function save(row: BacklogRow, pressedOn?: Element): Promise<void> {
     const verdict = verdicts.get(row.runId);
     const kit = kitOf(row);
     // Both halves, and the message names the missing one: a row is A3's
@@ -496,7 +511,8 @@ export function VerdictBacklog({
       const nowSaved = new Set(saved).add(row.runId);
       setSaved(nowSaved);
       setSaid(`Saved ${dayOf(row)}.`);
-      setSelected(rowAfterMove(here, 1, rows.length));
+      if (pressedOn?.matches(":focus") === true) moveFocus(1);
+      else setSelected(rowAfterMove(here, 1, rows.length));
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
       // that knows the count.
@@ -539,7 +555,7 @@ export function VerdictBacklog({
     if (action.kind === "save" && event.target !== event.currentTarget) return;
     event.preventDefault();
     if (action.kind === "move") {
-      setSelected(rowAfterMove(here, action.by, rows.length));
+      moveFocus(action.by);
       return;
     }
     if (action.kind === "verdict") {
@@ -547,7 +563,7 @@ export function VerdictBacklog({
       setSaid(`${dayOf(row)}: ${action.slot.label}.`);
       return;
     }
-    void save(row);
+    void save(row, event.currentTarget);
   }
 
   // Every row cleared — on this visit, or before it. "Clearing the last
@@ -589,6 +605,7 @@ export function VerdictBacklog({
             selection={{
               selected: here,
               onSelect: setSelected,
+              keyMove,
               onKeyDown: (event) => {
                 onKeyDown(event, current);
               },
@@ -653,13 +670,15 @@ interface BacklogRowActions {
 
 /**
  * Which row has the roving focus, and the two ways that changes — a mouse
- * focus and an arrow key. Grouped for the same reason `BacklogRowState` and
+ * focus and an arrow key. `keyMove` is a new object for each move the keys
+ * made, and the table then focuses the selected row. Grouped for the same reason `BacklogRowState` and
  * `BacklogRowActions` are: one thing the table is told, not three loose
  * same-shaped props.
  */
 interface BacklogSelection {
   selected: number;
   onSelect: (index: number) => void;
+  keyMove: object | undefined;
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }
 
@@ -744,12 +763,18 @@ function BacklogTable({
   rowState: Readonly<BacklogRowState>;
   rowActions: Readonly<BacklogRowActions>;
 }>): JSX.Element {
-  const { selected, onSelect, onKeyDown } = selection;
+  const { selected, onSelect, keyMove, onKeyDown } = selection;
   const { saved, failures, kitOf, dayOf, verdicts } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
   // Each row's day cell describes that row's controls.
   const dayIdPrefix = useId();
+  const hereRow = useRef<HTMLTableRowElement>(null);
+  // After the render, since the row the keys reached may be one that was
+  // still behind Show more.
+  useEffect(() => {
+    if (keyMove !== undefined) hereRow.current?.focus();
+  }, [keyMove]);
   return (
     <>
       {/* Round 55 · 236a: at the desk, one --panel card with a hairline
@@ -785,6 +810,7 @@ function BacklogTable({
                     // Roving focus: one row is in the tab order and the
                     // arrows move which. A table of fifty rows that put every
                     // row in the sequence would be fifty tab stops.
+                    ref={isHere ? hereRow : undefined}
                     tabIndex={isHere ? 0 : -1}
                     aria-current={isHere ? "true" : undefined}
                     data-saved={saved.has(row.runId) ? "true" : undefined}
@@ -796,7 +822,7 @@ function BacklogTable({
                     // (plan 161 step 7: a key handler on the body is one on
                     // a non-interactive element). Every row has it, and the
                     // one with focus answers: `↑`/`↓` move the selection,
-                    // and focus follows it to the next row's handler.
+                    // and focus follows it to the next row (`keyMove`).
                     onKeyDown={onKeyDown}
                     className={rowClass(isHere, failure !== undefined)}
                   >

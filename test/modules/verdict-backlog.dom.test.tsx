@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -735,6 +736,72 @@ describe("VerdictBacklog: Enter on a control inside the row (#2241)", () => {
     await renderTable([row(), bare]);
     fireEvent.keyDown(useIn(0), { key: "ArrowDown" });
     expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+  });
+});
+
+describe("VerdictBacklog: focus goes where the keys go (#2242)", () => {
+  it("moves focus with the arrows, so Tab goes into the row they reached", async () => {
+    await renderTable([bare, row({ runId: "01RUN3", suggestion: undefined })]);
+    const user = userEvent.setup();
+    here().focus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(rowsOf()[1]).toHaveFocus();
+
+    await user.tab();
+    expect(
+      within(rowsOf()[1] ?? document.body).getByRole("link", {
+        name: /^Pick/u,
+      }),
+    ).toHaveFocus();
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("reaches a row the table had not shown yet", async () => {
+    const rows = Array.from({ length: 12 }, (_, index) =>
+      row({ runId: `01LONG${String(index)}`, suggestion: undefined }),
+    );
+    await renderTable(rows);
+    const user = userEvent.setup();
+    here().focus();
+    await user.keyboard("{ArrowDown}".repeat(rows.length));
+    expect(rowsOf()[11]).toHaveFocus();
+  });
+
+  it("leaves focus on a control when there is no further row", async () => {
+    await renderTable([row()]);
+    useIn(0).focus();
+    fireEvent.keyDown(useIn(0), { key: "ArrowDown" });
+    expect(useIn(0)).toHaveFocus();
+  });
+
+  it("moves focus on once Enter has saved the row", async () => {
+    await renderTable([row(), bare]);
+    fireEvent.click(useIn(0));
+    here().focus();
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveFocus();
+    });
+  });
+
+  it("does not pull focus back from where the runner went during the save", async () => {
+    const answer = deferred();
+    await renderTable([row(), bare], vi.fn().mockReturnValue(answer.promise));
+    fireEvent.click(useIn(0));
+    here().focus();
+    fireEvent.keyDown(here(), { key: "3" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+    const left = within(rowsOf()[0] ?? document.body).getByRole("button", {
+      name: "Dialed",
+    });
+    left.focus();
+    answer.resolve({ entryId: "01NEW", revision: 0 });
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    expect(left).toHaveFocus();
   });
 });
 
