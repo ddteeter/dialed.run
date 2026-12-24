@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ulid } from "ulidx";
 
 import { idempotencyKeys, runs, userProfiles } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import { healthRunBodySchema } from "../../src/lib/contracts/api-v1/run";
 import { HEALTH_RUN_FIELDS } from "../../src/lib/contracts/runs";
 import { newUlid } from "../../src/lib/ids";
@@ -14,7 +14,10 @@ import {
   type HealthRunDraft,
 } from "../../src/modules/runs/health-run";
 import { signedIn } from "../auth/app-sessions";
-import { beforeNextWriteBatch } from "../before-write-batch";
+import {
+  beforeEachWriteBatch,
+  beforeNextWriteBatch,
+} from "../before-write-batch";
 import { makeRun, NOW, resetTables } from "../feed/helpers";
 import { mockVisualCrossing } from "../weather/fixtures/visual-crossing-observation";
 import { call } from "./helpers";
@@ -182,6 +185,26 @@ describe("POST /v1/runs/health", () => {
     }
   });
 
+  it("takes a start a day ahead to the second, and refuses the next", async () => {
+    const { bearer } = await signedIn();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const startingIn = (seconds: number) =>
+      workout({
+        startedAt: new Date((nowSeconds() + seconds) * 1000).toISOString(),
+      });
+    const last = newUlid();
+    expect(await send(bearer, startingIn(DAY), last)).toMatchObject(
+      saved(last, false),
+    );
+    expect(await send(bearer, startingIn(DAY + 1))).toMatchObject({
+      status: 400,
+      body: { issues: [{ path: ["startedAt"] }] },
+    });
+  });
+
   it("refuses an id made more than a day ahead, and takes one just under", async () => {
     const { bearer } = await signedIn();
     expect(await send(bearer, workout(), idMadeIn(DAY + 60))).toMatchObject({
@@ -228,6 +251,29 @@ describe("a Health run sent again", () => {
     expect(await send(bearer, workout({ startedAt }), runId)).toMatchObject(
       saved(runId, false),
     );
+  });
+
+  it("answers the run its key was found to be, whatever is sent under it since", async () => {
+    const { userId, bearer } = await signedIn();
+    const typed = await makeRun({ userId });
+    const key = newUlid();
+    await send(bearer, workout(), key);
+    const startedAt = new Date((NOW + 7 * DAY) * 1000).toISOString();
+    expect(await send(bearer, workout({ startedAt }), key)).toMatchObject(
+      saved(typed, true),
+    );
+    expect(await runsOf(userId)).toHaveLength(1);
+  });
+
+  it("is not tried as a new run when it is one already there", async () => {
+    const userId = newUlid();
+    const id = await makeRun({ userId });
+    const writes = vi.fn(() => Promise.resolve());
+    beforeEachWriteBatch(writes);
+    const run = { id, weatherStatus: "none", deduplicated: true };
+    expect(await saving(userId).save(newUlid())).toMatchObject({ run });
+    // Its key and its workout's, beside the run found.
+    expect(writes).toHaveBeenCalledTimes(1);
   });
 
   it("answers the earliest of several it overlaps", async () => {
@@ -312,6 +358,27 @@ function saving(userId: string, over: Partial<HealthRunDraft> = {}) {
     });
   return { save, attach, kept, draft };
 }
+
+describe("a Health run saved", () => {
+  it("is answered as it was saved, though its runner deletes it that moment", async () => {
+    const userId = newUlid();
+    const id = newUlid();
+    const batch = env.DIALED_CORE.batch.bind(env.DIALED_CORE);
+    vi.spyOn(env.DIALED_CORE, "batch").mockImplementation(
+      async (statements) => {
+        const results = await batch(statements);
+        await db.delete(runs).where(eq(runs.id, id));
+        return results;
+      },
+    );
+    const run = { id, weatherStatus: "none", deduplicated: false };
+    expect(await saving(userId).save(id)).toStrictEqual({
+      state: "saved",
+      run,
+    });
+    expect(await runsOf(userId)).toStrictEqual([]);
+  });
+});
 
 describe("two sends at once", () => {
   it("of one workout make one run", async () => {
