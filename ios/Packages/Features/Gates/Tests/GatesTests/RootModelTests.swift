@@ -98,6 +98,21 @@ final class RootModelTests {
     await loop.value
   }
 
+  /// Holds the next answers of the gate, each as it was when it was asked,
+  /// until the one returned is finished.
+  private func hold() -> AsyncStream<Void>.Continuation {
+    let (held, release) = AsyncStream<Void>.makeStream()
+    service.during { for await _ in held {} }
+    return release
+  }
+
+  /// Lets what was started get as far as it can.
+  private func settle() async {
+    for _ in 0 ..< 1000 {
+      await Task.yield()
+    }
+  }
+
   @Test func `nothing is shown before it is known who is signed in`() {
     #expect(root().screen == .starting)
   }
@@ -151,6 +166,90 @@ final class RootModelTests {
     _ = try await started()
     service.fail()
     #expect(try await started().screen == .home)
+  }
+
+  @Test(arguments: [
+    (AccountGate.needsTerms, RootModel.Screen.finishFirst(.terms)), (.open, .home)
+  ])
+  func `a start shows what the server last said while it is asked`(
+    gate: AccountGate, screen: RootModel.Screen
+  ) async throws {
+    service.answer(gate)
+    _ = try await started()
+    service.answer(.leaving)
+    let release = hold()
+    let root = root()
+    let start = Task { await root.askAgain() }
+    await settle()
+    #expect(root.screen == screen)
+    release.finish()
+    await start.value
+    #expect(root.screen == .finishFirst(.leaving))
+  }
+
+  @Test func `signing out does not wait for an answer about the gate`() async throws {
+    service.answer(.needsTerms)
+    _ = try await started()
+    let release = hold()
+    let root = root()
+    let loop = Task { await root.run() }
+    await settle()
+    #expect(root.screen == .finishFirst(.terms))
+    try await sessions.signOut()
+    await settle()
+    #expect(root.screen == .logIn)
+    release.finish()
+    await settle()
+    #expect(root.screen == .logIn)
+    loop.cancel()
+    await loop.value
+  }
+
+  @Test func `an older answer does not undo a newer one`() async throws {
+    let root = try await started()
+    service.answer(.needsTerms)
+    let release = hold()
+    let older = Task { await root.askAgain() }
+    await settle()
+    service.during(nil)
+    service.answer(.open)
+    await root.askAgain()
+    release.finish()
+    await older.value
+    #expect(root.screen == .home)
+  }
+
+  @Test func `nothing changes under an open page of the website`() async throws {
+    service.answer(.needsHandle)
+    let root = try await started()
+    let model = FinishFirstModel(.username, root: root)
+    service.answer(.open, needsOnboarding: true)
+    let release = hold()
+    let earlier = Task { await root.askAgain() }
+    await settle()
+    model.open()
+    release.finish()
+    await earlier.value
+    await root.askAgain()
+    #expect(root.screen == .finishFirst(.username))
+    await model.pageClosed()
+    #expect(root.screen == .finishFirst(.setUp))
+  }
+
+  @Test func `a page left open by the runner before holds up nothing`() async throws {
+    service.answer(.needsHandle)
+    let root = try await started()
+    FinishFirstModel(.username, root: root).open()
+    try await sessions.signOut()
+    let loop = Task { await root.run() }
+    await settle()
+    try await signIn("two")
+    await settle()
+    service.answer(.open)
+    await root.askAgain()
+    loop.cancel()
+    await loop.value
+    #expect(root.screen == .home)
   }
 
   @Test func `with no signal later, the runner stays where they are`() async throws {

@@ -29,9 +29,12 @@ public final class RootModel {
   private let service: any GateService
   private let memory: GateMemory
   private let forget: @Sendable () async -> Void
-  /// Counts the changes of who is signed in, so that an answer about one
-  /// runner never shows a screen to the next.
-  private var era = 0
+  /// Numbers the times the gate is asked. An answer counts only if its number
+  /// is above `settled`: not when a later one came first, and not when it was
+  /// asked about another runner, or before a page of the website opened.
+  private var asks = 0
+  private var settled = 0
+  private var isPageOpen = false
 
   /// `memory` is the file the last answer is kept in. `forget` removes
   /// everything else the app keeps about a runner.
@@ -45,23 +48,46 @@ public final class RootModel {
     self.forget = forget
   }
 
-  /// Runs for as long as the app does.
+  /// Runs for as long as the app does. The gate is asked beside the loop, so
+  /// that a change of who is signed in never waits for the server.
   public func run() async {
-    await start()
-    for await change in sessions.changes {
-      await changed(to: change)
+    await withDiscardingTaskGroup { group in
+      if await begin() {
+        group.addTask { await self.askGate() }
+      }
+      for await change in sessions.changes where await changed(to: change) {
+        group.addTask { await self.askGate() }
+      }
     }
   }
 
-  /// The app came back to the front, a page of the website closed, or the
-  /// server refused something for what is unfinished. Everything is asked
-  /// again.
+  /// The app came back to the front, or the server refused something for what
+  /// is unfinished. Everything is asked again, unless a page of the website is
+  /// open: a new screen would close it on the runner.
   public func askAgain() async {
+    if isPageOpen {
+      return
+    }
     switch screen {
-    case .starting: await start()
+    case .starting:
+      if await begin() {
+        await askGate()
+      }
     case .logIn: break
     case .finishFirst, .home: await askGate()
     }
+  }
+
+  /// The page where something is finished is open. Nothing changes here until
+  /// it closes.
+  func pageOpened() {
+    isPageOpen = true
+    settled = asks
+  }
+
+  func pageClosed() async {
+    isPageOpen = false
+    await askAgain()
   }
 
   public func signOut() async {
@@ -69,58 +95,62 @@ public final class RootModel {
     try? await service.signOut()
   }
 
-  private func start() async {
+  /// Shows what is known without the server. Whether there is a runner to ask
+  /// the gate about.
+  private func begin() async -> Bool {
     let token: SessionToken?
     do {
       token = try await sessions.token()
     } catch {
       // The phone has not been unlocked since it restarted. Nothing is known
       // until then, and sign-in is never shown for it.
-      return
+      return false
     }
     if token == nil {
       // Also finishes a sign-out the app was closed in the middle of.
-      await changed(to: .signedOut)
-    } else {
-      await askGate()
+      return await changed(to: .signedOut)
     }
+    if screen == .starting, let last = memory.read() {
+      screen = last
+    }
+    return true
   }
 
-  private func changed(to state: SessionState) async {
-    era += 1
+  /// Whether there is a runner to ask the gate about.
+  private func changed(to state: SessionState) async -> Bool {
+    settled = asks
+    isPageOpen = false
     screen = .starting
-    memory.keep(nil)
+    memory.forget()
     await forget()
     if state == .signedIn {
-      await askGate()
-    } else {
-      screen = .logIn
+      return true
     }
+    screen = .logIn
+    return false
   }
 
   private func askGate() async {
-    let asked = era
+    asks += 1
+    let ask = asks
     let answer: Unfinished?
     do {
       answer = try await unfinished()
     } catch {
-      await noAnswer(asked)
+      await noAnswer(ask)
       return
     }
-    guard asked == era else { return }
+    guard ask > settled else { return }
+    settled = ask
     memory.keep(answer)
-    show(answer)
+    screen = answer.map(Screen.finishFirst) ?? .home
   }
 
-  /// With no answer the runner stays where they are. At a start that is the
-  /// last thing the server said, unless what failed is the session itself.
-  private func noAnswer(_ asked: Int) async {
-    guard await (try? sessions.token()) != nil, asked == era, screen == .starting else { return }
-    show(memory.read())
-  }
-
-  private func show(_ unfinished: Unfinished?) {
-    screen = unfinished.map(Screen.finishFirst) ?? .home
+  /// With no answer the runner stays where they are. With nothing shown yet
+  /// that is the app, unless what failed is the session itself.
+  private func noAnswer(_ ask: Int) async {
+    guard await (try? sessions.token()) != nil, ask > settled, screen == .starting else { return }
+    screen = .home
   }
 
   private func unfinished() async throws -> Unfinished? {

@@ -19,10 +19,11 @@ public final class FinishFirstModel {
 
   public func open() {
     page = unfinished.page
+    root.pageOpened()
   }
 
   public func pageClosed() async {
-    await root.askAgain()
+    await root.pageClosed()
   }
 
   public func signOut() async {
