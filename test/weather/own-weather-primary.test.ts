@@ -6,6 +6,7 @@ import { runDeps } from "../../src/modules/api/runs";
 import { attachContext } from "../../src/modules/feed/attach/attach-context";
 import { verdictBacklog } from "../../src/modules/feed/attach/backlog";
 import { getEntryDetail } from "../../src/modules/feed/entries/entries";
+import { ownProfile } from "../../src/modules/feed/following/profiles";
 import { listRunSummaries } from "../../src/modules/runs/service";
 import {
   makeEntry,
@@ -62,6 +63,18 @@ describe("a runner's own runs read the weather primary", () => {
   it("in the verdict backlog", async () => {
     const { userId } = await runnerWithRun();
     expect(await weatherOpenedAs(() => verdictBacklog(userId))).toStrictEqual([
+      "first-primary",
+    ]);
+  });
+
+  it("on You, with a kit and with none yet", async () => {
+    const { userId, runId } = await runnerWithRun();
+    expect(await weatherOpenedAs(() => ownProfile(userId))).toStrictEqual([
+      "first-primary",
+    ]);
+    vi.restoreAllMocks();
+    await makeEntry({ userId, runId });
+    expect(await weatherOpenedAs(() => ownProfile(userId))).toStrictEqual([
       "first-primary",
     ]);
   });
