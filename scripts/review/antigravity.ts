@@ -100,7 +100,6 @@ export function reviewWithAntigravity(review: FallbackReview): string {
         "--mode",
         "plan",
         "--sandbox",
-        "--disable-slash-commands",
         "--settings",
         fallbackSettings(tree),
         "--print-timeout",

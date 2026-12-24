@@ -199,8 +199,8 @@ is known.
 **When Codex is out of budget** (owner, 2026-12-23; design 427). A stopped
 run no longer ends the review: the script runs it with Antigravity's CLI
 and Gemini 4 Neon, in a throwaway worktree where it can only read and
-search. Antigravity has its own floors, and the skip line is printed only
-when both tools are out. The last line names the model that reviewed.
+search. A flagged PR also needs `--allow-antigravity`. Antigravity has its
+own floors, and the skip line is printed when it can't review either. The last line names the model that reviewed.
 
 `--check` prints whether the branch is risky (§2) and runs nothing.
 

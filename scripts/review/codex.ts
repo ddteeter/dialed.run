@@ -1,5 +1,5 @@
 /**
- * `npm run review:codex [-- --check | --astra]`: the second-model review
+ * `npm run review:codex [-- --check | --astra [--allow-antigravity]]`: the second-model review
  * of the branch against `origin/main` (docs/proposals/
  * 2026-11-28-second-model-review.md). Every decision is in `./plan.ts`;
  * this runs git and Codex, and hands the review to `./antigravity.ts` when
@@ -163,7 +163,9 @@ if (options.check) {
   );
   console.log(usageLine(outcome.usage));
   if (outcome.skip !== undefined) {
-    const skip = antigravitySkip();
+    const skip = options.mayFallBack
+      ? antigravitySkip()
+      : "not used: a flagged PR needs --allow-antigravity";
     if (skip === undefined) {
       const fallback = fallbackModelFor(options);
       console.log(

@@ -136,20 +136,40 @@ export function riskReport(scan: RiskScan): string {
 export interface Options {
   readonly check: boolean;
   readonly flagged: boolean;
+  readonly mayFallBack: boolean;
 }
+
+/**
+ * Whether Antigravity may review a flagged PR without `--allow-antigravity`.
+ * A flagged PR can be a security fix that isn't deployed yet, and this
+ * would send its diff to Google. The owner's call.
+ */
+export const CAN_FLAGGED_FALL_BACK = false;
+
+const ARGUMENTS = ["--check", "--astra", "--allow-antigravity"];
 
 /**
  * The command line: `--check` scans and runs nothing; `--astra` is a
  * coordinator-flagged PR, reviewed by the flagged model whatever the scan
- * says.
+ * says; `--allow-antigravity` lets Antigravity review a flagged PR.
  */
 export function parseArgs(argv: readonly string[]): Options {
   for (const arg of argv) {
-    if (arg !== "--check" && arg !== "--astra") {
-      throw new Error(`unknown argument: ${arg} (expected --check or --astra)`);
+    if (!ARGUMENTS.includes(arg)) {
+      throw new Error(
+        `unknown argument: ${arg} (expected ${ARGUMENTS.join(", ")})`,
+      );
     }
   }
-  return { check: argv.includes("--check"), flagged: argv.includes("--astra") };
+  const isFlagged = argv.includes("--astra");
+  return {
+    check: argv.includes("--check"),
+    flagged: isFlagged,
+    mayFallBack:
+      !isFlagged ||
+      CAN_FLAGGED_FALL_BACK ||
+      argv.includes("--allow-antigravity"),
+  };
 }
 
 export function modelFor(options: Options): string {

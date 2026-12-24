@@ -7,6 +7,7 @@ import {
   DONE,
   FALLBACK_FLOORS,
   FALLBACK_MODELS,
+  CAN_FLAGGED_FALL_BACK,
   FLOORS,
   fallbackModelFor,
   fallbackPrompt,
@@ -202,7 +203,11 @@ describe("riskReport", () => {
 describe("parseArgs and modelFor", () => {
   it("defaults to a review by the ordinary model", () => {
     const options = parseArgs([]);
-    expect(options).toEqual({ check: false, flagged: false });
+    expect(options).toEqual({
+      check: false,
+      flagged: false,
+      mayFallBack: true,
+    });
     expect(modelFor(options)).toBe(MODELS.ordinary);
   });
 
@@ -211,7 +216,17 @@ describe("parseArgs and modelFor", () => {
   });
 
   it("reads --check", () => {
-    expect(parseArgs(["--check"])).toEqual({ check: true, flagged: false });
+    expect(parseArgs(["--check"]).check).toBe(true);
+  });
+
+  it("keeps a flagged PR from Antigravity unless told otherwise", () => {
+    expect(CAN_FLAGGED_FALL_BACK).toBe(false);
+    expect(parseArgs(["--astra"]).mayFallBack).toBe(false);
+    expect(parseArgs(["--astra", "--allow-antigravity"])).toEqual({
+      check: false,
+      flagged: true,
+      mayFallBack: true,
+    });
   });
 
   it("refuses an argument it doesn't know", () => {

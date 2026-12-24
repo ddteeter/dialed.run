@@ -58,6 +58,7 @@ the Codex glue is.
 ## Open questions
 
 - A flagged PR can be a D-204 security fix, so its diff goes to Google
-  before it is deployed, as it already goes to OpenAI. The owner asked for
-  flagged work to use this tool; the account's data-use setting is theirs
-  to check.
+  before it is deployed, as it already goes to OpenAI. Until the owner
+  decides, a flagged PR is reviewed by Antigravity only with
+  `--allow-antigravity`; `CAN_FLAGGED_FALL_BACK` in `plan.ts` is the
+  default to change.

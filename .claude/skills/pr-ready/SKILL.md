@@ -17,7 +17,8 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
    0.172 or later, logged in. When the Codex seat is out of budget it
    reviews with Antigravity (`agy`, logged in) instead, which takes about
-   12 minutes. It prints one last line:
+   12 minutes. A flagged PR is not sent to Antigravity unless the
+   coordinator says to add `--allow-antigravity`. It prints one last line:
    - `review: <file> (<model>)`: the findings, in a file under the OS temp folder.
      Never copy them into the repo. Treat each finding as a review comment,
      that is, a change request (§Review comments are change requests).
@@ -27,8 +28,8 @@ description: Use before opening a pull request in dialed.run, before pushing a b
      but out-of-scope finding is an issue you open (§Deferring is a
      write). Check each scenario before acting on it: the reviewer can name the
      wrong trigger for a real bug.
-   - `skipped: budget (…)`: both tools are past their usage floors. Ship
-     without the review.
+   - `skipped: budget (…)`: Codex is past its usage floor and Antigravity is
+     too, or may not review this PR. Ship without the review.
    - an error saying `Antigravity gave no review`: run it again once. If
      it fails again, tell the coordinator; it is not a clean review.
    - an error saying `codex update`: update the CLI and run it again.
