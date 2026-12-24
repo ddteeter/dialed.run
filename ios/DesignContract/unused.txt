@@ -55,7 +55,6 @@ Glyph.duplicate
 Glyph.more
 Glyph.back
 Glyph.forward
-Glyph.openWeb
 Glyph.check
 Glyph.drag
 Glyph.undo
