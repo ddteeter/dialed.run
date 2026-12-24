@@ -38,6 +38,8 @@ public struct PhotoSlot: View {
       .overlay { picture }
       .overlay(alignment: .bottomTrailing) { counter }
       .clipShape(.rect(cornerRadius: radius))
+      // Clipping cuts what is drawn, and not what takes a tap.
+      .contentShape(.rect(cornerRadius: radius))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(label)
       .accessibilityAddTraits(.isImage)
