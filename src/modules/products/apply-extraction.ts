@@ -59,7 +59,8 @@ type Rung = typeof productSnapshots.$inferInsert.rung;
  * the category hint, the product codes and the availability), the rung
  * that produced it, and `written`, which is the precedence record: the
  * value this module last put in each column, keyed by the column's field.
- * `page` is the address of the page it was read from.
+ * `page` is the address of the latest page that gave a value a column
+ * holds.
  *
  * Parsed on the way back in, strictly. A ledger this module cannot read is
  * a ledger it cannot prove precedence against, and the safe answer to that
@@ -86,7 +87,8 @@ function ledgerSchema() {
     rung: textUpTo(RUNG_MAX),
     found: extractedProductSchema,
     written: z.object(cells),
-    // Absent on a ledger written before #2247, or for an address too long.
+    // Absent on a ledger written before #2247, while no page has given a
+    // value, or for an address too long.
     page: textUpTo(MAX_PRODUCT_LINK_LENGTH).optional(),
   });
 }
@@ -287,9 +289,10 @@ function readLedger(extracted: string | null): Ledger | undefined {
 }
 
 /**
- * The page the product's facts last came from, as its ledger says it: a
- * page read and set aside since wrote no ledger, so it is never named
- * (#2247). Reads as `hasWrittenSpecs` does, and never throws.
+ * The page the product's facts last came from, as its ledger says it
+ * (#2247): the latest that gave a value a column now holds. A page read
+ * since that was set aside, or that agreed and gave none of them, is never
+ * named. Reads as `hasWrittenSpecs` does, and never throws.
  */
 export function ledgerPage(extracted: string | null): string | undefined {
   return readLedger(extracted)?.page;
@@ -316,6 +319,7 @@ export async function applyExtraction(
   const written: Ledger["written"] = { ...previous };
   const patch: Patch = {};
   const report: ApplyReport = { filled: [], refreshed: [], kept: [] };
+  let source = ledgerPage(row.extracted);
 
   // The row as it was read: the ledger, and every column about to change.
   const asRead: SQL[] = [
@@ -328,11 +332,13 @@ export async function applyExtraction(
     const current = column.current(row);
     const found = column.find(extracted);
     if (found === undefined) continue;
+    if (found.cell === current) source = page;
     const verdict = verdictFor(current, previous[column.field], found.cell);
     if (verdict === undefined) continue;
     report[verdict].push(column.field);
     if (verdict === "kept") continue;
     found.write(patch);
+    source = page;
     asRead.push(
       current === null
         ? isNull(products[column.field])
@@ -345,7 +351,7 @@ export async function applyExtraction(
     rung,
     found: extracted,
     written,
-    ...(page.length <= MAX_PRODUCT_LINK_LENGTH && { page }),
+    page: textUpTo(MAX_PRODUCT_LINK_LENGTH).safeParse(source).data,
   };
   const updated = await db
     .update(products)

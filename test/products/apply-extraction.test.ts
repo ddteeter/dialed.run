@@ -189,7 +189,6 @@ describe("applyExtraction: filling", () => {
     expect(row.extractionStatus).toBe("done");
     expect(JSON.parse(row.extracted ?? "")).toStrictEqual({
       rung: "none",
-      page: PAGE,
       found: {},
       written: {},
     });
@@ -348,6 +347,35 @@ describe("ledgerPage: the page the facts last came from (#2247)", () => {
       expect(ledgerPage(extracted)).toBe(kept);
       expect(hasWrittenSpecs(extracted)).toBe(true);
     }
+  });
+
+  it("stays the page that gave the facts when a later page gives none of them", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { weight: "mid" }, "og");
+    const brand = "https://brand.example/tee";
+    await applyFrom(db(), id, { name: "Tee" }, "og", brand);
+    expect(await pageOf(id)).toBe(PAGE);
+    // Nor when it only disagrees with what a person chose.
+    await db()
+      .update(products)
+      .set({ weight: "heavy" })
+      .where(eq(products.id, id));
+    await applyFrom(db(), id, { weight: "light" }, "og", brand);
+    expect(await pageOf(id)).toBe(PAGE);
+  });
+
+  it("moves to a later page that says the same as the product already has", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { weight: "mid" }, "og");
+    const brand = "https://brand.example/tee";
+    await applyFrom(db(), id, { weight: "mid" }, "og", brand);
+    expect(await pageOf(id)).toBe(brand);
+  });
+
+  it("names no page while none has given a fact", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { name: "Tee" }, "og");
+    expect(await pageOf(id)).toBeUndefined();
   });
 
   it("is nothing for a ledger it cannot read", () => {
