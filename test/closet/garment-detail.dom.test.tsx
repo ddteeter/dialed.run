@@ -242,6 +242,12 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
       "Not read, Add a brand and model",
     ],
     [
+      { kind: "mismatch" },
+      "[Page doesn't match this piece] · Check the link",
+      "Page doesn't match this piece, Check the link",
+    ],
+    [{ kind: "noProduct" }, "[Not read]", "Not read"],
+    [
       { kind: "unconfirmed" },
       "[Not read yet] · Confirm your email to read it",
       "Not read yet, Confirm your email to read it",

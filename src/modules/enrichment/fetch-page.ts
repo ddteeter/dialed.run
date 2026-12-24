@@ -5,6 +5,7 @@ import { withoutRootDot } from "../../lib/domain";
 import { PageFetchError, readCapped } from "./bounds";
 import { spendReceipt, type ReceiptFor } from "../ops/limits";
 import { scrapeThroughProxy, type ProxyReceipt } from "./firecrawl";
+import { isHoldingPage } from "./holding-page";
 import { refreshTarget } from "./meta-refresh";
 
 /**
@@ -235,23 +236,26 @@ function redirectTarget(response: Response, from: URL): URL {
 }
 
 /**
- * A response that is neither a redirect nor ok — through the proxy if the
- * status is one a proxy can answer and there is a key, a failure otherwise.
+ * A page the shop would not give us, `reason` saying how: a status that is
+ * neither a redirect nor ok, or a holding page served with a 200
+ * (`isHoldingPage`). Through the proxy when a proxy `canHelp` and there is
+ * a key, a failure otherwise.
+ *
+ * The proxy's own answer can be a holding page too. That is a failed
+ * fetch, as a refusal through the proxy is, and never a second call.
  *
  * Proxied from the hop that was refused: every hop before it passed
  * `assertFetchable`, and the proxy follows any further redirects on its own
  * network, where a hop into private space reaches nothing of ours.
  */
 async function refused(
-  response: Response,
+  { reason, canHelp }: Refusal,
   at: URL,
   fetchImpl: typeof fetch,
   options: FetchOptions,
 ): Promise<FetchedPage> {
-  const proxy = await proxyFor(response, options);
-  if (proxy === undefined) {
-    throw new PageFetchError(`Page returned ${String(response.status)}`);
-  }
+  const proxy = canHelp ? await proxyFor(options) : undefined;
+  if (proxy === undefined) throw new PageFetchError(`Page ${reason}`);
   const proxied = await scrapeThroughProxy(
     at.href,
     proxy.key,
@@ -259,15 +263,38 @@ async function refused(
     fetchImpl,
   );
   assertShortEnough(proxied.finalUrl);
+  if (isHeldBack(new URL(proxied.finalUrl), proxied.html)) {
+    throw new PageFetchError(`Page ${HOLDING_PAGE} through the proxy`);
+  }
   return { ...proxied, via: "proxy" };
 }
 
+interface Refusal {
+  /**
+  What the page did, as the failure's message says it after "Page".
+  */
+  readonly reason: string;
+  /**
+  Whether a proxy might be given the page.
+  */
+  readonly canHelp: boolean;
+}
+
+const HOLDING_PAGE = "was a holding page";
+
 /**
- * The proxy's key and a paid call, for a refusal a proxy can answer, when
- * there is a key and one of the day's calls is left.
+ * Whether a page is a holding page that sends a browser nowhere else. One
+ * that refreshes to another page is a hop to follow, not an answer.
+ */
+function isHeldBack(url: URL, html: string): boolean {
+  return refreshTarget(html, url) === undefined && isHoldingPage(url, html);
+}
+
+/**
+ * The proxy's key and a paid call, when there is a key and one of the
+ * day's calls is left.
  */
 async function proxyFor(
-  response: Response,
   options: FetchOptions,
 ): Promise<{ key: string; receipt: ProxyReceipt } | undefined> {
   const { proxyApiKey } = options;
@@ -275,8 +302,7 @@ async function proxyFor(
     // An unset secret arrives as an empty string as often as undefined
     // (#1212), as `model/from-env.ts` says of the model's key.
     proxyApiKey === undefined ||
-    proxyApiKey === "" ||
-    !REFUSALS.has(response.status)
+    proxyApiKey === ""
   ) {
     return undefined;
   }
@@ -309,13 +335,18 @@ async function fetchHop(
   // the mutation runner cannot stringify an error that crossed the
   // isolate boundary, so it crashed the dry run instead of reporting it.
   if (!response.ok) {
-    return await refused(response, current, fetchImpl, options);
+    const refusal = {
+      reason: `returned ${String(response.status)}`,
+      canHelp: REFUSALS.has(response.status),
+    };
+    return await refused(refusal, current, fetchImpl, options);
   }
-  return {
-    finalUrl: current.href,
-    html: await readCapped(response),
-    via: "direct",
-  };
+  const html = await readCapped(response);
+  if (isHeldBack(current, html)) {
+    const refusal = { reason: HOLDING_PAGE, canHelp: true };
+    return await refused(refusal, current, fetchImpl, options);
+  }
+  return { finalUrl: current.href, html, via: "direct" };
 }
 
 /**

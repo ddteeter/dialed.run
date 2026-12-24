@@ -1265,6 +1265,114 @@ describe("fetchProductPage: a meta refresh is one more hop (R-176)", () => {
 });
 
 /**
+A page a shop serves with a 200 instead of the product.
+*/
+const HOLDING = "<title>Example Shop</title><p>System maintenance</p>";
+
+/**
+A shop that answers every fetch with the holding page, and a proxy that answers with `proxied`.
+*/
+function holdingShop(proxied: string) {
+  return vi.fn<typeof fetch>((input) =>
+    Promise.resolve(
+      isProxyCall(input) ? proxyEnvelope(proxied) : new Response(HOLDING),
+    ),
+  );
+}
+
+describe("fetchProductPage: a holding page served with a 200 (#1896)", () => {
+  it("fetches the page through the proxy, as for a refusal", async () => {
+    const fetchImpl = holdingShop("<html>real</html>");
+    const page = await fetchProductPage(PAGE_URL, uncountedPage(), {
+      claimProxy: proxyLeft,
+      fetchImpl,
+      proxyApiKey: "fc-key",
+    });
+    expect(page).toStrictEqual({
+      finalUrl: PAGE_URL,
+      html: "<html>real</html>",
+      via: "proxy",
+    });
+    expect(proxiedUrl(fetchImpl.mock.calls[1]?.[1])).toBe(PAGE_URL);
+  });
+
+  it("fails the fetch with no key, and asks nobody else", async () => {
+    const fetchImpl = holdingShop("<html>real</html>");
+    const failure = await failureOf(fetchImpl);
+    expect(failure).toBeInstanceOf(PageFetchError);
+    expect(failure).toHaveProperty("message", "Page was a holding page");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails the fetch when no proxy call is left", async () => {
+    const fetchImpl = holdingShop("<html>real</html>");
+    await expect(
+      fetchProductPage(PAGE_URL, uncountedPage(), {
+        claimProxy: () => Promise.resolve(undefined),
+        fetchImpl,
+        proxyApiKey: "fc-key",
+      }),
+    ).rejects.toThrow("Page was a holding page");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails when the proxy gets a holding page too, after its one call", async () => {
+    const fetchImpl = holdingShop(HOLDING);
+    const failure = await failureOf(fetchImpl, { proxyApiKey: "fc-key" });
+    expect(failure).toBeInstanceOf(PageFetchError);
+    expect(failure).toHaveProperty(
+      "message",
+      "Page was a holding page through the proxy",
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails when a refused page comes back from the proxy as a holding page", async () => {
+    const failure = await failureOf(
+      (input) =>
+        Promise.resolve(
+          isProxyCall(input)
+            ? proxyEnvelope(HOLDING)
+            : new Response("blocked", { status: 403 }),
+        ),
+      { proxyApiKey: "fc-key" },
+    );
+    expect(failure).toHaveProperty(
+      "message",
+      "Page was a holding page through the proxy",
+    );
+  });
+
+  it("spends no proxy call on a page that is only thin", async () => {
+    const claimProxy = vi.fn(proxyLeft);
+    const page = await fetchProductPage(PAGE_URL, uncountedPage(), {
+      claimProxy,
+      fetchImpl: htmlOnce("<p>Enable JavaScript to run this app.</p>"),
+      proxyApiKey: "fc-key",
+    });
+    expect(page.via).toBe("direct");
+    expect(claimProxy).not.toHaveBeenCalled();
+  });
+
+  it("follows a holding page's refresh to another page before calling it one", async () => {
+    const claimProxy = vi.fn(proxyLeft);
+    const next = "https://shop.example.com/p/real";
+    const page = await fetchProductPage(PAGE_URL, uncountedPage(), {
+      claimProxy,
+      fetchImpl: pages({
+        [PAGE_URL]: new Response(
+          `<meta http-equiv="refresh" content="0; url=${next}">${HOLDING}`,
+        ),
+        [next]: new Response("<html>real</html>"),
+      }),
+      proxyApiKey: "fc-key",
+    });
+    expect(page.finalUrl).toBe(next);
+    expect(claimProxy).not.toHaveBeenCalled();
+  });
+});
+
+/**
 An https address of exactly `length` characters on shop.example.com.
 */
 function addressOf(length: number): string {

@@ -194,9 +194,11 @@ function linkOutcomeSchema() {
     variant("found", { source }),
     variant("nothing", { source }),
     variant("unread", { source, retrying: z.boolean() }),
+    variant("mismatch", {}),
     variant("reading", {}),
     variant("noIdentity", {}),
     variant("unconfirmed", {}),
+    variant("noProduct", {}),
   ]);
 }
 

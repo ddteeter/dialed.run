@@ -56,6 +56,7 @@ import { denyDomain } from "../../src/modules/safety/rules/denylist";
 import { nowSeconds } from "../../src/lib/now";
 import { reportException } from "../../src/modules/ops/sentry/sentry";
 import { beforeNextWriteBatch } from "../before-write-batch";
+import { withFailingCount } from "../failing-count";
 import { gaveUpRow } from "../gave-up-rows";
 import { batchOf, fakeMessage, type SpiedMessage } from "../queue-fakes";
 
@@ -2511,6 +2512,80 @@ describe("handleEnrichmentBatch: a proxy call the day's count refuses", () => {
     await consumeWith(productId, { ...deps, fetchImpl });
 
     expect(hasCalledTheProxy(fetchImpl)).toBe(false);
+  });
+});
+
+describe("handleEnrichmentBatch: a proxy count the database fails (#1883)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("sends the job back to the queue, with the product pending and its link untouched, and the retry gets the page", async () => {
+    const productId = await pendingProduct();
+    const product = await rowOf(productId);
+    const link = await linkOf(productId);
+    const message = jobFor(productId);
+    const fetchImpl = vi.fn(refusingWithProxy);
+    const deps = { ...depsWith(fetchImpl), proxyApiKey: "k" };
+
+    await withFailingCount("proxy-call", () =>
+      handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), deps),
+    );
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(await rowOf(productId)).toStrictEqual(product);
+    expect(await linkOf(productId)).toStrictEqual(link);
+    expect(hasCalledTheProxy(fetchImpl)).toBe(false);
+
+    await consumeWith(productId, deps);
+
+    expect(hasCalledTheProxy(fetchImpl)).toBe(true);
+    expect(await statusOf(productId)).toBe("done");
+  });
+});
+
+describe("handleEnrichmentBatch: a holding page served with a 200 (#1896)", () => {
+  beforeEach(async () => {
+    await db().delete(rateLimits);
+  });
+
+  it("fails the product and keeps no page of it, so the sweep tries again", async () => {
+    const productId = await pendingProduct();
+
+    await consumeWith(
+      productId,
+      depsWith(serving("<p>System maintenance is in progress.</p>")),
+    );
+
+    expect(await rowOf(productId)).toMatchObject({
+      extractionStatus: "failed",
+      extractionError: "Page was a holding page",
+      extractionTries: 1,
+    });
+    expect(await snapshotsOf(productId)).toStrictEqual([]);
+  });
+
+  it("counts its proxy call against the day, one a product", async () => {
+    const holding = "<p>System maintenance is in progress.</p>";
+    const holdingEverywhere: typeof fetch = (input) =>
+      Promise.resolve(
+        urlOf(input).startsWith("https://api.firecrawl.dev/")
+          ? Response.json({
+              success: true,
+              data: { rawHtml: holding, metadata: { statusCode: 200 } },
+            })
+          : new Response(holding),
+      );
+    const productId = await pendingProduct();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await consumeWith(productId, {
+        ...depsWith(vi.fn(holdingEverywhere)),
+        proxyApiKey: "k",
+      });
+      await repend(productId);
+    }
+    expect(await limitCountOf("proxy-call")).toBe(1);
   });
 });
 

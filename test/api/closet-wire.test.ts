@@ -14,6 +14,7 @@ import { user } from "../../src/db/schema-auth";
 import {
   outfitEntries,
   outfitEntryItems,
+  productLinks,
   products,
   runs,
 } from "../../src/db/schema-core";
@@ -33,6 +34,7 @@ import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import { urlKey } from "../../src/modules/products/links";
 import type { Classify } from "../../src/modules/safety/screening";
 import { signedIn } from "../auth/app-sessions";
 
@@ -348,6 +350,26 @@ describe("a piece's link and what enrichment made of it", () => {
     });
   });
 
+  it("says its page doesn't match when that page was read and set aside (#2133)", async () => {
+    const runner = await signedIn();
+    const piece = await linkedPiece(runner.userId, {
+      sourceUrl: LINK,
+      extractionStatus: "done",
+    });
+    await db.insert(productLinks).values({
+      id: newUlid(),
+      productId: String(piece.productId),
+      url: LINK,
+      urlKey: urlKey(LINK),
+      domain: "janji.com",
+      firstSeenAt: nowSeconds(),
+      readOk: false,
+    });
+    expect(await outcomeOf(piece.id, runner.bearer)).toStrictEqual({
+      kind: "mismatch",
+    });
+  });
+
   it("says a failed read is tried again inside its first day, and not after", async () => {
     const runner = await signedIn();
     const recent = await linkedPiece(runner.userId, {
@@ -410,6 +432,23 @@ describe("a piece's link and what enrichment made of it", () => {
     expect(await memberOf(piece.id, runner.bearer, "link")).toStrictEqual({
       url: LINK,
       outcome: { kind: "unconfirmed" },
+    });
+  });
+
+  it("says no more than not read for a confirmed runner's piece with a brand and no product (#2135)", async () => {
+    const runner = await signedIn();
+    await db
+      .update(user)
+      .set({ emailVerified: true })
+      .where(eq(user.id, runner.userId));
+    const piece = await createItem(db, runner.userId, {
+      category: "top",
+      name: "Rover Half-Zip",
+      brand: "Janji",
+      productUrl: LINK,
+    });
+    expect(await outcomeOf(piece.id, runner.bearer)).toStrictEqual({
+      kind: "noProduct",
     });
   });
 

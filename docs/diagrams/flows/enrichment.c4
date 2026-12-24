@@ -43,14 +43,14 @@ views {
         **Every link is kept,** one row a page, up to 10 a product. The product\'s `source_url` follows the page it reads: a link pinned on the Desk, else the brand\'s own while it is not known to fail, else one that read OK, else the oldest.
       '''
     }
-    // source: src/modules/closet/service.ts productLinkFor (allowedLink); src/modules/enrichment/enqueue.ts enqueueEnrichment; src/modules/enrichment/link-reads/reads.ts readRowOf; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyUnlessRecorded, isReadsPick, applyReadTo, recordLinkRead, takeBrandName, pageAgreement, matchedProductOf; src/modules/products/matching/agree.ts pageAgreement, mapPageCodes; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction
+    // source: src/modules/closet/service.ts productLinkFor (allowedLink); src/modules/enrichment/enqueue.ts enqueueEnrichment, rereadOnSave; src/modules/enrichment/link-reads/reads.ts readRowOf; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyUnlessRecorded, isReadsPick, applyReadTo, recordLinkRead, takeBrandName, pageAgreement, matchedProductOf; src/modules/products/matching/agree.ts pageAgreement, mapPageCodes; src/modules/enrichment/snapshot.ts recordSnapshot; src/modules/products/apply-extraction.ts applyExtraction
     cf.app.closet.saveGarment -> cf.app.enrichment.linkReads 'uses the link\'s read, when it was pasted first' {
       notes '''
         **Guard: one read a link.** A link pasted before the save has a read, and the save uses it rather than fetching the page again. Only the product\'s own link: a save whose link is not the product\'s source, or whose running read names another product, asks for enrichment as before.
 
         **Guard: only the page the product reads.** A finished read with an answer is applied to the product now when its link is the page the product reads: what it found is written through the product\'s ledger, the read is recorded on its link, a page on the brand\'s own list names the product, and its page is recorded against the product. The page\'s trusted codes become the product\'s when the names are near, or the read was matched to this product. A retailer\'s read never overwrites the brand\'s page. A read still running gets the product\'s id, and applies itself if it lands inside its two minutes. Either way nothing is asked or counted below.
 
-        **Guard: the page agrees with the product.** A trusted code on the page is already mapped to the product, or the names are near, and the page states no gender other than the product\'s. A read whose page does not agree applies nothing, and is recorded on its link as read but not the product\'s. Nothing is asked then either, and the product keeps its status. A new one stays `none`, which no sweep reads, and while that link is still its pick, saving the link again finds the same read and applies nothing. A save that links the product with no link, or with another, can ask for its enrichment.
+        **Guard: the page agrees with the product.** A trusted code on the page is already mapped to the product, or the names are near, and the page states no gender other than the product\'s. A read whose page does not agree applies nothing, and is recorded on its link as read but not the product\'s. A product still `none` is marked `done`, so the garment\'s page says the link\'s page doesn\'t match. Nothing is asked then either, unless the product\'s pick moves to a link never read, the brand\'s own: that one is asked for, counted, as a re-read below.
 
         A link with no read, a read that failed, or one that finished with nothing asks for enrichment as before.
       '''
@@ -112,7 +112,7 @@ views {
       notes '''
         **Timing boundary: the request ends here.** The runner waits for the save, never for the page.
 
-        The garment\'s page then says what came of the link. "Reading the page, usually under a minute" while the product is `none` or `pending`, even one nothing is reading. Then "Specs from" the shop, "No specs on" it, or "Couldn\'t read" it, with "Trying again today" while the sweep owes a try. A garment with a link and no product says it was not read: confirm your email, or, for every other cause, add a brand and model. It says that even where the garment has both, as when the day\'s new shared rows are spent or the name is listed.
+        The garment\'s page then says what came of the link. "Reading the page, usually under a minute" while the product is `none` or `pending`, even one nothing is reading. Then "Specs from" the shop, "No specs on" it, or "Couldn\'t read" it, with "Trying again today" while the sweep owes a try. "Page doesn\'t match this piece" is this garment\'s own link, read and set aside, on a product with no specs from another page. A garment with a link and no product says it was not read: add a brand and model, or confirm your email, or, where it has both and the runner is confirmed, no cause, as when the day\'s new shared rows are spent or the name is listed.
       '''
     }
     // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment); src/lib/sql/queue-batch.ts consumeEach; wrangler.jsonc queues.consumers, max_batch_size, max_retries (1 and 3)
@@ -141,7 +141,7 @@ views {
 
         **Bounded.** A fresh fetch spends one of 200 page fetches an hour, shared by everyone. Over that, the job is acked and the product stays `pending` for the sweep.
 
-        **If the page refuses** (a 404, a private host, too large, a 403 with no proxy): the try is reported to Sentry, the product is marked `failed`, the job is acked, and the queue does not retry it. Inside the product\'s first day the failure is parked with one try counted, for the sweep; past it, it goes on the Desk\'s Gave up in the same batch. The link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say.
+        **If the page refuses** (a 404, a private host, too large, or a 403 or a holding page the proxy did not get past): the try is reported to Sentry, the product is marked `failed`, the job is acked, and the queue does not retry it. Inside the product\'s first day the failure is parked with one try counted, for the sweep; past it, it goes on the Desk\'s Gave up in the same batch. The link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say.
       '''
       navigateTo enrichmentExtraction
     }
@@ -178,16 +178,20 @@ views {
       notes '''
         **Bounded.** 10 seconds a hop, at most 5 redirects (a meta refresh counts as one), at most 6 MB of page. Every hop is checked before it is fetched, and no address, the proxy\'s included, may be longer than 2,048 characters. A page with more than 512 tags open at once is refused.
 
-        **If it fails:** the try is reported to Sentry and failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
+        **If it fails:** the try is reported to Sentry and failed (`failed`, acked), whether the page refused or the fetch threw: a network error, a timeout, or an error before the page is stored. The one exception is a proxy call the database could not count, below. The link is recorded as not read OK, and the product picks its link again: the brand\'s own not known to fail, else one that read OK. With neither, the pick is the oldest link, which may be the one that just failed. A link pinned on the Desk stays the pick whatever its reads say. The hourly sweep\'s re-drive is the next try, so each try is one counted fetch.
       '''
     }
-    opt 'the shop refuses a Worker (401, 403, 429, 503 or 520), a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
-      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, fetchProductPage (proxyApiKey); src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts claimProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), claimProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall
+    opt 'the shop refuses a Worker (401, 403, 429, 503 or 520) or answers with a holding page, a proxy key is set, and neither the product\'s nor the day\'s proxy calls are spent' {
+      // source: src/modules/enrichment/fetch-page.ts refused, REFUSALS, isHeldBack, fetchProductPage (proxyApiKey); src/modules/enrichment/holding-page.ts isHoldingPage, HOLDING_PAGE_MAX_TEXT (1,500), holdingPhrases; src/modules/enrichment/bounds.ts CountFailedError, beforeStored; src/modules/enrichment/firecrawl.ts scrapeThroughProxy, PROXY_TIMEOUT_MS; src/modules/enrichment/spend-limit.ts claimProxyFor, canSpendProductProxyCall, PROXY_CALLS_PER_PRODUCT_PER_DAY (1), claimProxyCall, PROXY_CALLS_PER_DAY (150), forgetProductProxyCall, claimSharedProxyCall
       cf.app.enrichment.consumer -> firecrawl 'fetches the page through the proxy' {
         notes '''
+          **Guard: what a holding page is.** A page answered with a 200 that declares no product, has at most 1,500 characters of text, and says what only a maintenance or bot-check page says. It is a refusal, never stored as the product\'s page. The proxy\'s own answer is held to the same test, and one that fails it is a failed fetch, not a second call.
+
           **Bounded.** One proxy call a product a day, asked first, so a product\'s later tries that day go direct and spend nothing shared. Then 150 proxy calls a day, shared by everyone, and at most one a page. When the day\'s calls refuse, the product\'s call is given back, so it has it still once the day has room. The proxy call has 30 seconds.
 
           **Degrade, don\'t fail.** With no key, or past the day\'s calls, a refused page is a failed fetch.
+
+          **If the count fails:** a database error while a call is counted says nothing about the page, so nothing is recorded against the product or its link. The job throws and the queue retries it, up to 3 times. The product\'s call is given back when it was counted and the day\'s was not.
         '''
       }
     }

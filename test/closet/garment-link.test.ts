@@ -127,6 +127,7 @@ function extraction(
     createdAt: abandonedBefore() + 3600,
     tries: undefined,
     sourceUrl: "https://www.rabbit.run/p/rover",
+    setAsideUrl: undefined,
     ...overrides,
   };
 }
@@ -154,6 +155,32 @@ describe("linkDetailOf: E's link and its one line (round 43 #94-95)", () => {
       extraction({ hasSpecs: false }),
     );
     expect(detail.outcome).toEqual({ kind: "nothing", source: "rabbit.run" });
+  });
+
+  it("says the page doesn't match when its own link was read and set aside (#2133)", async () => {
+    const asidePage = extraction({
+      hasSpecs: false,
+      // The same page, as another runner's link to it.
+      setAsideUrl: "https://janji.com/p/rover?utm_source=feed",
+    });
+    const userId = await runner(true);
+    const own = await linkDetailOf(core(), garment(userId), asidePage);
+    expect(own.outcome).toEqual({ kind: "mismatch" });
+    const other = await linkDetailOf(
+      core(),
+      garment(userId, { productUrl: "https://janji.com/p/other" }),
+      asidePage,
+    );
+    expect(other.outcome).toEqual({ kind: "nothing", source: "rabbit.run" });
+  });
+
+  it("names the specs' source though its own link was set aside", async () => {
+    const detail = await linkDetailOf(
+      core(),
+      garment(await runner(true)),
+      extraction({ setAsideUrl: "https://janji.com/p/rover" }),
+    );
+    expect(detail.outcome).toEqual({ kind: "found", source: "rabbit.run" });
   });
 
   it("is still reading a pending product, and one whose claim never landed", async () => {
@@ -296,6 +323,15 @@ describe("linkDetailOf: E's link and its one line (round 43 #94-95)", () => {
       undefined,
     );
     expect(detail.outcome).toEqual({ kind: "unconfirmed" });
+  });
+
+  it("says no more than not read for a confirmed runner's brand and model with no product (#2135)", async () => {
+    const detail = await linkDetailOf(
+      core(),
+      garment(await runner(true)),
+      undefined,
+    );
+    expect(detail.outcome).toEqual({ kind: "noProduct" });
   });
 
   it("puts no brand ahead of no confirmation, a blank brand included", async () => {

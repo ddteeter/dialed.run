@@ -43,6 +43,7 @@ import {
   recordLinkRead,
 } from "../../src/modules/products/links";
 import { isDeniedOnLanding } from "../../src/modules/safety/rules";
+import { withFailingCount } from "../failing-count";
 import { batchOf, fakeMessage } from "../queue-fakes";
 
 /**
@@ -654,6 +655,76 @@ describe("readProductLink: the paste", () => {
     expect(counts).toStrictEqual([]);
   });
 
+  it("asks again, a day on, for a finished read that found no name and names no product (#1896)", async () => {
+    const link = aLink();
+    const now = nowSeconds();
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      rung: "llm",
+      createdAt: now - DAY_S,
+      claimedAt: now - DAY_S,
+      snapshotR2Key: "link-reads/old/snapshot-1.html",
+      landedUrl: link,
+      extracted: JSON.stringify({ brand: "Janji" }),
+    });
+    const { deps, sent } = pasteDeps();
+
+    const answer = await readProductLink(db(), link, newUlid(), deps, now);
+
+    expect(answer).toStrictEqual({ readId, state: "pending", values: {} });
+    expect(sent).toHaveLength(1);
+    const row = await readRow(readId);
+    expect(row).toMatchObject({
+      status: "pending",
+      createdAt: now,
+      claimedAt: now,
+    });
+    // Nothing of the page it read is left to answer with.
+    expect(row.snapshotR2Key).toBeNull();
+    expect(row.landedUrl).toBeNull();
+    expect(row.extracted).toBeNull();
+    expect(row.rung).toBeNull();
+  });
+
+  it.each([
+    ["found a name", { extracted: JSON.stringify({ name: "Rover Tee" }) }, 0],
+    ["is not a day old", { extracted: "{}" }, 1],
+  ])(
+    "does not ask again for a finished read that %s",
+    async (_why, values, younger) => {
+      const link = aLink();
+      const now = nowSeconds();
+      await insertRead({
+        url: link,
+        status: "done",
+        createdAt: now - DAY_S + younger,
+        ...values,
+      });
+      const { deps, sent } = pasteDeps();
+
+      await readProductLink(db(), link, newUlid(), deps, now);
+
+      expect(sent).toStrictEqual([]);
+    },
+  );
+
+  it("does not ask again for a finished read with no name whose link names a product", async () => {
+    const link = aLink();
+    const now = nowSeconds();
+    await insertRead({
+      url: link,
+      status: "done",
+      productId: await aProduct(),
+      createdAt: now - DAY_S,
+    });
+    const { deps, sent } = pasteDeps();
+
+    await readProductLink(db(), link, newUlid(), deps, now);
+
+    expect(sent).toStrictEqual([]);
+  });
+
   it("asks again for a read that failed exactly a day ago, and not a second sooner", async () => {
     const now = nowSeconds();
     const link = aLink();
@@ -1178,7 +1249,7 @@ describe("the read-link job", () => {
 });
 
 describe("a save with a link that was read first", () => {
-  it("applies a finished read to the named product, and queues nothing", async () => {
+  it("applies a finished read to the named product, and queues and counts nothing", async () => {
     const link = aLink();
     const readId = await insertRead({
       url: link,
@@ -1188,10 +1259,11 @@ describe("a save with a link that was read first", () => {
     });
     const productId = await aProduct({ sourceUrl: link });
     const product = await productRow(productId);
+    const runner = newUlid();
 
-    expect(
-      await enqueueEnrichment(db(), product, newUlid(), vi.fn(), link),
-    ).toBe("skipped");
+    expect(await enqueueEnrichment(db(), product, runner, vi.fn(), link)).toBe(
+      "skipped",
+    );
 
     expect(await productRow(productId)).toMatchObject({
       type: "tee",
@@ -1199,6 +1271,12 @@ describe("a save with a link that was read first", () => {
       extractionStatus: "done",
     });
     expect(await readRow(readId)).toMatchObject({ productId });
+    // The answer was in hand, so it costs the runner none of their day.
+    const counted = await db()
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.subject, runner));
+    expect(counted).toStrictEqual([]);
   });
 
   it("applies a read only to the product whose page it is", async () => {
@@ -1333,6 +1411,71 @@ describe("a save with a link that was read first", () => {
       "applied",
     );
   });
+
+  it("ends a product at done when the save's read is another product's page (#2133)", async () => {
+    const { product, readId, link } = await onlyLinkApart();
+
+    expect(
+      await enqueueEnrichment(db(), product, newUlid(), vi.fn(), link),
+    ).toBe("skipped");
+
+    expect(await productRow(product.id)).toMatchObject({
+      extractionStatus: "done",
+      sourceUrl: link,
+    });
+    // The next save finds the same read, and changes nothing.
+    const again = await productRow(product.id);
+    expect(await enqueueEnrichment(db(), again, newUlid(), vi.fn(), link)).toBe(
+      "skipped",
+    );
+    expect(await productRow(product.id)).toStrictEqual(again);
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+  });
+
+  it("reads the brand's other link when the save's page is set aside", async () => {
+    const { brand, product } = await brandWithProduct("Bislett Pants");
+    const domain = await listedDomainOf(brand.id);
+    const other = `https://${domain}/p/other`;
+    const link = `https://${domain}/p/tee`;
+    await linkTo(product.id, other);
+    // Seen last, so it is the one the product reads first.
+    await linkTo(product.id, link);
+    await insertRead({
+      url: link,
+      status: "done",
+      rung: "jsonld",
+      landedUrl: link,
+      extracted: JSON.stringify(MODEL_ANSWER),
+    });
+    const row = await productRow(product.id);
+    expect(row.sourceUrl).toBe(link);
+
+    expect(await enqueueEnrichment(db(), row, newUlid(), vi.fn(), link)).toBe(
+      "queued",
+    );
+
+    expect(await productRow(product.id)).toMatchObject({
+      extractionStatus: "pending",
+      sourceUrl: other,
+    });
+  });
+
+  it.each(["pending", "failed"] as const)(
+    "leaves a %s product's status when a save's page is set aside",
+    async (extractionStatus) => {
+      const { product, readId } = await onlyLinkApart();
+      await db()
+        .update(products)
+        .set({ extractionStatus })
+        .where(eq(products.id, product.id));
+
+      expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+        "apart",
+      );
+
+      expect(await productRow(product.id)).toMatchObject({ extractionStatus });
+    },
+  );
 
   it("names the product on a read still running, for the job to apply", async () => {
     const link = aLink();
@@ -1587,6 +1730,33 @@ describe("the read-link job, at its edges", () => {
     expect(spent?.count).toBe(1);
   });
 
+  it("retries, keeping the read pending, when the proxy count fails (#1883)", async () => {
+    const readId = await insertRead();
+    const before = await readRow(readId);
+    const message = fakeMessage("m1", { type: "read-link", readId });
+
+    await withFailingCount("proxy-call", () =>
+      handleEnrichmentBatch(batchOf("dialed-enrichment", [message]), {
+        ...consumerDeps(vi.fn(blockingTheShop)),
+        proxyApiKey: "fc-test",
+      }),
+    );
+
+    expect(message.retry).toHaveBeenCalledOnce();
+    expect(message.ack).not.toHaveBeenCalled();
+    expect(await readRow(readId)).toStrictEqual(before);
+  });
+
+  it("fails a read that gets a holding page, and keeps no page of it (#1896)", async () => {
+    const readId = await insertRead();
+
+    await consume(readId, serving("<p>System maintenance</p>"));
+
+    const row = await readRow(readId);
+    expect(row).toMatchObject({ status: "failed", tries: 1 });
+    expect(row.snapshotR2Key).toBeNull();
+  });
+
   it("reports a page that refuses, with the read it was for", async () => {
     const readId = await insertRead();
 
@@ -1731,6 +1901,14 @@ describe("a finished read, applied to the product a save named", () => {
 
   it("uses no read that is not there", async () => {
     expect(await useReadOnSave(db(), undefined, await aProduct())).toBe("none");
+  });
+
+  it("uses no read that finished with nothing found, and does not name the product on it", async () => {
+    const readId = await insertRead({ url: aLink(), status: "done" });
+    const read = await readRow(readId);
+
+    expect(await useReadOnSave(db(), read, await aProduct())).toBe("none");
+    expect(await readRow(readId)).toStrictEqual(read);
   });
 
   it("uses no failed read, and does not name the product on it", async () => {
@@ -1919,6 +2097,24 @@ async function readApart() {
     extracted: JSON.stringify({ ...MODEL_ANSWER, codes: [SKU, GTIN] }),
   });
   return { brand, product, brandLink, otherLink, readId };
+}
+
+/**
+ * A product nothing has read, whose one link has a finished read of a page
+ * named otherwise.
+ */
+async function onlyLinkApart() {
+  const { product } = await brandWithProduct("Bislett Pants");
+  const link = aLink();
+  await linkTo(product.id, link);
+  const readId = await insertRead({
+    url: link,
+    status: "done",
+    rung: "jsonld",
+    landedUrl: link,
+    extracted: JSON.stringify(MODEL_ANSWER),
+  });
+  return { product: await productRow(product.id), link, readId };
 }
 
 /**

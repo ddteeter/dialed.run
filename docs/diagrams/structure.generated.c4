@@ -317,6 +317,7 @@ model {
   cf.app.closet -[imports]-> cf.app.ops.outbox
   cf.app.closet -[imports]-> cf.app.ops.sentry
   cf.app.closet -[imports]-> cf.app.products
+  cf.app.closet -[imports]-> cf.app.products.links
   cf.app.closet -[imports]-> cf.app.products.matching
   cf.app.closet -[imports]-> cf.app.safety.review
   cf.app.closet -[imports]-> cf.app.safety.rules

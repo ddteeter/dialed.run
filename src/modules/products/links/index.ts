@@ -15,3 +15,4 @@ export {
   recordLinkRead,
   type ProductRef,
 } from "./store";
+export { urlKey } from "./url-key";

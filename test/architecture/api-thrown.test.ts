@@ -36,6 +36,7 @@ const NOT_MAPPED = [
   "AuthRequiredError",
   "BadDayError",
   "BodyTooLarge",
+  "CountFailedError",
   "EmailUnconfirmedError",
   "ExtractionConflictError",
   "FieldNotOnPieceError",

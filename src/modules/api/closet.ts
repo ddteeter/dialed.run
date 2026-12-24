@@ -211,9 +211,11 @@ function outcomeOf(outcome: PieceDetail["linkDetail"]["outcome"]): Outcome {
         retrying: outcome.isRetrying,
       };
     }
+    case "mismatch":
     case "reading":
     case "noIdentity":
-    case "unconfirmed": {
+    case "unconfirmed":
+    case "noProduct": {
       return { kind: outcome.kind };
     }
   }

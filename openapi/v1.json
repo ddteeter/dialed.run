@@ -7245,6 +7245,18 @@
           "retrying"
         ]
       },
+      "ClosetPieceDetailLinkOutcomeMismatch": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "mismatch"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "ClosetPieceDetailLinkOutcomeReading": {
         "type": "object",
         "properties": {
@@ -7275,6 +7287,18 @@
           "kind": {
             "type": "string",
             "const": "unconfirmed"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "ClosetPieceDetailLinkOutcomeNoProduct": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "noProduct"
           }
         },
         "required": [
@@ -7795,6 +7819,9 @@
                         "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnread"
                       },
                       {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeMismatch"
+                      },
+                      {
                         "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeReading"
                       },
                       {
@@ -7802,6 +7829,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnconfirmed"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ClosetPieceDetailLinkOutcomeNoProduct"
                       }
                     ],
                     "discriminator": {
@@ -7810,9 +7840,11 @@
                         "found": "#/components/schemas/ClosetPieceDetailLinkOutcomeFound",
                         "nothing": "#/components/schemas/ClosetPieceDetailLinkOutcomeNothing",
                         "unread": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnread",
+                        "mismatch": "#/components/schemas/ClosetPieceDetailLinkOutcomeMismatch",
                         "reading": "#/components/schemas/ClosetPieceDetailLinkOutcomeReading",
                         "noIdentity": "#/components/schemas/ClosetPieceDetailLinkOutcomeNoIdentity",
-                        "unconfirmed": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnconfirmed"
+                        "unconfirmed": "#/components/schemas/ClosetPieceDetailLinkOutcomeUnconfirmed",
+                        "noProduct": "#/components/schemas/ClosetPieceDetailLinkOutcomeNoProduct"
                       }
                     }
                   },
