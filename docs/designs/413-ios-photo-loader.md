@@ -45,8 +45,10 @@ neither kept nor shown.
 **The folder** is in the app's Caches, which iOS may empty when the phone is
 full, so the loader sets no size limit. It is also marked as left out of
 backups. File names are hashes, so nothing the server sends names a path.
+A copy's age is its file's modification date, so the privacy manifest gives
+Apple's reason C617.1, for files in the app's own container.
 
-**The views** are a second PR, in `DialedDesignSystem`. A screen gives each one a
+**The views** are in `DialedDesignSystem`. A screen gives each one a
 `PhotoItem`, an id and a closure that loads the bytes, so no view knows the
 loader.
 
