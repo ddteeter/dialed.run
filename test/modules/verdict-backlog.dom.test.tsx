@@ -5,6 +5,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -197,6 +198,7 @@ const drawnWord = (button: HTMLElement): string | null | undefined =>
 function deferred(): {
   promise: Promise<unknown>;
   resolve: (value: unknown) => void;
+  reject: (reason: Error) => void;
 } {
   return Promise.withResolvers<unknown>();
 }
@@ -555,9 +557,11 @@ describe("VerdictBacklog: a row pressed again (design 321)", () => {
 function ReadAgain({
   first,
   reread,
+  saveRow = vi.fn(),
 }: Readonly<{
   first: readonly BacklogRow[];
   reread: readonly BacklogRow[];
+  saveRow?: VerdictBacklogProps["saveRow"];
 }>): ReactElement {
   const [rows, setRows] = useState(first);
   return (
@@ -574,11 +578,21 @@ function ReadAgain({
         rows={rows}
         units={defaultUnits}
         runnerZone={undefined}
-        saveRow={vi.fn()}
+        saveRow={saveRow}
         judgeKit={vi.fn()}
       />
     </>
   );
+}
+
+async function renderReadAgain(element: ReactElement): Promise<void> {
+  const rootRoute = createRootRoute({ component: () => element });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/runs/backlog"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
 }
 
 describe("VerdictBacklog: a table read again shorter (design 321)", () => {
@@ -589,16 +603,9 @@ describe("VerdictBacklog: a table read again shorter (design 321)", () => {
   });
 
   it("keeps the selection on the last row there is, and moves on from there", async () => {
-    const element = (
-      <ReadAgain first={[row(), bare, third]} reread={[row(), bare]} />
+    await renderReadAgain(
+      <ReadAgain first={[row(), bare, third]} reread={[row(), bare]} />,
     );
-    const rootRoute = createRootRoute({ component: () => element });
-    const router = createRouter({
-      routeTree: rootRoute,
-      history: createMemoryHistory({ initialEntries: ["/runs/backlog"] }),
-    });
-    await router.load();
-    render(<RouterProvider router={router} />);
     fireEvent.keyDown(here(), { key: "ArrowDown" });
     fireEvent.keyDown(here(), { key: "ArrowDown" });
     expect(rowsOf()[2]).toHaveAttribute("aria-current", "true");
@@ -611,6 +618,131 @@ describe("VerdictBacklog: a table read again shorter (design 321)", () => {
     expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
     fireEvent.keyDown(here(), { key: "ArrowUp" });
     expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("stays on the runner's own row when the rows above it leave", async () => {
+    await renderReadAgain(
+      <ReadAgain first={[row(), bare, third]} reread={[bare, third]} />,
+    );
+    fireEvent.keyDown(here(), { key: "ArrowDown" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("counts only the rows it lists, and starts at the first to do once the saved ones leave", async () => {
+    const saveRow = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01NEW", revision: 0 });
+    const more = ["01MORE1", "01MORE2", "01MORE3"].map((runId) =>
+      row({ runId, suggestion: undefined }),
+    );
+    await renderReadAgain(
+      <ReadAgain
+        first={[row(), row({ runId: "01RUN5" })]}
+        reread={[row(), ...more]}
+        saveRow={saveRow}
+      />,
+    );
+    fireEvent.click(useIn(0));
+    fireEvent.click(useIn(1));
+    here().focus();
+    const user = userEvent.setup();
+    await user.keyboard("3{Enter}");
+    await waitFor(() => {
+      expect(rowsOf()[1]).toHaveFocus();
+    });
+    await user.keyboard("3{Enter}");
+    expect(await screen.findByText(bracketed("All logged"))).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(screen.getByText("1 of 4 saved")).toBeInTheDocument();
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+  });
+});
+
+/**
+Two rows with kits, each saved by the keys before either has answered.
+*/
+async function twoInFlight() {
+  const answers = [deferred(), deferred()];
+  const saveRow = vi.fn();
+  for (const answer of answers) saveRow.mockReturnValueOnce(answer.promise);
+  const invalidate = await renderTableWatching(
+    [row(), row({ runId: "01RUN5", startedAt: WEDNESDAY })],
+    saveRow,
+  );
+  fireEvent.click(useIn(0));
+  fireEvent.click(useIn(1));
+  here().focus();
+  const user = userEvent.setup();
+  await user.keyboard("3{Enter}{ArrowDown}4{Enter}");
+  expect(saveRow).toHaveBeenCalledTimes(2);
+  return { answers, invalidate };
+}
+
+describe("VerdictBacklog: a second run worked before the first has saved", () => {
+  it("keeps the failure of each", async () => {
+    const { answers } = await twoInFlight();
+
+    for (const answer of answers) answer.reject(new Error("offline"));
+
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("[data-slot='row-failure']"),
+      ).toHaveLength(2);
+    });
+  });
+
+  it("keeps the saved mark of each, and is All logged once both are", async () => {
+    const { answers, invalidate } = await twoInFlight();
+    const [first, second] = answers;
+
+    second?.resolve({ entryId: "01NEW2", revision: 0 });
+    await waitFor(() => {
+      expect(screen.getByText("1 of 2 saved")).toBeInTheDocument();
+    });
+    // The first is still on its way.
+    expect(screen.getByText("Saving")).toBeVisible();
+    expect(invalidate).not.toHaveBeenCalled();
+    first?.resolve({ entryId: "01NEW1", revision: 0 });
+
+    expect(await screen.findByText(bracketed("All logged"))).toBeVisible();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call a row saved while it shows a verdict that was not sent", async () => {
+    const answer = deferred();
+    const saveRow = vi.fn().mockReturnValue(answer.promise);
+    const judgeKit = vi
+      .fn()
+      .mockResolvedValue({ entryId: "01NEW", revision: 1 });
+    await renderTable([row(), bare], saveRow, judgeKit);
+    fireEvent.click(useIn(0));
+    here().focus();
+    const user = userEvent.setup();
+    await user.keyboard("3{Enter}4");
+
+    answer.resolve({ entryId: "01NEW", revision: 0 });
+    await waitFor(() => {
+      expect(screen.getByText("Saving")).not.toBeVisible();
+    });
+
+    expect(rowsOf()[0]).not.toHaveAttribute("data-saved");
+    expect(rowsOf()[0]).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("A bit warm");
+    expect(screen.getByText("0 of 2 saved")).toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+    expect(judgeKit).toHaveBeenCalledWith({
+      data: { entryId: "01NEW", verdict: 1, seenRevision: 0 },
+    });
+    expect(rowsOf()[1]).toHaveFocus();
   });
 });
 
@@ -802,6 +934,36 @@ describe("VerdictBacklog: focus goes where the keys go (#2242)", () => {
       expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
     });
     expect(left).toHaveFocus();
+    // The keys still answer for the row focus is in.
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("leaves the selection on the row the runner moved to during the save, so its keys judge that run", async () => {
+    const answer = deferred();
+    await renderTable(
+      [row(), bare, row({ runId: "01RUN3", suggestion: undefined })],
+      vi.fn().mockReturnValue(answer.promise),
+    );
+    fireEvent.click(useIn(0));
+    here().focus();
+    const user = userEvent.setup();
+    await user.keyboard("3{Enter}{ArrowDown}{ArrowDown}");
+    expect(rowsOf()[2]).toHaveFocus();
+
+    answer.resolve({ entryId: "01NEW", revision: 0 });
+    await waitFor(() => {
+      expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+    });
+
+    expect(rowsOf()[2]).toHaveFocus();
+    expect(rowsOf()[2]).toHaveAttribute("aria-current", "true");
+    await user.keyboard("3");
+    const dialedIn = (index: number) =>
+      within(rowsOf()[index] ?? document.body).getByRole("button", {
+        name: "Dialed",
+      });
+    expect(dialedIn(2)).toHaveAttribute("aria-pressed", "true");
+    expect(dialedIn(1)).toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -810,6 +972,8 @@ describe("VerdictBacklog: saving", () => {
     const saveRow = await renderTable([row(), bare]);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    // The keys reach the row that has focus, as in a browser.
+    here().focus();
     fireEvent.keyDown(here(), { key: "3" });
     fireEvent.keyDown(here(), { key: "Enter" });
 
@@ -835,6 +999,8 @@ describe("VerdictBacklog: saving", () => {
     await renderTable([row(), bare]);
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    // The keys reach the row that has focus, as in a browser.
+    here().focus();
     fireEvent.keyDown(here(), { key: "3" });
     fireEvent.keyDown(here(), { key: "Enter" });
 
@@ -957,6 +1123,36 @@ describe("VerdictBacklog: saving", () => {
     expect(again).toBe(first);
   });
 
+  it("moves the selection on from a row Try again saved, and leaves it on any other", async () => {
+    for (const isElsewhere of [false, true]) {
+      const saveRow = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue({ entryId: "01NEW", revision: 0 });
+      const third = row({ runId: "01RUN6", suggestion: undefined });
+      await renderTable([row(), bare, third], saveRow);
+      fireEvent.click(useIn(0));
+      fireEvent.keyDown(here(), { key: "3" });
+      fireEvent.keyDown(here(), { key: "Enter" });
+      const again = await screen.findByRole("button", { name: "Try again" });
+      if (isElsewhere) {
+        fireEvent.keyDown(here(), { key: "ArrowDown" });
+        fireEvent.keyDown(here(), { key: "ArrowDown" });
+      }
+
+      fireEvent.click(again);
+
+      await waitFor(() => {
+        expect(rowsOf()[0]).toHaveAttribute("data-saved", "true");
+      });
+      expect(rowsOf()[isElsewhere ? 2 : 1]).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      cleanup();
+    }
+  });
+
   it("gives each row a key of its own", async () => {
     const saveRow = await renderTable([
       row(),
@@ -964,6 +1160,8 @@ describe("VerdictBacklog: saving", () => {
     ]);
 
     fireEvent.click(useIn(0));
+    // The keys reach the row that has focus, as in a browser.
+    here().focus();
     fireEvent.keyDown(here(), { key: "3" });
     fireEvent.keyDown(here(), { key: "Enter" });
     await waitFor(() => {
