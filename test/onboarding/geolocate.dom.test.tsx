@@ -47,6 +47,15 @@ describe("geolocate", () => {
     await expect(geolocate()).resolves.toBeUndefined();
   });
 
+  it("resolves to nothing in a browser with no geolocation (#2244)", async () => {
+    // Firefox with `geo.enabled` off, say: the API is not there to ask.
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: undefined,
+    });
+    await expect(geolocate()).resolves.toBeUndefined();
+  });
+
   it("asks with a timeout, so a prompt nobody answers is not forever", async () => {
     const ask = vi.fn<typeof navigator.geolocation.getCurrentPosition>(
       (onSuccess) => {

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmEmailBand } from "../../src/modules/account/verification/components/ConfirmEmailBand";
@@ -10,6 +10,7 @@ import {
   defaultFeedTab,
   Feed,
 } from "../../src/modules/feed/following/components/Feed";
+import type { FeedProps } from "../../src/modules/feed/following/components/Feed";
 import { lineOrNothing } from "../../src/modules/feed/late-line";
 import type { SetUsefulFn } from "../../src/modules/feed/entries/components/useful-reaction";
 import type {
@@ -50,7 +51,7 @@ function feed(
     followeeCount?: number;
     unjudgedCount?: number;
     conditionsFor?: () => Promise<undefined>;
-    confirmBand?: ReactNode;
+    confirmBand?: FeedProps["confirmBand"];
     setUseful?: SetUsefulFn;
     compact?:
       CompactConditionsResult | Promise<CompactConditionsResult | undefined>;
@@ -592,9 +593,10 @@ const resend = () => Promise.resolve({ status: "sent" } as const);
 /**
 `account`'s own band, as the route composes it.
 */
-function band(isVerified: boolean) {
-  return (
+function band(isVerified: boolean): FeedProps["confirmBand"] {
+  return (announce) => (
     <ConfirmEmailBand
+      announce={announce}
       account={{
         email: "maya@example.com",
         isVerified,
@@ -630,6 +632,29 @@ describe("Feed: an unconfirmed runner (round 26 #11; FEED-11)", () => {
     );
     expect(nag.parentElement?.firstElementChild).toBe(nag);
   });
+
+  it.each([
+    ["Following", { items: [feedItem()] }],
+    ["Following, empty", {}],
+    ["Your conditions", { followeeCount: 0 }],
+  ])(
+    "says Resend's answer in the one region of %s, and drops it on a tab switch (#2243)",
+    async (_, overrides) => {
+      const user = userEvent.setup();
+      await renderFeedScreen(feed({ confirmBand: band(false), ...overrides }));
+      expect(screen.getByRole("status").textContent).toBe("");
+
+      await user.click(screen.getByRole("button", { name: "Resend link" }));
+      await waitFor(() => {
+        expect(screen.getByRole("status").textContent).toBe(
+          "Sent. A new link is on its way. The old one no longer works.",
+        );
+      });
+
+      await user.click(screen.getByRole("button", { name: "Following" }));
+      expect(screen.getByRole("status").textContent).toBe("");
+    },
+  );
 
   it("carries none once the address is confirmed", async () => {
     await renderFeedScreen(feed({ confirmBand: band(true) }));
@@ -836,14 +861,14 @@ describe("E1's late line enters only at the top, with nothing focused (R65·383)
   it("is inserted when it arrives at the top, with no space held for it before, and is not announced", async () => {
     const late = pendingLine();
     await renderWithLine(feed({ items: [feedItem()], compact: late.promise }));
-    // Before: the status region, then the posts. No placeholder.
+    // Before: the posts come first. No placeholder.
     const list = document.querySelector("[data-part='feed']");
-    expect(list?.children[1]).toHaveAttribute("data-part", "posts");
+    expect(list?.children[0]).toHaveAttribute("data-part", "posts");
 
     await late.arrive(matched(3));
 
     const line = await arrivedLine();
-    expect(list?.children[1]).toContainElement(line as HTMLElement);
+    expect(list?.children[0]).toContainElement(line as HTMLElement);
     // Not announced: outside every live region, and the screen's one
     // status region says nothing about it.
     expect(

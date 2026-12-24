@@ -8,7 +8,7 @@ import { ConditionsTab } from "../../src/modules/feed/consensus/components/Condi
 import type { ConsensusResult } from "../../src/modules/feed/consensus/consensus";
 import type { ConditionsHome } from "../../src/modules/feed/consensus/home";
 import type { Place } from "../../src/lib/contracts/city-lookup";
-import { CITY_HINT } from "../../src/ui";
+import { CITY_HINT, FormStatus } from "../../src/ui";
 import { MILES, renderFeedScreen } from "./feed-fixtures";
 
 /**
@@ -45,29 +45,41 @@ const NOWHERE: ConditionsHome = { coords: undefined, cityLabel: undefined };
 // 6.7 °C feels like 44 °F, the frames' own example.
 const band = { feelsC: 6.7, minC: 5, maxC: 8, precip: "damp" as const };
 
-function tab(
-  overrides: {
-    home?: ConditionsHome;
-    locate?: () => Promise<Coords | undefined>;
-    conditionsFor?: (input: {
-      data: Coords;
-    }) => Promise<ConsensusResult | undefined>;
-    lookUpCity?: (input: { data: { label: string } }) => Promise<CityLookup>;
-    saveCity?: (input: { data: Place }) => Promise<Place>;
-  } = {},
-) {
+interface Overrides {
+  home?: ConditionsHome;
+  locate?: () => Promise<Coords | undefined>;
+  conditionsFor?: (input: {
+    data: Coords;
+  }) => Promise<ConsensusResult | undefined>;
+  lookUpCity?: (input: { data: { label: string } }) => Promise<CityLookup>;
+  saveCity?: (input: { data: Place }) => Promise<Place>;
+}
+
+function tab(overrides: Overrides = {}) {
+  return <TabWithRegion {...overrides} />;
+}
+
+/**
+The tab under the status region Feed gives it.
+*/
+function TabWithRegion(overrides: Readonly<Overrides>) {
+  const [status, setStatus] = useState("");
   return (
-    <ConditionsTab
-      home={overrides.home ?? NOWHERE}
-      locate={overrides.locate ?? (() => Promise.resolve({ lat: 1, lng: 2 }))}
-      conditionsFor={
-        overrides.conditionsFor ?? (() => Promise.resolve(undefined))
-      }
-      lookUpCity={overrides.lookUpCity ?? (() => Promise.resolve(FOUND))}
-      saveCity={overrides.saveCity ?? (() => Promise.resolve(SAVED))}
-      units={MILES}
-      notice=""
-    />
+    <>
+      <FormStatus>{status}</FormStatus>
+      <ConditionsTab
+        home={overrides.home ?? NOWHERE}
+        locate={overrides.locate ?? (() => Promise.resolve({ lat: 1, lng: 2 }))}
+        conditionsFor={
+          overrides.conditionsFor ?? (() => Promise.resolve(undefined))
+        }
+        lookUpCity={overrides.lookUpCity ?? (() => Promise.resolve(FOUND))}
+        saveCity={overrides.saveCity ?? (() => Promise.resolve(SAVED))}
+        units={MILES}
+        announce={setStatus}
+        saying={status}
+      />
+    </>
   );
 }
 

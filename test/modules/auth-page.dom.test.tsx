@@ -773,6 +773,31 @@ describe("item 23 · a closed account", () => {
     expect(part("account-closed")).toBeNull();
   });
 
+  it("goes when Google is pressed after it, and Google's failure is heard (#2243)", async () => {
+    const { user } = await logIn();
+    client.email.mockResolvedValue({
+      data: undefined,
+      error: { code: "ACCOUNT_CLOSED", status: 403 },
+    });
+    await fillAndSubmit(user);
+    await waitFor(() => {
+      expect(part("account-closed")).not.toBeNull();
+    });
+
+    client.social.mockResolvedValue({
+      data: undefined,
+      error: { status: 502 },
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    await waitFor(() => {
+      expect(part("control-failure")).not.toBeNull();
+    });
+    expect(part("account-closed")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(AUTH_COPY.google);
+  });
+
   it("draws the notice, and no Au6 band, when Google's round trip comes back closed", async () => {
     await logIn({ returnedError: "ACCOUNT_CLOSED" });
     const notice = part("account-closed");

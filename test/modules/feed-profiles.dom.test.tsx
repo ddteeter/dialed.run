@@ -181,8 +181,9 @@ describe("OwnProfile (G): an unconfirmed runner (round 26 #11; FEED-11)", () => 
   it("carries the nag at the top of You, above the identity line", async () => {
     await renderFeedScreen(
       <OwnProfile
-        confirmBand={
+        confirmBand={(announce) => (
           <ConfirmEmailBand
+            announce={announce}
             account={{
               email: "maya@example.com",
               isVerified: false,
@@ -190,7 +191,7 @@ describe("OwnProfile (G): an unconfirmed runner (round 26 #11; FEED-11)", () => 
             }}
             resend={resend}
           />
-        }
+        )}
         profile={ownProfile()}
       />,
     );
@@ -222,11 +223,39 @@ describe("OwnProfile (G): an unconfirmed runner (round 26 #11; FEED-11)", () => 
     ).toBeVisible();
   });
 
+  it("says Resend's answer in the screen's one region (#2243)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      <OwnProfile
+        confirmBand={(announce) => (
+          <ConfirmEmailBand
+            announce={announce}
+            account={{
+              email: "maya@example.com",
+              isVerified: false,
+              viewer: { homeZone: undefined },
+            }}
+            resend={resend}
+          />
+        )}
+        profile={ownProfile()}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("");
+    await user.click(screen.getByRole("button", { name: "Resend link" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe(
+        "Sent. A new link is on its way. The old one no longer works.",
+      );
+    });
+  });
+
   it("carries none once the address is confirmed", async () => {
     await renderFeedScreen(
       <OwnProfile
-        confirmBand={
+        confirmBand={(announce) => (
           <ConfirmEmailBand
+            announce={announce}
             account={{
               email: "maya@example.com",
               isVerified: true,
@@ -234,7 +263,7 @@ describe("OwnProfile (G): an unconfirmed runner (round 26 #11; FEED-11)", () => 
             }}
             resend={resend}
           />
-        }
+        )}
         profile={ownProfile()}
       />,
     );
