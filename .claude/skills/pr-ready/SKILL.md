@@ -183,6 +183,10 @@ queues pushes; you never wait for another lane yourself.
   ```
 
 - On `preflight-failed` or `gate-blocked`, fix it and ship again.
+  From a Claude Code session, `gate-blocked` ends on a second line that
+  names the fixer to spawn, its manifest and the `fixer-check` line it may
+  run (0.28.0; `pointer` in the status file). Spawn that fixer, commit its
+  fix, and ship again; don't read the manifest yourself.
   `preflight-failed` names the whole preflight entry in `failing`; its
   `tail` shows which of the three steps failed, or that the lock wait ran
   out. On `ci-red`, the summary line
