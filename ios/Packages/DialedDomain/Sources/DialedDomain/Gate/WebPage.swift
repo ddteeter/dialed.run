@@ -25,14 +25,16 @@ public enum WebPage: String, CaseIterable, Identifiable, Sendable {
   }
 
   /// Where the page is on `website`. The browser sheet has a session of its
-  /// own, and these three pages send a visitor to the front page, so they are
-  /// reached through log-in, which sends on whoever is signed in.
+  /// own. These pages do not ask a visitor to log in: they go to the front page
+  /// or fail (#2267). So they are reached through log-in, which sends on whoever
+  /// is signed in.
   public func address(on website: URL) -> URL {
     switch self {
-    case .leaving, .setUp, .terms:
+    case .leaving, .logRun, .runs, .setUp, .terms:
       website.appending(path: "/auth/login")
         .appending(queryItems: [URLQueryItem(name: "redirect", value: rawValue)])
-    case .addPiece, .forgotPassword, .privacy, .signUp, .username:
+    case .addPiece, .call, .feed, .forgotPassword, .privacy, .profile, .rules, .settings, .signUp,
+         .username:
       website.appending(path: rawValue)
     }
   }

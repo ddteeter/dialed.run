@@ -97,7 +97,9 @@ struct ClosetPieceTests {
     #expect(addresses == [
       "/auth/signup", "/account/forgot", "/privacy", "/onboarding/handle",
       "/auth/login?redirect=/account/terms", "/auth/login?redirect=/",
-      "/auth/login?redirect=/account/leaving", "/closet/new"
+      "/auth/login?redirect=/account/leaving", "/closet/new",
+      "/auth/login?redirect=/runs/new", "/feed", "/call", "/auth/login?redirect=/runs",
+      "/feed/me", "/onboarding/settings", "/terms"
     ].map { "https://app.dialed.run\($0)" })
   }
 }
