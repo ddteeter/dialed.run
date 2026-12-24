@@ -12,6 +12,8 @@ set -u
 . "$(dirname -- "$0")/lib/toolchain.sh"
 # shellcheck source=lib/run.sh
 . "$IOS_DIR/scripts/lib/run.sh"
+# shellcheck source=lib/plist.sh
+. "$IOS_DIR/scripts/lib/plist.sh"
 
 case "${1:-}" in
 "") release="" ;;
@@ -43,7 +45,14 @@ fi
 if xcodebuild "$@" -project "$PROJECT" -scheme Dialed -derivedDataPath "$DERIVED" \
   -disableAutomaticPackageResolution -resultBundlePath "$RUN_DIR/build.xcresult" \
   >"$RUN_DIR/xcodebuild.log" 2>&1; then
-  [ -n "$release" ] || cp -p "$stamp" "$IOS_DIR/.derived/built"
+  if [ -z "$release" ]; then
+    # Before `built` is marked, or the next run would not build again.
+    missing=$(debug_keys missing "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app") ||
+      run_fail "plist: no keys read from Config/Debug-Info.plist and the built app's Info.plist"
+    [ -z "$missing" ] ||
+      run_fail "plist: the app was built without $(echo "$missing" | paste -s -d , -); fix: delete ios/.derived/dd and build again (#2216)"
+    cp -p "$stamp" "$IOS_DIR/.derived/built"
+  fi
   run_end 0
 fi
 
