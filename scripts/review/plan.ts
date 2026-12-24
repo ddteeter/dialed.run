@@ -248,6 +248,19 @@ export function firstUsage(rollout: string): Usage | undefined {
   return undefined;
 }
 
+const codexFailure = z.object({ type: z.enum(["error", "turn.failed"]) });
+
+/**
+ * Whether a line of `codex exec --json` says the seat has nothing left.
+ * Codex can then end before it writes a usage reading.
+ */
+export function isOutOfUsage(line: string): boolean {
+  return (
+    line.includes("hit your usage limit") &&
+    parseAs(codexFailure, line) !== undefined
+  );
+}
+
 /**
  * The line a lane copies into its PR's "Second-model review" section when
  * the seat is past a floor, or `undefined` while the review may run.

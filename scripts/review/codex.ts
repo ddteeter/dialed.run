@@ -22,6 +22,7 @@ import {
   fallbackModelFor,
   firstUsage,
   isCliTooOld,
+  isOutOfUsage,
   isRisky,
   modelFor,
   parseArgs,
@@ -100,21 +101,27 @@ function review(root: string, model: string, prompt: string, out: string) {
   child.stdin.end(prompt);
   let usage: Usage | undefined;
   let skip: string | undefined;
+  let threadId: string | undefined;
   let poll: NodeJS.Timeout | undefined;
+  const readUsage = () => {
+    if (threadId === undefined || usage !== undefined) return;
+    usage = usageOf(threadId);
+    if (usage === undefined) return;
+    clearInterval(poll);
+    skip ??= budgetSkip(usage);
+    if (skip !== undefined) child.kill();
+  };
   createInterface({ input: child.stdout }).on("line", (line) => {
-    const threadId = threadIdOf(line);
-    if (threadId === undefined || poll !== undefined) return;
-    poll = setInterval(() => {
-      usage = usageOf(threadId);
-      if (usage === undefined) return;
-      clearInterval(poll);
-      skip = budgetSkip(usage);
-      if (skip !== undefined) child.kill();
-    }, POLL_MS);
+    if (isOutOfUsage(line)) skip = "skipped: budget (usage limit reached)";
+    if (threadId !== undefined) return;
+    threadId = threadIdOf(line);
+    if (threadId !== undefined) poll = setInterval(readUsage, POLL_MS);
   });
   return new Promise<Outcome>((resolve) => {
     child.on("close", (code) => {
       clearInterval(poll);
+      // A run that failed before the first poll may still have a reading.
+      if (code !== 0) readUsage();
       resolve({ code, usage, skip });
     });
   });

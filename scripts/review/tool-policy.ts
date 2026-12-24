@@ -32,7 +32,7 @@ const READERS_REFUSING: Readonly<Record<string, RegExp | undefined>> = {
   grep: undefined,
   head: undefined,
   ls: undefined,
-  rg: /^--(?:pre|hostname-bin|search-zip)|^-[a-z]*z/u,
+  rg: /^--(?:pre|hostname-bin|search-zip)|^-[^-]*z/u,
   tail: undefined,
   wc: undefined,
 };
@@ -46,8 +46,12 @@ export const READERS: readonly string[] = Object.keys(READERS_REFUSING);
 const QUOTED = /'[^']*'|"(?:[^"$`\\]|\\[^\n])*"/u;
 const BARE = /[^\s'"|;&<>$`\\(){}]+/u;
 const SEPARATOR = /\|\||&&|[|;\n]/u;
+/**
+ * Errors thrown away or shown: the one redirect a reader needs.
+ */
+const QUIET = /[ \t]2>(?:\/dev\/null|&1)(?=\s|$)/u;
 const TOKEN = new RegExp(
-  String.raw`(?<text>${QUOTED.source}|${BARE.source})|(?<end>${SEPARATOR.source})|(?<space>\s+)|.`,
+  String.raw`(?<text>${QUOTED.source}|${BARE.source})|(?<end>${SEPARATOR.source})|(?<space>${QUIET.source}|\s)|.`,
   "gsu",
 );
 
@@ -63,10 +67,7 @@ function commandsOf(line: string): string[][] | undefined {
     if (word !== undefined) commands.at(-1)?.push(word);
     word = undefined;
   };
-  // Errors thrown away or shown are the one redirect a reader needs.
-  for (const { groups } of line
-    .replaceAll(/\s2>(?:\/dev\/null|&1)(?=\s|$)/gu, "")
-    .matchAll(TOKEN)) {
+  for (const { groups } of line.matchAll(TOKEN)) {
     if (groups?.text !== undefined) {
       word = (word ?? "") + groups.text.replaceAll(/^['"]|['"]$/gu, "");
     } else if (groups?.end !== undefined) {

@@ -15,6 +15,7 @@ import {
   fallbackUsage,
   firstUsage,
   isCliTooOld,
+  isOutOfUsage,
   isRisky,
   isScannedFile,
   MIN_CLI,
@@ -308,6 +309,25 @@ describe("firstUsage", () => {
   });
 });
 
+describe("isOutOfUsage", () => {
+  const limit = "You've hit your usage limit. Try again later.";
+
+  it.each([
+    { type: "error", message: limit },
+    { type: "turn.failed", error: { message: limit } },
+  ])("knows the limit in %o", (event) => {
+    expect(isOutOfUsage(JSON.stringify(event))).toBe(true);
+  });
+
+  it.each([
+    JSON.stringify({ type: "item.completed", item: { text: limit } }),
+    JSON.stringify({ type: "error", message: "stream disconnected" }),
+    limit,
+  ])("is not fooled by %s", (line) => {
+    expect(isOutOfUsage(line)).toBe(false);
+  });
+});
+
 describe("budgetSkip", () => {
   it("pins the floors at 60% of the week and 70% of the window", () => {
     expect(FLOORS).toEqual({ weekly: 60, window: 70 });
@@ -471,6 +491,8 @@ describe("decisionOn", () => {
     String.raw`grep -rn "db\.batch(" src 2>/dev/null`,
     "rg -n --glob '*.ts' claim src && wc -l src/a.ts",
     "ls -la; cat docs/contracts.md",
+    "grep -rn x src  2>&1 | head",
+    "ls 2>/dev/null\nwc -l a",
     "find src -name '*.ts' -type f",
     "cat /t/tree/src/a.ts",
   ])("allows %s", (line) => {
@@ -503,6 +525,12 @@ describe("decisionOn", () => {
     "rg --pre sh x",
     "rg --pre=sh x",
     "rg -nz x",
+    "rg -Fz x",
+    "rg -0z x",
+    "ls\n2>/dev/null sh -c 'touch a'",
+    "ls\n2>&1 sh -c 'touch a'",
+    "ls\n 2>/dev/null sh -c 'touch a'",
+    "2>/dev/null touch a",
     "cat /etc/passwd",
     "ls /",
     "cat ~/.ssh/config",

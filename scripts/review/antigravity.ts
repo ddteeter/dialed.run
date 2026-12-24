@@ -14,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
@@ -33,6 +34,7 @@ The Antigravity CLI: where `agy update` installs it, or `AGY_BIN`.
 */
 const AGY = process.env.AGY_BIN ?? path.join(homedir(), ".local/bin/agy");
 const LIMIT_MINUTES = 40;
+const ESCAPED_QUOTE = String.raw`'\''`;
 
 /**
 Why Antigravity can't review now, or `undefined` while it may.
@@ -58,8 +60,52 @@ export interface FallbackReview {
 }
 
 /**
-Runs the review and returns the findings.
-*/
+ * The hook's shell command, run by the Node and tsx that run this script:
+ * a worktree need not have its own `node_modules`.
+ */
+function hookCommand(tree: string): string {
+  return [
+    process.execPath,
+    createRequire(import.meta.url).resolve("tsx/cli"),
+    path.join(import.meta.dirname, "agy-hook.ts"),
+    tree,
+  ]
+    .map((word) => `'${word.replaceAll("'", () => ESCAPED_QUOTE)}'`)
+    .join(" ");
+}
+
+/**
+ * Stops the review unless the hook refuses a write: agy lets every call
+ * through when its hook doesn't run.
+ */
+function checkHook(command: string): void {
+  const probe = spawnSync("/bin/sh", ["-c", command], {
+    encoding: "utf8",
+    timeout: 30_000,
+    input: JSON.stringify({
+      toolCall: { name: "run_command", args: { CommandLine: "touch x" } },
+    }),
+  });
+  if (!probe.stdout.includes('"decision":"deny"')) {
+    throw new Error(`the read-only hook does not work: ${probe.stderr}`);
+  }
+}
+
+/**
+ * Removes the worktree without failing the review: a finished answer or the
+ * first error matters more, and the folder goes either way.
+ */
+function removeTree(root: string, tree: string): void {
+  try {
+    run("git", ["-C", root, "worktree", "remove", "--force", tree]);
+  } catch (error) {
+    console.error(`could not remove the review's worktree: ${String(error)}`);
+  }
+}
+
+/**
+ * Runs the review and returns the findings.
+ */
 export function reviewWithAntigravity(review: FallbackReview): string {
   const made = mkdtempSync(path.join(tmpdir(), "agy-review-"));
   // The hook compares paths as agy resolves them.
@@ -79,16 +125,13 @@ export function reviewWithAntigravity(review: FallbackReview): string {
     // The branch's own `.agents` could hold hooks: only this one runs.
     rmSync(path.join(tree, ".agents"), { recursive: true, force: true });
     mkdirSync(path.join(tree, ".agents"));
-    const hook = [
-      path.join(review.root, "node_modules/.bin/tsx"),
-      path.join(review.root, "scripts/review/agy-hook.ts"),
-      tree,
-    ].map((word) => `'${word}'`);
+    const hook = hookCommand(tree);
+    checkHook(hook);
     writeFileSync(
       path.join(tree, ".agents/hooks.json"),
       JSON.stringify({
         "read-only": {
-          PreToolUse: [{ matcher: "*", hooks: [{ command: hook.join(" ") }] }],
+          PreToolUse: [{ matcher: "*", hooks: [{ command: hook }] }],
         },
       }),
     );
@@ -123,7 +166,7 @@ export function reviewWithAntigravity(review: FallbackReview): string {
     }
     return answer.findings;
   } finally {
-    run("git", ["-C", review.root, "worktree", "remove", "--force", tree]);
+    removeTree(review.root, tree);
     rmSync(parent, { recursive: true, force: true });
   }
 }

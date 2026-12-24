@@ -29,7 +29,8 @@ both readings.
   3. A hook (`agy-hook.ts`, decided in `tool-policy.ts`) sees every tool
      call first and refuses all but reading and searching inside the
      worktree. A call the rules alone would stop ends agy's run, and a
-     call the hook refuses doesn't, so the review goes on.
+     call the hook refuses doesn't, so the review goes on. agy ignores a
+     hook that fails, so the script first checks that it refuses a write.
 - **An unfinished run is not a clean review.** agy reports `SUCCESS` when
   it stops half-way at a refused call, and a clean review is also a short
   answer. So the prompt asks for a closing line, and an answer without it
