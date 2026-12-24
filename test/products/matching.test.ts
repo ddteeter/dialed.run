@@ -229,6 +229,21 @@ describe("codes", () => {
     expect(mapped).toHaveLength(47);
   });
 
+  it("maps every code of a brand page that lists a shoe in many sizes (#2240)", async () => {
+    // A brand's upsert binds its source twice more than an insert does, so
+    // the statement has fewer codes to spare under D1's cap.
+    const { brand, ids } = await brandWith("Rover Tee");
+    const [rover = ""] = ids;
+    const sizes = Array.from({ length: 41 }, (_, index) => ({
+      kind: "sku" as const,
+      code: `S-${String(index)}`,
+    }));
+    await mapCodes(db(), brand.id, rover, sizes, "brand");
+    expect(await sourcedOf(brand.id)).toEqual(
+      sizes.map(() => ({ productId: rover, source: "brand" })),
+    );
+  });
+
   it("lets a brand page's code replace another page's mapping", async () => {
     const { brand, ids } = await brandWith("Rover Tee", "Bislett Pants");
     const [rover = "", bislett = ""] = ids;

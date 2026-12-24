@@ -77,8 +77,9 @@ export async function mapCodes(
   codes: readonly ProductCode[],
   source: ProductCodeSource,
 ): Promise<void> {
-  // A code is five bound values; twenty a statement keeps under D1's cap.
-  for (const chunk of chunked(codes, 20)) {
+  // A code is five bound values and a brand's upsert binds two more, so
+  // nineteen a statement (97) is the most D1's cap of 100 allows (#2240).
+  for (const chunk of chunked(codes, 19)) {
     const insert = db
       .insert(productCodes)
       .values(chunk.map((code) => ({ brandId, productId, source, ...code })));
