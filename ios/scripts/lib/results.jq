@@ -76,6 +76,16 @@ def event_cases:
 # What checkScreen wrote, one JSON object per line with a `kind`.
 def of_kind($checks; $kind): [$checks[] | select(.kind == $kind) | del(.kind)];
 
+# The run's checks, as an array: a coverage finding for each of $screens that
+# has no visit and is not $listed, and for each that has one and is.
+def unvisited($screens; $listed):
+  [.[] | select(.kind == "visit") | .screen] as $visited
+  | $screens[]
+  | . as $screen
+  | (any($visited[]; . == $screen)) as $seen
+  | select($seen == any($listed[]; . == $screen))
+  | {kind: "coverage", screen: $screen, visited: $seen};
+
 # report($cases; $checks; $run): result.json. $run holds command, durationS,
 # device and artifacts. Only the last attempt of a retried case that passed
 # counts, so it is flaky and not failed.
@@ -119,7 +129,8 @@ def lines($dir):
       (.targets[] | "TARGET \(.screen)/\(.state) \(.type) id=\(.id) label=\(.label | tojson) \(.width)x\(.height)"),
       (.transcripts[] | "TRANSCRIPT \(.screen)/\(.state) mismatch diff=\(.diff)"),
       (.ax5[] | "AX5 \(.screen)/\(.state) overflow id=\(.id) maxX=\(.maxX) width=\(.width)"),
-      (.coverage[] | "COVERAGE unvisited \(.screen) (no entry in a11y-coverage.json)"),
+      (.coverage[] | if .visited then "COVERAGE visited \(.screen) (remove its entry from a11y-coverage.json)"
+        else "COVERAGE unvisited \(.screen) (no entry in a11y-coverage.json)" end),
       (.flaky[] | "FLAKY \(.suite)/\(.test) passed on retry \(.attempts)")
     ] as $all
   | (if ($all | length) > 19 then $all[:18] + ["… \(($all | length) - 18) more in \($dir)/result.json"] else $all end)[],

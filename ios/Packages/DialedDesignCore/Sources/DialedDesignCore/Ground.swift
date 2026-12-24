@@ -17,6 +17,8 @@ public enum Ground: CaseIterable, Sendable {
   case ink
   /// A row while it is pressed, which does invert on both pages.
   case press
+  /// A sheet over the page: the page's own column on a panel.
+  case sheet
   /// Paper on both pages: the hi-viz card (R58·305).
   case paper
 
@@ -26,6 +28,7 @@ public enum Ground: CaseIterable, Sendable {
     case .ink where page == .dark: Surface(column: .dark, fill: .panel, edge: .hairline)
     case .ink: Surface(column: .dark, fill: .ground, edge: nil)
     case .press: Surface(column: page.flipped, fill: .ground, edge: nil)
+    case .sheet: Surface(column: page, fill: .panel, edge: nil)
     case .paper: Surface(column: .light, fill: .ground, edge: nil)
     }
   }

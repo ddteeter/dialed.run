@@ -2,11 +2,13 @@
 # shellcheck source-path=SCRIPTDIR
 # Reads result bundles (design 392; the lines and result.json are
 # docs/ios/workplan/05-testing.md, section 6):
-#   results <xcresult>... [--json]
+#   results <xcresult>... [--coverage] [--json]
 # Prints at most 20 lines, every failure with its file and line, and writes
 # result.json beside the first bundle. --json prints that file instead. The
-# checks checkScreen wrote (checks/*.jsonl beside the bundle) join in, and a
-# failed run's attachments are exported to attachments/. Exit 0 when all
+# checks checkScreen wrote (checks/*.jsonl beside each bundle) join in, and a
+# failed run's attachments are exported to attachments/. --coverage, for a
+# run of every screen test, fails on a ScreenID no test visited unless
+# UITests/a11y-coverage.json says why, and on an entry for one that was. Exit 0 when all
 # passed, 1 when anything failed, 3 when a bundle cannot be read.
 # The commands that run tests set RUN_COMMAND and RUN_SECONDS.
 set -u
@@ -14,6 +16,7 @@ set -u
 . "$(dirname -- "$0")/lib/toolchain.sh"
 
 json=""
+coverage=""
 first=""
 scratch=$(mktemp -d) || exit 3
 trap 'rm -rf "$scratch"' EXIT
@@ -24,15 +27,18 @@ fail() {
   exit 3
 }
 
+usage="usage: results <xcresult>... [--coverage] [--json]"
 count=0
 for argument in "$@"; do
   case "$argument" in
   --json) json=1 ;;
-  -*) fail "unknown option $argument; usage: results <xcresult>... [--json]" ;;
+  --coverage) coverage=1 ;;
+  -*) fail "unknown option $argument; $usage" ;;
   *)
     [ -d "$argument" ] || fail "no result bundle at $argument"
     [ -n "$first" ] || first=$argument
     count=$((count + 1))
+    dirname -- "$argument" >>"$scratch/folders"
     # Its stderr is only read on a failure: it often holds a stray "unable
     # to find utility simctl" that means nothing.
     xcrun xcresulttool get test-results tests --path "$argument" --compact \
@@ -43,10 +49,31 @@ for argument in "$@"; do
     ;;
   esac
 done
-[ -n "$first" ] || fail "usage: results <xcresult>... [--json]"
+[ -n "$first" ] || fail "$usage"
 
 dir=$(CDPATH='' cd -- "$(dirname -- "$first")" && pwd)
-cat "$dir"/checks/*.jsonl >"$scratch/checks" 2>/dev/null
+# Two bundles in one folder share its checks, which count once.
+sort -u "$scratch/folders" | while IFS= read -r folder; do
+  cat "$folder"/checks/*.jsonl 2>/dev/null
+done >"$scratch/checks"
+
+if [ -n "$coverage" ]; then
+  # The cases of ScreenID, one a line; a raw value or a comment is cut.
+  ids="$IOS_DIR/Packages/DialedDomain/Sources/DialedDomain/ScreenID.swift"
+  sed -n 's/^ *case \([a-z][A-Za-z0-9_, ]*\).*/\1/p' "$ids" | tr ',' '\n' |
+    sed 's/^ *//; s/ .*//' >"$scratch/screens"
+  [ -s "$scratch/screens" ] || fail "no ScreenID cases in $ids"
+  listed="$IOS_DIR/UITests/a11y-coverage.json"
+  [ -f "$listed" ] || {
+    listed="$scratch/listed"
+    echo '{"unvisited": []}' >"$listed"
+  }
+  jq -s -c -L "$IOS_DIR/scripts/lib" --rawfile screens "$scratch/screens" --slurpfile listed "$listed" '
+    include "results"; unvisited($screens | split("\n") | map(select(. != "")); [$listed[0].unvisited[].screen])
+  ' "$scratch/checks" >"$scratch/coverage" || fail "could not read $listed"
+  cat "$scratch/coverage" >>"$scratch/checks"
+fi
+
 jq -s -L "$IOS_DIR/scripts/lib" --slurpfile checks "$scratch/checks" \
   --arg command "${RUN_COMMAND:-results}" --argjson seconds "${RUN_SECONDS:-null}" --arg dir "$dir" '
   include "results";

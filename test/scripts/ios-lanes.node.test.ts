@@ -7,6 +7,8 @@
  *
  * In the `node` project because it runs a shell.
  */
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -14,9 +16,11 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
+import { text } from "node:stream/consumers";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { newMachine, type Machine, type Run } from "./ios-machine";
 
@@ -55,9 +59,33 @@ function port(machine: Machine, lane: number): string {
   return String(machine.portBase + lane);
 }
 
+/**
+The first lane's seed server: its Worker's port + 100.
+*/
+function seedPort(machine: Machine): string {
+  return port(machine, 101);
+}
+
 function isServing(machine: Machine, tree: string): boolean {
   const url = `${String(laneEnv(tree).API_BASE_URL)}/v1/meta`;
   return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
+}
+
+function machineWithServers(): Machine {
+  const machine = newMachine();
+  mkdirSync(path.join(machine.repo, "node_modules"));
+  machine.script(machine.repo, "lane-up", "a");
+  return machine;
+}
+
+function isSeeding(machine: Machine): boolean {
+  const url = `http://127.0.0.1:${seedPort(machine)}/health`;
+  return machine.run("curl", ["-sf", "-m", "5", url]).status === 0;
+}
+
+function serverPid(machine: Machine, name: string): number {
+  const file = path.join(machine.repo, "ios/.derived", name, "pid");
+  return Number(readFileSync(file, "utf8"));
 }
 
 /**
@@ -208,7 +236,7 @@ describe("lane-env", () => {
     machine.script(machine.repo, "lane-up", "a");
     const started = machine.script(machine.repo, "lane-env", "start");
     expect(started.out).toContain(
-      `RESULT lane-env passed worker=http://localhost:${port(machine, 1)}`,
+      `RESULT lane-env passed worker=http://localhost:${port(machine, 1)} seed=http://127.0.0.1:${seedPort(machine)}`,
     );
     expect(started.status).toBe(0);
     expect(isServing(machine, machine.repo)).toBe(true);
@@ -222,6 +250,7 @@ describe("lane-env", () => {
       "npx --no-install wrangler d1 migrations apply dialed-ops --local",
       `npx --no-install vite dev --port ${port(machine, 1)} --strictPort`,
       "env CLOUDFLARE_ENV=ios",
+      "npx --no-install tsx e2e/support/seed-server.ts",
     ]);
 
     const child = grandchild(machine);
@@ -309,6 +338,74 @@ describe("lane-env", () => {
     expect(machine.script(machine.repo, "lane-env", "stop").status).toBe(0);
     expect(existsSync(worker)).toBe(false);
   });
+});
+
+describe("lane-env's seed server", () => {
+  it("starts beside the Worker, and stops with it", () => {
+    const machine = machineWithServers();
+    machine.script(machine.repo, "lane-env", "start");
+    expect(isSeeding(machine)).toBe(true);
+    const stopped = machine.script(machine.repo, "lane-env", "stop");
+    expect(stopped.out).toContain("worker=stopped seed=stopped");
+    expect(isSeeding(machine)).toBe(false);
+    expect(isServing(machine, machine.repo)).toBe(false);
+  }, 60_000);
+
+  it("is started again alone when only it has died, and stop still works", () => {
+    const machine = machineWithServers();
+    machine.script(machine.repo, "lane-env", "start");
+    const worker = serverPid(machine, "worker");
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    expect(machine.script(machine.repo, "lane-env", "start").status).toBe(0);
+    expect(isSeeding(machine)).toBe(true);
+    expect(serverPid(machine, "worker")).toBe(worker);
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    expect(machine.script(machine.repo, "lane-env", "stop").status).toBe(0);
+    expect(isServing(machine, machine.repo)).toBe(false);
+  }, 60_000);
+
+  it("takes down with it only a Worker the same start brought up", () => {
+    const machine = machineWithServers();
+    machine.flag("no-seed", true);
+    const run = machine.script(machine.repo, "lane-env", "start");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("seed: broken");
+    expect(run.out).toContain(`did not answer on port ${seedPort(machine)}`);
+    expect(isServing(machine, machine.repo)).toBe(false);
+
+    machine.flag("no-seed", false);
+    machine.script(machine.repo, "lane-env", "start");
+    process.kill(serverPid(machine, "seed"), "SIGKILL");
+    machine.flag("no-seed", true);
+    expect(machine.script(machine.repo, "lane-env", "start").status).toBe(3);
+    expect(isServing(machine, machine.repo)).toBe(true);
+  }, 60_000);
+
+  it("refuses a port something else answers on, whatever it answers", async () => {
+    const machine = machineWithServers();
+    const other = createServer((_request, response) => {
+      response.statusCode = 404;
+      response.end();
+    });
+    other.listen(Number(seedPort(machine)), "127.0.0.1");
+    await once(other, "listening");
+    onTestFinished(() => {
+      other.close();
+    });
+    // The script runs beside this process, which has to go on answering.
+    const child = spawn(
+      path.join(machine.repo, "ios/scripts/lane-env"),
+      ["start"],
+      { env: machine.env, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const closed = once(child, "close");
+    const out = await text(child.stdout);
+    await closed;
+    expect(out).toContain(
+      `seed: something else answers on port ${seedPort(machine)}`,
+    );
+    expect(child.exitCode).toBe(3);
+  }, 60_000);
 });
 
 describe("lane-down", () => {

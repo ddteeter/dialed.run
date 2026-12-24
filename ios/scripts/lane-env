@@ -1,13 +1,14 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
-# The lane's values, and its local Worker (design 388):
+# The lane's values, and its local servers (designs 388 and 411):
 #   lane-env          prints ios/.derived/lane.env
-#   lane-env start    starts the Worker on the lane's port, if it is not up
-#   lane-env stop     stops it
-# `start` migrates the worktree's local D1 and runs the dev server in the
-# background, with its log in ios/.derived/worker/log. It needs `npm ci`. A
-# forgotten one leaks memory; lane-down stops it. Exit 0, or 3 on an
-# environment failure.
+#   lane-env start    starts what is not up: the Worker on the lane's port,
+#                     and the seed server on that port + 100
+#   lane-env stop     stops both
+# `start` migrates the worktree's local D1 and runs the two in the
+# background, with their logs in ios/.derived/worker/log and seed/log. It
+# needs `npm ci`. A forgotten Worker leaks memory; lane-down stops both.
+# Exit 0, or 3 on an environment failure.
 set -u
 # shellcheck source=lib/toolchain.sh
 . "$(dirname -- "$0")/lib/toolchain.sh"
@@ -27,16 +28,25 @@ started_at() {
   LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null
 }
 
-# The Worker's PID, when it is still the process `start` started.
-worker_pid() {
-  [ -f "$WORKER_DIR/pid" ] || return 1
-  pid=$(cat "$WORKER_DIR/pid")
+# Each server has a folder, ios/.derived/<name>, with its PID, its start
+# time and its log.
+# server_pid <name>: its PID, when it is still the process `start` started.
+server_pid() {
+  dir="$IOS_DIR/.derived/$1"
+  [ -f "$dir/pid" ] || return 1
+  pid=$(cat "$dir/pid")
   [ -n "$pid" ] && [ -n "$(started_at "$pid")" ] &&
-    [ "$(started_at "$pid")" = "$(cat "$WORKER_DIR/started")" ] && echo "$pid"
+    [ "$(started_at "$pid")" = "$(cat "$dir/started")" ] && echo "$pid"
 }
 
+# Whether a server answers at this address, with a success.
 answers() {
-  curl -sf -m 5 -o /dev/null "$API_BASE_URL/v1/meta"
+  curl -sf -m 5 -o /dev/null "$1"
+}
+
+# Whether anything at all is listening there, whatever it answers.
+is_taken() {
+  curl -s -m 5 -o /dev/null "$1"
 }
 
 # The Worker's vars: the worktree's own .dev.vars, or the example's
@@ -52,58 +62,97 @@ write_vars() {
   } >"$root/.dev.vars.ios"
 }
 
-stop_worker() {
-  if pid=$(worker_pid); then
-    # The Worker leads its own process group: vite, and the workerd it runs.
-    kill -TERM -- "-$pid" 2>/dev/null
-    tries=0
-    while kill -0 -- "-$pid" 2>/dev/null; do
-      tries=$((tries + 1))
-      [ "$tries" -eq 50 ] && kill -KILL -- "-$pid" 2>/dev/null
-      [ "$tries" -lt 60 ] || fail "worker: process group $pid would not stop"
-      sleep 0.2
-    done
+stop_server() {
+  if pid=$(server_pid "$1"); then
+    # It leads its own process group: vite, say, and the workerd it runs.
+    # The shell that started it says on stderr that the job ended, which
+    # would come after a caller's RESULT line.
+    {
+      kill -TERM -- "-$pid"
+      tries=0
+      while kill -0 -- "-$pid"; do
+        tries=$((tries + 1))
+        [ "$tries" -eq 50 ] && kill -KILL -- "-$pid"
+        [ "$tries" -lt 60 ] || fail "$1: process group $pid would not stop"
+        sleep 0.2
+      done
+      wait "$pid"
+    } 2>/dev/null
   fi
-  rm -rf "$WORKER_DIR"
+  rm -rf "$IOS_DIR/.derived/$1"
 }
 
-start_worker() {
-  if worker_pid >/dev/null && answers; then return 0; fi
-  stop_worker
-  [ -d "$root/node_modules" ] || fail "worker: no node_modules; fix: run npm ci"
-  if answers; then
-    fail "worker: something else answers on port $DIALED_E2E_PORT; fix: stop it"
-  fi
-  mkdir -p "$WORKER_DIR"
-  write_vars
-  cd "$root" || exit 3
-  for database in dialed-core dialed-weather dialed-ops; do
-    npx --no-install wrangler d1 migrations apply "$database" --local \
-      >"$WORKER_DIR/migrate.log" 2>&1 </dev/null ||
-      fail "worker: could not migrate $database; log: $WORKER_DIR/migrate.log"
-  done
+# start_server <name> <port> <address> <command>...: runs the command in the
+# background until the address answers. When it does not, says why, stops
+# what it started and returns 1.
+start_server() {
+  name=$1
+  port=$2
+  address=$3
+  shift 3
+  dir="$IOS_DIR/.derived/$name"
+  mkdir -p "$dir"
   # Job control gives the background job a process group of its own; Linux's
   # sh has none without a terminal, so this script is bash's. It is
   # closed off from the caller's locks (lib/slots.sh, lib/lane.sh), which it
   # would otherwise hold for as long as it runs.
   set -m
-  CLOUDFLARE_ENV=ios VITE_DEVTOOLS=off npx --no-install vite dev \
-    --port "$DIALED_E2E_PORT" --strictPort >"$WORKER_DIR/log" 2>&1 </dev/null 8>&- 9>&- &
+  "$@" >"$dir/log" 2>&1 </dev/null 8>&- 9>&- &
   pid=$!
   set +m
-  started_at "$pid" >"$WORKER_DIR/started"
-  echo "$pid" >"$WORKER_DIR/pid"
+  started_at "$pid" >"$dir/started"
+  echo "$pid" >"$dir/pid"
   deadline=$(($(date +%s) + ${WORKER_WAIT_S:-120}))
-  until answers; do
-    if ! worker_pid >/dev/null || [ "$(date +%s)" -ge "$deadline" ]; then
-      tail -n 5 "$WORKER_DIR/log"
-      # stop_worker removes the log's folder, so the log is kept beside it.
-      mv "$WORKER_DIR/log" "$IOS_DIR/.derived/worker-failed.log"
-      stop_worker
-      fail "worker: it did not answer on port $DIALED_E2E_PORT; log: $IOS_DIR/.derived/worker-failed.log"
+  until answers "$address"; do
+    if ! server_pid "$name" >/dev/null || [ "$(date +%s)" -ge "$deadline" ]; then
+      tail -n 5 "$dir/log"
+      # stop_server removes the log's folder, so the log is kept beside it.
+      failed="$IOS_DIR/.derived/$name-failed.log"
+      mv "$dir/log" "$failed"
+      stop_server "$name"
+      echo "FAIL $name: it did not answer on port $port; log: $failed"
+      return 1
     fi
     sleep 0.5
   done
+}
+
+start_worker() {
+  if server_pid worker >/dev/null && answers "$API_BASE_URL/v1/meta"; then return 0; fi
+  stop_server worker
+  [ -d "$root/node_modules" ] || fail "worker: no node_modules; fix: run npm ci"
+  if is_taken "$API_BASE_URL/v1/meta"; then
+    fail "worker: something else answers on port $DIALED_E2E_PORT; fix: stop it"
+  fi
+  mkdir -p "$WORKER_DIR"
+  write_vars
+  for database in dialed-core dialed-weather dialed-ops; do
+    npx --no-install wrangler d1 migrations apply "$database" --local \
+      >"$WORKER_DIR/migrate.log" 2>&1 </dev/null ||
+      fail "worker: could not migrate $database; log: $WORKER_DIR/migrate.log"
+  done
+  start_server worker "$DIALED_E2E_PORT" "$API_BASE_URL/v1/meta" \
+    env CLOUDFLARE_ENV=ios VITE_DEVTOOLS=off npx --no-install vite dev \
+    --port "$DIALED_E2E_PORT" --strictPort || fail "worker: see above"
+  worker_is_new=1
+}
+
+# Fails the start, and stops the Worker when this start is what started it.
+seed_fail() {
+  [ -z "$worker_is_new" ] || stop_server worker
+  fail "$1"
+}
+
+# The seed server makes a journey's account and rows (design 387). It reads
+# DIALED_E2E_PORT, and refuses a database that is not local.
+start_seed() {
+  if server_pid seed >/dev/null && answers "$SEED_URL/health"; then return 0; fi
+  stop_server seed
+  if is_taken "$SEED_URL/health"; then
+    seed_fail "seed: something else answers on port $SEED_PORT; fix: stop it"
+  fi
+  start_server seed "$SEED_PORT" "$SEED_URL/health" \
+    npx --no-install tsx e2e/support/seed-server.ts || seed_fail "seed: see above"
 }
 
 if ! lane_load; then
@@ -113,12 +162,16 @@ fi
 case "${1:-show}" in
 show) cat "$LANE_ENV" ;;
 start)
+  worker_is_new=""
+  cd "$root" || exit 3
   start_worker
-  echo "RESULT lane-env passed worker=$API_BASE_URL"
+  start_seed
+  echo "RESULT lane-env passed worker=$API_BASE_URL seed=$SEED_URL"
   ;;
 stop)
-  stop_worker
-  echo "RESULT lane-env passed worker=stopped"
+  stop_server seed
+  stop_server worker
+  echo "RESULT lane-env passed worker=stopped seed=stopped"
   ;;
 *) fail "usage: lane-env [show|start|stop]" ;;
 esac

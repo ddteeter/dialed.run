@@ -25,6 +25,8 @@
       case .icon: IconSpecimen()
       case .motion: MotionSpecimen()
       case .primitives: PrimitiveSpecimen()
+      case .sheets: SheetSpecimen()
+      case .shell: ShellSpecimen()
       case .type: TypeSpecimen()
       case nil: content
       }

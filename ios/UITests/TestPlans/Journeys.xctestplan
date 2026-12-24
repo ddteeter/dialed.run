@@ -25,6 +25,8 @@
         "MotionSpecimenTests",
         "PlaceholderScreenTests",
         "PrimitiveSpecimenTests",
+        "SheetSpecimenTests",
+        "ShellSpecimenTests",
         "TypeSpecimenTests"
       ],
       "target": {

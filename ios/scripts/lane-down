@@ -1,9 +1,9 @@
 #!/bin/sh
 # shellcheck source-path=SCRIPTDIR
-# Undoes lane-up (design 388): stops the lane's Worker, deletes its
+# Undoes lane-up (design 388): stops the lane's servers, deletes its
 # simulator and removes ios/.derived (DerivedData, results, lane.env). Run
 # it before removing the worktree. Safe to run twice. Exit 0, or 3 when the
-# Worker or the simulator is still there, and then lane.env is kept.
+# servers or the simulator are still there, and then lane.env is kept.
 set -u
 # shellcheck source=lib/toolchain.sh
 . "$(dirname -- "$0")/lib/toolchain.sh"

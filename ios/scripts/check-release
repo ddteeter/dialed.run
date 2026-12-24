@@ -2,7 +2,7 @@
 # shellcheck source-path=SCRIPTDIR
 # Checks that a built Release app carries no test-only surface
 # (docs/ios/workplan/05-testing.md, section 4; design 375):
-#   - its Info.plist has no NSAppTransportSecurity key;
+#   - its Info.plist has none of the keys of Config/Debug-Info.plist;
 #   - no binary in it contains a debug hook key, the launch-environment keys
 #     DialedDebugHooks reads, taken from its sources rather than copied.
 #   check-release <App.app>
@@ -10,6 +10,8 @@
 set -u
 # shellcheck source=lib/toolchain.sh
 . "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/plist.sh
+. "$IOS_DIR/scripts/lib/plist.sh"
 
 [ "$#" -eq 1 ] && [ -d "$1" ] || {
   echo "usage: check-release <App.app>"
@@ -25,10 +27,14 @@ if [ -z "$keys" ]; then
 fi
 
 failures=0
-if plutil -extract NSAppTransportSecurity json -o - -- "$app/Info.plist" >/dev/null 2>&1; then
-  echo "FAIL Info.plist has NSAppTransportSecurity, which only Debug builds may carry"
+plist_found=$(debug_keys in "$app") || {
+  echo "FAIL no keys read from Config/Debug-Info.plist and $app/Info.plist"
+  exit 3
+}
+for key in $plist_found; do
+  echo "FAIL Info.plist has $key, which only Debug builds may carry"
   failures=$((failures + 1))
-fi
+done
 
 # Every Mach-O file in the bundle: a Debug build puts its code in a
 # .debug.dylib beside the executable.
