@@ -14,25 +14,27 @@ version, the date and pass or fail for each, and no device identifier.
    change: they are `docs/design-deltas/round-72.md`'s, item 10f.
 4. Allow all but Walking + Running Distance. Write down whether a run still has
    its distance: Apple does not say.
+5. On a new install, allow Health, go to the Home Screen without closing the
+   app, and go for a run. One notification arrives, and the run is in the list.
 
 ## A finished run
 
-5. End an outdoor run on the watch, the iPhone unlocked and the app closed.
+6. End an outdoor run on the watch, the iPhone unlocked and the app closed.
    One notification arrives. Write down how long it took: the owner sets what
    is acceptable.
-6. The same with the iPhone locked, then unlocked. One notification, and the
+7. The same with the iPhone locked, then unlocked. One notification, and the
    run is in the list.
-7. The same with the app swiped away in the app switcher. Write down what
+8. The same with the app swiped away in the app switcher. Write down what
    happens. The run is in the list at the next open.
-8. Open the run. Its start, time and distance match the Fitness app, its
+9. Open the run. Its start, time and distance match the Fitness app, its
    effort is there when one was given, and an indoor run is marked indoor.
-9. A run saved by the watch and by a second app raises one notification.
-10. A triathlon workout raises none.
-11. On first allowing Health, runs already there raise none.
-12. After three runs, a fourth still raises its notification: iOS stops
+10. A run saved by the watch and by a second app raises one notification.
+11. A triathlon workout raises none.
+12. On first allowing Health, runs already there raise none.
+13. After three runs, a fourth still raises its notification: iOS stops
     waking an app that did not say it had finished.
-13. Turn notifications off. No notification, and the run is in the list.
-14. Hide previews in Settings, Notifications. The lock screen says "Run ready
+14. Turn notifications off. No notification, and the run is in the list.
+15. Hide previews in Settings, Notifications. The lock screen says "Run ready
     to log".
-15. Tap the notification with the app open, in the background and closed. Each
+16. Tap the notification with the app open, in the background and closed. Each
     opens that run.

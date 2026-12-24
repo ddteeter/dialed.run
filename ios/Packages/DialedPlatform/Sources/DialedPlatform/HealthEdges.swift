@@ -13,7 +13,8 @@ public protocol HealthAccess: Sendable {
 public protocol WorkoutAlerts: Sendable {
   /// Calls `changed` after each save, from now on. iOS stops waking an app
   /// that does not say it has finished, so the adapter says so once
-  /// `changed` returns, whatever came of it. Start it at every launch.
+  /// `changed` returns, whatever came of it. `RunWatch` starts it, once in
+  /// every launch: it does nothing before the runner has been asked.
   func start(_ changed: @escaping @Sendable () async -> Void) async throws
 }
 
