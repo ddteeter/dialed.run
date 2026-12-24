@@ -2,8 +2,10 @@ import AuthFeatureUI
 import ClosetFeatureUI
 import DialedDebugHooks
 import DialedDesignSystem
+import DialedDomain
 import Gates
 import GatesFeatureUI
+import Shell
 import ShellFeatureUI
 import SwiftUI
 

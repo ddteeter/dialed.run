@@ -6,6 +6,7 @@ import DialedDomain
 import DialedPlatform
 import Foundation
 import Gates
+import Shell
 import Testing
 
 /// The hosted tier's smoke test: the app's composition root builds each
