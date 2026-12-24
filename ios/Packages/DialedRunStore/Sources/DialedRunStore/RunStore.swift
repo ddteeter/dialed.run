@@ -16,15 +16,15 @@ public protocol RunStore: Sendable {
   /// nothing left to log.
   func open(_ workout: UUID) async throws -> LoggableRun?
 
-  /// Keeps what the runner typed for a run Health had no distance for.
-  func type(_ distance: Distance, for workout: UUID) async throws
-
-  /// Sends the run, once, however often it is called. Answers nothing when it
+  /// Sends the run, once, however often it is called. `distance` is what the
+  /// runner typed for a run Health had none for. It is kept only once it is
+  /// sent, so one typed wrong is never sent later. Answers nothing when the run
   /// turns out to have a verdict already. Throws `NotSendable`, or what the
   /// `Outbox` throws. After `RunRefusal.conflict` the run is gone from the
   /// list: the server will never take it, and does not say why. After any
-  /// other error it stays, and can be sent again.
-  func send(_ workout: UUID) async throws -> LoggableRun?
+  /// other error it stays, and can be sent again. After
+  /// `RunRefusal.dailyLimit` it stays past the 12 hours too.
+  func send(_ workout: UUID, distance: Distance?) async throws -> LoggableRun?
 
   /// The runner attached a kit, so the run opens at its verdict from now on.
   func attached(kit: String, to workout: UUID) async throws

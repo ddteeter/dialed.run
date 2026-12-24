@@ -59,6 +59,12 @@ public actor RunIntake {
     try await inTurn { try await $0.settle(workout) { $0.attachedKit(to: workout) } }
   }
 
+  /// The server takes no more runs today, so it waits for another day. The
+  /// runner has opened it, so its notification has done its work.
+  public func pastLimit(_ workout: UUID) async throws {
+    try await inTurn { try await $0.settle(workout) { $0.pastLimit(workout) } }
+  }
+
   /// Its verdict is saved, here or on the web.
   public func logged(_ workout: UUID) async throws {
     try await inTurn { try await $0.settle(workout) { $0.logged(workout) } }
@@ -113,9 +119,9 @@ public actor RunIntake {
   }
 
   private func startOver() async throws {
-    // First, so that a store that cannot be written leaves no run on show.
+    // First, so that a store that cannot be emptied leaves no run on show.
     await prompts.withdrawAll()
-    try await store.save(HealthIntake())
+    try await store.forget()
   }
 
   /// Runs `work` after whatever was asked before it. An actor lets another

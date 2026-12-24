@@ -13,8 +13,8 @@ public struct LoggableRun: Equatable, Identifiable, Sendable {
   /// Its workout in Apple Health.
   public let id: UUID
   public let interval: RunInterval
-  /// Nothing until the runner types it, when Health had none. It cannot be
-  /// sent without one.
+  /// Nothing where Health had none, until the run is sent with one the runner
+  /// types.
   public var distance: Distance?
   /// The run's id on the server, once it was sent.
   public var serverID: RunID?

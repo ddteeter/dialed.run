@@ -8,11 +8,17 @@ public struct WaitingRun: Equatable, Sendable {
   public fileprivate(set) var candidate: WorkoutCandidate
   /// Whether the runner has attached a kit, so that only its verdict is missing.
   public fileprivate(set) var hasKit: Bool
+  /// Whether the server refused it with the day's limit, and the runner was
+  /// told to log it tomorrow.
+  fileprivate(set) var isPastLimit: Bool
 
-  public init(runID: RunID, candidate: WorkoutCandidate, hasKit: Bool = false) {
+  public init(
+    runID: RunID, candidate: WorkoutCandidate, hasKit: Bool = false, isPastLimit: Bool = false
+  ) {
     self.runID = runID
     self.candidate = candidate
     self.hasKit = hasKit
+    self.isPastLimit = isPastLimit
   }
 
   /// Whether it ended within 12 hours, which is as long as the Feed's line may
@@ -22,9 +28,10 @@ public struct WaitingRun: Equatable, Sendable {
   }
 
   /// A run with a kit waits for its verdict however old it is (owner,
-  /// 2026-12-22, #1972).
+  /// 2026-12-22, #1972). So does one that was promised another day, also once
+  /// it is sent: its kit is still to come.
   fileprivate func isReady(at now: Date) -> Bool {
-    hasKit || isRecent(at: now)
+    hasKit || isPastLimit || isRecent(at: now)
   }
 }
 
@@ -104,6 +111,13 @@ public struct HealthIntake: Equatable, Sendable {
   public mutating func attachedKit(to workout: UUID) {
     for index in waiting.indices where waiting[index].candidate.id == workout {
       waiting[index].hasKit = true
+    }
+  }
+
+  /// The server takes no more runs today, so this one waits for another day.
+  public mutating func pastLimit(_ workout: UUID) {
+    for index in waiting.indices where waiting[index].candidate.id == workout {
+      waiting[index].isPastLimit = true
     }
   }
 

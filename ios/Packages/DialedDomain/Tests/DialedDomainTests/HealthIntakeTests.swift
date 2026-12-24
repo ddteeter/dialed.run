@@ -193,6 +193,17 @@ struct RunWithAKitTests {
     #expect(intake.ready(at: later).isEmpty)
   }
 
+  @Test func `a run past the day's limit waits too, and the others do not`() {
+    var intake = HealthIntake()
+    let refused = run(), other = run(endedAgo: 10000)
+    intake.take(batch(refused, other))
+    intake.pastLimit(refused.id)
+    let later = noonish + twelveHours * 2
+    intake.take(batch(), now: later)
+    #expect(intake.ready(at: later).map(\.candidate.id) == [refused.id])
+    #expect(intake.ready(at: later).map(\.hasKit) == [false])
+  }
+
   @Test func `a copy of a run with a kit is not asked about`() {
     var intake = HealthIntake()
     let dressed = run()
@@ -224,7 +235,9 @@ struct KeptIntakeTests {
     let dressed = run(endedAgo: 10000), logged = run(endedAgo: 20000)
     intake.take(batch(whole, dressed, logged))
     intake.attachedKit(to: dressed.id)
+    intake.pastLimit(whole.id)
     intake.logged(logged.id)
+    #expect(intake.kept.waiting.map(\.isPastLimit) == [true, false])
     #expect(intake.kept.waiting.map(\.record) == [whole, dressed])
     #expect(intake.kept.justLogged.count == 1)
     #expect(HealthIntake(intake.kept) == intake)
@@ -235,7 +248,8 @@ struct KeptIntakeTests {
     let kept = KeptIntake(
       anchor: .startingNow, hasReadARun: true,
       waiting: [KeptIntake.Run(
-        runID: RunID(at: noonish, using: &generator), record: .run(kind: .other), hasKit: false
+        runID: RunID(at: noonish, using: &generator), record: .run(kind: .other), hasKit: false,
+        isPastLimit: false
       )],
       justLogged: []
     )

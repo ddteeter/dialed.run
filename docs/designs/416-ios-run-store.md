@@ -16,20 +16,22 @@ A logic package, `DialedRunStore`:
 | piece           | what it is                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `LoggableRun`   | one run as every screen shares it: when, how far, whether it was sent, and whether it opens at the kit or at the verdict |
-| `RunStore`      | the protocol the screens take: list, open, type a distance, send, attached a kit, saved a verdict                        |
+| `RunStore`      | the protocol the screens take: list, open, send, attached a kit, saved a verdict                                         |
 | `RunSource`     | what is asked of the server about a run already sent. The API client becomes it later                                    |
 | `PhoneRunStore` | the real one, over `RunIntake`, `Outbox` and `RunSource`                                                                 |
 | `RunOwnership`  | what the app tells the store about the session: signed in as, hide, forget all                                           |
 | `IntakeFile`    | 404's `RunIntakeStore`, as one JSON file                                                                                 |
 
 - **Two files, one writer each.** `RunIntake` writes what it noticed;
-  `PhoneRunStore` writes what came after: a typed distance, the server's id for
-  the run, its kit. They meet only by the workout's id.
+  `PhoneRunStore` writes what came after: the server's id for the run, the
+  distance it was sent with, its kit. They meet only by the workout's id.
 - **Once a run is sent, the server's facts win.** Health may still change its
   copy, and a run found to be already there can have another distance.
 - **A run leaves when it has a verdict** (owner, 2026-12-22), given here or on
   the web. A sent run is read again when it is opened, and `refresh()` reads
   them all. A run deleted on the web leaves too.
+- **A typed distance is kept only once it is sent.** Until then it is the
+  form's, so one the runner discards is never sent later.
 - **Sending twice is safe.** The key is the run's id from when it was noticed.
 - **No signal is not an answer.** The run is shown as last known.
 - **Nobody sees another runner's runs.** The store keeps whose they are, so no
@@ -48,8 +50,13 @@ A logic package, `DialedRunStore`:
 
 - **A run the server refuses for good leaves the list** (`CONFLICT`, design
   379). It does not say why, so no screen may say the runner deleted it.
-  After any other failure, the day's limit included, it stays and can be sent
-  again.
+  After any other failure it stays and can be sent again. After the day's
+  limit it stays past the 12 hours too, since the runner is told to log it
+  tomorrow.
+- **A phone with no space left can still hide and forget.** Forgetting only
+  deletes. A mark that cannot be written is kept in memory, and the next start
+  with no session hides them again. `hide()` throws only where whose they are
+  may not be read yet.
 - **Both files stay out of backups**: they hold what Health said. A file this
   build cannot read counts as none; one it may not read yet (a locked phone)
   throws.

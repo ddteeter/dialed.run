@@ -7,7 +7,7 @@ public import Foundation
 public actor PhoneRunStore: RunStore, RunOwnership {
   /// What is known of a run beyond what Health said.
   private struct Facts: Codable {
-    /// Typed by the runner, or the one the run was sent or found with.
+    /// The one the run was sent or found with.
     var metres: Double?
     var serverID: String?
     var kitID: String?
@@ -61,21 +61,14 @@ public actor PhoneRunStore: RunStore, RunOwnership {
     return try run.map { try show($0, kept()[workout]) }
   }
 
-  public func type(_ distance: Distance, for workout: UUID) async throws {
-    try change(workout) { facts in
-      if facts.serverID == nil {
-        facts.metres = distance.metres
-      }
-    }
-  }
-
-  public func send(_ workout: UUID) async throws -> LoggableRun? {
+  public func send(_ workout: UUID, distance: Distance?) async throws -> LoggableRun? {
     let asked = era
     guard let run = try await intake.open(workout) else { throw NotSendable.notWaiting }
     try current(asked)
-    let shown = try show(run, kept()[workout])
-    if shown.serverID == nil {
-      guard let distance = shown.distance else { throw NotSendable.noDistance }
+    if try kept()[workout]?.serverID == nil {
+      guard let distance = distance ?? run.candidate.distance else {
+        throw NotSendable.noDistance
+      }
       let id = try await create(run, distance)
       try current(asked)
       try change(workout) { facts in
@@ -123,7 +116,8 @@ public actor PhoneRunStore: RunStore, RunOwnership {
     try owner.remove()
   }
 
-  /// A run the server will never take leaves the list.
+  /// A run the server will never take leaves the list. One it takes no more
+  /// of today waits for another day.
   private func create(_ run: WaitingRun, _ distance: Distance) async throws -> RunID {
     do {
       return try await outbox.createRun(
@@ -132,6 +126,10 @@ public actor PhoneRunStore: RunStore, RunOwnership {
     } catch RunRefusal.conflict {
       try await savedVerdict(on: run.candidate.id)
       throw RunRefusal.conflict
+    } catch let RunRefusal.dailyLimit(count) {
+      // The refusal is what the runner has to hear, kept or not.
+      try? await intake.pastLimit(run.candidate.id)
+      throw RunRefusal.dailyLimit(count)
     }
   }
 

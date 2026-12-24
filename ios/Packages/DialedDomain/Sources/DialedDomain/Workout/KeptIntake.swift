@@ -6,11 +6,13 @@ public struct KeptIntake: Equatable, Sendable {
     public let runID: RunID
     public let record: WorkoutRecord
     public let hasKit: Bool
+    public let isPastLimit: Bool
 
-    public init(runID: RunID, record: WorkoutRecord, hasKit: Bool) {
+    public init(runID: RunID, record: WorkoutRecord, hasKit: Bool, isPastLimit: Bool) {
       self.runID = runID
       self.record = record
       self.hasKit = hasKit
+      self.isPastLimit = isPastLimit
     }
   }
 
@@ -31,7 +33,9 @@ public struct KeptIntake: Equatable, Sendable {
 
 extension WaitingRun {
   var kept: KeptIntake.Run {
-    KeptIntake.Run(runID: runID, record: WorkoutRecord(candidate), hasKit: hasKit)
+    KeptIntake.Run(
+      runID: runID, record: WorkoutRecord(candidate), hasKit: hasKit, isPastLimit: isPastLimit
+    )
   }
 
   /// Nothing for a workout that is not a run.
@@ -41,7 +45,9 @@ extension WaitingRun {
     guard let candidate = try? WorkoutCandidate(record, now: record.end, known: []) else {
       return nil
     }
-    self.init(runID: kept.runID, candidate: candidate, hasKit: kept.hasKit)
+    self.init(
+      runID: kept.runID, candidate: candidate, hasKit: kept.hasKit, isPastLimit: kept.isPastLimit
+    )
   }
 }
 

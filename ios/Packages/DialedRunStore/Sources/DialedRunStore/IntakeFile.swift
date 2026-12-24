@@ -23,6 +23,10 @@ public struct IntakeFile: RunIntakeStore {
   public func save(_ intake: HealthIntake) async throws {
     try file.write(IntakeRecord(intake.kept))
   }
+
+  public func forget() async throws {
+    try file.remove()
+  }
 }
 
 /// The file's format. Dates are written as numbers, whole, so that a run
@@ -38,6 +42,7 @@ private struct IntakeRecord: Codable {
     let effort: Double?
     let place: Place?
     let hasKit: Bool
+    let isPastLimit: Bool
   }
 
   enum Setting: String, Codable {
@@ -99,6 +104,7 @@ private extension IntakeRecord.Run {
       IntakeRecord.Place(latitude: $0.latitude, longitude: $0.longitude)
     }
     hasKit = run.hasKit
+    isPastLimit = run.isPastLimit
   }
 
   /// Nothing without an id to send it under.
@@ -113,7 +119,7 @@ private extension IntakeRecord.Run {
             StartPoint(latitude: $0.latitude, longitude: $0.longitude)
           }
         ),
-        hasKit: hasKit
+        hasKit: hasKit, isPastLimit: isPastLimit
       )
     }
   }

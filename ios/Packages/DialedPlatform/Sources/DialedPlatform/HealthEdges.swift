@@ -24,6 +24,9 @@ public protocol RunIntakeStore: Sendable {
   /// read now, so that nothing kept is taken for nothing there.
   func load() async throws -> HealthIntake
   func save(_ intake: HealthIntake) async throws
+  /// Keeps nothing. It writes nothing either, so that a phone with no space
+  /// left can forget.
+  func forget() async throws
 }
 
 /// The runner's recent runs that did not come from this phone's Health, as

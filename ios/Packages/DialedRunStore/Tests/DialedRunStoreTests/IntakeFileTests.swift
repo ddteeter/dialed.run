@@ -26,7 +26,8 @@ final class IntakeFileTests {
     try? FileManager.default.removeItem(at: folder)
   }
 
-  /// A run in each setting, one with a kit, and one logged already.
+  /// A run in each setting: one past the day's limit, one with a kit, and one
+  /// logged already.
   private func full() throws -> HealthIntake {
     // A third of a second: a date cut to whole seconds would not come back.
     let end = noonish - 1.0 / 3
@@ -45,6 +46,7 @@ final class IntakeFileTests {
     _ = intake.take(
       WorkoutBatch(records: records, next: .after(Data([7]))), now: noonish, known: []
     ) { RunID(at: noonish, using: &generator) }
+    intake.pastLimit(records[1].id)
     intake.attachedKit(to: records[2].id)
     intake.logged(records[3].id)
     return intake
@@ -59,8 +61,12 @@ final class IntakeFileTests {
     #expect(intake.ready(at: noonish).count == 3)
     try await file.save(intake)
     #expect(try await file.load() == intake)
+    // As it is before the first look.
     try await file.save(HealthIntake())
     #expect(try await file.load() == HealthIntake())
+    try await file.forget()
+    #expect(try await file.load() == HealthIntake())
+    #expect(!FileManager.default.fileExists(atPath: url.path))
   }
 
   @Test func `it is left out of backups`() async throws {

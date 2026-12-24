@@ -1,4 +1,5 @@
 public import Foundation
+import Synchronization
 
 /// Whose runs the phone holds. The app says what happened to the session, and
 /// the store decides what becomes of the runs, so that nobody ever sees
@@ -32,14 +33,23 @@ public struct RunOwnerFile: Sendable {
     var isHidden: Bool
   }
 
+  /// Hidden until the app next starts, which hides them again.
+  private final class Memory: Sendable {
+    let isHidden = Mutex(false)
+  }
+
   private let file: KeptFile<Owner>
+  /// Shared by every copy, as the file is.
+  private let memory = Memory()
 
   public init(_ url: URL) {
     file = KeptFile(url: url)
   }
 
   func check() throws {
-    guard let owner = try file.read(), !owner.isHidden else { throw RunsHidden() }
+    guard let owner = try file.read(), !owner.isHidden, !memory.isHidden.withLock(\.self) else {
+      throw RunsHidden()
+    }
   }
 
   func isOwned(by runner: String) throws -> Bool {
@@ -47,14 +57,21 @@ public struct RunOwnerFile: Sendable {
   }
 
   func show(to runner: String) throws {
-    try file.write(Owner(runner: runner, isHidden: false))
+    let owner = try file.read()
+    // The same runner is let back in on a phone too full to write anything.
+    if owner?.runner != runner || owner?.isHidden == true {
+      try file.write(Owner(runner: runner, isHidden: false))
+    }
+    memory.isHidden.withLock { $0 = false }
   }
 
-  /// Whether there is a runner to hide the runs for.
+  /// Whether there is a runner to hide the runs for. Throws only where that
+  /// may not be read now. A phone with no space left hides them in memory.
   func hide() throws -> Bool {
     guard var owner = try file.read() else { return false }
     owner.isHidden = true
-    try file.write(owner)
+    memory.isHidden.withLock { $0 = true }
+    try? file.write(owner)
     return true
   }
 

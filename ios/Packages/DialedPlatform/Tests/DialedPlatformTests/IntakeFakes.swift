@@ -13,6 +13,7 @@ actor FakePhone {
   enum Event: Equatable {
     case read(WorkoutAnchor)
     case saved
+    case forgot
     case posted(LocalNotification)
     case withdrew(LocalNotification)
     case withdrewAll
@@ -62,6 +63,12 @@ extension FakePhone: HealthAccess, WorkoutSource, RunIntakeStore, NotificationSc
     guard canSave else { throw Failed() }
     events.append(.saved)
     kept = intake
+  }
+
+  func forget() async throws {
+    guard canSave else { throw Failed() }
+    events.append(.forgot)
+    kept = HealthIntake()
   }
 
   func post(_ notification: LocalNotification) async {

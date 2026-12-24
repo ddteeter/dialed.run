@@ -138,12 +138,21 @@ struct RunIntakeTests {
     #expect(await phone.events.suffix(2) == [.saved, .withdrew(.finishedRun(new.id))])
   }
 
+  @Test func `a run past the day's limit waits for another day`() async throws {
+    let new = run(endedAgo: 11 * 3600)
+    await phone.set { $0.batches = [WorkoutBatch(records: [new], next: place(1))] }
+    _ = await intake.check()
+    try await intake.pastLimit(new.id)
+    #expect(await phone.kept.ready(at: noonish + 24 * 3600).map(\.candidate.id) == [new.id])
+    #expect(await phone.events.suffix(2) == [.saved, .withdrew(.finishedRun(new.id))])
+  }
+
   @Test func `forgetting a runner leaves nothing for the next one`() async throws {
     await phone.set { $0.batches = [WorkoutBatch(records: [run()], next: place(1))] }
     _ = await intake.check()
     try await intake.forgetAll()
     #expect(await phone.kept == HealthIntake())
-    #expect(await phone.events.suffix(2) == [.withdrewAll, .saved])
+    #expect(await phone.events.suffix(2) == [.withdrewAll, .forgot])
   }
 
   @Test func `a look under way when a runner is forgotten does not bring their runs back`() async throws {

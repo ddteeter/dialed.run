@@ -76,10 +76,10 @@ final class PhoneRunStoreTests {
     let store = await store(noticing: new)
     let waiting = try #require(try await launch().intake.ready().first)
     await server.has(serverRun(), as: waiting.runID)
-    let sent = try #require(try await store.send(new.id))
+    let sent = try #require(try await store.send(new.id, distance: nil))
     #expect(sent.serverID == waiting.runID)
     #expect(sent.step == .kit)
-    #expect(try await launch().store.send(new.id) == sent)
+    #expect(try await launch().store.send(new.id, distance: nil) == sent)
     let calls = await server.sent
     #expect(calls.map(\.id) == [waiting.runID])
     #expect(calls.map(\.run) == [
@@ -87,29 +87,45 @@ final class PhoneRunStoreTests {
     ])
   }
 
-  @Test func `a run with no distance waits for one to be typed`() async throws {
+  @Test func `a run with no distance is sent with the one typed`() async throws {
     let new = run(metres: nil)
     let store = await store(noticing: new)
-    await #expect(throws: NotSendable.noDistance) { try await store.send(new.id) }
-    try await store.type(Distance(metres: 7000), for: new.id)
-    #expect(try await launch().store.runs().first?.distance == Distance(metres: 7000))
+    await #expect(throws: NotSendable.noDistance) { try await store.send(new.id, distance: nil) }
     await server.goDown()
-    #expect(try await store.send(new.id)?.distance == Distance(metres: 7000))
+    let typed = Distance(metres: 7000)
+    #expect(try await store.send(new.id, distance: typed)?.distance == typed)
+    let waiting = try #require(try await launch().intake.ready().first)
+    #expect(await server.sent.map(\.run) == [HealthRunPayload(waiting.candidate, distance: typed)])
     // Once sent, the distance is the server's.
-    try await store.type(Distance(metres: 1), for: new.id)
-    #expect(try await store.runs().first?.distance == Distance(metres: 7000))
+    #expect(try await store.send(new.id, distance: Distance(metres: 1))?.distance == typed)
+    #expect(try await launch().store.runs().map(\.distance) == [typed])
+    #expect(await server.sent.count == 1)
+  }
+
+  @Test func `a distance that was not sent is forgotten`() async throws {
+    let new = run(metres: nil)
+    let store = await store(noticing: new)
+    await server.refuse(with: Failed())
+    await #expect(throws: Failed.self) {
+      try await store.send(new.id, distance: Distance(metres: 62000))
+    }
+    #expect(try await store.runs().map(\.distance) == [nil])
+    #expect(try await store.open(new.id)?.distance == nil)
+    await server.refuse(with: nil)
+    await #expect(throws: NotSendable.noDistance) { try await store.send(new.id, distance: nil) }
+    #expect(await server.sent.isEmpty)
   }
 
   @Test func `a run that is not in the list is not sent`() async {
     let store = await store()
-    await #expect(throws: NotSendable.notWaiting) { try await store.send(UUID()) }
+    await #expect(throws: NotSendable.notWaiting) { try await store.send(UUID(), distance: nil) }
   }
 
   @Test func `a run that could not be sent can be sent again`() async throws {
     let new = run()
     let store = await store(noticing: new)
     await server.refuse(with: Failed())
-    await #expect(throws: Failed.self) { try await store.send(new.id) }
+    await #expect(throws: Failed.self) { try await store.send(new.id, distance: nil) }
     #expect(try await store.runs().map(\.serverID) == [nil])
   }
 
@@ -117,7 +133,7 @@ final class PhoneRunStoreTests {
     let new = run()
     let store = await store(noticing: new)
     await server.refuse(with: RunRefusal.conflict)
-    await #expect(throws: RunRefusal.conflict) { try await store.send(new.id) }
+    await #expect(throws: RunRefusal.conflict) { try await store.send(new.id, distance: nil) }
     #expect(try await store.runs().isEmpty)
   }
 
@@ -125,10 +141,14 @@ final class PhoneRunStoreTests {
     let new = run()
     let store = await store(noticing: new)
     await server.refuse(with: RunRefusal.dailyLimit(30))
-    await #expect(throws: RunRefusal.dailyLimit(30)) { try await store.send(new.id) }
-    #expect(try await store.runs().map(\.id) == [new.id])
+    await #expect(throws: RunRefusal.dailyLimit(30)) { try await store.send(new.id, distance: nil) }
+    let tomorrow = launch(at: noonish + 24 * 3600)
+    _ = await tomorrow.intake.check()
+    #expect(try await tomorrow.store.runs().map(\.id) == [new.id])
     await server.refuse(with: nil)
-    _ = try await store.send(new.id)
+    await server.goDown()
+    #expect(try await tomorrow.store.send(new.id, distance: nil)?.step == .kit)
+    #expect(try await tomorrow.store.runs().map(\.id) == [new.id])
     #expect(await server.sent.count == 1)
   }
 
@@ -137,7 +157,7 @@ final class PhoneRunStoreTests {
     let store = await store(noticing: new)
     let theirs = try #require(RunID("01KD0000000000000000000000"))
     await server.alreadyHas(serverRun(metres: 9876, kitID: "kit"), as: theirs)
-    let sent = try #require(try await store.send(new.id))
+    let sent = try #require(try await store.send(new.id, distance: nil))
     #expect(sent.serverID == theirs)
     #expect(sent.distance == Distance(metres: 9876))
     #expect(sent.kitID == "kit")
@@ -149,7 +169,7 @@ final class PhoneRunStoreTests {
     let store = await store(noticing: new)
     let theirs = try #require(RunID("01KD0000000000000000000000"))
     await server.alreadyHas(serverRun(kitID: "kit", hasVerdict: true), as: theirs)
-    #expect(try await store.send(new.id) == nil)
+    #expect(try await store.send(new.id, distance: nil) == nil)
     #expect(try await store.runs().isEmpty)
   }
 
@@ -158,8 +178,8 @@ final class PhoneRunStoreTests {
     let bare = run(endedAgo: 7200)
     let store = await store(noticing: new, bare)
     await server.goDown()
-    _ = try await store.send(new.id)
-    _ = try await store.send(bare.id)
+    _ = try await store.send(new.id, distance: nil)
+    _ = try await store.send(bare.id, distance: nil)
     try await store.attached(kit: "kit", to: new.id)
     #expect(await phone.shown == [.finishedRun(bare.id)])
 
@@ -182,7 +202,7 @@ final class PhoneRunStoreTests {
     for workout in [kitted, judged, deleted, old] {
       let id = try #require(try await launch().intake.open(workout.id)).runID
       await server.has(serverRun(), as: id)
-      _ = try await store.send(workout.id)
+      _ = try await store.send(workout.id, distance: nil)
       if workout.id == kitted.id {
         await server.has(serverRun(kitID: "web"), as: id)
       } else if workout.id == judged.id {
@@ -211,7 +231,7 @@ final class PhoneRunStoreTests {
     let store = await store(noticing: new)
     let id = try #require(try await launch().intake.ready().first).runID
     await server.has(serverRun(), as: id)
-    _ = try await store.send(new.id)
+    _ = try await store.send(new.id, distance: nil)
     try await store.attached(kit: "kit", to: new.id)
     #expect(try await store.open(new.id)?.step == .kit)
   }
@@ -220,7 +240,7 @@ final class PhoneRunStoreTests {
     let new = run()
     let store = await store(noticing: new)
     await server.goDown()
-    let sent = try await store.send(new.id)
+    let sent = try await store.send(new.id, distance: nil)
     try await store.refresh()
     #expect(try await store.open(new.id) == sent)
     #expect(try await store.runs() == [sent])
