@@ -27,19 +27,24 @@ struct ScreenBar: ViewModifier {
   func body(content: Content) -> some View {
     switch chrome {
     case let .pushed(title):
+      // The page stops under the bar. The softer style lets a photo or large text
+      // through, behind the title (#1970).
       content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .scrollEdgeEffectStyle(.hard, for: .top)
+        .overlay(alignment: .top) { BehindTheBar() }
     case .band:
       content.toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
     case .signedOut, .tabRoot, .untitled:
-      content.navigationBarTitleDisplayMode(.inline).overlay(alignment: .top) { BehindTheClock() }
+      content.navigationBarTitleDisplayMode(.inline).overlay(alignment: .top) { BehindTheBar() }
     }
   }
 }
 
-/// The page's ground behind the clock, so nothing scrolls into view there. No
-/// scroll edge style of the system's covers it on a screen whose bar is empty.
-private struct BehindTheClock: View {
+/// The page's ground behind the clock and the bar, so nothing scrolls into view
+/// there. The system's scroll edge styles leave a shadow of it, and cover nothing
+/// on a screen whose bar is empty.
+private struct BehindTheBar: View {
   var body: some View {
     Color.clear.frame(height: 0)
       .background(.role(.ground), ignoresSafeAreaEdges: .top)

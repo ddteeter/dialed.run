@@ -70,7 +70,17 @@ label's lowest contrast with the pixels beside it. WCAG asks for 4.5.
   semi-opaque background color beneath controls, use a scroll edge effect".
 - **At the top**, none of the system's edge styles covers the text on a screen
   whose bar is empty. `ScreenBar` puts the page's ground behind the clock there.
-  Pushed screens have the system's bar.
+- **Under a pushed screen's title**, measured the same way, for the title "Run".
+  The hard edge alone reads well over a photo, but at the largest text size a
+  faint copy of the page's words shows behind the title. So `ScreenBar` adds the
+  same ground there, behind the clock and the bar.
+
+| the bar's title, over                | light: stripes | white | black | dark: stripes | white | black |
+| ------------------------------------ | -------------- | ----- | ----- | ------------- | ----- | ----- |
+| the system's default edge            | 1.7            | 18.8  | 21.0  | 9.0           | 1.8   | 20.0  |
+| the hard edge alone                  | 15.5           | 19.1  | 15.2  | 16.8          | 15.9  | 19.9  |
+| the bar filled, `.toolbarBackground` | 1.1            | 18.9  | 1.1   | 19.8          | 19.8  | 19.8  |
+| **the hard edge and the ground**     | 18.9           | 18.9  | 18.9  | 19.8          | 19.8  | 19.8  |
 
 ## Contract touches
 
