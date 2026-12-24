@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  answerOf,
   budgetSkip,
+  DIFF_FILE,
+  DONE,
+  FALLBACK_FLOORS,
+  FALLBACK_MODELS,
   FLOORS,
+  fallbackModelFor,
+  fallbackPrompt,
+  fallbackSettings,
+  fallbackUsage,
   firstUsage,
   isCliTooOld,
   isRisky,
@@ -17,6 +26,7 @@ import {
   scanDiff,
   threadIdOf,
 } from "../../scripts/review/plan";
+import { decisionOn, READERS } from "../../scripts/review/tool-policy";
 
 function diffOf(path: string, hunk: string, lines: readonly string[]): string {
   return [
@@ -315,5 +325,204 @@ describe("reviewPrompt", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("fallbackModelFor", () => {
+  it("pins the owner's model, thinking harder on a flagged PR", () => {
+    expect(FALLBACK_MODELS).toEqual({
+      ordinary: "gemini-4-neon-high",
+      flagged: "gemini-4-neon-xhigh",
+    });
+    expect(fallbackModelFor(parseArgs([]))).toBe(FALLBACK_MODELS.ordinary);
+    expect(fallbackModelFor(parseArgs(["--astra"]))).toBe(
+      FALLBACK_MODELS.flagged,
+    );
+  });
+});
+
+function quota(buckets: Readonly<Record<string, number>>): string {
+  const rows = Object.entries(buckets).map(([id, remaining_fraction]) => ({
+    id,
+    remaining_fraction,
+  }));
+  return JSON.stringify({
+    status: "SUCCESS",
+    command: { name: "usage", data: { groups: [{ buckets: rows }] } },
+  });
+}
+
+describe("fallbackUsage", () => {
+  it("turns what is left of the Gemini buckets into percent used, rounded up", () => {
+    const text = quota({
+      "3p-weekly": 1,
+      "3p-5h": 1,
+      "gemini-weekly": 0.9623,
+      "gemini-5h": 0.209,
+    });
+    expect(fallbackUsage(text)).toEqual({ weekly: 4, window: 80 });
+  });
+
+  it.each([
+    quota({ "gemini-weekly": 1 }),
+    quota({ "gemini-5h": 1 }),
+    '{"status":"ERROR"}',
+    "not json",
+  ])("finds none in %s", (text) => {
+    expect(fallbackUsage(text)).toBeUndefined();
+  });
+
+  it("is held to floors of its own: 90% of the week and 80% of the window", () => {
+    expect(FALLBACK_FLOORS).toEqual({ weekly: 90, window: 80 });
+    expect(
+      budgetSkip({ weekly: 89, window: 79 }, FALLBACK_FLOORS),
+    ).toBeUndefined();
+    expect(budgetSkip({ weekly: 90, window: 0 }, FALLBACK_FLOORS)).toBe(
+      "skipped: budget (week 90% / window 0%)",
+    );
+    expect(budgetSkip({ weekly: 0, window: 80 }, FALLBACK_FLOORS)).toBe(
+      "skipped: budget (week 0% / window 80%)",
+    );
+  });
+});
+
+describe("fallbackPrompt", () => {
+  it("points at the diff file, lists the commands and asks for the last line", () => {
+    const prompt = fallbackPrompt("\nReview it.\n\n");
+    expect(prompt).toContain(`the diff in \`${DIFF_FILE}\``);
+    expect(prompt).toContain(READERS.join(", "));
+    expect(prompt).toContain("\n\nReview it.\n\n");
+    expect(prompt.trimEnd().endsWith(`the line ${DONE}.`)).toBe(true);
+  });
+});
+
+describe("fallbackSettings", () => {
+  it("allows reading the worktree and denies writing, MCP and the web", () => {
+    expect(JSON.parse(fallbackSettings("/t/tree"))).toEqual({
+      permissions: {
+        allow: [
+          "read_file(/t/tree)",
+          ...READERS.map((reader) => `command(${reader})`),
+        ],
+        deny: ["write_file(*)", "mcp(*)", "read_url(*)", "execute_url(*)"],
+      },
+    });
+  });
+});
+
+describe("answerOf", () => {
+  const answer = (response: string, more: object = {}) =>
+    JSON.stringify({ status: "SUCCESS", response, ...more });
+
+  it("gives the findings without the closing line", () => {
+    expect(answerOf(answer(`P1 a.ts:3 wrong\n\n${DONE}\n`))).toEqual({
+      findings: "P1 a.ts:3 wrong\n",
+    });
+  });
+
+  it("keeps a finished review that had a call refused on the way", () => {
+    const text = answer(`None.\n${DONE}`, {
+      denied_actions: [{ action: "command" }],
+    });
+    expect(answerOf(text)).toEqual({ findings: "None.\n" });
+  });
+
+  it.each([
+    ["not json", "its answer could not be read"],
+    [
+      JSON.stringify({ status: "ERROR", response: DONE }),
+      "it ended with ERROR",
+    ],
+    [answer(DONE), "its answer was empty"],
+    [answer("I will start by reading"), "it stopped before the end"],
+    [
+      answer("", { denied_actions: [{ action: "command" }] }),
+      "it stopped at a refused call (command)",
+    ],
+  ])("never passes off %s as a review", (text, failure) => {
+    expect(answerOf(text)).toEqual({ failure });
+  });
+});
+
+describe("decisionOn", () => {
+  const root = "/t/tree";
+  const decide = (name: string, args: object) =>
+    decisionOn(root, JSON.stringify({ toolCall: { name, args } })).decision;
+  const shell = (CommandLine: string) => decide("run_command", { CommandLine });
+
+  it.each([
+    "grep -rn 'db.batch' src",
+    "grep -rnE 'a|b$' src | head -20",
+    String.raw`grep -rn "db\.batch(" src 2>/dev/null`,
+    "rg -n --glob '*.ts' claim src && wc -l src/a.ts",
+    "ls -la; cat docs/contracts.md",
+    "find src -name '*.ts' -type f",
+    "cat /t/tree/src/a.ts",
+  ])("allows %s", (line) => {
+    expect(shell(line)).toBe("allow");
+  });
+
+  it.each([
+    "touch a",
+    "git log",
+    "npm test",
+    "",
+    "grep x src > out.txt",
+    "grep x src >> out.txt",
+    "grep x src | tee out.txt",
+    "grep x src; rm -rf src",
+    "grep x src && rm -rf src",
+    "grep x src\nrm -rf src",
+    "grep x src & rm -rf src",
+    "cat $(touch a)",
+    "cat `touch a`",
+    'cat "$(touch a)"',
+    'cat "$HOME/.ssh/config"',
+    "cat <(touch a)",
+    String.raw`cat \/etc/passwd`,
+    'cat "\\\n/etc/passwd"',
+    "FOO=1 grep x src",
+    "find . -exec touch a",
+    "find . -delete",
+    "find . -fprint a",
+    "rg --pre sh x",
+    "rg --pre=sh x",
+    "rg -nz x",
+    "cat /etc/passwd",
+    "ls /",
+    "cat ~/.ssh/config",
+    "cat ../a",
+    "cat src/../../a",
+    "cat /t/tree/../a",
+    "cat /t/tree-2/a",
+    "cat '/etc'/passwd",
+    "grep --file=/etc/passwd x",
+    "grep -f/etc/passwd x",
+    "constructor",
+  ])("refuses %s", (line) => {
+    expect(shell(line)).toBe("deny");
+  });
+
+  it("lets a file tool read inside the worktree only", () => {
+    expect(decide("view_file", { AbsolutePath: "/t/tree/a", EndLine: 9 })).toBe(
+      "allow",
+    );
+    expect(decide("view_file", { AbsolutePath: "/etc/passwd" })).toBe("deny");
+  });
+
+  it.each(["write_to_file", "search_web", "invoke_subagent"])(
+    "refuses the tool %s",
+    (name) => {
+      expect(decide(name, {})).toBe("deny");
+    },
+  );
+
+  it.each(["not json", "{}", ""])("refuses unreadable input %s", (input) => {
+    expect(decisionOn(root, input).decision).toBe("deny");
+  });
+
+  it("refuses everything without a worktree", () => {
+    const call = { toolCall: { name: "view_file", args: {} } };
+    expect(decisionOn("", JSON.stringify(call)).decision).toBe("deny");
   });
 });

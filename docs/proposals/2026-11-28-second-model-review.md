@@ -196,6 +196,12 @@ section and ships without the review. The two floors are constants at
 the top of the script, and the owner moves them once monitoring's usage
 is known.
 
+**When Codex is out of budget** (owner, 2026-12-23; design 427). A stopped
+run no longer ends the review: the script runs it with Antigravity's CLI
+and Gemini 4 Neon, in a throwaway worktree where it can only read and
+search. Antigravity has its own floors, and the skip line is printed only
+when both tools are out. The last line names the model that reviewed.
+
 `--check` prints whether the branch is risky (§2) and runs nothing.
 
 ### 3.2 `pr-ready`: a step after self-review
@@ -250,8 +256,10 @@ review, lower or raise the threshold, or drop it.
   counts the skips too.
 - **No CI change and no forbidden-zone change.** The script and the two
   skill edits are Process, an approved category.
-- **One external tool.** The lane's machine needs the Codex CLI logged in.
-  A machine without it skips the step and says so in the PR section.
+- **Two external tools.** The lane's machine needs the Codex CLI logged in.
+  A machine without it skips the step and says so in the PR section. The
+  Antigravity CLI is optional: without it, a review past Codex's floor is
+  skipped.
 
 ## 5 · Not proposed
 

@@ -2,21 +2,24 @@
  * `npm run review:codex [-- --check | --astra]`: the second-model review
  * of the branch against `origin/main` (docs/proposals/
  * 2026-11-28-second-model-review.md). Every decision is in `./plan.ts`;
- * this runs git and Codex.
+ * this runs git and Codex, and hands the review to `./antigravity.ts` when
+ * the Codex seat is past a floor.
  *
  * It prints one last line for the PR's "Second-model review" section:
  * `review: <file>`, `skipped: budget (…)` or `not risky: …`. The findings
  * go to a file under the OS temp folder, never the repo: on a D-204 fix
  * they describe the gap.
  */
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
+import { antigravitySkip, reviewWithAntigravity } from "./antigravity";
 import {
   budgetSkip,
+  fallbackModelFor,
   firstUsage,
   isCliTooOld,
   isRisky,
@@ -28,6 +31,7 @@ import {
   threadIdOf,
   type Usage,
 } from "./plan";
+import { run } from "./run";
 
 const POLL_MS = 2000;
 
@@ -35,19 +39,6 @@ const POLL_MS = 2000;
  * The Codex CLI: where `codex update` installs it, or `CODEX_BIN`.
  */
 const CODEX = process.env.CODEX_BIN ?? path.join(homedir(), ".local/bin/codex");
-
-function run(command: string, args: readonly string[]): string {
-  const result = spawnSync(command, args, {
-    encoding: "utf8",
-    maxBuffer: 1 << 28,
-    timeout: 60_000,
-    killSignal: "SIGKILL",
-  });
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(" ")} failed: ${result.stderr}`);
-  }
-  return result.stdout.trim();
-}
 
 function sessionsDir(): string {
   return path.join(
@@ -138,7 +129,8 @@ function usageLine(usage: Usage | undefined): string {
 const options = parseArgs(process.argv.slice(2));
 const root = run("git", ["rev-parse", "--show-toplevel"]);
 const base = run("git", ["merge-base", "origin/main", "HEAD"]);
-const scan = scanDiff(run("git", ["diff", "-M", `${base}...HEAD`]));
+const diff = run("git", ["diff", "-M", `${base}...HEAD`]);
+const scan = scanDiff(diff);
 
 if (options.check) {
   console.log(riskReport(scan));
@@ -155,7 +147,7 @@ if (options.check) {
   );
   const out = path.join(
     tmpdir(),
-    `codex-review-${branch}-${String(Date.now())}.md`,
+    `second-review-${branch}-${String(Date.now())}.md`,
   );
   const instructions = readFileSync(
     path.join(root, "scripts/review/codex-prompt.md"),
@@ -171,9 +163,22 @@ if (options.check) {
   );
   console.log(usageLine(outcome.usage));
   if (outcome.skip !== undefined) {
-    console.log(outcome.skip);
+    const skip = antigravitySkip();
+    if (skip === undefined) {
+      const fallback = fallbackModelFor(options);
+      console.log(
+        `Codex ${outcome.skip}. Reviewing with ${fallback}: about 12 minutes, and nothing is written before the end.`,
+      );
+      writeFileSync(
+        out,
+        reviewWithAntigravity({ root, model: fallback, diff, instructions }),
+      );
+      console.log(`review: ${out} (${fallback})`);
+    } else {
+      console.log(`${outcome.skip}; Antigravity ${skip}`);
+    }
   } else if (outcome.code === 0) {
-    console.log(`review: ${out}`);
+    console.log(`review: ${out} (${model})`);
   } else {
     throw new Error(`codex exited ${String(outcome.code)}`);
   }
