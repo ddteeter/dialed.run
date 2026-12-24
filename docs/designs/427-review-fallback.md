@@ -32,7 +32,8 @@ both readings.
      worktree, and refuses the rest, so the review goes on. agy ignores a
      hook that fails, so the script first checks that it refuses a write.
      The branch's own agy folders are removed, and the hook runs outside
-     the worktree, so the branch can't bring or change a hook.
+     the worktree, so the branch can't bring or change a hook. Afterwards
+     a worktree that git sees changed fails the run.
 - **The line that was checked is the line that runs.** The hook takes a
   shell line apart, checks each word, and hands agy a new line with every
   word in quotes. The first version judged the line as written, and a

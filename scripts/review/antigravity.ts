@@ -105,6 +105,13 @@ function checkHook(command: string, cwd: string): void {
 }
 
 /**
+ * Everything git sees changed in the worktree, ignored files included.
+ */
+function changesIn(tree: string): string {
+  return run("git", ["-C", tree, "status", "--porcelain", "--ignored"]);
+}
+
+/**
  * Removes the worktree without failing the review: a finished answer or the
  * first error matters more, and the folder goes either way.
  */
@@ -153,6 +160,7 @@ export function reviewWithAntigravity(review: FallbackReview): string {
         "read-only": { PreToolUse: [{ matcher: "*", hooks: [handler] }] },
       }),
     );
+    const before = changesIn(tree);
     const result = spawnSync(
       AGY,
       [
@@ -178,6 +186,11 @@ export function reviewWithAntigravity(review: FallbackReview): string {
         timeout: (LIMIT_MINUTES + 1) * 60_000,
       },
     );
+    // agy ignores a hook that fails, so look at what it left behind too.
+    const after = changesIn(tree);
+    if (after !== before) {
+      throw new Error(`Antigravity changed its worktree:\n${after}`);
+    }
     const answer = answerOf(result.stdout);
     if ("failure" in answer) {
       throw new Error(`Antigravity gave no review: ${answer.failure}`);
