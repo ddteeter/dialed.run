@@ -110,8 +110,11 @@ targets:
       # lane's Worker) into the built Info.plist. Release never gets it.
       - name: Debug-only Info.plist keys
         basedOnDependencyAnalysis: false
+        # The built Info.plist is named so that this runs after Xcode writes
+        # it: on a rebuild it otherwise ran first, and was undone (#2216).
         inputFiles:
           - $(SRCROOT)/Config/Debug-Info.plist
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         script: |
           if [ "$CONFIGURATION" = "Debug" ]; then
             /usr/libexec/PlistBuddy -c "Merge $SRCROOT/Config/Debug-Info.plist" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"

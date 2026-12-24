@@ -275,6 +275,51 @@ describe("build", () => {
     );
   });
 
+  it("refuses a Debug app that lost a Debug-only key, and does not count it as built", () => {
+    const machine = machineWithLane();
+    machine.write("built-plist", '{"NSAppTransportSecurity": {}}');
+    const run = command(machine, "build");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)[0]).toBe(
+      "FAIL plist: the app was built without OnlyInDebug; fix: delete ios/.derived/dd and build again (#2216)",
+    );
+    expect(existsSync(path.join(machine.repo, "ios/.derived/built"))).toBe(
+      false,
+    );
+    machine.write("built-plist", '{"CFBundleName": "Dialed"}');
+    expect(command(machine, "build").out).toContain(
+      "without NSAppTransportSecurity,OnlyInDebug;",
+    );
+    expect(command(machine, "build", ["--release"]).status).toBe(0);
+  });
+
+  it("refuses an app whose Info.plist it cannot read", () => {
+    const machine = machineWithLane();
+    machine.write("built-plist", "");
+    const run = command(machine, "build");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)[0]).toMatch(/^FAIL plist: no keys read from /u);
+  });
+
+  it("check-release wants an app with none of the Debug-only keys", () => {
+    const machine = machineWithLane();
+    machine.write(
+      "repo/ios/Packages/DialedDebugHooks/Sources/A.swift",
+      'environment["API_BASE_URL"]',
+    );
+    const app = path.join(machine.directory, "Dialed.app");
+    machine.write("Dialed.app/Info.plist", '{"CFBundleName": "Dialed"}');
+    expect(command(machine, "check-release", [app])).toStrictEqual({
+      status: 0,
+      out: "RESULT check-release passed keys=1\n",
+    });
+    machine.write("Dialed.app/Info.plist", '{"OnlyInDebug": "why"}');
+    expect(command(machine, "check-release", [app])).toStrictEqual({
+      status: 1,
+      out: "FAIL Info.plist has OnlyInDebug, which only Debug builds may carry\nRESULT check-release failed failures=1\n",
+    });
+  });
+
   it("names a compile error's place and exits 2", () => {
     const machine = machineWithLane();
     machine.write(

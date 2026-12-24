@@ -85,7 +85,8 @@ echo "	Duration: 99.000 seconds"
 /**
  * Answers `-version` with the pinned Xcode. Any other call leaves a result
  * bundle holding what the test put in `bundle/`, prints `xcode-log`, and
- * exits with the number in `xcode-exit`. It records the test runner's
+ * exits with the number in `xcode-exit`. The app it builds has the Debug-only
+ * keys, or the plist in `built-plist`. It records the test runner's
  * environment.
  */
 const XCODEBUILD = `#!/bin/sh
@@ -98,7 +99,9 @@ while [ "$#" -gt 0 ]; do
 done
 cat "$MACHINE/xcode-log" 2>/dev/null
 [ ! -d "$MACHINE/bundle" ] || cp -R "$MACHINE/bundle" "$bundle"
-mkdir -p "$IOS_DIR/.derived/dd/Build/Products"
+app="$IOS_DIR/.derived/dd/Build/Products/Debug-iphonesimulator/Dialed.app"
+mkdir -p "$app"
+cat "$MACHINE/built-plist" >"$app/Info.plist" 2>/dev/null || cp "$IOS_DIR/Config/Debug-Info.plist" "$app/Info.plist"
 exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
 `;
 
@@ -117,6 +120,13 @@ done
 cat "$MACHINE/$name.events" >"$events" 2>/dev/null
 cat "$MACHINE/$name.log" 2>/dev/null
 exit "$(cat "$MACHINE/$name.exit" 2>/dev/null || echo 0)"
+`;
+
+/**
+ * `plutil -convert json -o - -- <file>`: a plist here is JSON already.
+ */
+const PLUTIL = `#!/bin/sh
+exec cat "$6"
 `;
 
 const XCODEGEN = `#!/bin/sh
@@ -227,6 +237,11 @@ function fillRepo(repo: string): void {
     "scripts/worktrees-prune.sh",
     path.join(repo, "scripts/worktrees-prune.sh"),
   );
+  mkdirSync(path.join(repo, "ios/Config"), { recursive: true });
+  writeFileSync(
+    path.join(repo, "ios/Config/Debug-Info.plist"),
+    JSON.stringify({ NSAppTransportSecurity: {}, OnlyInDebug: "why" }),
+  );
   executable(path.join(repo, "ios/scripts/preflight"), PREFLIGHT);
   writeFileSync(
     path.join(repo, ".gitignore"),
@@ -257,6 +272,7 @@ export function newMachine(): Machine {
   executable(path.join(bin, "avmediainfo"), AVMEDIAINFO);
   executable(path.join(bin, "xcodebuild"), XCODEBUILD);
   executable(path.join(bin, "xcodegen"), XCODEGEN);
+  executable(path.join(bin, "plutil"), PLUTIL);
   executable(path.join(bin, "swift"), SWIFT);
   if (!existsSync("/usr/bin/lockf")) executable(path.join(bin, "lockf"), LOCKF);
   writeFileSync(path.join(directory, "server.cjs"), SERVER);
