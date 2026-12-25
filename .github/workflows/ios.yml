@@ -186,6 +186,20 @@ jobs:
           done
           xcrun simctl delete "$udid"
           exit "$status"
+      # What the screens showed when a test failed. Anyone signed in to GitHub
+      # can download this, so it stays safe only while this job is given no
+      # secret and the screen tests run on stubbed data.
+      - name: Keep the screen tests' report
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          # The attempt, since a re-run cannot reuse a name.
+          name: ios-screens-${{ github.run_attempt }}
+          path: ios/.derived/results/Screens.xcresult
+          # `.derived` counts as a hidden folder.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 3
       - name: Build Release
         run: |
           xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
