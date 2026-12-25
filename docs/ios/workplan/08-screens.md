@@ -6,7 +6,7 @@ This file says which of the web's screens the iOS app builds natively, which sta
 
 | id       | title                                        | status | cut     | phase |
 | -------- | -------------------------------------------- | ------ | ------- | ----- |
-| FEAT-01  | Screen ledger and ownership gate             | open   | friends | P7    |
+| FEAT-01  | Screen ledger and ownership gate             | partly | friends | P7    |
 | FEAT-02a | Sign in, root gates and tab shell            | open   | friends | P7    |
 | FEAT-02b | Sign-up, access and account gates            | open   | ios-v1  | P8    |
 | FEAT-03a | Closet: browse and add by link               | open   | friends | P7    |
@@ -33,7 +33,7 @@ The rule (D-250, and the classing rule recorded in `test/architecture/api-parity
 
 **In the friends build every `ios-v1` screen opens the web.** It opens the matching web page in a browser sheet through FEAT-02a's hand-off helper, and the app re-reads what it shows when the sheet closes. A `web` row opens the web in every build.
 
-Columns: **Id** is the ledger key (FEAT-01); **Screen** is the plan's row name, with its board id where it has one; **Route** is the file under `src/routes/` (a section of a `$section` route is named after it; "component" means the screen has no route of its own); **Package** builds it; **Cut** is `friends`, `ios-v1` or `web`. Rows marked (new) were added since the plan.
+The ledger the app reads is `ios/parity/screens.json`; a change here is a change there, and a test holds them together. Columns: **Id** is the ledger key (FEAT-01); **Screen** is the plan's row name, with its board id where it has one; **Route** is the file under `src/routes/` (a section of a `$section` route is named after it; "component" means the screen has no route of its own); **Package** builds it; **Cut** is `friends`, `ios-v1` or `web`. Rows marked (new) were added since the plan.
 
 ### Sign-in and account
 
@@ -241,9 +241,9 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 
 ### FEAT-01 Screen ledger and ownership gate
 
-- **Status:** open. **Cut:** friends. **Phase:** P7.
+- **Status:** partly (design 401: step 6, the build's read, waits for FEAT-02a's hand-off helper). **Cut:** friends. **Phase:** P7.
 - **Goal:** The tables in Screens exist as a checked-in ledger that a test pins against `src/routes/` and that the iOS build reads to know, per cut, which screens are native and which open the web.
-- **Paths:** `ios/parity/screens.json` (new); `test/architecture/ios-screens.test.ts` (new), in the root Vitest suite beside `api-parity.test.ts`.
+- **Paths:** `ios/parity/screens.json` (new); `test/architecture/ios-screens.node.test.ts`, in the root Vitest suite.
 - **Depends on:** REPO-01 (`ios/` exists and web tools ignore it).
 - **Steps:**
   1. Write the ledger: one row per screen with `id`, `screen`, `file` (under `src/routes/`, or none), `path` (the web URL, with the `$section` value where there is one), `class` (`native`, `web` with a reason, or `excluded` with a reason), `package`, `cut` (`friends`, `ios-v1` or `web`), `status` (`open` or `shipped`) and, once shipped, `swiftType`. Parse it with a zod schema in the test; the build reads the same file.

@@ -3,7 +3,7 @@
  * problems, `application/problem+json`. `code` is the stable member a
  * caller switches on; `type` is a URL made from it; `title` is fixed per
  * code (Round 70 #10's words); `detail` never echoes a value the caller
- * sent; `issues` appear on a 400 alone.
+ * sent; `issues` appear on a 400 alone, and `limit` on a `DAILY_LIMIT`.
  *
  * A contract between deploys and with every caller: within `/v1/` a code
  * is never renamed or repurposed, and a new one is a new member. The codes
@@ -44,6 +44,7 @@ const SENTENCE_MAX = 2000;
 const LINK_MAX = 2048;
 const DEPTH_MAX = 32;
 const ISSUES_MAX = 100;
+const LIMIT_MAX = 100_000;
 
 /**
 One parameter that failed: where, and zod's code for why.
@@ -60,6 +61,7 @@ export const apiProblemSchema = z.object({
   detail: textUpTo(SENTENCE_MAX).optional(),
   code: z.enum(apiProblemCodes),
   issues: listUpTo(apiIssueSchema, ISSUES_MAX).optional(),
+  limit: z.number().int().gte(1).lte(LIMIT_MAX).optional(),
 });
 
 export type ApiProblem = z.infer<typeof apiProblemSchema>;

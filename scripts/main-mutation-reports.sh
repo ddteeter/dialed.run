@@ -14,8 +14,9 @@
 # For one shard, the newest run with a report for it: a PR shard's seed
 # (.github/workflows/mutation.yml, "Seed from main's report"). For every
 # shard, one download of the newest run that has any: the shard selector's
-# coverage (design 259). A main run is not cancelled, so the newest has
-# every shard's report, and a shard it lacks is one the selector keeps.
+# coverage (design 259). A run that was cancelled is passed over (#2224), so
+# the newest has every shard's report, and a shard it lacks is one the
+# selector keeps.
 #
 # Prints "<slug> <run>" for each report it copies. Exits 1 only when main's
 # runs cannot be listed; a report that is not found is simply not printed.

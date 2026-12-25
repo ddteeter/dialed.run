@@ -1,6 +1,6 @@
 ---
 name: styling-audit
-description: Use when running a visual styling audit of dialed.run, or re-capturing screens to confirm a styling finding before fixing it. Covers turning the screenshot hook on (AUDIT_SHOTS), the three captures (the suite, dense seeded data, the states the suite misses), what is a capture artifact rather than a finding, and the finding format.
+description: Use when running a visual styling audit of the dialed.run website (not the iOS app), or re-capturing screens to confirm a styling finding before fixing it. Covers turning the screenshot hook on (AUDIT_SHOTS), the three captures (the suite, dense seeded data, the states the suite misses), what is a capture artifact rather than a finding, and the finding format.
 ---
 
 # Styling audit

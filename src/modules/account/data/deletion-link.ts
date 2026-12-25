@@ -54,6 +54,7 @@ import {
   type BuiltEmailMessage,
 } from "../../ops/outbox";
 import {
+  changeLinkWithdrawal,
   claimFreshEmailLink,
   emailLinkSpend,
   markLinkSent,
@@ -385,6 +386,10 @@ function deletionWhileClosed(
  * every other closure, which schedules nothing and leaves the email to
  * the ban's.
  *
+ * Every closure, for age or not, withdraws the runner's open change-email
+ * link in the same batch: the closure ends their sessions, and the link
+ * goes with them.
+ *
  * **Held to the deletion its read saw** (#1377), so the email's day is
  * always the row's: the marker only on the row with the date read, or a
  * fresh row only where there was none. Each is guarded, and the closure's
@@ -408,7 +413,11 @@ export async function ageClosure(
   now = nowSeconds(),
 ): Promise<AgeClosure> {
   if (!isForAge) {
-    return { writes: () => [], email: undefined, afterwards: undefined };
+    return {
+      writes: (database) => [changeLinkWithdrawal(database, userId)],
+      email: undefined,
+      afterwards: undefined,
+    };
   }
   // Strava is disconnected at once (owner, 2026-12-03): the grant is
   // revoked in the closure's batch, not at the purge a week on.
@@ -455,6 +464,7 @@ export async function ageClosure(
         "age-deletion",
       ),
       ...strava.writes(),
+      changeLinkWithdrawal(database, userId),
     ],
     afterwards: strava.afterwards,
     email: emailDebt(

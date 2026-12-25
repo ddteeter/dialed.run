@@ -4,6 +4,11 @@ public struct Role: Equatable, Sendable {
   public let name: String
   public let light: HexColor
   public let dark: HexColor
+
+  /// The role with the contract's name, for a package that knows only names.
+  public static func named(_ name: String) -> Role? {
+    all.first { $0.name == name }
+  }
 }
 
 /// An opaque sRGB colour.

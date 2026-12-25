@@ -1,14 +1,23 @@
 import { APIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
 import { session, user, verification } from "../../src/db/schema-auth";
-import { outbox, passwordAttempts, rateLimits } from "../../src/db/schema-core";
-import { primaryCoreDb } from "../../src/env";
+import {
+  emailVerifications,
+  outbox,
+  passwordAttempts,
+  rateLimits,
+} from "../../src/db/schema-core";
+import { env, primaryCoreDb } from "../../src/env";
+import { AUTH_REQUIRED_CODE } from "../../src/lib/auth-signal";
 import { newUlid } from "../../src/lib/ids";
 import { createAuth } from "../../src/modules/auth/create-auth";
-import { confirmEmail } from "../../src/modules/account/verification/verification";
+import {
+  confirmEmail,
+  requestEmailChange,
+} from "../../src/modules/account/verification/verification";
 import { issueEmailLink } from "../../src/modules/account/verification/email-links";
 import { changeOwnPassword } from "../../src/modules/auth/change-password";
 import {
@@ -24,6 +33,7 @@ import {
 } from "../../src/lib/contracts/access";
 import { nowSeconds } from "../../src/lib/now";
 import { ADDRESS_MAX } from "../../src/modules/auth/sign-in-limit";
+import { fakeMail, owedTo } from "../email/helpers";
 import { recordingMail } from "./mail-recorder";
 import { OPEN_ACCESS } from "./open-access";
 import { refused } from "./stray-rejection";
@@ -403,14 +413,419 @@ describe("an open change-email link, once the password changes hands", () => {
   });
 });
 
+async function changeLinksOf(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ email: emailVerifications.email })
+    .from(emailVerifications)
+    .where(
+      and(
+        eq(emailVerifications.userId, userId),
+        eq(emailVerifications.purpose, "change"),
+      ),
+    );
+  return rows.map((row) => row.email);
+}
+
+/**
+ * Asks for a change from the runner's one session, with `during` run
+ * once the password has been proved and before anything is written.
+ */
+async function askWhile(
+  check: Awaited<ReturnType<typeof signedIn>>,
+  during: () => Promise<unknown>,
+) {
+  const mail = fakeMail();
+  const later = owedTo(mail);
+  const asking = await check.auth.api.getSession({ headers: check.headers });
+  const answer = requestEmailChange(
+    db,
+    {
+      userId: check.userId,
+      sessionId: asking?.session.id,
+      newEmail: `moved-${newUlid().toLowerCase()}@example.com`,
+      currentPassword: password,
+      idempotencyKey: newUlid(),
+      checkPassword: async (typed) => {
+        const proved = await checkOwnPassword({ ...check, db }, typed);
+        await during();
+        return proved;
+      },
+    },
+    mail,
+    later.owed,
+  );
+  const [answered] = await Promise.allSettled([answer]);
+  await later.settled();
+  return { answered, sent: mail.sent };
+}
+
+/**
+ * `method` fails as a write would.
+ * An `APIError`, so `refused` can tell its stray copy from any other.
+ */
+async function failing(
+  { auth }: Awaited<ReturnType<typeof signedIn>>,
+  method: "updatePassword" | "updateAccount",
+) {
+  const { internalAdapter } = await auth.$context;
+  const writing = vi
+    .spyOn(internalAdapter, method)
+    .mockRejectedValue(
+      new APIError("INTERNAL_SERVER_ERROR", { code: "WRITE_FAILED" }),
+    );
+  onTestFinished(() => {
+    writing.mockRestore();
+  });
+  return writing;
+}
+
+/**
+Runs `act` as Better Auth goes to end the sessions, before it reads them, and `then` as soon as they have ended.
+*/
+async function onSessionsEnd(
+  { auth }: Awaited<ReturnType<typeof signedIn>>,
+  act: () => Promise<unknown>,
+  then: () => Promise<unknown> = () => Promise.resolve(),
+) {
+  const { internalAdapter } = await auth.$context;
+  const endAll = internalAdapter.deleteUserSessions.bind(internalAdapter);
+  const ending = vi
+    .spyOn(internalAdapter, "deleteUserSessions")
+    .mockImplementation(async (userId) => {
+      await act();
+      await endAll(userId);
+      await then();
+    });
+  onTestFinished(() => {
+    ending.mockRestore();
+  });
+  return ending;
+}
+
+/**
+Stops the clock at a whole second, which is what the tables keep.
+*/
+function stopClock(): Date {
+  const at = new Date(nowSeconds() * 1000);
+  vi.useFakeTimers({ toFake: ["Date"], now: at });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  return at;
+}
+
+describe("an email change under way as the runner's sessions end", () => {
+  const next = ["a", "replaced", "long", "passphrase"].join("-");
+
+  /**
+   * Each way a runner ends every session they had, over the endpoint or
+   * the function the app calls.
+   */
+  const ENDINGS: Record<
+    string,
+    (check: Awaited<ReturnType<typeof signedIn>>) => Promise<void>
+  > = {
+    "Sign out everywhere": async ({ auth, headers }) => {
+      const cookie = headers.get("cookie") ?? "";
+      const response = await auth.handler(post("revoke-sessions", {}, cookie));
+      expect(response.status).toBe(200);
+    },
+    "a reset": async ({ auth, mail, email }) => {
+      const token = await resetTokenFor(auth, mail, email);
+      const response = await auth.handler(
+        post("reset-password", { token, newPassword: next }),
+      );
+      expect(response.status).toBe(200);
+    },
+    "a password change": async (check) => {
+      expect(
+        await changeOwnPassword(
+          { ...check, db },
+          { currentPassword: password, password: next },
+        ),
+      ).toStrictEqual({ status: "changed" });
+    },
+  };
+
+  it("goes through while the session is there", async () => {
+    const check = await signedIn();
+    const { answered, sent } = await askWhile(check, () => Promise.resolve());
+    expect(answered).toStrictEqual({
+      status: "fulfilled",
+      value: { status: "sent" },
+    });
+    expect(sent).toHaveLength(1);
+    expect(await changeLinksOf(check.userId)).toHaveLength(1);
+  });
+
+  it.each(Object.entries(ENDINGS))(
+    "writes no link and sends nothing after %s",
+    async (_name, end) => {
+      const check = await signedIn();
+      const { answered, sent } = await askWhile(check, () => end(check));
+      expect(answered).toMatchObject({
+        status: "rejected",
+        reason: { code: AUTH_REQUIRED_CODE },
+      });
+      expect(sent).toStrictEqual([]);
+      expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+    },
+  );
+
+  it.each(Object.entries(ENDINGS))(
+    "ends a link written just before the sessions with them, by %s",
+    async (_name, end) => {
+      const check = await signedIn();
+      const left: string[][] = [];
+      const ending = await onSessionsEnd(
+        check,
+        () => plantChange(check.userId),
+        async () => {
+          left.push(await changeLinksOf(check.userId));
+        },
+      );
+
+      await end(check);
+
+      expect(ending).toHaveBeenCalledTimes(1);
+      // At once, not by a withdrawal that comes later.
+      expect(left).toStrictEqual([[]]);
+      expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+    },
+  );
+
+  function reset(
+    { auth }: Awaited<ReturnType<typeof signedIn>>,
+    body: Record<string, string>,
+  ) {
+    return auth.handler(post("reset-password", { newPassword: next, ...body }));
+  }
+
+  it.each(Object.entries(ENDINGS))(
+    "leaves no link when the last session logs out just before %s ends them all",
+    async (_name, end) => {
+      const check = await signedIn();
+      const open: string[][] = [];
+      const ending = await onSessionsEnd(check, async () => {
+        open.push(await changeLinksOf(check.userId));
+        await plantChange(check.userId);
+        await db.delete(session).where(eq(session.userId, check.userId));
+      });
+      await plantChange(check.userId);
+
+      await end(check);
+
+      expect(ending).toHaveBeenCalledTimes(1);
+      // The link open beforehand went first; the late one goes after.
+      expect(open).toStrictEqual([[]]);
+      expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+    },
+  );
+
+  it("ends any number of sessions in one batch", async () => {
+    const check = await signedIn();
+    await signIn(check.auth, check.email);
+    expect(await sessionsOf(check.userId)).toBe(2);
+    const real = env.DIALED_CORE.batch.bind(env.DIALED_CORE);
+    const batch = vi
+      .spyOn(env.DIALED_CORE, "batch")
+      .mockImplementation((statements) => real(statements));
+    onTestFinished(() => {
+      batch.mockRestore();
+    });
+
+    await ENDINGS["Sign out everywhere"]?.(check);
+
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect(await sessionsOf(check.userId)).toBe(0);
+  });
+
+  it("leaves no link when a reset fails once the sessions have ended", async () => {
+    const check = await signedIn();
+    const token = await resetTokenFor(check.auth, check.mail, check.email);
+    await onSessionsEnd(check, () => plantChange(check.userId));
+    const writing = await failing(check, "updatePassword");
+
+    const response = await refused("WRITE_FAILED", () =>
+      reset(check, { token }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(writing).toHaveBeenCalledTimes(1);
+    expect(await sessionsOf(check.userId)).toBe(0);
+    expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+  });
+
+  it("leaves no link when a reset fails for a runner signed in nowhere", async () => {
+    const check = await signedIn();
+    const bystander = await signUp(check.auth);
+    await db.delete(session).where(eq(session.userId, check.userId));
+    await plantChange(check.userId);
+    await plantChange(bystander.userId);
+    const token = await resetTokenFor(check.auth, check.mail, check.email);
+    await failing(check, "updatePassword");
+
+    const response = await refused("WRITE_FAILED", () =>
+      reset(check, { token }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+    expect(await changeLinksOf(bystander.userId)).toHaveLength(1);
+  });
+
+  it("leaves no link when a password change fails once the sessions have ended", async () => {
+    const check = await signedIn();
+    await onSessionsEnd(check, () => plantChange(check.userId));
+    await failing(check, "updateAccount");
+
+    const [changed] = await refused("WRITE_FAILED", () =>
+      Promise.allSettled([
+        changeOwnPassword(
+          { ...check, db },
+          { currentPassword: password, password: next },
+        ),
+      ]),
+    );
+
+    expect(changed).toMatchObject({
+      status: "rejected",
+      reason: { body: { code: "WRITE_FAILED" } },
+    });
+    expect(await sessionsOf(check.userId)).toBe(0);
+    expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+  });
+
+  it("keeps the session when the batch that ends them fails, so pressing again works", async () => {
+    const check = await signedIn();
+    await plantChange(check.userId);
+    const cookie = check.headers.get("cookie") ?? "";
+    const batch = vi
+      .spyOn(env.DIALED_CORE, "batch")
+      .mockRejectedValueOnce(new Error("batch failed"));
+    onTestFinished(() => {
+      batch.mockRestore();
+    });
+
+    const failed = await refused("INTERNAL_SERVER_ERROR", () =>
+      check.auth.handler(post("revoke-sessions", {}, cookie)),
+    );
+    expect(failed.status).toBe(500);
+    expect(await sessionsOf(check.userId)).toBe(1);
+    // The link went first, whatever came of the sessions.
+    expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+
+    const again = await check.auth.handler(post("revoke-sessions", {}, cookie));
+    expect(again.status).toBe(200);
+    expect(await sessionsOf(check.userId)).toBe(0);
+    expect(await changeLinksOf(check.userId)).toStrictEqual([]);
+  });
+
+  it.each([
+    ["ends nothing on a session that has run out", 1, 401, 1],
+    ["ends everything on a session in its last second", 0, 200, 0],
+  ])("%s", async (_name, secondsPast, status, left) => {
+    const check = await signedIn();
+    const at = stopClock();
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(at.getTime() - secondsPast * 1000) })
+      .where(eq(session.userId, check.userId));
+    // Another device's, which has not run out.
+    await signIn(check.auth, check.email);
+    await plantChange(check.userId);
+
+    const response = await check.auth.handler(
+      post("revoke-sessions", {}, check.headers.get("cookie") ?? ""),
+    );
+
+    expect(response.status).toBe(status);
+    expect(await sessionsOf(check.userId)).toBe(left);
+    expect(await changeLinksOf(check.userId)).toHaveLength(left);
+  });
+
+  it("ends a session in its last second with the link, by a reset", async () => {
+    const check = await signedIn();
+    const at = stopClock();
+    // A reset reads no session, so nothing renews this one first.
+    await db
+      .update(session)
+      .set({ expiresAt: at })
+      .where(eq(session.userId, check.userId));
+    const left: string[][] = [];
+    const ending = await onSessionsEnd(
+      check,
+      () => plantChange(check.userId),
+      async () => {
+        left.push(await changeLinksOf(check.userId));
+      },
+    );
+
+    await ENDINGS["a reset"]?.(check);
+
+    expect(ending).toHaveBeenCalledTimes(1);
+    expect(left).toStrictEqual([[]]);
+  });
+
+  it.each([
+    ["a token that is no reset's", { token: "not-a-token" }],
+    ["no token", {}],
+  ])("withdraws nothing for a reset with %s", async (_name, body) => {
+    const check = await signedIn();
+    await plantChange(check.userId);
+
+    const response = await refused("INVALID_TOKEN", () => reset(check, body));
+
+    expect(response.status).toBe(400);
+    expect(await changeLinksOf(check.userId)).toHaveLength(1);
+  });
+
+  it("withdraws nothing for a reset's token sent to another endpoint", async () => {
+    const check = await signedIn();
+    const token = await resetTokenFor(check.auth, check.mail, check.email);
+    await plantChange(check.userId);
+
+    const response = await check.auth.handler(
+      post("sign-in/email", { email: check.email, password, token }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await changeLinksOf(check.userId)).toHaveLength(1);
+  });
+
+  it.each([
+    ["withdraws nothing for a reset link that has run out", 1, 400, 1],
+    ["withdraws for a reset link in its last second", 0, 500, 0],
+  ])("%s", async (_name, secondsPast, status, left) => {
+    const check = await signedIn();
+    const token = await resetTokenFor(check.auth, check.mail, check.email);
+    await db.delete(session).where(eq(session.userId, check.userId));
+    await plantChange(check.userId);
+    await failing(check, "updatePassword");
+    const at = stopClock();
+    await db
+      .update(verification)
+      .set({ expiresAt: new Date(at.getTime() - secondsPast * 1000) })
+      .where(eq(verification.value, check.userId));
+
+    const response = await refused(
+      status === 400 ? "INVALID_TOKEN" : "WRITE_FAILED",
+      () => reset(check, { token }),
+    );
+
+    expect(response.status).toBe(status);
+    expect(await changeLinksOf(check.userId)).toHaveLength(left);
+  });
+});
+
 /**
 A signed-in runner, as `checkOwnPassword` is handed one.
 */
 async function signedIn() {
-  const { auth } = instance();
+  const { auth, mail } = instance();
   const { email, userId } = await signUp(auth);
   const headers = new Headers({ cookie: await signIn(auth, email) });
-  return { auth, userId, headers };
+  return { auth, mail, email, userId, headers };
 }
 
 const wrong = ["not", "the", "password", "at", "all"].join("-");

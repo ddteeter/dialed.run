@@ -120,6 +120,13 @@
       "when": 1797887242510,
       "tag": "0016_add_strava_revocation_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797985747692,
+      "tag": "0017_add_run_external_id",
+      "breakpoints": true
     }
   ]
 }

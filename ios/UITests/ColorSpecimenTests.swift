@@ -21,7 +21,7 @@ final class ColorSpecimenTests: XCTestCase {
   @MainActor
   private func auditContrast(of app: XCUIApplication) throws {
     var found: [String] = []
-    try app.performAccessibilityAudit(for: .contrast) { issue in
+    try app.audit(for: .contrast) { issue in
       let label = issue.element?.label ?? "no element"
       if label != "lifted" {
         found.append("\(label): \(issue.compactDescription)")

@@ -77,14 +77,14 @@ const FORECAST_HOURS_AFTER = 54;
  * runner-up, so the Call has four why-nots: three, and one more behind
  * "1 more".
  */
-const USUAL_KIT = [
+export const USUAL_KIT = [
   { name: "Race singlet", category: "top", type: "singlet" },
   { name: "Split shorts", category: "bottom", type: "shorts" },
   { name: "Road flats", category: "shoes", type: "shoes" },
   { name: "Thin socks", category: "socks", type: "socks" },
 ] as const;
 
-const OTHER_KIT = [
+export const OTHER_KIT = [
   { name: "Cotton tee", category: "top", type: "tee" },
   { name: "Half tights", category: "bottom", type: "halfTights" },
   { name: "Trail shoes", category: "shoes", type: "shoes" },
@@ -94,7 +94,7 @@ const OTHER_KIT = [
 /**
 Runs in the other kit; every other counted run is in the usual one.
 */
-const OTHER_KIT_RUNS = 4;
+export const OTHER_KIT_RUNS = 4;
 
 /**
 Every counted run: one over the threshold.
@@ -154,10 +154,10 @@ function garmentRow(rows: Seeded, userId: string, piece: Piece, at: number) {
  * later in the day than now, so the usual start is a quarter hour still
  * to come today (or, late in the evening, tomorrow).
  */
-function runStarts(now: number): number[] {
+export function runStarts(now: number, count = COUNTED_RUNS): number[] {
   const later = now - (now % QUARTER_S) + 3 * HOUR_S;
   return Array.from(
-    { length: COUNTED_RUNS },
+    { length: count },
     (_, index) => later - (index + 1) * DAY_S,
   );
 }

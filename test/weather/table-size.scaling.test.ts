@@ -84,19 +84,25 @@ describe("the hourly weather retry beside a long history", () => {
     expect(beside.counts.coreRowsRead).toBe(half.counts.coreRowsRead);
   });
 
-  it("seeks the pending runs and each one's import, scanning neither table (runs_weather_pending, imports_run)", async () => {
+  it("seeks the pending runs and each one's import and key, scanning no table (runs_weather_pending, imports_run, idempotency_keys_pk)", async () => {
     const { statements } = await queriesDuring(retry);
     const [candidates] = statements;
     expect(candidates).toContain("weather_status");
-    // Its three parameters: the import's status in the join (#1199), the
-    // run's weather status, and the batch's limit, whose value the plan
-    // does not depend on.
-    const plan = await planOf(candidates ?? "", ["done", "pending", 1]);
+    // Its four parameters: the import's status in the join (#1199), the
+    // kind of the key a Health run was sent under (design 379), the run's
+    // weather status, and the batch's limit, whose value the plan does not
+    // depend on.
+    const plan = await planOf(candidates ?? "", ["done", "run", "pending", 1]);
 
     expect(plan).toContain("SCAN runs USING INDEX runs_weather_pending");
     expect(plan).toContainEqual(
       expect.stringMatching(
         /^SEARCH imports USING (COVERING )?INDEX imports_run /u,
+      ),
+    );
+    expect(plan).toContainEqual(
+      expect.stringMatching(
+        /^SEARCH idempotency_keys USING (COVERING )?INDEX idempotency_keys_pk /u,
       ),
     );
     expect(plan.join("\n")).not.toMatch(/AUTOMATIC/u);

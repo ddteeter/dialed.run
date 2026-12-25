@@ -430,6 +430,20 @@ describe("a token's row", () => {
       content: PROBLEM,
     });
     expect(responses?.["429"]?.description).toBe("RATE_LIMITED");
+    const daily: DocumentedRow = {
+      ...pieces,
+      id: "daily",
+      path: "/v1/daily",
+      scheme: "none",
+      response: z.string(),
+      problems: ["DAILY_LIMIT"],
+    };
+    expect(
+      documentOf([daily]).paths["/v1/daily"]?.get?.responses["429"],
+    ).toMatchObject({
+      description: "DAILY_LIMIT",
+      headers: { "Retry-After": { required: true } },
+    });
     expect(responses?.["503"]).toStrictEqual({
       description: "UPSTREAM_UNAVAILABLE",
       content: PROBLEM,

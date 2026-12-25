@@ -1,0 +1,65 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Looks at the app without writing a test (TEST-12, design 412):
+#   probe <steps.json> [--fresh] [--size ax5] [--appearance dark]
+# The file is a JSON array of steps, done in order:
+#   {"stub": "<scenario>"} or {"seed": "<scenario>"}   first, or neither
+#   {"wait": "<ScreenID>"}   {"tap": "<id>"}   {"type": "<id>", "text": "…"}
+#   {"scroll": "up|down"}    {"check": "<state>"}
+# Prints `SHOT <file.png>` for each check. A `seed` step starts the lane's
+# Worker and seed server. Exit codes are lib/plan.sh's; a steps file it
+# cannot read is an environment failure, 3.
+set -u
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+# shellcheck source=lib/plan.sh
+. "$IOS_DIR/scripts/lib/plan.sh"
+# shellcheck source=lib/servers.sh
+. "$IOS_DIR/scripts/lib/servers.sh"
+
+[ -f "${1:-}" ] || usage "probe <steps.json> [--fresh] [--size ax5] [--appearance dark]"
+steps=$(CDPATH='' cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
+shift
+
+# The first thing wrong with the file, or nothing. Said here, because the
+# test would say it after a build and a boot.
+wrong=$(jq -r '
+  def step:
+    if type != "object" then "not an object"
+    elif any(.[]; type != "string") then "every value is a string"
+    elif (keys - ["text"] | length) != 1 then "one action each"
+    else (keys - ["text"])[0] as $action
+    | if (["stub", "seed", "wait", "tap", "type", "scroll", "check"] | index($action)) == null
+      then "no action \($action)"
+      elif ($action == "type") != has("text") then "text goes with type"
+      elif $action == "scroll" and (.scroll | IN("up", "down") | not) then "scroll is up or down"
+      elif $action == "check" and (.check | test("^[a-z0-9-]+$") | not)
+      then "a check is named in lower-case letters, digits and hyphens"
+      else empty end
+    end;
+  if type != "array" or length == 0 then "it is not a list of steps"
+  else first(
+    (to_entries[] | . as $at | .value | step | "step \($at.key + 1): \(.)"),
+    (to_entries[1:][] | select(.value | has("stub") or has("seed"))
+      | "step \(.key + 1): stub or seed goes first"))
+  end' "$steps" 2>&1 | head -n 1)
+if [ -n "$wrong" ]; then
+  echo "FAIL steps: $wrong"
+  echo "RESULT probe failed at=steps"
+  exit 3
+fi
+
+if jq -e '.[0] | has("seed")' "$steps" >/dev/null; then
+  servers_start probe
+  export TEST_RUNNER_SEED_URL="$SEED_URL" TEST_RUNNER_API_BASE_URL="$API_BASE_URL"
+fi
+export TEST_RUNNER_PROBE_STEPS="$steps"
+said=$(run_plan probe Probe DialedUITests "$@")
+code=$?
+# The pictures go before the RESULT line, which stays last. A failed probe
+# has those it took on the way.
+echo "$said" | sed '$d'
+dir=$(echo "$said" | sed -n '$s/.* dir=//p')
+[ -z "$dir" ] || cat "$dir/checks/probe.txt" 2>/dev/null
+echo "$said" | tail -n 1
+exit "$code"

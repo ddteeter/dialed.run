@@ -15,7 +15,7 @@ share one machine, iOS CI, the tracker, and the release path to TestFlight
 | REPO-03 | Toolchain pin and preflight              | done   | –       | –     |
 | REPO-04 | Agent context for iOS                    | done   | –       | –     |
 | REPO-05 | Lane harness and measurements            | partly | friends | P3    |
-| REPO-06 | Process skills and lane brief template   | open   | friends | P3    |
+| REPO-06 | Process skills and lane brief template   | done   | –       | –     |
 | REPO-07 | Publishing rule for iOS                  | done   | –       | –     |
 | REPO-08 | iOS CI workflow and web job conditionals | open   | friends | P3    |
 | REPO-09 | Generated-code conventions               | open   | friends | P3    |
@@ -81,7 +81,7 @@ the API client package (package name from TEST-02).
 `ios/scripts/regenerate-client` runs swift-openapi-generator as a command
 (`swift run --package-path ios/Tools/OpenAPIGenerator …`), never as a
 build-tool plugin, because the Swift pack's package lock blocks plugins.
-CI regenerates and fails on `git diff --exit-code`. A PR that changes
+CI runs `regenerate-client --check`, which compares every file both ways. A PR that changes
 `openapi/**` regenerates the client in the same PR. The generated folder is
 excluded from the Swift linters, dead-code check and mutation runner.
 
@@ -431,7 +431,7 @@ check is `NEVER_PATTERNS` (read by `neverListHits`) in
 
 ### REPO-06 Process skills and lane brief template
 
-- **Status**: open. **Cut**: friends. **Phase**: P3.
+- **Status**: done (the skills name `SIM_SLOTS`, not a number). **Cut**: friends. **Phase**: P3.
 - **Goal**: the coordinator can dispatch an iOS lane from an issue, and a
   lane's brief names everything it needs.
 - **Paths**: `.claude/skills/coordinating-a-wave/SKILL.md`,

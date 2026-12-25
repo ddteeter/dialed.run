@@ -1,0 +1,8 @@
+# What `ios/scripts/regenerate-client` asks swift-openapi-generator for.
+# `idiomatic` names things as Swift does. `internal` keeps the generated types
+# inside DialedAPI, whose own calls and types are what the app sees (#1960).
+generate:
+  - types
+  - client
+accessModifier: internal
+namingStrategy: idiomatic

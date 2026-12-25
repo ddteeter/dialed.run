@@ -37,6 +37,7 @@ describe("the problem codes", () => {
       PAYLOAD_TOO_LARGE: 413,
       LINK_DENIED: 422,
       RATE_LIMITED: 429,
+      DAILY_LIMIT: 429,
       INTERNAL: 500,
       UPSTREAM_UNAVAILABLE: 503,
     });
@@ -66,6 +67,7 @@ describe("the problem codes", () => {
       PAYLOAD_TOO_LARGE: "That request is too large.",
       LINK_DENIED: "That link isn’t allowed here.",
       RATE_LIMITED: "Too many requests. Try again in a minute.",
+      DAILY_LIMIT: "That’s all for today.",
       INTERNAL: "Something broke on our side.",
       UPSTREAM_UNAVAILABLE: "Conditions aren’t available right now.",
     });
@@ -123,6 +125,19 @@ describe("problemResponse", () => {
       detail: "limit isn’t a value we can read.",
       issues: [{ path: ["limit"], code: "invalid_type" }],
     });
+  });
+
+  it("adds a day's limit when given", async () => {
+    const response = problemResponse("DAILY_LIMIT", { limit: 30 });
+    const body: unknown = await response.json();
+    expect(body).toStrictEqual({
+      type: problemType("DAILY_LIMIT"),
+      title: API_PROBLEMS.DAILY_LIMIT.title,
+      status: 429,
+      code: "DAILY_LIMIT",
+      limit: 30,
+    });
+    expect(apiProblemSchema.parse(body)).toStrictEqual(body);
   });
 
   it("sets its own content type and caching over a caller's, in any case", () => {

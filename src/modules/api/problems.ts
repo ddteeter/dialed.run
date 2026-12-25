@@ -28,6 +28,7 @@ What a problem may add to its code's fixed members.
 interface ProblemExtras {
   readonly detail?: string | undefined;
   readonly issues?: ApiProblem["issues"];
+  readonly limit?: ApiProblem["limit"];
   readonly headers?: Readonly<Record<string, string>>;
 }
 
@@ -60,11 +61,12 @@ export function problemResponse<Code extends ApiProblemCode>(
   const {
     detail,
     issues,
+    limit,
     headers = {},
     hasCredentials = true,
   }: UnauthorizedExtras = extras;
   const { status, title } = API_PROBLEMS[code];
-  // Every member, `detail` and `issues` too: JSON leaves out a member
+  // Every member, the optional ones too: JSON leaves out a member
   // whose value is undefined, so an absent one is never sent.
   const body: { [K in keyof ApiProblem]-?: ApiProblem[K] } = {
     type: problemType(code),
@@ -73,6 +75,7 @@ export function problemResponse<Code extends ApiProblemCode>(
     code,
     detail,
     issues,
+    limit,
   };
   // Set over the caller's, whatever case theirs were written in.
   const sent = new Headers(headers);

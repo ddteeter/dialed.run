@@ -1316,12 +1316,18 @@ export const runs = /*#__PURE__*/ sqliteTable(
     // (G1): "Garmin" alone until the API gives a model (plan 160). NULL for
     // any run that did not come through that API.
     deviceName: text("device_name"),
+    // The run's identifier where it came from: a Health workout's (design
+    // 379). NULL for every other source; a Garmin run's is on its import.
+    externalId: text("external_id"),
   },
   (t) => [
     index("runs_user_started").on(t.userId, t.startedAt),
     // Scoped to the user: keys are client-generated, so one user's key must
     // never collide with another's.
     uniqueIndex("runs_idempotency").on(t.userId, t.idempotencyKey),
+    // One run a workout. SQLite holds NULLs distinct, so a run with no
+    // identifier is never refused by it.
+    uniqueIndex("runs_external").on(t.userId, t.source, t.externalId),
     // The hourly weather retry (`retryPendingWeather`) reads only the runs
     // still waiting for weather, per runner, oldest first (#1566). Partial,
     // so it holds those few and the read never walks the whole history.
@@ -1542,6 +1548,10 @@ export const idempotencyKeys = /*#__PURE__*/ sqliteTable(
         // press answered without a record of its own, which a copy of it
         // then answers the same way.
         "takedown",
+        // A workout from Apple Health, by its Health identifier; its
+        // target is the run it made. Kept when that run is deleted, so the
+        // workout sent again does not bring it back (design 379).
+        "health_workout",
       ],
     }).notNull(),
     idempotencyKey: text("idempotency_key").notNull(),

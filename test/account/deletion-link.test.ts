@@ -864,9 +864,10 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
       },
     });
     // The write and its guard (#1377), then the Strava revocation and
-    // delete (#1497), which find no connection here and write nothing.
+    // delete (#1497), which find no connection here and write nothing, and
+    // the change-email link's withdrawal.
     const writes = closure.writes(db);
-    expect(writes).toHaveLength(4);
+    expect(writes).toHaveLength(5);
     await run(writes);
     expect(await deletionRows()).toStrictEqual([
       {
@@ -972,8 +973,42 @@ describe("ageClosure (round 64 #373, #374.2)", () => {
     const { userId } = await closedRunner();
     const closure = await ageClosure(db, userId, false, NOW);
     expect(closure.email).toBeUndefined();
-    expect(closure.writes(db)).toStrictEqual([]);
+    // The change-email link's withdrawal alone.
+    expect(closure.writes(db)).toHaveLength(1);
+    await run(closure.writes(db));
+    expect(await deletionRows()).toStrictEqual([]);
   });
+
+  it.each([
+    ["an age closure", true],
+    ["any other closure", false],
+  ])(
+    "withdraws the runner's open change-email link in %s, and no other link",
+    async (_name, isForAge) => {
+      const { userId, email } = await closedRunner();
+      const bystander = await seedUser();
+      const change = { purpose: "change", email: "moved@example.com" } as const;
+      await issueEmailLink(db, { userId, ...change });
+      await issueEmailLink(db, { userId, purpose: "verify", email });
+      await issueEmailLink(db, { userId: bystander.userId, ...change });
+
+      const closure = await ageClosure(db, userId, isForAge, NOW);
+      await run(closure.writes(db));
+
+      const left = await db
+        .select({
+          userId: emailVerifications.userId,
+          purpose: emailVerifications.purpose,
+        })
+        .from(emailVerifications);
+      expect(left).toHaveLength(2);
+      expect(left).toContainEqual({ userId, purpose: "verify" });
+      expect(left).toContainEqual({
+        userId: bystander.userId,
+        purpose: "change",
+      });
+    },
+  );
 });
 
 /**

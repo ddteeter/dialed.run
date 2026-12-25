@@ -41,6 +41,7 @@ import { purgePublicPagesFor } from "../../../src/modules/ops/public-web";
 import { captureException } from "../../../src/modules/ops/sentry";
 import { manualRunInput, runListInput } from "../../../src/modules/runs/inputs";
 import { RUNS_LISTED } from "../../../src/modules/runs/run-months";
+import { getRunSummary, saveHealthRun } from "../../../src/modules/runs/ops";
 import {
   listRunPage,
   type RunSummary,
@@ -142,6 +143,47 @@ export function runsPort(userId: string): RunsPort {
         await Promise.all(attaching);
         return { runId: created.id };
       }, refusalOf),
+    sendWorkout: (workout) =>
+      attempt(async () => {
+        const sentId = newUlid();
+        const attaching: Promise<unknown>[] = [];
+        // `/v1/runs/health`'s handler, as it reads: only the app has it.
+        const saved = await saveHealthRun(
+          primaryCoreDb(),
+          userId,
+          {
+            startedAt: Date.parse(workout.startedAt) / MS_PER_SECOND,
+            durationS: workout.minutes * SECONDS_PER_MINUTE,
+            distanceM: workout.distanceKm * METRES_PER_KM,
+            indoor: workout.indoor,
+            externalId: workout.workoutId,
+          },
+          sentId,
+          {
+            attach: attachObservation,
+            keepAlive: (work) => {
+              attaching.push(work);
+            },
+            report: captureException,
+          },
+        );
+        await Promise.all(attaching);
+        if (saved.state === "over-limit") {
+          throw new Error("the day's Health runs are used up");
+        }
+        const { id, deduplicated } = saved.run;
+        return { runId: id, wasThere: deduplicated };
+      }, refusalOf),
+    openRun: async (runId) => {
+      const run = await getRunSummary(coreDb(), userId, runId);
+      return (
+        run && {
+          ...runOf(run),
+          indoor: run.indoor,
+          fromHealth: run.source === "health",
+        }
+      );
+    },
     picker: async (runId) => {
       const context = await attachContext(userId, runId);
       return (

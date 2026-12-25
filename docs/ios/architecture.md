@@ -24,6 +24,8 @@ ios/
   AppTests/          hosted tests, run inside the app on a simulator
   UITests/           XCUITest; TestPlans/ holds the four plans
   Packages/          every line of Swift but App/, in local packages
+  Tools/             OpenAPIGenerator, which writes the API client; the app
+                     never links it
   scripts/           preflight, the loop (`testing.md`), lane-*,
                      check-entitlements, check-release; lib/
 ```
@@ -31,7 +33,8 @@ ios/
 ### Two kinds of package
 
 - A **logic** package (`DialedDomain`, `DialedPlatform`, `DialedOutbox`,
-  `DialedAPI`, `DialedTestSupport`, `DialedDesignCore`, `Features/*`)
+  `DialedAPI`, `DialedClosetStore`, `DialedMedia`, `DialedTestSupport`,
+  `DialedDesignCore`, `Features/*`)
   imports no UIKit, SwiftUI, HealthKit, Vision or UserNotifications. It is
   tested with `swift test` on macOS and held to the mutation bar (D-258).
 - An **iOS-only** package (`DialedDesignSystem`, `FeatureUI/*`,
@@ -47,8 +50,8 @@ The two kinds are separate packages, never targets of one, because
 `swift test` builds every target in a package.
 
 Two more are not code the app runs. `Dependencies` declares every
-third-party package once, so its `Package.resolved` is the pin (D-259);
-it declares none yet. `_template-logic` and `_template-ios` are where a
+third-party package once, so its `Package.resolved` is the pin (D-259).
+The API client's runtime is there; its generator is in `ios/Tools/`. `_template-logic` and `_template-ios` are where a
 new package starts: copy the folder and rename it.
 
 ### Direction
@@ -75,7 +78,28 @@ and `PlaceholderView` are the example: the model takes a `Clock`, and its
 tests drive it with `TickingClock` from `DialedTestSupport`.
 
 `CompositionRoot` builds the real dependencies (`SystemClock` from
-`DialedAdapters`) and the models.
+`DialedAdapters`). The models are made in `App/Composition/`, in one
+extension file per feature.
+
+### Where a feature's lane adds things
+
+So that lanes building different screens do not edit the same file:
+
+| to add         | edit                                                             |
+| -------------- | ---------------------------------------------------------------- |
+| a screen model | `Features/<Feature>`                                             |
+| a view         | `FeatureUI/<Feature>FeatureUI`                                   |
+| its wiring     | `App/Composition/<Feature>.swift`                                |
+| its words      | `DialedDomain/Copy/<Feature>.swift`, and a line in `CopyKeyTests` |
+
+`CopyKey.swift` says how to start a file of words. `ScreenID` is still one
+shared enum, because the coverage tools read that file: add a case with the
+screen that shows it.
+
+A new feature starts with its two packages, copied from the templates, and
+their lines in `project.yml`. It comes with its first screen, not before: each
+package adds 13 to 20 seconds to a gate that builds everything from nothing,
+and every package is built again when `DialedDomain` changes.
 
 ## Test-only code stays out of Release
 

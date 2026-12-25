@@ -39,6 +39,15 @@ function machineWithLane(): Machine {
   return machine;
 }
 
+/**
+The same, able to start its servers: `lane-env` wants an install.
+*/
+function machineWithServers(): Machine {
+  const machine = machineWithLane();
+  mkdirSync(path.join(machine.repo, "node_modules"));
+  return machine;
+}
+
 function command(
   machine: Machine,
   name: string,
@@ -275,6 +284,51 @@ describe("build", () => {
     );
   });
 
+  it("refuses a Debug app that lost a Debug-only key, and does not count it as built", () => {
+    const machine = machineWithLane();
+    machine.write("built-plist", '{"NSAppTransportSecurity": {}}');
+    const run = command(machine, "build");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)[0]).toBe(
+      "FAIL plist: the app was built without OnlyInDebug; fix: delete ios/.derived/dd and build again (#2216)",
+    );
+    expect(existsSync(path.join(machine.repo, "ios/.derived/built"))).toBe(
+      false,
+    );
+    machine.write("built-plist", '{"CFBundleName": "Dialed"}');
+    expect(command(machine, "build").out).toContain(
+      "without NSAppTransportSecurity,OnlyInDebug;",
+    );
+    expect(command(machine, "build", ["--release"]).status).toBe(0);
+  });
+
+  it("refuses an app whose Info.plist it cannot read", () => {
+    const machine = machineWithLane();
+    machine.write("built-plist", "");
+    const run = command(machine, "build");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)[0]).toMatch(/^FAIL plist: no keys read from /u);
+  });
+
+  it("check-release wants an app with none of the Debug-only keys", () => {
+    const machine = machineWithLane();
+    machine.write(
+      "repo/ios/Packages/DialedDebugHooks/Sources/A.swift",
+      'environment["API_BASE_URL"]',
+    );
+    const app = path.join(machine.directory, "Dialed.app");
+    machine.write("Dialed.app/Info.plist", '{"CFBundleName": "Dialed"}');
+    expect(command(machine, "check-release", [app])).toStrictEqual({
+      status: 0,
+      out: "RESULT check-release passed keys=1\n",
+    });
+    machine.write("Dialed.app/Info.plist", '{"OnlyInDebug": "why"}');
+    expect(command(machine, "check-release", [app])).toStrictEqual({
+      status: 1,
+      out: "FAIL Info.plist has OnlyInDebug, which only Debug builds may carry\nRESULT check-release failed failures=1\n",
+    });
+  });
+
   it("names a compile error's place and exits 2", () => {
     const machine = machineWithLane();
     machine.write(
@@ -417,7 +471,7 @@ describe("the simulator tiers", () => {
     ["test-screens", "Screens", ""],
     ["journeys", "Journeys", " -parallel-testing-enabled NO"],
   ])("%s runs the %s plan on the lane's device", (name, plan, extra) => {
-    const machine = machineWithLane();
+    const machine = machineWithServers();
     machine.write("bundle/tests.json", PASSING);
     const run = command(machine, name);
     expect(run.status).toBe(0);
@@ -654,6 +708,63 @@ describe("results", () => {
     expect(run.out).toContain("flaky=1");
   });
 
+  it.each([
+    ["a visited and a listed screen", ["closet"], ["feed"], []],
+    [
+      "a screen neither visited nor listed",
+      ["closet"],
+      [],
+      ["COVERAGE unvisited feed (no entry in a11y-coverage.json)"],
+    ],
+    [
+      "a listed screen that is visited",
+      ["closet", "feed"],
+      ["feed"],
+      ["COVERAGE visited feed (remove its entry from a11y-coverage.json)"],
+    ],
+  ])("--coverage judges %s", (_, visited, listed, findings) => {
+    const machine = newMachine();
+    machine.write(
+      "repo/ios/Packages/DialedDomain/Sources/DialedDomain/ScreenID.swift",
+      "public enum ScreenID: String {\n  /// In case it matters.\n  case closet, feed\n}\n",
+    );
+    machine.write(
+      "repo/ios/UITests/a11y-coverage.json",
+      JSON.stringify({
+        unvisited: listed.map((screen) => ({ screen, reason: "later" })),
+      }),
+    );
+    const visits = visited.map((screen) => ({
+      kind: "visit",
+      screen,
+      state: "empty",
+    }));
+    const run = read(machine, PASSING, visits, ["--coverage"]);
+    expect(run.status).toBe(findings.length);
+    expect(linesOf(run).slice(0, -1)).toStrictEqual(findings);
+    expect(read(machine, PASSING, visits).status).toBe(0);
+  });
+
+  it("--coverage joins the visits of every bundle, and wants ScreenID", () => {
+    const machine = newMachine();
+    expect(read(machine, PASSING, [], ["--coverage"]).status).toBe(3);
+    machine.write(
+      "repo/ios/Packages/DialedDomain/Sources/DialedDomain/ScreenID.swift",
+      "  case closet\n  case feed\n",
+    );
+    machine.write("journeys/b.xcresult/tests.json", PASSING);
+    machine.write(
+      "journeys/checks/b.jsonl",
+      `${JSON.stringify({ kind: "visit", screen: "feed", state: "a" })}\n`,
+    );
+    const closet = [{ kind: "visit", screen: "closet", state: "a" }];
+    const other = path.join(machine.directory, "journeys/b.xcresult");
+    expect(read(machine, PASSING, closet, [other, "--coverage"]).status).toBe(
+      0,
+    );
+    expect(read(machine, PASSING, closet, ["--coverage"]).status).toBe(1);
+  });
+
   it("joins what checkScreen found, which fails a run whose tests passed", () => {
     const at = { screen: "closet", state: "empty" };
     const run = read(newMachine(), PASSING, [
@@ -758,6 +869,40 @@ describe("shot and video", () => {
     expect(command(machine, "video", ["--"]).status).toBe(3);
   });
 
+  it("takes the set: light, dark and the largest text", () => {
+    const machine = bootedMachine();
+    const before = machine.calls().length;
+    const run = command(machine, "shot", ["--set"]);
+    expect(run.status).toBe(0);
+    const files = linesOf(run)
+      .slice(0, -1)
+      .map((line) => path.basename(line));
+    expect(files).toStrictEqual(["light.png", "dark.png", "largest.png"]);
+    expect(
+      machine
+        .calls()
+        .slice(before)
+        .filter((call) => /simctl (?:ui|io)/u.test(call))
+        .map((call) => call.split(" ").slice(4, 6).join(" "))
+        .map((call) => call.replace(/^screenshot .*/u, "screenshot")),
+    ).toStrictEqual([
+      "appearance",
+      "content_size",
+      "appearance light",
+      "content_size large",
+      "screenshot",
+      "appearance dark",
+      "content_size large",
+      "screenshot",
+      "appearance light",
+      "content_size accessibility-extra-extra-extra-large",
+      "screenshot",
+      "appearance light",
+      "content_size large",
+    ]);
+    expect(command(machine, "shot", ["--set", "a.png"]).status).toBe(3);
+  });
+
   it("records from start to stop, and finishes the file", () => {
     const machine = bootedMachine();
     expect(command(machine, "video", ["start"]).status).toBe(0);
@@ -779,6 +924,15 @@ describe("shot and video", () => {
     expect(run.status).toBe(7);
     expect(run.out).toMatch(/^VIDEO .*\/video\.mp4$/mu);
     expect(linesOf(run).at(-1)).toContain("RESULT video failed exit=7");
+  });
+
+  it("waits for a log that is not there yet, and says nothing of it", () => {
+    const machine = bootedMachine();
+    machine.flag("late-log", true);
+    const run = command(machine, "video", ["--", "true"]);
+    expect(run.status).toBe(0);
+    expect(run.out).not.toContain("No such file");
+    expect(run.out).toMatch(/^VIDEO .*\/video\.mp4$/mu);
   });
 
   it("fails on a recording too short to show anything", () => {
@@ -838,6 +992,27 @@ describe("check", () => {
     expect(testRuns(machine)).toStrictEqual([]);
   });
 
+  it.each([
+    "openapi/v1.json",
+    "ios/Tools/OpenAPIGenerator/openapi-generator-config.yaml",
+    "ios/Packages/DialedAPI/Sources/DialedAPI/Generated/Client.swift",
+  ])("holds the API client to its contract when %s changed", (file) => {
+    const machine = machineWithChange();
+    machine.write("repo/openapi/v1.json", "{}");
+    machine.git(machine.repo, "add", "openapi");
+    machine.git(machine.repo, "commit", "--quiet", "-m", "a contract");
+    machine.git(machine.repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+    machine.write("generated/Client.swift", "new");
+    machine.write(`repo/${file}`, '{"info": "changed"}');
+    const run = command(machine, "check");
+    expect(run.status).toBe(1);
+    expect(stepsOf(run)).toStrictEqual([
+      "preflight passed",
+      "regenerate-client failed",
+      "check failed",
+    ]);
+  });
+
   it("--ui adds the changed screen tests", () => {
     const machine = machineWithChange();
     machine.write("repo/ios/Packages/DialedDesignSystem/a.swift", "");
@@ -882,5 +1057,143 @@ describe("check", () => {
 
   it("refuses an option it does not know", () => {
     expect(command(newMachine(), "check", ["--all"]).status).toBe(3);
+  });
+});
+
+describe("the commands that test against the real Worker", () => {
+  it("journeys tells the tests where the lane's servers are", () => {
+    const machine = machineWithServers();
+    machine.write("bundle/tests.json", PASSING);
+    expect(command(machine, "journeys").status).toBe(0);
+    expect(callsOf(machine, "runner")).toStrictEqual(
+      expect.arrayContaining([
+        `runner TEST_RUNNER_API_BASE_URL=http://localhost:${String(machine.portBase + 1)}`,
+        `runner TEST_RUNNER_SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
+      ]),
+    );
+  }, 60_000);
+
+  it("journeys fails before a build or a simulator when a server will not start", () => {
+    const machine = machineWithServers();
+    machine.flag("no-seed", true);
+    const run = command(machine, "journeys");
+    expect(run.status).toBe(3);
+    expect(linesOf(run)).toContain("RESULT journeys failed at=lane-env");
+    expect(run.out).toContain("seed: broken");
+    expect(run.out).not.toContain("RESULT lane-env");
+    expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+    expect(run.out).not.toContain("SLOT");
+  }, 60_000);
+
+  it("test-api runs DialedAPI's tests with both servers up", () => {
+    const machine = machineWithServers();
+    machine.write(
+      "repo/ios/Packages/DialedAPI/Package.swift",
+      "// swift-tools-version: 6.2\n",
+    );
+    machine.write("repo/ios/Packages/DialedAPI/Tests/T.swift", "");
+    machine.write("DialedAPI.events", PASSING_EVENTS);
+    const run = command(machine, "test-api");
+    expect(run.status).toBe(0);
+    expect(linesOf(run).at(-1)).toContain("RESULT test-logic passed tests=1");
+    expect(callsOf(machine, "api")).toStrictEqual([
+      `api DIALED_API_URL=http://localhost:${String(machine.portBase + 1)} SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
+    ]);
+  }, 60_000);
+
+  it("test-api says no lane is up", () => {
+    const run = command(newMachine(), "test-api");
+    expect(run.status).toBe(3);
+    expect(run.out).toContain("fix: run ios/scripts/lane-up <lane>");
+    expect(linesOf(run).at(-1)).toBe("RESULT test-api failed at=lane-env");
+  });
+});
+
+/**
+Runs a probe with these steps, in a file of their own.
+*/
+function probe(machine: Machine, steps: unknown): Run {
+  machine.write("steps.json", JSON.stringify(steps));
+  const file = path.join(machine.directory, "steps.json");
+  return command(machine, "probe", [file]);
+}
+
+describe("probe", () => {
+  it("runs the steps in the app, and prints each picture", () => {
+    const machine = machineWithLane();
+    machine.write("bundle/tests.json", PASSING);
+    machine.flag("probe-shots", true);
+    const run = probe(machine, [{ wait: "closet" }, { check: "open" }]);
+    expect(run.status).toBe(0);
+    const lines = linesOf(run);
+    expect(lines[0]).toMatch(/^SHOT .*\/checks\/open\.png$/u);
+    expect(lines.at(-1)).toContain("RESULT probe passed tests=1");
+    expect(callsOf(machine, "runner")).toContain(
+      `runner TEST_RUNNER_PROBE_STEPS=${machine.directory}/steps.json`,
+    );
+    expect(
+      callsOf(machine, "xcodebuild").find((call) =>
+        call.includes("test-without-building"),
+      ),
+    ).toMatch(/-testPlan Probe$/u);
+    // Nothing asked for the real Worker.
+    expect(callsOf(machine, "npx")).toStrictEqual([]);
+  });
+
+  it("prints the pictures a failed probe took on the way", () => {
+    const machine = machineWithLane();
+    const why = message("P.swift:1: no");
+    const failed = testCase("testProbe()", "Failed", [why]);
+    machine.write("bundle/tests.json", testsJson([failed]));
+    // The build comes first and passes: only the test run fails.
+    command(machine, "build");
+    machine.write("xcode-exit", "65");
+    machine.flag("probe-shots", true);
+    const run = probe(machine, [{ check: "open" }, { tap: "gone" }]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain("/checks/open.png");
+    expect(linesOf(run).at(-1)).toContain("RESULT probe failed");
+  });
+
+  it("starts the servers for a seed step", () => {
+    const machine = machineWithServers();
+    machine.write("bundle/tests.json", PASSING);
+    const run = probe(machine, [{ seed: "full-closet" }, { check: "open" }]);
+    expect(run.status).toBe(0);
+    expect(callsOf(machine, "runner")).toContain(
+      `runner TEST_RUNNER_SEED_URL=http://127.0.0.1:${String(machine.portBase + 101)}`,
+    );
+  }, 60_000);
+
+  it.each([
+    ["it is not a list of steps", {}],
+    ["it is not a list of steps", []],
+    ["step 1: not an object", ["wait"]],
+    ["step 1: every value is a string", [{ wait: 1 }]],
+    ["step 1: one action each", [{ wait: "a", tap: "b" }]],
+    ["step 1: one action each", [{ text: "a" }]],
+    ["step 2: no action press", [{ wait: "a" }, { press: "b" }]],
+    ["step 1: text goes with type", [{ type: "a" }]],
+    ["step 1: text goes with type", [{ tap: "a", text: "b" }]],
+    ["step 1: scroll is up or down", [{ scroll: "left" }]],
+    ["step 1: a check is named in lower-case", [{ check: "../a" }]],
+    ["step 2: stub or seed goes first", [{ wait: "a" }, { seed: "b" }]],
+  ])("says what is wrong with a file before it builds: %s", (wrong, steps) => {
+    const machine = machineWithLane();
+    const run = probe(machine, steps);
+    expect(run.status).toBe(3);
+    expect(run.out).toContain(`FAIL steps: ${wrong}`);
+    expect(linesOf(run).at(-1)).toBe("RESULT probe failed at=steps");
+    expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+  });
+
+  it("says a file that is not JSON, or not there", () => {
+    const machine = machineWithLane();
+    machine.write("bad.json", "[{");
+    const file = path.join(machine.directory, "bad.json");
+    expect(command(machine, "probe", [file]).out).toContain("FAIL steps: ");
+    expect(command(machine, "probe", ["gone.json"]).out).toContain(
+      "usage: probe <steps.json>",
+    );
   });
 });

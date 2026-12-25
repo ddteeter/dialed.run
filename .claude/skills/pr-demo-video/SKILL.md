@@ -1,6 +1,6 @@
 ---
 name: pr-demo-video
-description: Use when opening a PR that changes anything a user would see — a new or altered screen, and equally a screen whose behaviour changed behind an unchanged UI, such as stubbed data replaced by a real backend. Covers writing a throwaway demo spec scoped to the change, recording it with narration, and attaching the video to the PR so a reviewer can watch the feature instead of inferring it from a diff.
+description: Use when opening a PR that changes anything a user of the website would see (for the iOS app, use pr-demo-video-ios) — a new or altered screen, and equally a screen whose behaviour changed behind an unchanged UI, such as stubbed data replaced by a real backend. Covers writing a throwaway demo spec scoped to the change, recording it with narration, and attaching the video to the PR so a reviewer can watch the feature instead of inferring it from a diff.
 ---
 
 # PR demo videos
