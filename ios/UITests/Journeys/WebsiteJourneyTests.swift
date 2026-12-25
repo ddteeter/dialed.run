@@ -23,7 +23,7 @@ final class WebsiteJourneyTests: XCTestCase {
     page.field("Email").tap()
     page.field("Email").typeText("\(second.email)\n")
     page.secureField("Password").typeText("\(second.password)\n")
-    page.declineToSaveThePassword()
+    page.refuseTheOfferToSave()
     XCTAssertTrue(page.screen("finishFirst").waitForExistence(timeout: 30), "set-up, for the second")
     page.button("Finish setting up, opens the web").tap()
     page.logInOnTheWebsite(as: second)

@@ -46,26 +46,41 @@ struct AppPage {
   /// iOS offers to save a password that signed someone in, over the page. It
   /// may not, so this waits for the offer and asks nothing of it. A tap made
   /// while the offer is still fading is lost, so it waits for that too.
-  func declineToSaveThePassword() {
+  @discardableResult
+  func refuseTheOfferToSave() -> Bool {
     let decline = button("Not Now")
-    if decline.waitForExistence(timeout: 5) {
-      decline.tap()
-      XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
+    guard decline.waitForExistence(timeout: 5) else { return false }
+    decline.tap()
+    XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
+    return true
+  }
+
+  /// The same, where what is under the offer is the tabs.
+  func declineToSaveThePassword() {
+    if refuseTheOfferToSave() {
       XCTAssertTrue(
         tab("Feed").wait(for: \.isHittable, toEqual: true, timeout: 5), "the tabs, uncovered"
       )
     }
   }
 
-  /// Logs in on the website, in the browser sheet.
+  /// Logs in on the website, in the browser sheet. The page draws its labels
+  /// in capitals, and iOS names its fields as they are drawn.
   func logInOnTheWebsite(as account: SeedClient.Account) {
-    XCTAssertTrue(field("Email").waitForExistence(timeout: 30), "the website's Log in")
-    field("Email").tap()
-    field("Email").typeText(account.email)
-    secureField("Password").tap()
-    secureField("Password").typeText("\(account.password)\n")
-    declineToSaveThePassword()
-    XCTAssertTrue(secureField("Password").waitForNonExistence(timeout: 30), "still on Log in")
+    let website = app.webViews
+    let email = website.textFields.matching(named("Email")).firstMatch
+    let password = website.secureTextFields.matching(named("Password")).firstMatch
+    XCTAssertTrue(email.waitForExistence(timeout: 30), "the website's Log in")
+    email.tap()
+    email.typeText(account.email)
+    password.tap()
+    password.typeText("\(account.password)\n")
+    refuseTheOfferToSave()
+    XCTAssertTrue(password.waitForNonExistence(timeout: 30), "still on Log in")
+  }
+
+  private func named(_ label: String) -> NSPredicate {
+    NSPredicate(format: "label ==[c] %@", label)
   }
 
   /// Puts the browser sheet away. Its button's name is iOS's own, and has
