@@ -283,6 +283,7 @@ model {
   cf.app.call.ops -[imports]-> cf.app.call.ask
   cf.app.call.ops -[imports]-> cf.app.call.screen
   cf.app.call.ops -[imports]-> cf.app.call.tab
+  cf.app.call.ops -[imports]-> cf.app.notifications
   cf.app.call.ops -[imports]-> cf.app.ops.sentry
   cf.app.call.ops -[imports]-> cf.app.weather
   cf.app.call.replay -[imports]-> cf.app.call.contract

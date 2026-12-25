@@ -918,7 +918,6 @@ const NOT_YET_REQUIRED: readonly string[] = [
   "src/modules/closet/components/WorksAt.tsx#WorksAtHeading().children: every production site supplies it",
   "src/modules/closet/drafts/components/PasteBox.tsx#PasteBox().children: every production site supplies it",
   "src/modules/closet/photos.ts#removeItemPhoto(report): every production site supplies it",
-  "src/modules/closet/photos.ts#uploadItemPhoto(report): every production site supplies it",
   "src/modules/dispatch/scheduled.ts#handleScheduled().upkeep: every production site supplies it",
   "src/modules/email/deliver.ts#deliverEmail(deps): every production site supplies it",
   "src/modules/email/deliver.ts#deliverOwedEmail(deps): every production site supplies it",

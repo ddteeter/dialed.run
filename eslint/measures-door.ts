@@ -49,7 +49,7 @@ export const MARKS: readonly (readonly [string, RegExp])[] = [
   ["km", /(?<![a-z_])km(?![a-z_/])/giu],
   ["mi", /(?<![a-z_])mi(?![a-z_])/giu],
   ["ft", /(?<![a-z_])ft(?![a-z_])/giu],
-  ["% hum", /%\s?hum(?![a-z_])/giu],
+  ["% humidity", /%\s?hum(?:idity)?(?![a-z_])/giu],
 ];
 
 /**

@@ -203,12 +203,14 @@ describe("C: a unit mark typed as text", () => {
 use("6.2 mi");
 use(\`\${String(6)} km\`);
 use("MI");
-use("80% hum");`;
+use("80% hum");
+use("80% humidity");`;
     expect(await hitsIn(body)).toStrictEqual([
       { id: "mark", line: 2 },
       { id: "mark", line: 3 },
       { id: "mark", line: 4 },
       { id: "mark", line: 5 },
+      { id: "mark", line: 6 },
     ]);
   });
 
