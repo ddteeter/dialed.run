@@ -762,7 +762,7 @@ describe("R2b: no weather saved", () => {
     pending.reject(new Error("D1 unavailable"));
     expect(await within(sheet).findByText("No conditions")).toBeVisible();
     expect(within(sheet).getByRole("status")).toHaveTextContent(
-      "No conditions. Our end failed.",
+      "No conditions. We had a problem on our end.",
     );
 
     // The band's own Try again repeats the retry.

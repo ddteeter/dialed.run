@@ -340,7 +340,7 @@ describe("NotificationSettings", () => {
     await user.click(email);
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Not changed. Our end failed.",
+        "Not changed. We had a problem on our end.",
       );
     });
     expect(email).toBeChecked();

@@ -8,7 +8,7 @@ import { WIRE_MESSAGE_MAX, wireErrorAdapter } from "./wire-error";
  * across a server function's response, as `lib/field-refusal` does for a
  * form's field. Start serializes a thrown `Error` as its message alone,
  * so a refusal like "This kit is held while a copyright claim is settled"
- * (SA-L09) would otherwise read as "Our end failed". Only an error that
+ * (SA-L09) would otherwise read as "We had a problem on our end". Only an error that
  * carries this code goes this way, and it carries nothing but its
  * sentence; `ui/use-form-submit`'s `classifyFailure` reads it.
  */

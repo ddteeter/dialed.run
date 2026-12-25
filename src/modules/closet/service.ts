@@ -258,7 +258,7 @@ export function itemNotFound(): NotFoundError {
  * **A field issue, not a failure** (round 43 #93): it carries the
  * `{ issues: [{ path, message }] }` shape `useFormSubmit` lands on a
  * field, so F marks the link and keeps every other value, where a bare
- * `Error` read as "Our end failed". The code is what carries the issues
+ * `Error` read as "We had a problem on our end". The code is what carries the issues
  * across the server function's response (`lib/field-refusal`): without it
  * the framework sends the message alone, and F showed exactly that
  * failure for every denied link until R-176 (design 171).

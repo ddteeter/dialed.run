@@ -651,7 +651,7 @@ describe("GarmentDetail: Remove photo", () => {
 
     expect(await screen.findByText("Photo still on")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. Our end failed.",
+      "Photo still on. We had a problem on our end.",
     );
     expect(invalidate).not.toHaveBeenCalled();
     expect(part("photo-well")).toHaveAttribute("data-state", "filled");
@@ -1182,7 +1182,7 @@ describe("GarmentDetail: actions", () => {
 
     expect(await screen.findByText("Still retired")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Still retired. Our end failed.",
+      "Still retired. We had a problem on our end.",
     );
   });
 });
@@ -1303,7 +1303,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
 
     expect(await within(sheet()).findByText("Not retired")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Not retired. Our end failed.",
+      "Not retired. We had a problem on our end.",
     );
     expect(sheet().closest("dialog")).toHaveAttribute("open");
     expect(router.state.location.pathname).toBe("/");

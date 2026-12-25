@@ -49,12 +49,12 @@ describe("askBody", () => {
     expect(
       askBody({ state: "ask", handle: "runner_1290", day: "Fri, Dec 4" }),
     ).toBe(
-      "@runner_1290 is closed. Deleting it removes your runs, closet, entries and photos on Fri, Dec 4. You can't undo this.",
+      "@runner_1290 is closed. Deleting it removes your runs, closet, kits, verdicts and photos on Fri, Dec 4. You can't undo this.",
     );
     expect(
       askBody({ state: "ask", handle: undefined, day: "Fri, Dec 4" }),
     ).toBe(
-      "Your account is closed. Deleting it removes your runs, closet, entries and photos on Fri, Dec 4. You can't undo this.",
+      "Your account is closed. Deleting it removes your runs, closet, kits, verdicts and photos on Fri, Dec 4. You can't undo this.",
     );
   });
 });
@@ -64,19 +64,19 @@ describe("endCopy", () => {
     expect(endCopy({ state: "done", day: "Fri, Dec 4" })).toStrictEqual({
       kicker: "Deletion scheduled",
       toneClass: "text-dialed-text",
-      heading: "Your account goes on Fri, Dec 4.",
+      heading: "Your account will be deleted on Fri, Dec 4.",
       body: "We've sent an email saying so. There's nothing more to do.",
     });
     expect(endCopy({ state: "used", day: "Fri, Dec 4" })).toStrictEqual({
       kicker: "Deletion scheduled",
       toneClass: "text-dialed-text",
-      heading: "This account already goes on Fri, Dec 4.",
+      heading: "This account is already set to be deleted on Fri, Dec 4.",
       body: "The link was used. There's nothing more to do.",
     });
     expect(endCopy({ state: "expired" })).toStrictEqual({
       kicker: "Link expired",
       toneClass: "text-cold-text",
-      heading: "This link doesn't work any more.",
+      heading: "This link doesn't work anymore.",
       body: "To ask for a new one, reply to the email it came in.",
     });
   });
@@ -116,24 +116,26 @@ describe("DeletionLinkLanding", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Your account goes on Fri, Dec 4.",
+        name: "Your account will be deleted on Fri, Dec 4.",
       }),
     ).toBeVisible();
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Deletion scheduled")).toHaveClass(
       "text-dialed-text",
     );
-    expect(status()).toHaveTextContent("Your account goes on Fri, Dec 4.");
+    expect(status()).toHaveTextContent(
+      "Your account will be deleted on Fri, Dec 4.",
+    );
     expect(
       screen.queryByRole("button", { name: "Delete my account" }),
     ).toBeNull();
   });
 
   it.each([
-    [{ state: "expired" }, "This link doesn't work any more."],
+    [{ state: "expired" }, "This link doesn't work anymore."],
     [
       { state: "used", day: "Fri, Dec 4" },
-      "This account already goes on Fri, Dec 4.",
+      "This account is already set to be deleted on Fri, Dec 4.",
     ],
   ] as const)(
     "lands %o on its end, announcing nothing and spending nothing",
@@ -155,13 +157,11 @@ describe("DeletionLinkLanding", () => {
   );
 
   it("says Deleting on the button while the press is in flight", async () => {
-    const confirm = vi
-      .fn<() => Promise<DeletionLanding>>()
-      .mockReturnValue(
-        new Promise<DeletionLanding>(() => {
-          // Never settles.
-        }),
-      );
+    const confirm = vi.fn<() => Promise<DeletionLanding>>().mockReturnValue(
+      new Promise<DeletionLanding>(() => {
+        // Never settles.
+      }),
+    );
     const user = userEvent.setup();
     await renderPage(<DeletionLinkLanding landing={ASK} confirm={confirm} />);
 

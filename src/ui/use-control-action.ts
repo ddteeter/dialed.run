@@ -58,7 +58,7 @@ export interface ControlAction<TArgs extends unknown[]> {
 
 /**
  * The Form Contract's cause line, for a control. A form's server failure
- * reads "Our end failed. Nothing changed."; a control's kicker already says
+ * reads "We had a problem on our end. Nothing changed."; a control's kicker already says
  * what did not change, so its sentence stops at the cause (§4a: *"Our end
  * failed." in place of the connection line*).
  *
@@ -68,7 +68,9 @@ export interface ControlAction<TArgs extends unknown[]> {
  */
 export function causeLine(error: unknown): string {
   const failure = classifyFailure(error);
-  return failure.kind === "server" ? "Our end failed." : failure.message;
+  return failure.kind === "server"
+    ? "We had a problem on our end."
+    : failure.message;
 }
 
 export function useControlAction<TArgs extends unknown[]>({

@@ -1237,7 +1237,7 @@ describe("VerdictForm: tags and sharing", () => {
     ).not.toBeChecked();
     expect(
       within(group).getByRole("radio", {
-        name: "Shared Runners signed in to dialed.run.",
+        name: "Shared Runners logged in to dialed.run.",
       }),
     ).toBeChecked();
     expect(
@@ -1991,7 +1991,7 @@ describe("VerdictForm: what happens after saving", () => {
     // not a pink line of the form's own wording. Pink is action, never
     // failure.
     expect(
-      await screen.findByText("Our end failed. Nothing changed."),
+      await screen.findByText("We had a problem on our end. Nothing changed."),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Log it" })).toBeVisible();
@@ -2009,13 +2009,15 @@ describe("VerdictForm: what happens after saving", () => {
     await user.click(screen.getByRole("radio", { name: "Dialed" }));
     await user.click(screen.getByRole("button", { name: "Log it" }));
     expect(
-      await screen.findByText("Our end failed. Nothing changed."),
+      await screen.findByText("We had a problem on our end. Nothing changed."),
     ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Log it" }));
 
     await waitFor(() => {
-      expect(screen.queryByText("Our end failed. Nothing changed.")).toBeNull();
+      expect(
+        screen.queryByText("We had a problem on our end. Nothing changed."),
+      ).toBeNull();
     });
     pending.resolve(undefined);
   });

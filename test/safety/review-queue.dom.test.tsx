@@ -1575,7 +1575,9 @@ describe("a photo still pending a day after upload (D-157)", () => {
     expect(
       screen.queryByRole("button", { name: "Try again" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Our end failed/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/We had a problem on our end/),
+    ).not.toBeInTheDocument();
     expect(waitingRows()).toBe(1);
   });
 
@@ -1611,7 +1613,9 @@ describe("a photo still pending a day after upload (D-157)", () => {
       await screen.findByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Nothing saved. Our end failed. Nothing changed."),
+      screen.getByText(
+        "Nothing saved. We had a problem on our end. Nothing changed.",
+      ),
     ).toBeInTheDocument();
     // No line at all, not an empty one.
     expect(document.querySelector("[data-part='decision-refused']")).toBeNull();

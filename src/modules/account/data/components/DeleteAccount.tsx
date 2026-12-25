@@ -236,8 +236,9 @@ function DeleteSheet({
       >
         <FormStatus>{form.status}</FormStatus>
         <p className="m-0 text-body text-quiet">
-          Your runs, closet, entries and photos go in 7 days. Shared runs leave
-          the feed now. Log in before {day} to keep everything.
+          Your runs, closet, kits, verdicts and photos will be deleted in 7
+          days. Shared runs leave the feed now. Log in before {day} to keep
+          everything.
         </p>
         {hasPassword ? (
           <PasswordField

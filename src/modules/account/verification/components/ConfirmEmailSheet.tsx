@@ -22,7 +22,7 @@ const WAITS_FOR: Readonly<Record<ConfirmTrigger, string>> = {
   correct: "Sending a correction needs a confirmed email.",
   follow: "Following runners needs a confirmed email.",
   "email-change": "Confirm this address before you change it.",
-  share: "Sharing needs a confirmed email. This run saves private.",
+  share: "Sharing needs a confirmed email. This run will be saved as private.",
 };
 
 type Resend = (input: { data: { email: string } }) => Promise<ResendAnswer>;

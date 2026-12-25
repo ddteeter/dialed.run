@@ -50,7 +50,7 @@ import {
  *   its first three rows and the "Show all {N}" pill opens the rest.
  *   A row is the name, which is the link to its
  *   project, the shipped version and the copyright line; "Notice" where
- *   the package ships an Apache NOTICE, and "Licence" where its own
+ *   the package ships an Apache NOTICE, and "License" where its own
  *   licence text says something the group's does not (an undesigned
  *   addition: design deltas).
  * - **The third-party notices** follow the groups: R39's four rows, one
@@ -116,7 +116,7 @@ export function OpenSourcePage({
         contents={contentsOf(licences, shownNotices, notices.title, shownTools)}
       >
         <p className="m-0">
-          {`dialed.run runs on code and type that people chose to give away. Here are all ${counted(pieceCount(groups), "piece", "pieces")}, grouped by licence, with a link to each project.`}
+          {`dialed.run runs on code and type that people chose to give away. Here are all ${counted(pieceCount(groups), "piece", "pieces")}, grouped by license, with a link to each project.`}
         </p>
         <SearchField query={query} onQuery={setQuery} />
         <FormStatus>{searchStatus(query, shown, shownNotices)}</FormStatus>
@@ -352,7 +352,7 @@ const GROUP_LINES = {
   },
   // Round 40 #82: TYPE.small in --quiet.
   tools: {
-    text: "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and licence.",
+    text: "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and license.",
     className: "text-small text-quiet",
   },
 } as const;
@@ -418,7 +418,7 @@ function PieceRow({
         <TextDisclosure label="Notice" of={piece.name} text={piece.notice} />
       )}
       {piece.text === undefined ? undefined : (
-        <TextDisclosure label="Licence" of={piece.name} text={piece.text} />
+        <TextDisclosure label="License" of={piece.name} text={piece.text} />
       )}
     </li>
   );
@@ -464,7 +464,7 @@ function TextDisclosure({
   describedBy?: string | undefined;
   /**
    * The package a row's Notice or Licence belongs to, said after the word
-   * so a list of summaries is not a hundred "Licence"s. The drawn word
+   * so a list of summaries is not a hundred "License"s. The drawn word
    * starts the name (WCAG 2.5.3); the Project link is named the same way.
    */
   of?: string | undefined;

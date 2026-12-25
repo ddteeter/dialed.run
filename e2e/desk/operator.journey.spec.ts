@@ -194,7 +194,7 @@ test("an operator opens the Desk and reads Today", async ({
     const bar = page.getByRole("banner");
     await expect(bar.getByText("Desk", { exact: true })).toBeVisible();
     // The bar's Sign out is mono capitals, underlined, at its right edge.
-    const signOut = bar.getByRole("button", { name: "Sign out" });
+    const signOut = bar.getByRole("button", { name: "Log out" });
     await expect(signOut).toBeVisible();
     await expect(signOut).toHaveCSS("text-transform", "uppercase");
     const rail = page.getByRole("navigation", { name: "Desk" });

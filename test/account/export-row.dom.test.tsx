@@ -81,7 +81,7 @@ describe("ExportRow", () => {
     expect(row().tagName).toBe("LI");
     expect(within(row()).getByText("Export your data")).toBeInTheDocument();
     expect(
-      within(row()).getByText("Runs, closet, entries and photos"),
+      within(row()).getByText("Runs, closet, kits, verdicts and photos"),
     ).toBeInTheDocument();
     expect(
       within(row()).getByRole("button", { name: "Get a copy" }),
@@ -236,7 +236,8 @@ describe("ExportRow", () => {
   });
 
   it("says a refused link is dead on an idle row, and nowhere else (round 28 #15)", async () => {
-    const dead = "That link doesn't work any more. Get a copy for a new one.";
+    const dead =
+      "That link doesn't work anymore. Choose Get a copy for a new one.";
     const { unmount } = await renderWithRouter(
       <ul>
         <ExportRow

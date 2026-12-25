@@ -127,7 +127,7 @@ describe("Landing, signed in", () => {
       "justify-between",
       "wide:hidden",
     );
-    const who = screen.getByText("Signed in as @maya_runs");
+    const who = screen.getByText("Logged in as @maya_runs");
     expect(row?.firstElementChild).toBe(who);
     expect(who).toHaveClass("font-mono", "text-mono-xs", "text-muted");
     // The bell ends the row, in the phone's seat (169.1).
@@ -144,13 +144,13 @@ describe("Landing, signed in", () => {
     ).toHaveLength(1);
   });
 
-  it("says only Signed in on the first row before the runner has a handle", async () => {
+  it("says only Logged in on the first row before the runner has a handle", async () => {
     await renderWithRouter(
       <Landing viewer={{ ...MAYA, username: undefined }} Bell={TestBell} />,
     );
     expect(
       document.querySelector("[data-part='first-row']")?.firstElementChild,
-    ).toHaveTextContent(/^Signed in$/u);
+    ).toHaveTextContent(/^Logged in$/u);
   });
 });
 
@@ -168,19 +168,19 @@ function TestBell({ unread }: Readonly<{ unread: number }>) {
 }
 
 describe("SignOutButton", () => {
-  it("signs out behind [ Signing out ], a live control while it waits", async () => {
+  it("signs out behind [ Logging out ], a live control while it waits", async () => {
     const user = userEvent.setup();
     const done = Promise.withResolvers<undefined>();
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton signOut={signOut} />);
 
     const button = screen.getByRole("button", {
-      name: "Sign out on this device",
+      name: "Log out on this device",
     });
     await user.click(button);
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toHaveTextContent("Signing out");
+    expect(button).toHaveTextContent("Logging out");
     expect(button).not.toHaveAttribute("disabled");
     done.resolve(undefined);
     await waitFor(() => {
@@ -188,7 +188,7 @@ describe("SignOutButton", () => {
     });
   });
 
-  it("says Still signed in when it fails, never silently", async () => {
+  it("says Still logged in when it fails, never silently", async () => {
     const user = userEvent.setup();
     const signOut = vi
       .fn()
@@ -197,14 +197,14 @@ describe("SignOutButton", () => {
     await renderWithRouter(<SignOutButton signOut={signOut} />);
 
     await user.click(
-      screen.getByRole("button", { name: "Sign out on this device" }),
+      screen.getByRole("button", { name: "Log out on this device" }),
     );
-    const band = await screen.findByText("Still signed in");
+    const band = await screen.findByText("Still logged in");
     expect(band.closest("[data-part='failure-band']")).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
-      expect(screen.queryByText("Still signed in")).toBeNull();
+      expect(screen.queryByText("Still logged in")).toBeNull();
     });
     expect(signOut).toHaveBeenCalledTimes(2);
   });
@@ -214,10 +214,10 @@ describe("SignOutButton", () => {
       <SignOutButton username="maya_runs" signOut={vi.fn()} />,
     );
     const button = screen.getByRole("button", {
-      name: "Sign out on this device",
+      name: "Log out on this device",
     });
     expect(button).toHaveAccessibleDescription(
-      "Signed in as @maya_runs On this device",
+      "Logged in as @maya_runs On this device",
     );
     // One bold --cold-text verb at the row's end, and no chevron.
     expect(button).toHaveClass("font-bold", "text-cold-text");
@@ -235,25 +235,25 @@ describe("SignOutButton", () => {
       "aria-hidden",
       "true",
     );
-    expect(screen.getByText("Signed in as @maya_runs")).toHaveClass(
+    expect(screen.getByText("Logged in as @maya_runs")).toHaveClass(
       "font-semibold",
     );
     expect(screen.queryByText(/Every device/u)).toBeNull();
   });
 
-  it("says only Signed in for an account with no handle yet", async () => {
+  it("says only Logged in for an account with no handle yet", async () => {
     await renderWithRouter(<SignOutButton signOut={vi.fn()} />);
     expect(
-      screen.getByRole("button", { name: "Sign out on this device" }),
-    ).toHaveAccessibleDescription("Signed in On this device");
+      screen.getByRole("button", { name: "Log out on this device" }),
+    ).toHaveAccessibleDescription("Logged in On this device");
   });
 
-  it("is the Desk bar's mono, underlined Sign out at the bar's right, with no row (R55·194)", async () => {
+  it("is the Desk bar's mono, underlined Log out at the bar's right, with no row (R55·194)", async () => {
     const user = userEvent.setup();
     const done = Promise.withResolvers<undefined>();
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton isDeskBar signOut={signOut} />);
-    const button = screen.getByRole("button", { name: "Sign out" });
+    const button = screen.getByRole("button", { name: "Log out" });
     expect(button).toHaveClass(
       "font-mono",
       "text-mono-xs",
@@ -270,33 +270,33 @@ describe("SignOutButton", () => {
       "font-semibold",
       "text-cold-text",
     );
-    // No room held for "Signing out": the word alone, so it ends on the
+    // No room held for "Logging out": the word alone, so it ends on the
     // bar's edge and sits right after OPERATOR · (#1137 DESK-05).
-    expect(button.textContent).toBe("Sign out");
+    expect(button.textContent).toBe("Log out");
     const root = button.closest("[data-part='desk-sign-out']");
     expect(root).toHaveClass("flex", "flex-col", "items-end");
     expect(root).not.toHaveClass("gap-3");
     expect(document.querySelector("[data-part='sign-out-row']")).toBeNull();
-    expect(screen.queryByText(/Signed in|On this device/u)).toBeNull();
+    expect(screen.queryByText(/Logged in|On this device/u)).toBeNull();
     expect(button).not.toHaveAttribute("aria-describedby");
 
     await user.click(button);
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toHaveTextContent("Signing out");
+    expect(button).toHaveTextContent("Logging out");
     done.resolve(undefined);
     await waitFor(() => {
       expect(button).not.toHaveAttribute("aria-busy");
     });
   });
 
-  it("says Still signed in from the Desk bar too", async () => {
+  it("says Still logged in from the Desk bar too", async () => {
     const user = userEvent.setup();
     const signOut = vi.fn().mockRejectedValueOnce(new Error("down"));
     await renderWithRouter(<SignOutButton isDeskBar signOut={signOut} />);
 
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
-    const band = await screen.findByText("Still signed in");
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    const band = await screen.findByText("Still logged in");
     expect(band.closest("[data-part='desk-sign-out']")).not.toBeNull();
   });
 
@@ -305,10 +305,10 @@ describe("SignOutButton", () => {
       <SignOutButton isEverywhere username="maya_runs" signOut={vi.fn()} />,
     );
     expect(
-      screen.getByRole("button", { name: "Sign out every device" }),
+      screen.getByRole("button", { name: "Log out every device" }),
     ).toHaveAccessibleDescription(
-      "Every device Signs out your phone and other browsers",
+      "Every device Logs you out here and everywhere else",
     );
-    expect(screen.queryByText(/Signed in as/u)).toBeNull();
+    expect(screen.queryByText(/Logged in as/u)).toBeNull();
   });
 });

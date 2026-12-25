@@ -86,7 +86,7 @@ export const GUIDES: readonly { term: string; definition: string }[] = [
   {
     term: "Counted",
     definition:
-      "the temperature band, the sky, the month, the broad climate zone, the gear worn and how it felt.",
+      "the temperature range, the sky, the month, the broad climate zone, the gear worn and how it felt.",
   },
   {
     term: "Never counted",
@@ -114,7 +114,7 @@ export const QUESTIONS: readonly {
   {
     question: "Who sees my runs?",
     answer: [
-      "A private run is seen by you alone. A shared run is seen by runners signed in to [dialed.run]. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.",
+      "A private run is seen by you alone. A shared run is seen by runners logged in to [dialed.run]. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.",
     ],
   },
   {

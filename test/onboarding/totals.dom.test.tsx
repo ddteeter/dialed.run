@@ -537,7 +537,7 @@ function line(props: { isVerified: boolean; countInTotals: boolean }) {
 describe("PrivateRunLine (round 32, frame 2a)", () => {
   it("says the drawn copy, verbatim", () => {
     expect(PRIVATE_UNCONFIRMED).toBe(
-      "Confirm your email to share. This run saves private.",
+      "Confirm your email to share. This run will be saved as private.",
     );
     expect(PRIVATE_NOT_SHOWN).toBe("Other runners won't see this run.");
     expect(PRIVATE_COUNTED).toBe(

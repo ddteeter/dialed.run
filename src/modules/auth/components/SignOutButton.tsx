@@ -22,7 +22,7 @@ function rowLines(
   if (isEverywhere) {
     return {
       title: "Every device",
-      subtitle: "Signs out your phone and other browsers",
+      subtitle: "Logs you out here and everywhere else",
       scope: "every device",
     };
   }
@@ -35,9 +35,9 @@ function rowLines(
 
 /**
  * A row's two drawn lines, and what its verb signs out, said after the
- * drawn "Sign out" so the button's name tells the two apart in a buttons
+ * drawn "Log out" so the button's name tells the two apart in a buttons
  * list, where a description is skipped (#1637 A8, owner, 2026-12-06 and
- * 2026-12-08): "Sign out every device", "Sign out on this device".
+ * 2026-12-08): "Log out every device", "Log out on this device".
  */
 interface RowLines {
   title: string;
@@ -74,12 +74,12 @@ interface DeskBarProps {
 
 /**
  * A sign-out row (R55·182): what it signs out, and one bold `--cold-text`
- * verb at its end, "Sign out", with no chevron, as every row that does
+ * verb at its end, "Log out", with no chevron, as every row that does
  * something ends. The caller puts it in its list.
  *
  * It lived on `/` until round 21 gave the landing page its own bar with
  * one action and nothing else; settings is where U1 draws it. A control
- * outside a form, so it is `useControlAction`'s: `[ Signing out ]` while
+ * outside a form, so it is `useControlAction`'s: `[ Logging out ]` while
  * it waits, and a band saying the runner is still signed in if it fails —
  * the one outcome that must never be silent, since a runner who walks
  * away believing they are signed out on a shared machine is not.
@@ -94,7 +94,7 @@ export function SignOutButton({
 >): JSX.Element {
   const control = useControlAction<[]>({
     action: signOut,
-    kicker: "Still signed in",
+    kicker: "Still logged in",
   });
 
   return (
@@ -124,7 +124,7 @@ type SignOutControl = ReturnType<typeof useControlAction<[]>>;
 
 /**
  * The settings row: its two lines, and the verb as the button. The row's
- * lines describe it, so "Sign out" is heard with what it signs out.
+ * lines describe it, so "Log out" is heard with what it signs out.
  */
 function SignOutRow({
   control,
@@ -156,13 +156,13 @@ function SignOutRow({
         className="target shrink-0 cursor-pointer border-none bg-transparent p-0 text-body font-bold text-cold-text"
       >
         <PendingLabel
-          label="Sign out"
-          pendingLabel="Signing out"
+          label="Log out"
+          pendingLabel="Logging out"
           pending={control.pending}
           // Flush right, the row's edge, as the export row's verb.
           align="end"
         />
-        {/* Heard only: the drawn verb stays "Sign out" (R55·182). */}
+        {/* Heard only: the drawn verb stays "Log out" (R55·182). */}
         <span className="sr-only">{` ${lines.scope}`}</span>
       </button>
     </div>
@@ -184,15 +184,15 @@ function DeskBarSignOut({
       }}
       className={`target cursor-pointer border-none bg-transparent p-0 ${MONO_CLASS.xs} text-ink underline underline-offset-4`}
     >
-      {/* Not reserved, and no side padding: SIGN OUT ends on the bar's
+      {/* Not reserved, and no side padding: LOG OUT ends on the bar's
           right edge (R55·194, #1137 DESK-05) and sits right after
-          OPERATOR · (R2-DESK-12a). Held room for "Signing out" had to go
+          OPERATOR · (R2-DESK-12a). Held room for "Logging out" had to go
           on one side of the word or the other, 46px short of the edge.
           In flight it grows leftward, the bar's edge holding it, and the
           page leaves at once. */}
       <PendingLabel
-        label="Sign out"
-        pendingLabel="Signing out"
+        label="Log out"
+        pendingLabel="Logging out"
         pending={control.pending}
         isReserved={false}
       />

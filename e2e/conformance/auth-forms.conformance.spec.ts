@@ -304,7 +304,7 @@ test.describe("Au · phone", () => {
     // the drawing). That region is the panel's only one.
     await expect(band).not.toHaveAttribute("role", "status");
     await expect(page.locator(PANEL).getByRole("status")).toHaveText(
-      "Not signed in. Google didn't answer. Try again, or use your email.",
+      "Not logged in. Google didn't answer. Try again, or use your email.",
     );
     // The button keeps its rest label, as round 33 draws it.
     await expectSameWords(page, board.words, {});

@@ -336,17 +336,17 @@ describe("pieceCount, readLabel and the collapse", () => {
 
   it("names the licence to read, unless the name already says licence", () => {
     expect(readLabel(group("mit", [], { name: "MIT" }))).toBe(
-      "Read the MIT licence",
+      "Read the MIT license",
     );
     expect(readLabel(group("a", [], { name: "Apache 2.0" }))).toBe(
-      "Read the Apache 2.0 licence",
+      "Read the Apache 2.0 license",
     );
     for (const name of [
       "SIL Open Font License 1.1",
       "Unlicense",
       "@garmin/fitsdk licence",
     ]) {
-      expect(readLabel(group("x", [], { name }))).toBe("Read the licence text");
+      expect(readLabel(group("x", [], { name }))).toBe("Read the license text");
     }
   });
 

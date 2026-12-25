@@ -69,7 +69,7 @@ export function takenMessage(
  * time the hour ends, on the runner's clock.
  */
 export function busyMessage(until: number, viewer: ViewerZone): string {
-  return `You've tried ${String(HANDLE_CLAIMS_PER_HOUR)} handles this hour. You can try again at ${viewerClockLabel(until, viewer)}.`;
+  return `You've tried ${String(HANDLE_CLAIMS_PER_HOUR)} usernames this hour. You can try again at ${viewerClockLabel(until, viewer)}.`;
 }
 
 /**

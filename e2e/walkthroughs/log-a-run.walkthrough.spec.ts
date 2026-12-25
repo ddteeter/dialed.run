@@ -143,7 +143,7 @@ test("log a run: the file, its conditions, the kit, the verdict", async ({
     await expect(
       audience.getByRole("radio", { name: /^Private/u }),
     ).not.toBeChecked();
-    await expect(audience).toContainText("Runners signed in to dialed.run.");
+    await expect(audience).toContainText("Runners logged in to dialed.run.");
     await audience.scrollIntoViewIfNeeded();
     await scene(page, "Who sees this run · shared, or private", {
       say: "And who sees this run: it starts as shared, with runners signed in to dialed.run, and one tap makes it private instead. I'll leave it shared.",

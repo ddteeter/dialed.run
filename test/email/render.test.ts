@@ -656,7 +656,7 @@ describe("emailContent", () => {
       { kind: "deletion_scheduled", day: "Sat, Oct 4" },
       {
         subject: "Your dialed.run account goes on Sat, Oct 4",
-        body: "You asked to delete your account. Everything in it goes on Sat, Oct 4.",
+        body: "You asked to delete your account. Everything in it will be deleted on Sat, Oct 4.",
         button: { label: "Keep my account", href: `${ORIGIN}/auth/login` },
         foot: "Didn't ask? Log in and keep it, then change your password.",
         footer: LEGAL,
@@ -667,7 +667,7 @@ describe("emailContent", () => {
       { kind: "deletion_scheduled", day: "Fri, Dec 4", closed: true },
       {
         subject: "Your dialed.run account goes on Fri, Dec 4",
-        body: "You asked to delete your account. Everything in it goes on Fri, Dec 4.",
+        body: "You asked to delete your account. Everything in it will be deleted on Fri, Dec 4.",
         foot: "If this wasn't you, reply to this email before Fri, Dec 4.",
         footer: LEGAL,
       },

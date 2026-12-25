@@ -482,7 +482,9 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
     await user.click(next());
 
-    expect(screen.getByText("Our end failed. Nothing changed.")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Nothing changed."),
+    ).toBeVisible();
     expect(onSaved).not.toHaveBeenCalled();
     // The taps survive the failure: nothing is cleared, so `Try again`
     // resubmits exactly what was tapped.

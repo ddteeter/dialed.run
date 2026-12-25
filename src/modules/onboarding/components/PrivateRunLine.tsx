@@ -32,7 +32,8 @@ import { TotalsSwitch } from "./TotalsSwitch";
  * and a form cannot sit inside A3's.
  */
 export const CONFIRM_LINK = "Confirm your email";
-const PRIVATE_UNCONFIRMED_REST = " to share. This run saves private.";
+const PRIVATE_UNCONFIRMED_REST =
+  " to share. This run will be saved as private.";
 export const PRIVATE_UNCONFIRMED = `${CONFIRM_LINK}${PRIVATE_UNCONFIRMED_REST}`;
 export const PRIVATE_NOT_SHOWN = "Other runners won't see this run.";
 export const PRIVATE_COUNTED =

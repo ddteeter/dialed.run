@@ -489,7 +489,7 @@ test.describe("as the dense runner", () => {
       await see(page, `/feed/entry/${seed.otherEntryId}`, "report");
       await press(
         page,
-        page.getByRole("button", { name: "Report this entry" }),
+        page.getByRole("button", { name: "Report this kit" }),
         "report sheet",
       );
       // Only an intimate-image report has a receipt (round 42); any other

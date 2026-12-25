@@ -259,7 +259,7 @@ export async function requestPasswordReset(
 
 /**
  * The reset link's token was spent, replaced or has run out — the page's
- * "That link has run out" rather than the form's band.
+ * "That link has expired" rather than the form's band.
  */
 export class ResetLinkExpired extends Error {
   constructor() {

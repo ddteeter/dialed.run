@@ -244,7 +244,7 @@ export type FileUpload =
  * activity imports once, so the picker is bounded already.
  *
  * The refusal is an answer, not an error: a thrown one reaches the form
- * as "Our end failed", and this is the runner's to read.
+ * as "We had a problem on our end", and this is the runner's to read.
  */
 export async function startFileUpload(
   db: PrimaryCoreDb,

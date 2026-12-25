@@ -337,7 +337,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   await scene(page, "Sign out, from the foot of settings");
   await page.goto("/onboarding/settings");
   await hydrated(page);
-  await page.getByRole("button", { name: "Sign out on this device" }).click();
+  await page.getByRole("button", { name: "Log out on this device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   // One per view: the bar's from 720, the hero's below it (R55·175).
   await expect(
@@ -362,7 +362,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
     page.getByText("That password doesn't match this email."),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("status")).toHaveText(
-    "Not signed in. One field needs a fix.",
+    "Not logged in. One field needs a fix.",
   );
 
   // Au6 as round 33 draws it (R-128): Google's failure is a control
@@ -376,7 +376,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   const googleFailed = page.locator(
     "[data-part='control-failure'][data-state='google-failed']",
   );
-  await expect(googleFailed).toContainText("Not signed in", {
+  await expect(googleFailed).toContainText("Not logged in", {
     timeout: 15_000,
   });
   await expect(googleFailed).toContainText(
@@ -475,7 +475,7 @@ test("request access -> an invite from the Desk -> create an account -> sign out
   });
   await hydrated(page);
   const notice = page.locator("[data-part='session-notice']");
-  await expect(notice).toContainText("You were signed out");
+  await expect(notice).toContainText("You were logged out");
   await expect(notice).toContainText(
     "Log in and you're back on your run. What you typed wasn't kept.",
   );

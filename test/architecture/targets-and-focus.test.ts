@@ -270,7 +270,7 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // or delete it." (ACC-6; round 30 #4). Its Log out is a button, so it
       // keeps a full target, and "Read the Terms" has a line of its own.
       "src/modules/account/terms/components/TermsPrompt.tsx",
-      // Au4's three foot lines: "Wrong address? Start over", "Carry on
+      // Au4's three foot lines: "Wrong address? Start over", "Continue
       // without confirming? Log in", "You're signed in. Carry on to your
       // closet ›" (round 26 #11).
       "src/modules/account/verification/components/CheckEmail.tsx",
@@ -291,7 +291,7 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // The landing's "Have a code? Create an account" (Round 55 · 175,
       // 176's cross-link wording).
       "src/modules/auth/components/Landing.tsx",
-      // The reset's done screen (design 346): "…Revoke ones you don’t know
+      // The reset's done screen (design 346): "…Revoke any you don’t recognize
       // in Settings › Account › API tokens." in its sentence.
       "src/modules/auth/components/ResetPassword.tsx",
       // The signed-out 404's "No account? Request access", on the phone

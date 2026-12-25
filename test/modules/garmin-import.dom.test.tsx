@@ -317,7 +317,7 @@ describe("A1: Import from Garmin (G3)", () => {
     [
       "is refused",
       () => Promise.reject(new Error("a server error")),
-      "Our end failed. Nothing changed.",
+      "We had a problem on our end. Nothing changed.",
     ],
     [
       "is not this runner's",

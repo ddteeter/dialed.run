@@ -37,12 +37,12 @@ import { hasExpired, rowFacts, tokenDay } from "./token-words";
 export const TOKENS_WORDS = {
   lead: "A token lets your own tools read your dialed.run data. For example, a blog can show how a jacket did.",
   revokeBody:
-    "Anything using it stops working straight away. This can’t be undone.",
+    "Anything using it stops working right away. This can’t be undone.",
   behindOnTerms: "Accept the Terms to change this.",
   // Placeholder (design 346; Design ask #1655): a revoke the signed-in
   // account holds no such token for, as when another tab signed in as
   // someone else.
-  notOnThisAccount: "That token isn’t on the account you’re signed in to.",
+  notOnThisAccount: "That token isn’t on the account you’re logged in to.",
 } as const;
 
 type Revoke = ApiTokensProps["revoke"];

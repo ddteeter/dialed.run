@@ -43,10 +43,10 @@ describe("the rename cap's sentence", () => {
 describe("the hour's claims' sentence", () => {
   it("names the time on the runner's clock", () => {
     expect(busyMessage(UNTIL, CHICAGO)).toBe(
-      "You've tried 20 handles this hour. You can try again at 6:00 AM.",
+      "You've tried 20 usernames this hour. You can try again at 6:00 AM.",
     );
     expect(busyMessage(UNTIL, { homeZone: "UTC" })).toBe(
-      "You've tried 20 handles this hour. You can try again at 12:00 PM UTC.",
+      "You've tried 20 usernames this hour. You can try again at 12:00 PM UTC.",
     );
   });
 

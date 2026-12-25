@@ -546,7 +546,7 @@ const CONTENT: {
   deletion_scheduled: (template, { origin }) => {
     const said = {
       subject: `Your dialed.run account goes on ${template.day}`,
-      body: `You asked to delete your account. Everything in it goes on ${template.day}.`,
+      body: `You asked to delete your account. Everything in it will be deleted on ${template.day}.`,
     };
     // A closed account can't log in to keep it (round 64 #374.4; owner,
     // 2026-11-27): no button, and a reply instead.

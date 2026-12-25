@@ -324,8 +324,12 @@ describe("ResendLink", () => {
 
     await user.click(resendButton());
 
-    expect(await screen.findByText("Our end failed.")).toBeVisible();
-    expect(status()).toHaveTextContent("Not sent. Our end failed.");
+    expect(
+      await screen.findByText("We had a problem on our end."),
+    ).toBeVisible();
+    expect(status()).toHaveTextContent(
+      "Not sent. We had a problem on our end.",
+    );
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/^Sent ✓/u)).toBeVisible();
     expect(resend).toHaveBeenCalledTimes(2);
@@ -424,8 +428,8 @@ describe("CheckEmail (Au4)", () => {
       screen.getByText(/^Wrong address\?/u).closest("p"),
     ).toHaveTextContent("Wrong address? Start over");
     expect(
-      screen.getByText(/^Carry on without confirming\?/u).closest("p"),
-    ).toHaveTextContent("Carry on without confirming? Log in");
+      screen.getByText(/^Continue without confirming\?/u).closest("p"),
+    ).toHaveTextContent("Continue without confirming? Log in");
     expect(screen.queryByText(/signed in/u)).toBeNull();
   });
 
@@ -487,7 +491,7 @@ describe("LinkLanding", () => {
       { state: "expired" },
       "Link expired",
       "text-cold-text",
-      "That link has run out",
+      "That link has expired",
       "Links work for 24 hours. Log in and we'll send a fresh one.",
       "Log in to resend",
       "/auth/login?redirect=%2Faccount%2Fcheck-email",
@@ -833,7 +837,10 @@ describe("the confirm-first sheet and the nag", () => {
     ["correct", "Sending a correction needs a confirmed email."],
     ["follow", "Following runners needs a confirmed email."],
     ["email-change", "Confirm this address before you change it."],
-    ["share", "Sharing needs a confirmed email. This run saves private."],
+    [
+      "share",
+      "Sharing needs a confirmed email. This run will be saved as private.",
+    ],
   ] as const)(
     "leads with the one control that was refused, %s, on its own line above the address (round 29 #11)",
     (trigger, lead) => {

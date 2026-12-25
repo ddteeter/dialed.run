@@ -173,7 +173,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     await page.goto(`/feed/entry/${sharedEntryId}`);
     await hydrated(page);
     await scene(page, "A report hides a kit at once, and its author is told");
-    await page.getByRole("button", { name: "Report this entry" }).click();
+    await page.getByRole("button", { name: "Report this kit" }).click();
     await page
       .getByRole("radio", {
         name: "It's an intimate image of someone, shared without their consent",
@@ -307,7 +307,10 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     ).toBeVisible();
     await page.getByRole("button", { name: "Delete my account" }).click();
     await expect(
-      page.getByRole("heading", { level: 1, name: /^Your account goes on / }),
+      page.getByRole("heading", {
+        level: 1,
+        name: /^Your account will be deleted on /,
+      }),
     ).toBeVisible();
     const scheduled = await withLocalDb(({ core }) =>
       core

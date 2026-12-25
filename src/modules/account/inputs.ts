@@ -28,7 +28,7 @@ export const resendInput = z.object({ email: z.string().max(320) });
 /**
  * The confirm link's token, as it arrived in the search — the page's own
  * parse, so a mangled link reaches the server as no token and lands on
- * "That link has run out".
+ * "That link has expired".
  */
 export { tokenSearch as confirmInput } from "./route-decisions";
 

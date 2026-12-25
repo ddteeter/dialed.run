@@ -71,7 +71,7 @@ export function CheckEmail({
               </Link>
             </p>
             <p className="m-0 text-body text-quiet">
-              Carry on without confirming?{" "}
+              Continue without confirming?{" "}
               <Link
                 data-target="inline"
                 to="/auth/login"

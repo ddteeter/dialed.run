@@ -473,7 +473,7 @@ export const deskAccessSearch = z.object({
 
 /**
  * `/account/leaving`'s search: the date a request just answered (epoch
- * seconds), for the signed-out "Your account goes on …", and the zone the
+ * seconds), for the signed-out "Your account will be deleted on …", and the zone the
  * runner's home is in, so that page names the same day the sheet and the
  * email did (R-96 (3)) — the runner is signed out by then, so there is no
  * profile to read it from. Only a zone `Intl` accepts is used (see

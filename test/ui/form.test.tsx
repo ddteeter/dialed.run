@@ -70,7 +70,7 @@ describe("a field error is marked, not reddened", () => {
           <input name="title" />
         </FormField>
         <FormFailureBand
-          failure={{ kind: "server", message: "Our end failed." }}
+          failure={{ kind: "server", message: "We had a problem on our end." }}
           onRetry={vi.fn()}
         />
       </>,

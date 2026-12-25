@@ -363,7 +363,10 @@ describe("DeleteWithRuns: the two actions", () => {
   it("shows each failure under its own button", () => {
     sheet({
       retire: action({
-        failure: { kicker: "Not retired", message: "Our end failed." },
+        failure: {
+          kicker: "Not retired",
+          message: "We had a problem on our end.",
+        },
       }),
     });
     const band = screen.getByText("Not retired").closest("[data-part]");
@@ -374,7 +377,10 @@ describe("DeleteWithRuns: the two actions", () => {
   it("shows a failed delete under the delete", () => {
     sheet({
       remove: action({
-        failure: { kicker: "Not deleted", message: "Our end failed." },
+        failure: {
+          kicker: "Not deleted",
+          message: "We had a problem on our end.",
+        },
       }),
     });
     const band = screen.getByText("Not deleted").closest("[data-part]");
@@ -388,7 +394,10 @@ describe("DeleteWithRuns: the two actions", () => {
     const retry = vi.fn();
     sheet({
       remove: action({
-        failure: { kicker: "Not deleted", message: "Our end failed." },
+        failure: {
+          kicker: "Not deleted",
+          message: "We had a problem on our end.",
+        },
         retry,
       }),
     });

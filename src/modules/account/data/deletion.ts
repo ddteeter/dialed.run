@@ -272,7 +272,7 @@ export async function keepAccount(
 
 /**
  * What `/account/leaving` shows (round 27 #14): "Keep your account?" to a
- * runner signed in inside the week; "Your account goes on …" to the one
+ * runner signed in inside the week; "Your account will be deleted on …" to the one
  * who just asked, now signed out, with the date the request answered; and
  * nothing to anyone else.
  */

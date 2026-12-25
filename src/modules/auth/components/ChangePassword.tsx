@@ -92,7 +92,7 @@ export function ChangePassword({
       const refusal = refusalOf(await change({ data: values }), viewer);
       if (refusal !== undefined) throw refusal;
     },
-    successMessage: "Password changed. Every other device was signed out.",
+    successMessage: "Password changed. Every other device was logged out.",
     labels: LABELS,
     onSuccess: () => {
       setCurrentPassword("");

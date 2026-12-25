@@ -1131,7 +1131,9 @@ describe("VerdictBacklog: saving", () => {
     expect(band?.querySelector("td")).toHaveAttribute("colspan", "5");
     expect(band).toHaveTextContent("Not logged");
     expect(band).not.toHaveTextContent("Nothing saved");
-    expect(band).toHaveTextContent("Our end failed. Nothing changed.");
+    expect(band).toHaveTextContent(
+      "We had a problem on our end. Nothing changed.",
+    );
     expect(band?.querySelector("[data-part='failure-band']")).not.toBeNull();
     // Under its card below the desk, under its row from it up.
     expect(band).toHaveClass("block", "desk:table-row");
@@ -1817,7 +1819,7 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
     });
     expect(
       document.querySelector("[data-slot='row-failure']"),
-    ).toHaveTextContent("Our end failed. Nothing changed.");
+    ).toHaveTextContent("We had a problem on our end. Nothing changed.");
     expect(invalidate).not.toHaveBeenCalled();
   });
 });

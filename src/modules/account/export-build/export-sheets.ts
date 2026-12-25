@@ -153,7 +153,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "username",
-        about: "your handle, without the @.",
+        about: "your username, without the @.",
         value: (row) => row.profile?.username,
       },
       {
@@ -263,7 +263,8 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "conditions_from",
-        about: "visualcrossing, or manual for the band you set yourself.",
+        about:
+          "visualcrossing, or manual for the temps and sky you set yourself.",
         value: (run) => run.conditions?.source,
       },
       {
@@ -301,7 +302,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "sky",
-        about: "the sky you picked, for a band you set.",
+        about: "the sky you picked, if you set the conditions yourself.",
         value: (run) => run.conditions?.sky,
       },
       {
@@ -409,7 +410,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       { name: "size", about: "its size.", value: (garment) => garment.size },
       {
         name: "color",
-        about: "the colour family.",
+        about: "the color family.",
         value: (garment) => garment.color,
       },
       {

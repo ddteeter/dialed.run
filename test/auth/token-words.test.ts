@@ -105,14 +105,14 @@ describe("expiryWords", () => {
 describe("rowFacts", () => {
   it("says when it was made and last used, or never, and its expiry apart", () => {
     expect(rowFacts(token(), ZONE, NOW)).toStrictEqual({
-      made: ["Made Sep 12", "Used never"],
+      made: ["Created Sep 12", "Used never"],
     });
     const used = token({
       lastUsedAt: at("2026-10-02T18:00:00Z"),
       expiresAt: at("2027-03-02T06:00:00Z"),
     });
     expect(rowFacts(used, ZONE, NOW)).toStrictEqual({
-      made: ["Made Sep 12", "Used Oct 2"],
+      made: ["Created Sep 12", "Used Oct 2"],
       expiry: "Expires Mar 1, 2027",
     });
   });

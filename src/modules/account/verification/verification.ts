@@ -332,7 +332,7 @@ export function authMail(
 
 /**
  * The confirm landings round 26 draws: "Email confirmed", "Your email is
- * confirmed" (a used link) and "That link has run out" (expired, replaced
+ * confirmed" (a used link) and "That link has expired" (expired, replaced
  * by a newer one, or not a link at all — none of which a runner can do
  * anything about but ask again).
  *

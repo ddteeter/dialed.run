@@ -57,7 +57,7 @@ function LoginPage() {
   const { form, cause } = useAuthForm({
     schema: signInSchema(),
     action: signIn,
-    successMessage: "Signed in.",
+    successMessage: "Logged in.",
     labels: CREDENTIAL_LABELS,
     onSuccess: async () => {
       // The shell reads "signed in" once, at the root; tell it.

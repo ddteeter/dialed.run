@@ -722,7 +722,7 @@ describe("FailureBand's other endings", () => {
     render(
       <FailureBand
         kicker="Not marked"
-        message="Our end failed."
+        message="We had a problem on our end."
         onRetry={onRetry}
       />,
     );

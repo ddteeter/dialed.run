@@ -87,7 +87,7 @@ export function landingCopy(
       return {
         kicker: "Link expired",
         tone: "expired",
-        heading: "That link has run out",
+        heading: "That link has expired",
         body: "Links work for 24 hours. Log in and we'll send a fresh one.",
         action: "log-in",
       };

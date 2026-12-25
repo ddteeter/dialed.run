@@ -11,7 +11,7 @@ import { ReportSheet, type ReportSubject } from "./ReportSheet";
 function reportLabel(subject: ReportSubject): string {
   return subject.type === "profile"
     ? `Report or block ${subject.label}`
-    : "Report this entry";
+    : "Report this kit";
 }
 
 /**

@@ -227,7 +227,9 @@ describe("an unconfirmed refusal, answered at the root (D-113)", () => {
       .click(screen.getByRole("button", { name: "Follow" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("band")).toHaveTextContent("Our end failed.");
+      expect(screen.getByTestId("band")).toHaveTextContent(
+        "We had a problem on our end.",
+      );
     });
     expect(gate).not.toHaveBeenCalled();
   });
@@ -246,7 +248,7 @@ describe("an unconfirmed refusal, answered at the root (D-113)", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Nothing saved. Our end failed. Nothing changed.",
+        "Nothing saved. We had a problem on our end. Nothing changed.",
       );
     });
     expect(gate).not.toHaveBeenCalled();

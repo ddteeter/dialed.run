@@ -358,7 +358,7 @@ describe("GarmentForm: the failure path R-17 was about", () => {
     // The band's own sentence, not "Nothing saved" — that phrase is in the
     // live region too, so matching it finds both.
     expect(
-      await screen.findByText("Our end failed. Nothing changed."),
+      await screen.findByText("We had a problem on our end. Nothing changed."),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
     expect(screen.getByLabelText(/Model \/ name/)).not.toHaveAttribute(
@@ -816,7 +816,7 @@ describe("GarmentForm: no product link for v1 (round 22, item 17)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(denied)).toBeInTheDocument();
-    expect(screen.queryByText(/Our end failed/)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/)).toBeNull();
     expect(screen.getByLabelText(/Model \/ name/)).toHaveValue(
       "AFO Middle Short",
     );

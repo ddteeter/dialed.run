@@ -61,7 +61,7 @@ describe("X1 · not found", () => {
     // entry exists.
     expect(
       screen.getByText(
-        "This page doesn't exist, or it's an entry its runner has made private.",
+        "This page doesn't exist, or its runner made it private.",
       ),
     ).toBeVisible();
     const wayOut = screen.getByRole("link", { name: "Go to your feed" });
@@ -200,7 +200,7 @@ describe("X2 · loader failed", () => {
     await renderAt(
       <LoaderFailedState
         signedIn
-        message="Our end failed. Your closet is fine."
+        message="We had a problem on our end. Your closet is fine."
         onRetry={onRetry}
       />,
     );
@@ -216,7 +216,9 @@ describe("X2 · loader failed", () => {
     expect(state()?.firstElementChild).toBe(heading);
     const band = state()?.querySelector("[data-part='failure-band']");
     expect(band).toHaveTextContent("Didn't load");
-    expect(band).toHaveTextContent("Our end failed. Your closet is fine.");
+    expect(band).toHaveTextContent(
+      "We had a problem on our end. Your closet is fine.",
+    );
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -225,7 +227,7 @@ describe("X2 · loader failed", () => {
     await renderAt(
       <LoaderFailedState
         signedIn={false}
-        message="Our end failed."
+        message="We had a problem on our end."
         onRetry={vi.fn()}
       />,
     );
@@ -277,7 +279,7 @@ describe("X1 marks no tab (R62·361.3)", () => {
       await litUnderYou(
         <LoaderFailedState
           signedIn
-          message="Our end failed."
+          message="We had a problem on our end."
           onRetry={vi.fn()}
         />,
       ),
@@ -295,7 +297,7 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
       <LoaderFailedState
         signedIn
         title="Closet"
-        message="Our end failed. Your closet is fine."
+        message="We had a problem on our end. Your closet is fine."
         onRetry={vi.fn()}
       />,
     );
@@ -308,7 +310,7 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
     // The message stays readable, and Try again with it.
     expect(
       within(band as HTMLElement).getByText(
-        "Our end failed. Your closet is fine.",
+        "We had a problem on our end. Your closet is fine.",
       ),
     ).not.toHaveAttribute("aria-hidden");
   });
@@ -319,7 +321,7 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
       <LoaderFailedState
         signedIn
         title="Closet"
-        message="Our end failed. Your closet is fine."
+        message="We had a problem on our end. Your closet is fine."
         onRetry={vi.fn()}
       />,
     );
@@ -340,7 +342,7 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
     await renderAt(
       <LoaderFailedState
         signedIn
-        message="Our end failed."
+        message="We had a problem on our end."
         onRetry={vi.fn()}
       />,
     );
@@ -355,7 +357,7 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
       <LoaderFailedState
         signedIn
         title="Closet"
-        message="Our end failed. Your closet is fine."
+        message="We had a problem on our end. Your closet is fine."
         onRetry={vi.fn()}
       />,
     );
@@ -372,19 +374,19 @@ describe("X2 · heard (#1121, owner 2026-12-03)", () => {
 describe("loaderFailureMessage", () => {
   it("names the tab's own thing as still fine, where it has one", () => {
     expect(loaderFailureMessage(new Error("x"), "Closet")).toBe(
-      "Our end failed. Your closet is fine.",
+      "We had a problem on our end. Your closet is fine.",
     );
     expect(loaderFailureMessage(new Error("x"), "Feed")).toBe(
-      "Our end failed. Your feed is fine.",
+      "We had a problem on our end. Your feed is fine.",
     );
   });
 
   it("says only the cause anywhere else", () => {
     expect(loaderFailureMessage(new Error("x"), "Call")).toBe(
-      "Our end failed.",
+      "We had a problem on our end.",
     );
     expect(loaderFailureMessage(new Error("x"), undefined)).toBe(
-      "Our end failed.",
+      "We had a problem on our end.",
     );
   });
 
@@ -565,7 +567,9 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       failWith: new Error("D1 down"),
       loadBell: () => Promise.resolve(BELL),
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
     const row = document.querySelector("[data-part='first-row']");
     const title = within(row as HTMLElement).getByText("Closet");
     expect(title).toHaveClass(
@@ -604,7 +608,7 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       path: "/untitled",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed.");
+    await screen.findByText("We had a problem on our end.");
     const row = document.querySelector("[data-part='first-row']");
     // Only the bell's seat, held empty: no bell was wired here.
     expect(row?.children).toHaveLength(1);
@@ -617,7 +621,9 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       path: "/closet",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
     // The closet declares its page measure, so a retry never moves it.
     expect(state()?.parentElement).toHaveClass("max-w-page");
     expect(state()?.parentElement).not.toHaveClass("max-w-panel");
@@ -629,7 +635,7 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       path: "/untitled",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed.");
+    await screen.findByText("We had a problem on our end.");
     expect(state()?.parentElement).toHaveClass("wide:max-w-column");
     expect(state()?.parentElement).not.toHaveClass("max-w-panel");
   });
@@ -640,7 +646,7 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       path: "/shell/inner",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed.");
+    await screen.findByText("We had a problem on our end.");
     // Inner declares none, so the column, though Shell declares the page.
     expect(state()?.parentElement).toHaveClass("wide:max-w-column");
     expect(state()?.parentElement).not.toHaveClass("max-w-page");
@@ -652,7 +658,7 @@ describe("X2 keeps the failed screen's first row (R55·186)", () => {
       path: "/shell/inner",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed.");
+    await screen.findByText("We had a problem on our end.");
     const row = document.querySelector("[data-part='first-row']");
     expect(row).toHaveTextContent(/^Inner$/u);
   });
@@ -690,7 +696,9 @@ describe("the router's defaults", () => {
       path: "/closet",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
     // The tab stays lit: the route did.
     expect(
       document.querySelector("[data-slot='tab-indicator']"),
@@ -715,7 +723,7 @@ describe("the router's defaults", () => {
     expect(router.state.location.search).toEqual({
       redirect: "/closet?view=all",
     });
-    expect(screen.queryByText(/Our end failed/u)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/u)).toBeNull();
     expect(document.querySelector("[data-part='failure-band']")).toBeNull();
   });
 
@@ -746,7 +754,7 @@ describe("the router's defaults", () => {
     // A loader lost nothing typed, so no page is named (D-102).
     expect(router.state.location.state.savedPage).toBeUndefined();
     expect(router.history).toHaveLength(2);
-    expect(screen.queryByText(/Our end failed/u)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/u)).toBeNull();
     expect(document.querySelector("[data-part='failure-band']")).toBeNull();
   });
 
@@ -757,7 +765,9 @@ describe("the router's defaults", () => {
       failWith: new TermsNotAcceptedError(),
     });
     expect(
-      await screen.findByText("Our end failed. Your closet is fine."),
+      await screen.findByText(
+        "We had a problem on our end. Your closet is fine.",
+      ),
     ).toBeVisible();
   });
 
@@ -773,7 +783,9 @@ describe("the router's defaults", () => {
       answersTerms: true,
     });
     expect(
-      await screen.findByText("Our end failed. Your closet is fine."),
+      await screen.findByText(
+        "We had a problem on our end. Your closet is fine.",
+      ),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe("/closet");
   });
@@ -796,7 +808,7 @@ describe("the router's defaults", () => {
     // Still showing the failed page's output, not the prompt: the prompt's
     // loader is stuck, so its component never mounts.
     expect(screen.queryByText("the terms prompt")).toBeNull();
-    expect(screen.queryByText(/Our end failed/u)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/u)).toBeNull();
     expect(document.querySelector("[data-part='failure-band']")).toBeNull();
   });
 
@@ -820,7 +832,9 @@ describe("the router's defaults", () => {
     });
     await router.load();
     render(<RouterProvider router={router} />);
-    expect(await screen.findByText("Our end failed.")).toBeVisible();
+    expect(
+      await screen.findByText("We had a problem on our end."),
+    ).toBeVisible();
   });
 });
 
@@ -855,7 +869,9 @@ describe("the system states' bell (PR #104)", () => {
       failWith: new Error("D1 down"),
       loadBell,
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
     await waitFor(() => {
       expect(bellIs().length).toBeGreaterThan(0);
     });
@@ -964,7 +980,7 @@ describe("X2 · root crash", () => {
       rootFails: { now: true },
     });
 
-    await screen.findByText("Our end failed.");
+    await screen.findByText("We had a problem on our end.");
     expect(state()).toHaveAttribute("data-state", "root-crashed");
     // The 620 column every system state takes (R55·185), not the 390
     // panel 168.1 withdrew at width.
@@ -996,7 +1012,9 @@ describe("X2 · root crash", () => {
     rootFails.now = true;
     await router.navigate({ to: "/closet" });
 
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
     // It is the root's failure on show, not the closet's: the closet's
     // loader has nothing to throw here.
     expect(router.state.matches[0]?.status).toBe("error");
@@ -1013,7 +1031,9 @@ describe("X2 · root crash", () => {
       path: "/closet",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
 
     expect(state()).toHaveAttribute("data-state", "loader-failed");
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -1026,7 +1046,9 @@ describe("X2 · root crash", () => {
       path: "/closet",
       failWith: new Error("D1 down"),
     });
-    await screen.findByText("Our end failed. Your closet is fine.");
+    await screen.findByText(
+      "We had a problem on our end. Your closet is fine.",
+    );
 
     expect(state()).toHaveAttribute("data-state", "loader-failed");
     expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();

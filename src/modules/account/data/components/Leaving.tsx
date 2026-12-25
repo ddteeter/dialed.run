@@ -55,7 +55,7 @@ export function Leaving({
   if (view.state === "scheduled") {
     return (
       <SignedOutPanel
-        heading={`Your account goes on ${view.day}`}
+        heading={`Your account will be deleted on ${view.day}`}
         notice={notice}
       >
         <div
@@ -64,7 +64,7 @@ export function Leaving({
           className="flex flex-col gap-6"
         >
           <p className="m-0 text-lead">
-            You&apos;re signed out on every device. Changed your mind? Log in
+            You&apos;re logged out on every device. Changed your mind? Log in
             before then and choose to keep it.
           </p>
           <LogInOrOpen />
@@ -124,7 +124,7 @@ function KeepOrLeave({
     >
       <p className="m-0 text-lead">
         It&apos;s set to be deleted on {day}, with everything in it. Keep it and
-        your runs, closet and entries come back as they were.
+        your runs, closet, kits and verdicts come back as they were.
       </p>
       {/* Round 28 #12: TYPE.small, muted, under a body that no longer
           promises Strava back. */}

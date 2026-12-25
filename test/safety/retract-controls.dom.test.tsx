@@ -316,7 +316,7 @@ describe("DeleteRun", () => {
         screen.getAllByText(/held while a copyright claim/u).length,
       ).toBeGreaterThan(0);
     });
-    expect(screen.queryByText(/Our end failed/)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/)).toBeNull();
     expect(onDeleted).not.toHaveBeenCalled();
   });
 });

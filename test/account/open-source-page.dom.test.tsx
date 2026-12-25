@@ -220,7 +220,7 @@ describe("OpenSourcePage", () => {
     ).toHaveClass("font-display", "text-display", "uppercase");
     expect(
       screen.getByText(
-        "dialed.run runs on code and type that people chose to give away. Here are all 10 pieces, grouped by licence, with a link to each project.",
+        "dialed.run runs on code and type that people chose to give away. Here are all 10 pieces, grouped by license, with a link to each project.",
       ).tagName,
     ).toBe("P");
   });
@@ -230,7 +230,7 @@ describe("OpenSourcePage", () => {
       groups: [{ ...TYPE, pieces: TYPE.pieces.slice(0, 1) }],
     });
     expect(
-      screen.getByText(/Here are all 1 piece, grouped by licence/u),
+      screen.getByText(/Here are all 1 piece, grouped by license/u),
     ).toBeVisible();
     // And its tallies are heard in the singular too: "1 package" in the
     // contents and under the heading (#1124).
@@ -315,12 +315,12 @@ describe("OpenSourcePage", () => {
   it("prints each group's licence once, closed until asked for, and offers none where there is no text", async () => {
     await renderPage();
     const mit = section("MIT");
-    const read = within(mit).getByText("Read the MIT licence");
+    const read = within(mit).getByText("Read the MIT license");
     expect(read.tagName).toBe("SUMMARY");
     expect(read).toHaveClass("target-line", "underline", "list-none");
     // Its own words already say whose licence it is.
     expect(read).not.toHaveAttribute("aria-label");
-    expect(read).toHaveAccessibleName("Read the MIT licence");
+    expect(read).toHaveAccessibleName("Read the MIT license");
     const details = read.closest("details");
     expect(details).not.toHaveAttribute("open");
     expect(details?.querySelector("p")).toHaveTextContent(
@@ -330,9 +330,9 @@ describe("OpenSourcePage", () => {
     // The licence text, then the rows, with no heading between (R61·331).
     expect(details?.nextElementSibling?.tagName).toBe("UL");
     const ofl = within(section("SIL Open Font License 1.1")).getByText(
-      "Read the licence text",
+      "Read the license text",
     );
-    // Told apart from the other "Read the licence text"s by its group's
+    // Told apart from the other "Read the license text"s by its group's
     // heading, which it is described by (#1639 A19).
     const oflHeading = section("SIL Open Font License 1.1").querySelector("h2");
     expect(ofl).toHaveAccessibleDescription(
@@ -444,8 +444,8 @@ describe("OpenSourcePage", () => {
       within(section("MIT")).getByRole("button", { name: "Show all 5" }),
     );
     const seroval = within(section("MIT")).getAllByRole("listitem")[4];
-    const own = within(seroval ?? document.body).getByText("Licence");
-    expect(own).toHaveAccessibleName("Licence: seroval");
+    const own = within(seroval ?? document.body).getByText("License");
+    expect(own).toHaveAccessibleName("License: seroval");
     expect(own.closest("details")?.querySelector("p")).toHaveTextContent(
       "MIT, with a clause of its own",
     );
@@ -461,7 +461,7 @@ describe("OpenSourcePage", () => {
     expect(section("Third-party notices").nextElementSibling).toBe(tools);
     expect(
       within(tools).getByText(
-        "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and licence.",
+        "We build and test dialed.run with these. None of them ships in the app, so each is credited by name and license.",
       ),
     ).toHaveClass("m-0", "text-small", "text-quiet");
     const [vitest, drizzleKit] = within(tools).getAllByRole("listitem");
@@ -770,7 +770,7 @@ describe("OpenSourcePage", () => {
         },
       ],
     });
-    const read = within(section("MIT")).getByText("Read the MIT licence");
+    const read = within(section("MIT")).getByText("Read the MIT license");
     expect(read.closest("details")).toHaveClass("group");
     expect(read.querySelector("svg")).toHaveClass("group-open:rotate-90");
     expect(read.querySelector(":scope svg path")).toHaveAttribute(

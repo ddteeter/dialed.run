@@ -125,7 +125,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Still off. Our end failed.",
+        "Still off. We had a problem on our end.",
       );
     });
     expect(
@@ -208,7 +208,9 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Turn them back on" }));
-    await screen.findByText("Still off. Our end failed.", { exact: false });
+    await screen.findByText("Still off. We had a problem on our end.", {
+      exact: false,
+    });
     expect(reread).not.toHaveBeenCalled();
   });
 

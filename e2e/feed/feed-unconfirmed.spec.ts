@@ -65,7 +65,7 @@ test("unconfirmed: Useful, Report and Follow open Confirm first, and Unfollow go
   try {
     await page.goto(`/feed/entry/${entryId}`);
     await hydrated(page);
-    await page.getByRole("button", { name: "Report this entry" }).click();
+    await page.getByRole("button", { name: "Report this kit" }).click();
     const reportSheet = page.getByRole("dialog", { name: /^Report /u });
     await expect(reportSheet).toBeVisible();
     await reportSheet

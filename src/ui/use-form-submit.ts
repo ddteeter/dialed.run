@@ -276,7 +276,7 @@ export function classifyFailure(error: unknown): FormFailure {
   // the contract routes an expired session to sign-in carrying the pending
   // payload rather than leaving the user on a dead form.
   if (isAuthRequired(error)) {
-    return { kind: "session", message: "You were signed out." };
+    return { kind: "session", message: "You were logged out." };
   }
   // Behind on the terms (ACC-6), also by its code. Not a failure: where a
   // root provides `ui/terms-refusal`'s answer, the form and control hooks
@@ -308,7 +308,10 @@ export function classifyFailure(error: unknown): FormFailure {
   // never having crossed a structured clone — so the prototype is intact
   // and `instanceof` is safe in a way it is not for a server rejection.
   if (error instanceof TypeError) return DROPPED;
-  return { kind: "server", message: "Our end failed. Nothing changed." };
+  return {
+    kind: "server",
+    message: "We had a problem on our end. Nothing changed.",
+  };
 }
 
 /**

@@ -41,7 +41,7 @@ import { carriedSince } from "../ui/carry-spy";
 
 /**
  * Round 27 #14's deletion screens (ACC-9): U1's Delete account row and
- * its sheet, and the two pages of the week — "Your account goes on …"
+ * its sheet, and the two pages of the week — "Your account will be deleted on …"
  * and "Keep your account?".
  */
 async function renderWithRouter(element: ReactElement) {
@@ -146,7 +146,7 @@ describe("DeleteAccount (U1's last row)", () => {
     ).toBeInTheDocument();
     const day = proseDayLabel(nowSeconds() + DELETION_GRACE_S);
     expect(sheet).toHaveTextContent(
-      `Your runs, closet, entries and photos go in 7 days. Shared runs leave the feed now. Log in before ${day} to keep everything.`,
+      `Your runs, closet, kits, verdicts and photos will be deleted in 7 days. Shared runs leave the feed now. Log in before ${day} to keep everything.`,
     );
     expect(within(sheet).getByLabelText("Current password")).toHaveAttribute(
       "type",
@@ -420,12 +420,12 @@ function leaving(
 }
 
 /**
- * R58·267: the bar holds the wordmark and "Signed in", and neither Log in
+ * R58·267: the bar holds the wordmark and "Logged in", and neither Log in
  * nor Request access.
  */
 function expectSignedInBar(): void {
   const bar = screen.getByRole("banner");
-  expect(within(bar).getByText("Signed in")).toHaveClass(
+  expect(within(bar).getByText("Logged in")).toHaveClass(
     "text-mono-xs",
     "text-muted",
   );
@@ -440,7 +440,9 @@ describe("Leaving (round 27 #14)", () => {
     const { rendered } = leaving({ state: "scheduled", day: "Sat, Oct 4" });
     await rendered;
     expect(
-      screen.getByRole("heading", { name: "Your account goes on Sat, Oct 4" }),
+      screen.getByRole("heading", {
+        name: "Your account will be deleted on Sat, Oct 4",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText("Deletion scheduled")).toHaveClass(
       "text-mono-xs",
@@ -448,7 +450,7 @@ describe("Leaving (round 27 #14)", () => {
     );
     expect(
       screen.getByText(
-        "You're signed out on every device. Changed your mind? Log in before then and choose to keep it.",
+        "You're logged out on every device. Changed your mind? Log in before then and choose to keep it.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -475,7 +477,7 @@ describe("Leaving (round 27 #14)", () => {
     // Signed out here, so the bar keeps its asks.
     const bar = screen.getByRole("banner");
     expect(within(bar).getByRole("link", { name: "Log in" })).toBeVisible();
-    expect(within(bar).queryByText("Signed in")).toBeNull();
+    expect(within(bar).queryByText("Logged in")).toBeNull();
   });
 
   it("asks a runner who logged in inside the week, and Keep brings it back", async () => {
@@ -491,7 +493,7 @@ describe("Leaving (round 27 #14)", () => {
     expectSignedInBar();
     expect(
       screen.getByText(
-        "It's set to be deleted on Sat, Oct 4, with everything in it. Keep it and your runs, closet and entries come back as they were.",
+        "It's set to be deleted on Sat, Oct 4, with everything in it. Keep it and your runs, closet, kits and verdicts come back as they were.",
       ),
     ).toBeInTheDocument();
     // Except Strava, which the request disconnected and Keep does not:
@@ -610,7 +612,7 @@ describe("Leaving (round 27 #14)", () => {
     expect(await screen.findByText(TOO_LATE.message)).toBeInTheDocument();
     expect(screen.getByText("Not kept")).toBeInTheDocument();
     expect(screen.queryByText("Still scheduled")).toBeNull();
-    expect(screen.queryByText("You were signed out.")).toBeNull();
+    expect(screen.queryByText("You were logged out.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Keep my account" }),

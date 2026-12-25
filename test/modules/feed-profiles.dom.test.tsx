@@ -1228,7 +1228,7 @@ describe("Follow, on the control-failure pattern", () => {
     await user.click(screen.getByRole("button", { name: "Following" }));
 
     expect(await screen.findByText("Still following")).toBeVisible();
-    expect(screen.getByText("Our end failed.")).toBeVisible();
+    expect(screen.getByText("We had a problem on our end.")).toBeVisible();
   });
 });
 

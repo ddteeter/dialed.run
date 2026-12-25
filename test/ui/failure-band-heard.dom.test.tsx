@@ -87,7 +87,12 @@ describe("FailureBand's isHeard (#1123)", () => {
   });
 
   it("is read as drawn when nothing says it", () => {
-    render(<FailureBand kicker="Didn't load" message="Our end failed." />);
+    render(
+      <FailureBand
+        kicker="Didn't load"
+        message="We had a problem on our end."
+      />,
+    );
     const { kicker, message } = bandParts();
 
     expect(kicker).not.toHaveAttribute("aria-hidden");
@@ -112,7 +117,11 @@ describe("FailureBand's isHeard (#1123)", () => {
   it("is hidden through a form's failure, under the form's own kicker", () => {
     render(
       <FormFailureBand
-        failure={{ kind: "server", message: "Our end failed.", isHeard: true }}
+        failure={{
+          kind: "server",
+          message: "We had a problem on our end.",
+          isHeard: true,
+        }}
         onRetry={vi.fn()}
       />,
     );

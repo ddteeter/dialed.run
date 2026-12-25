@@ -132,7 +132,9 @@ describe("Review · Blocked", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Unblock" }));
     await user.click(screen.getByRole("button", { name: "Unblock" }));
-    expect(await screen.findAllByText(/Our end failed\./u)).not.toHaveLength(0);
+    expect(
+      await screen.findAllByText(/We had a problem on our end\./u),
+    ).not.toHaveLength(0);
     expect(onStale).not.toHaveBeenCalled();
   });
 

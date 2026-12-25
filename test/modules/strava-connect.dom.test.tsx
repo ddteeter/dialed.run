@@ -301,7 +301,7 @@ describe("StravaConnect: connected", () => {
 
     expect(await screen.findByText("Still connected")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Still connected. Our end failed.",
+      "Still connected. We had a problem on our end.",
     );
     expect(location.reload).not.toHaveBeenCalled();
 

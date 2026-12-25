@@ -30,7 +30,7 @@ export const LINK_WORDS = {
 The ask, naming the address the link goes to.
 */
 export function linkAsk(address: string): string {
-  return `Accounts that sign in with Google confirm by email. We’ll send a link to ${address}. It works once, within the hour.`;
+  return `Accounts that log in with Google confirm by email. We’ll send a link to ${address}. It works once, within the hour.`;
 }
 
 /**

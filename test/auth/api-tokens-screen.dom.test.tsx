@@ -166,7 +166,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     await page({ tokens: [token()] });
     const row = screen.getByRole("listitem");
     expect(row).not.toHaveTextContent(/Expire/u);
-    expect(row).toHaveTextContent(/Made \w{3} \d+ · Used never/u);
+    expect(row).toHaveTextContent(/Created \w{3} \d+ · Used never/u);
     const monos = [...row.querySelectorAll(".font-mono")];
     expect(monos).not.toHaveLength(0);
     expect(monos.filter((mono) => mono.textContent === "")).toEqual([]);
@@ -213,7 +213,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     expect(within(shared).getByText(/^Expires /u)).not.toHaveClass(
       "text-cold-text",
     );
-    expect(shared).toHaveTextContent(/Made \w{3} \d+ · Used \w{3} \d+/u);
+    expect(shared).toHaveTextContent(/Created \w{3} \d+ · Used \w{3} \d+/u);
     // Revoke is a verb in --cold-text, named for its token.
     const revoke = within(shared).getByRole("button", {
       name: "Revoke biglongrun build",
@@ -237,7 +237,7 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
   it("for an account with no password, asks to email a link in place of Create", async () => {
     await page({ tokens: [token()], hasPassword: false });
     const line = screen.getByText(
-      `Accounts that sign in with Google confirm by email. We’ll send a link to ${ADDRESS}. It works once, within the hour.`,
+      `Accounts that log in with Google confirm by email. We’ll send a link to ${ADDRESS}. It works once, within the hour.`,
     );
     expect(line).toHaveClass("text-small", "text-muted");
     expect(
@@ -529,7 +529,7 @@ describe("ApiTokens: Create (Round 30 #6c, Round 70 #411.1–.3)", () => {
     await waitFor(() => {
       expect(onMade).toHaveBeenCalledWith(made);
     });
-    expect(status?.textContent).toBe("Token made.");
+    expect(status?.textContent).toBe("Token created.");
   });
 });
 
@@ -748,23 +748,23 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     expect(document.body).not.toHaveTextContent(VALUE);
   });
 
-  it("answers a repeat press with ALREADY MADE, and Revoke and make another opens Create afresh", async () => {
+  it("answers a repeat press with ALREADY MADE, and Revoke and create another opens Create afresh", async () => {
     const { user, create, revoke, onChanged } = await page();
     const old = token({ id: "01OLD", name: "Home sheet" });
     create.mockResolvedValueOnce({ status: "replayed", token: old });
     const sheet = await openCreate(user);
     await fillAndCreate(user, sheet);
     const replay = await screen.findByRole("dialog", { name: "Home sheet" });
-    expect(replay).toHaveTextContent("Already made");
+    expect(replay).toHaveTextContent("Already created");
     expect(within(replay).queryByRole("button", { name: "Close" })).toBeNull();
     expect(replay).toHaveTextContent(SHOWN_ONCE_WORDS.replayed);
     expect(replay).toHaveTextContent("Home sheet · SHARED ONLY");
     // A replay whose token still works names no revoked day.
     expect(replay).not.toHaveTextContent("Revoked");
     expect(replay).not.toHaveTextContent(VALUE);
-    // Revoke and make another is the ink pill; Done the outline one.
+    // Revoke and create another is the ink pill; Done the outline one.
     const remake = within(replay).getByRole("button", {
-      name: "Revoke and make another",
+      name: "Revoke and create another",
     });
     expect(remake.className).toBe(`target ${INK_PILL}`);
     expect(within(replay).getByRole("button", { name: "Done" }).className).toBe(
@@ -805,7 +805,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
       name: "biglongrun build",
     });
     await user.click(
-      within(replay).getByRole("button", { name: "Revoke and make another" }),
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
     );
     expect(await within(replay).findByText("Not revoked")).toBeVisible();
     await user.click(within(replay).getByRole("button", { name: "Done" }));
@@ -823,7 +823,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     });
     onChanged.mockClear();
     await user.click(
-      within(replay).getByRole("button", { name: "Revoke and make another" }),
+      within(replay).getByRole("button", { name: "Revoke and create another" }),
     );
     expect(
       await within(replay).findByText(TOKENS_WORDS.notOnThisAccount),
@@ -905,7 +905,7 @@ describe("ApiTokens: Revoke (Round 30 #6e, #6f)", () => {
       within(sheet).getByText(TOKENS_WORDS.notOnThisAccount),
     ).toBeVisible();
     expect(TOKENS_WORDS.notOnThisAccount).toBe(
-      "That token isn’t on the account you’re signed in to.",
+      "That token isn’t on the account you’re logged in to.",
     );
     expect(onChanged).not.toHaveBeenCalled();
     expect(pageStatus()?.textContent).not.toContain("Revoked");

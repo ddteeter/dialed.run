@@ -653,7 +653,7 @@ describe("GarmentForm: a picked photo", () => {
     // The cause, and only the cause: "Nothing changed." under "Garment
     // saved, photo didn't." would contradict the garment that saved.
     expect(refused).toHaveTextContent(
-      "Photo not addedGarment saved, photo didn't. Try again?Our end failed.Pick another",
+      "Photo not addedGarment saved, photo didn't. Try again?We had a problem on our end.Pick another",
     );
     expect(refused).not.toHaveTextContent("Nothing changed");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -883,13 +883,13 @@ describe("GarmentForm: editing a garment that has a photo", () => {
     // pick, so the fields stay and the control's band says what is true.
     const band = await screen.findByText("Photo still on");
     expect(band.closest("[data-part='failure-band']")).toHaveTextContent(
-      "Photo still onOur end failed.",
+      "Photo still onWe had a problem on our end.",
     );
     expect(screen.queryByText("Photo not added")).toBeNull();
     expect(screen.queryByText("Pick another")).toBeNull();
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. Our end failed.",
+      "Photo still on. We had a problem on our end.",
     );
     expect(onSaved).not.toHaveBeenCalled();
 

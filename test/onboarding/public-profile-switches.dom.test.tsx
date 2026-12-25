@@ -391,7 +391,9 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
 
     await user.click(counted);
     await waitFor(() => {
-      expect(status).toHaveTextContent(/^Not changed\. Our end failed\.$/u);
+      expect(status).toHaveTextContent(
+        /^Not changed\. We had a problem on our end\.$/u,
+      );
     });
     expect(counted).not.toBeChecked();
     expect(screen.getAllByRole("status")).toHaveLength(1);
@@ -1125,7 +1127,7 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     // A form, as A3 is: a read would start it again and take its band away.
     for (const [failure, cause] of [
       [changedSinceLoaded(), changedMessage()],
-      [new Error("D1 down"), "Our end failed. Nothing changed."],
+      [new Error("D1 down"), "We had a problem on our end. Nothing changed."],
     ] as const) {
       const user = userEvent.setup();
       const onStale = vi.fn();

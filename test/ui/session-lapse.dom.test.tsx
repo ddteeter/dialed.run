@@ -209,7 +209,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "You were signed out.",
+      "You were logged out.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
     expect(sessionStorage.getItem(CARRIED_EMAIL_KEY)).toBeNull();
@@ -221,7 +221,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "Our end failed. Nothing changed.",
+      "We had a problem on our end. Nothing changed.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
   });
@@ -234,7 +234,7 @@ describe("a carrying form's lapsed session (Au7)", () => {
     await press("Submit");
 
     expect(await screen.findByTestId("band")).toHaveTextContent(
-      "You were signed out.",
+      "You were logged out.",
     );
     expect(router.state.location.pathname).toBe("/runs/manual");
   });

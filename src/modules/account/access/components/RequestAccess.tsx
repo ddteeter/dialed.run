@@ -84,7 +84,7 @@ function CheckYourEmail({ email }: Readonly<{ email: string }>): JSX.Element {
       <div data-part="check-email" className="flex flex-col gap-5">
         <p className="m-0 text-lead">
           We sent a link to <strong>{email}</strong>. Open it to hold your place
-          on the list. It lasts {ACCESS_CONFIRM_HOURS} hours.
+          on the list. The link expires in {ACCESS_CONFIRM_HOURS} hours.
         </p>
       </div>
     </SignedOutPanel>

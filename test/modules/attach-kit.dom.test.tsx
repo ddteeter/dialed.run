@@ -1873,10 +1873,10 @@ describe("AttachKit: a failed attach (round 23, item 9)", () => {
 
     const band = await screen.findByText("Nothing attached");
     expect(band.closest("[data-part='failure-band']")).not.toBeNull();
-    expect(screen.getByText("Our end failed.")).toBeVisible();
+    expect(screen.getByText("We had a problem on our end.")).toBeVisible();
     // One status region on the screen, and it says the same.
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Nothing attached. Our end failed.",
+      "Nothing attached. We had a problem on our end.",
     );
     // Not the pink line it used to be, and still where it was.
     expect(screen.queryByText("Couldn't save that. Try again.")).toBeNull();
@@ -3785,7 +3785,7 @@ describe("AttachKit: pieces changed once the kit is attached (#2274)", () => {
     expect(band.closest("[data-part='failure-band']")).not.toBeNull();
     expect(screen.queryByText("Nothing attached")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Not saved. Our end failed.",
+      "Not saved. We had a problem on our end.",
     );
     expect(router.state.location.pathname).toBe("/");
     expectAvailable(primary());

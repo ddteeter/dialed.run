@@ -14,7 +14,7 @@ import {
 import { signOut } from "../../modules/auth/client";
 
 /**
- * Round 27 #14's deletion pages (ACC-9): "Your account goes on …" once a
+ * Round 27 #14's deletion pages (ACC-9): "Your account will be deleted on …" once a
  * runner has asked, signed out; "Keep your account?" when they log in
  * inside the week. Anyone else is sent home.
  */
