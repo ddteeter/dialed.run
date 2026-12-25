@@ -367,8 +367,11 @@ page is recorded as that product's snapshot rather than fetched again.
 ```
 id           text PK   -- ULID
 user_id      text FK
-source       text      -- enum: manual | file | garmin   (Strava is NOT a source;
-                       -- garmin = fetched through Garmin's API, plan 160)
+source       text      -- enum: manual | file | garmin | health   (Strava is NOT a
+                       -- source; garmin = fetched through Garmin's API, plan 160;
+                       -- health = sent by the iOS app from Apple Health, D-256:
+                       -- counts in consensus and the Call, and is left out of
+                       -- every published anonymous total)
 started_at   int       -- epoch seconds
 duration_s   int       -- elapsed: keeps running through a pause (D-111)
 distance_m   real
@@ -386,6 +389,8 @@ reminder_matched_at int -- NULLABLE; the Strava reminder this file run answered 
 rpe          int       -- NULLABLE; the watch's perceived effort 1–10 (FIT workout_rpe ÷ 10)
 effort_source text     -- NULLABLE enum: watch | runner — who picked `effort` (G5)
 device_name  text      -- NULLABLE; Garmin's name for the device, for attribution (G1)
+external_id  text      -- NULLABLE; a Health workout's identifier (design 379).
+                       -- UNIQUE (user_id, source, external_id)
 ```
 
 ### outfit_entries

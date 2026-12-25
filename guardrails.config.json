@@ -65,6 +65,8 @@
     "seedTimeoutSeconds": 120,
     "runtimeModules": ["cloudflare:workers"]
   },
+  "//mutationLock": "Temporary (owner, 2026-12-24). guardrails learns this cap from past push gates but reads only the last 1 MiB of its run log, so it finds too few and falls back to an hour, which a branch with many mutants can outlast. Remove it once guardrails reads back far enough.",
+  "mutationLock": { "maxHoldSeconds": 9000 },
   "ship": {
     "preflight": [
       "node ./node_modules/guardrails-core/dist/cli.mjs lock -- sh -c 'npm run build && npm test && npm run diagrams:check'"
@@ -157,6 +159,11 @@
     {
       "key": "ios/Packages/DialedAdapters/Sources/DialedAdapters/SystemKeychain.swift|unsafe-expression|let status = unsafe SecItemCopyMatching(query, &found)",
       "reason": "Design 390 (#1960): reading a Keychain item has one call, SecItemCopyMatching, which writes through a pointer, so strict memory safety asks for the word. This line and no other. Owner's call, 2026-12-22.",
+      "count": 1
+    },
+    {
+      "key": "src/modules/runs/health-run.ts|analyzer-ignore|// fallow-ignore-next-line code-duplication -- a parameter list: saveHealthRun rhymes with closet's claimSharedRows only in taking a database, a runner's id and three more values",
+      "reason": "Design 379, PR 4 (#1916): semantic mode matches saveHealthRun's parameter list with that of claimSharedRows in closet/service.ts. One saves a Health run and asks for its weather, the other counts new brand and product rows against a daily limit; their bodies share nothing. No reason to change together. Owner's call, 2026-12-21.",
       "count": 1
     },
     {

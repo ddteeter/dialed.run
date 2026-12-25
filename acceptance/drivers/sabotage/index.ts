@@ -80,6 +80,7 @@ const NO_KITS = {
   suggested: NONE,
   openKit: NONE,
   history: NOTHING,
+  openRun: NONE,
 };
 const NO_RECORD = {
   inBand: () => Promise.resolve({ verdicts: [], kitIds: [] }),
@@ -105,6 +106,7 @@ const nullRunner: Runner = {
   },
   runs: {
     logRun: yes({ runId: "null-run" }),
+    sendWorkout: yes({ runId: "null-run", wasThere: false }),
     wear: yes({ kitId: "null-kit" }),
     giveVerdict: yes(undefined),
     ...NO_KITS,
@@ -130,6 +132,7 @@ const refusingRunner: Runner = {
   },
   runs: {
     logRun: REFUSED,
+    sendWorkout: REFUSED,
     wear: REFUSED,
     giveVerdict: REFUSED,
     ...NO_KITS,

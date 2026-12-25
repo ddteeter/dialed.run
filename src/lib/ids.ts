@@ -1,4 +1,4 @@
-import { decodeTime, ulid } from "ulidx";
+import { decodeTime, encodeTime, ulid } from "ulidx";
 import { z } from "zod";
 
 import { textUpTo } from "./sized";
@@ -31,6 +31,15 @@ export function ulidSeconds(id: string): number | undefined {
   return ulidSchema.safeParse(id).success
     ? Math.floor(decodeTime(id) / 1000)
     : undefined;
+}
+
+/**
+ * Whether a ULID says it was minted after `seconds`. A ULID's first ten
+ * characters are its time and sort as it does, so they are compared as
+ * text: an id sent to us can hold a time past any `decodeTime` reads.
+ */
+export function isMintedAfter(id: string, seconds: number): boolean {
+  return id.slice(0, 10) > encodeTime(seconds * 1000, 10);
 }
 
 /**

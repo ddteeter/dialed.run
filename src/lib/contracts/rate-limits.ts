@@ -74,6 +74,8 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
    * - `upload-runner` — one runner's run-file uploads (SA-M29);
    * - `manual-run-runner` — one runner's typed runs and weather retries
    *   in a day;
+   * - `health-run-runner` — the runs one runner's app sends from Apple
+   *   Health in a day (design 379);
    * - `report-runner` — one runner's reports in a day (design 232);
    * - `report-at-once` — one runner's reports a day that hide at once, of
    *   a reason on the removal clock (design 232);
@@ -102,6 +104,7 @@ export const RATE_LIMIT_KINDS_BY_SUBJECT = {
     "enrich-runner",
     "upload-runner",
     "manual-run-runner",
+    "health-run-runner",
     "report-runner",
     "report-at-once",
     "weather-runner",

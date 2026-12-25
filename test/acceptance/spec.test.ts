@@ -194,6 +194,8 @@ function runnerNamed(handle: string): Runner {
     },
     runs: {
       logRun: vi.fn(),
+      sendWorkout: vi.fn(),
+      openRun: vi.fn(),
       picker: vi.fn(),
       suggested: vi.fn(),
       openKit: vi.fn(),

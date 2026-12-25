@@ -258,7 +258,8 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "added_from",
-        about: "file for an uploaded run, manual for one you typed.",
+        about:
+          "file for an uploaded run, manual for one you typed, health for a run from Apple Health.",
         value: (run) => run.source,
       },
       {

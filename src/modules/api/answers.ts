@@ -21,7 +21,13 @@ export type ForwardRefusal = Extract<
  * sign-in's, or a module's, thrown (`./thrown`) or returned as a value.
  */
 export type RowRefusal =
-  ForwardRefusal | Extract<ApiProblemCode, "CONFLICT" | "LINK_DENIED">;
+  | ForwardRefusal
+  | Extract<ApiProblemCode, "CONFLICT" | "DAILY_LIMIT" | "LINK_DENIED">;
+
+/**
+The header a create's key arrives in, and what a 400 about it names.
+*/
+export const KEY_HEADER = "Idempotency-Key";
 
 /**
  * What a row's `run` answers for a refusal it was handed by what it
@@ -33,10 +39,15 @@ export class Refused {
   How many seconds until a limit lets the caller try again, when it said.
   */
   readonly retryAfterS: number | undefined;
+  /**
+  How many a day the limit allows, on a `DAILY_LIMIT`.
+  */
+  readonly limit: number | undefined;
 
-  constructor(code: RowRefusal, retryAfterS?: number) {
+  constructor(code: RowRefusal, retryAfterS?: number, limit?: number) {
     this.code = code;
     this.retryAfterS = retryAfterS;
+    this.limit = limit;
   }
 }
 

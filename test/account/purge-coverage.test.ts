@@ -147,6 +147,7 @@ const ID_NAMES: Readonly<Record<string, IdName>> = {
   claimed_by: { holds: "the queue message working an import" },
   code_id: { holds: "an invite code", table: coreSchema.inviteCodes },
   entry_id: { holds: "an entry", table: coreSchema.outfitEntries },
+  external_id: { holds: "an Apple Health workout (design 379)" },
   garment_id: GARMENT,
   garmin_activity_id: { holds: "a Garmin activity" },
   item_id: GARMENT,

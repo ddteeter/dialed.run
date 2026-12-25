@@ -8,7 +8,6 @@ import { outfitEntries, runs, userProfiles } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import type { Ulid } from "../../src/lib/ids";
 import {
-  DUPLICATE_WINDOW_S,
   countRuns,
   createManualRun,
   retimeRun,
@@ -21,6 +20,7 @@ import {
   listRunPage,
   listRunSummaries,
 } from "../../src/modules/runs/service";
+import { DUPLICATE_WINDOW_S } from "../../src/modules/runs/overlap";
 import { recordManualObservation } from "../../src/modules/weather";
 import { beforeNextWrite } from "../before-write-batch";
 import { makeObservation } from "../feed/helpers";
@@ -114,18 +114,16 @@ describe("createManualRun + findDuplicateRun (102 §1, resilience)", () => {
       title: "Original",
     });
 
-    const atBoundary = await findDuplicateRun(
-      db,
-      userId,
-      startedAt + DUPLICATE_WINDOW_S,
-    );
+    const atBoundary = await findDuplicateRun(db, userId, {
+      startedAt: startedAt + DUPLICATE_WINDOW_S,
+      durationS: 1800,
+    });
     expect(atBoundary).toBeDefined();
 
-    const justOutside = await findDuplicateRun(
-      db,
-      userId,
-      startedAt + DUPLICATE_WINDOW_S + 1,
-    );
+    const justOutside = await findDuplicateRun(db, userId, {
+      startedAt: startedAt + DUPLICATE_WINDOW_S + 1,
+      durationS: 1800,
+    });
     expect(justOutside).toBeUndefined();
   });
 
@@ -333,7 +331,8 @@ describe("findDuplicateRun looks only at the caller's own runs", () => {
       title: "Theirs",
     });
 
-    expect(await findDuplicateRun(db, mine, START + 900)).toBeUndefined();
+    const span = { startedAt: START + 900, durationS: 1800 };
+    expect(await findDuplicateRun(db, mine, span)).toBeUndefined();
   });
 });
 

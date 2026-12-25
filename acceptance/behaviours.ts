@@ -27,6 +27,8 @@ export const behaviours = {
   "session.sign-out": "Signing out ends that session, and nobody else's (Y).",
   "runs.log-by-hand":
     "A run entered by hand is in the runner's runs with its distance and time, and no verdict yet (R1, R).",
+  "health.one-run":
+    "A workout from the runner's Apple Health is one run in their log however often it is sent, and only they can open it (design 379).",
   "verdict.on-the-run":
     "A verdict given on a kit is its run's verdict, and the run counts on every piece in the kit (A2, A3).",
   "kit.picker":

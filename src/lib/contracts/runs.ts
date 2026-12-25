@@ -11,8 +11,26 @@ import { latitudeSchema, longitudeSchema } from "./garments";
 
 // `garmin`: imported through Garmin's API (plan 160), which is what earns
 // the attribution line (G1). A file the runner uploads themselves is
-// `file`, whatever device wrote it.
-export const runSources = ["manual", "file", "garmin"] as const;
+// `file`, whatever device wrote it. `health`: sent by the iOS app from
+// Apple Health (D-256), and never counted in published totals.
+export const runSources = ["manual", "file", "garmin", "health"] as const;
+
+/**
+ * All the app sends of a Health workout (D-256): never its route, heart
+ * rate, energy, cadence, power or the writing app's name.
+ */
+export const HEALTH_RUN_FIELDS = [
+  "startedAt",
+  "durationS",
+  "distanceM",
+  "indoor",
+  "rpe",
+  "lat",
+  "lng",
+  "externalId",
+] as const;
+export type HealthRunField = (typeof HEALTH_RUN_FIELDS)[number];
+
 export const effortSchema = z.enum(["easy", "steady", "workout", "race"]);
 // Who picked `runs.effort` (design G5): the watch's own perceived-effort
 // rating, until the runner taps a chip on A3, after which it is theirs.

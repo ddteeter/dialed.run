@@ -11,7 +11,16 @@
  * entry) so a test can make it fail.
  */
 import type { PrimaryCoreDb } from "../../env";
-import { and, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import { dlqBatchHandler } from "../ops/gave-up";
@@ -62,13 +71,9 @@ import {
   unpairedUploadFor,
   unpairedUploadsWhere,
 } from "./strava";
-import {
-  duplicateRunWhere,
-  findDuplicateRun,
-  initialWeatherStatus,
-  storedStart,
-} from "./service";
+import { findDuplicateRun, initialWeatherStatus, storedStart } from "./service";
 import { MAX_START_AHEAD_SECONDS } from "./inputs";
+import { duplicateRunWhere } from "./overlap";
 
 export interface ConsumerDeps {
   db: PrimaryCoreDb;
@@ -404,22 +409,31 @@ async function didSettle(
   importRow: typeof imports.$inferSelect,
   draft: RunDraft,
 ): Promise<boolean> {
-  const duplicate = await findDuplicateRun(
-    deps.db,
-    importRow.userId,
-    draft.startedAt,
-  );
+  const duplicate = await findDuplicateRun(deps.db, importRow.userId, draft);
   if (duplicate !== undefined) {
     // The run is already in the log, so this copy of its file is not
     // needed either.
     const goes = fileGoes(deps, importRow);
-    await deps.db.batch([
-      deps.db
-        .update(imports)
-        .set({ status: "duplicate", runId: duplicate.id })
-        .where(eq(imports.id, importRow.id)),
+    // Held to that run still being there as the batch runs: its runner can
+    // delete it after the read, and this file is then the activity's only
+    // copy. A miss writes nothing and throws, so the redelivery decides
+    // again (law 3).
+    const stillThere = deps.db
+      .select({ one: sql`1` })
+      .from(runs)
+      .where(eq(runs.id, duplicate.id));
+    const itsImport = eq(imports.id, importRow.id);
+    const endIt = deps.db
+      .update(imports)
+      .set({ status: "duplicate", runId: duplicate.id })
+      .where(and(itsImport, exists(stillThere)));
+    const ended = await runGuarded(deps.db, [
+      ...guarded(deps.db, endIt, "import-duplicate"),
       goes.write,
     ]);
+    if (!ended.ok) {
+      throw new Error("import: the run it duplicates was deleted meanwhile");
+    }
     await goes.settle();
     return true;
   }
@@ -471,7 +485,7 @@ async function didSettle(
   const inWindow = deps.db
     .select({ one: sql`1` })
     .from(runs)
-    .where(duplicateRunWhere(importRow.userId, draft.startedAt));
+    .where(duplicateRunWhere(importRow.userId, draft));
   const unique = rowWhere(runs, row, notExists(inWindow));
   const goes = fileGoes(deps, importRow);
   const saved = await runGuarded(deps.db, [

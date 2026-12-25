@@ -99,6 +99,28 @@ export interface RunView {
   readonly verdict: Verdict | undefined;
 }
 
+/**
+A run, opened by its runner.
+*/
+interface OpenedRun extends RunView {
+  readonly indoor: boolean;
+  /**
+  Whether it came from Apple Health.
+  */
+  readonly fromHealth: boolean;
+}
+
+/**
+A workout as the runner's phone has it. `workoutId` is Health's own, a UUID.
+*/
+interface Workout {
+  readonly workoutId: string;
+  readonly distanceKm: number;
+  readonly minutes: number;
+  readonly startedAt: string;
+  readonly indoor: boolean;
+}
+
 export interface PieceFlag {
   readonly pieceId: string;
   readonly flag: ItemFlag;
@@ -134,6 +156,16 @@ export interface RunsPort {
   logRun(
     input: Readonly<{ distanceKm: number; minutes: number; startedAt: string }>,
   ): Promise<Result<{ readonly runId: string }>>;
+  /**
+  A workout sent from Apple Health: the run it made, or the run it already is.
+  */
+  sendWorkout(
+    workout: Workout,
+  ): Promise<Result<{ readonly runId: string; readonly wasThere: boolean }>>;
+  /**
+  One run, opened by its id: none for a run that is not the runner's.
+  */
+  openRun(runId: string): Promise<OpenedRun | undefined>;
   /**
   What can be worn on a run: none for a run that is not the runner's.
   */

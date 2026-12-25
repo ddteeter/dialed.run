@@ -35,6 +35,7 @@ extension Components {
                     case payloadTooLarge = "PAYLOAD_TOO_LARGE"
                     case linkDenied = "LINK_DENIED"
                     case rateLimited = "RATE_LIMITED"
+                    case dailyLimit = "DAILY_LIMIT"
                     case _internal = "INTERNAL"
                     case upstreamUnavailable = "UPSTREAM_UNAVAILABLE"
                 }
@@ -112,6 +113,8 @@ extension Components {
             internal typealias IssuesPayload = [Components.Schemas.Problem.IssuesPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/Problem/issues`.
             internal var issues: Components.Schemas.Problem.IssuesPayload?
+            /// - Remark: Generated from `#/components/schemas/Problem/limit`.
+            internal var limit: Swift.Int?
             /// Creates a new `Problem`.
             ///
             /// - Parameters:
@@ -121,13 +124,15 @@ extension Components {
             ///   - detail:
             ///   - code:
             ///   - issues:
+            ///   - limit:
             internal init(
                 _type: Swift.String,
                 title: Swift.String,
                 status: Swift.Int,
                 detail: Swift.String? = nil,
                 code: Components.Schemas.Problem.CodePayload,
-                issues: Components.Schemas.Problem.IssuesPayload? = nil
+                issues: Components.Schemas.Problem.IssuesPayload? = nil,
+                limit: Swift.Int? = nil
             ) {
                 self._type = _type
                 self.title = title
@@ -135,6 +140,7 @@ extension Components {
                 self.detail = detail
                 self.code = code
                 self.issues = issues
+                self.limit = limit
             }
             internal enum CodingKeys: String, CodingKey {
                 case _type = "type"
@@ -143,6 +149,7 @@ extension Components {
                 case detail
                 case code
                 case issues
+                case limit
             }
         }
         /// - Remark: Generated from `#/components/schemas/Meta`.
@@ -975,6 +982,7 @@ extension Components {
                     case manual = "manual"
                     case file = "file"
                     case garmin = "garmin"
+                    case health = "health"
                 }
                 /// - Remark: Generated from `#/components/schemas/RunRecordEverything/source/value1`.
                 internal var value1: Components.Schemas.RunRecordEverything.SourcePayload.Value1Payload?
@@ -1316,6 +1324,7 @@ extension Components {
                     case manual = "manual"
                     case file = "file"
                     case garmin = "garmin"
+                    case health = "health"
                 }
                 /// - Remark: Generated from `#/components/schemas/RunRecordSharedAndPublic/source/value1`.
                 internal var value1: Components.Schemas.RunRecordSharedAndPublic.SourcePayload.Value1Payload?
@@ -9296,6 +9305,544 @@ extension Components {
             /// - Parameters:
             ///   - data:
             internal init(data: Components.Schemas.SavedConditions.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Run`.
+        internal struct Run: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Run/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Run/data/id`.
+                internal var id: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Run/data/source`.
+                internal struct SourcePayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Run/data/source/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case manual = "manual"
+                        case file = "file"
+                        case garmin = "garmin"
+                        case health = "health"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/Run/data/source/value1`.
+                    internal var value1: Components.Schemas.Run.DataPayload.SourcePayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/Run/data/source/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `SourcePayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.Run.DataPayload.SourcePayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Run/data/source`.
+                internal var source: Components.Schemas.Run.DataPayload.SourcePayload
+                /// - Remark: Generated from `#/components/schemas/Run/data/startedAt`.
+                internal var startedAt: Foundation.Date
+                /// - Remark: Generated from `#/components/schemas/Run/data/timeZone`.
+                internal var timeZone: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/Run/data/durationS`.
+                internal var durationS: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Run/data/distanceM`.
+                internal var distanceM: Swift.Double
+                /// - Remark: Generated from `#/components/schemas/Run/data/indoor`.
+                internal var indoor: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Run/data/device`.
+                internal var device: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/Run/data/weatherStatus`.
+                internal struct WeatherStatusPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Run/data/weatherStatus/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case none = "none"
+                        case pending = "pending"
+                        case attached = "attached"
+                        case manual = "manual"
+                        case failed = "failed"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/Run/data/weatherStatus/value1`.
+                    internal var value1: Components.Schemas.Run.DataPayload.WeatherStatusPayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/Run/data/weatherStatus/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `WeatherStatusPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.Run.DataPayload.WeatherStatusPayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Run/data/weatherStatus`.
+                internal var weatherStatus: Components.Schemas.Run.DataPayload.WeatherStatusPayload
+                /// - Remark: Generated from `#/components/schemas/Run/data/canSetConditions`.
+                internal var canSetConditions: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Run/data/hasPlace`.
+                internal var hasPlace: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Run/data/conditions`.
+                internal struct ConditionsPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/tempC`.
+                    internal var tempC: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/feelsLikeC`.
+                    internal var feelsLikeC: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/humidity`.
+                    internal var humidity: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/windKph`.
+                    internal var windKph: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/precipMm`.
+                    internal var precipMm: Swift.Double
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/condition`.
+                    internal var condition: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/source`.
+                    internal struct SourcePayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/source/value1`.
+                        internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case visualcrossing = "visualcrossing"
+                            case manual = "manual"
+                        }
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/source/value1`.
+                        internal var value1: Components.Schemas.Run.DataPayload.ConditionsPayload.SourcePayload.Value1Payload?
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/source/value2`.
+                        internal var value2: Swift.String?
+                        /// Creates a new `SourcePayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        internal init(
+                            value1: Components.Schemas.Run.DataPayload.ConditionsPayload.SourcePayload.Value1Payload? = nil,
+                            value2: Swift.String? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try decoder.decodeFromSingleValueContainer()
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try decoder.decodeFromSingleValueContainer()
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                self.value1,
+                                self.value2
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/source`.
+                    internal var source: Components.Schemas.Run.DataPayload.ConditionsPayload.SourcePayload
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/sky`.
+                    internal struct SkyPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/sky/value1`.
+                        internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case dry = "dry"
+                            case damp = "damp"
+                            case rain = "rain"
+                            case snow = "snow"
+                        }
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/sky/value1`.
+                        internal var value1: Components.Schemas.Run.DataPayload.ConditionsPayload.SkyPayload.Value1Payload?
+                        /// - Remark: Generated from `#/components/schemas/Run/data/conditions/sky/value2`.
+                        internal var value2: Swift.String?
+                        /// Creates a new `SkyPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        internal init(
+                            value1: Components.Schemas.Run.DataPayload.ConditionsPayload.SkyPayload.Value1Payload? = nil,
+                            value2: Swift.String? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try decoder.decodeFromSingleValueContainer()
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try decoder.decodeFromSingleValueContainer()
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                self.value1,
+                                self.value2
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/Run/data/conditions/sky`.
+                    internal var sky: Components.Schemas.Run.DataPayload.ConditionsPayload.SkyPayload?
+                    /// Creates a new `ConditionsPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - tempC:
+                    ///   - feelsLikeC:
+                    ///   - humidity:
+                    ///   - windKph:
+                    ///   - precipMm:
+                    ///   - condition:
+                    ///   - source:
+                    ///   - sky:
+                    internal init(
+                        tempC: Swift.Double,
+                        feelsLikeC: Swift.Double,
+                        humidity: Swift.Double,
+                        windKph: Swift.Double,
+                        precipMm: Swift.Double,
+                        condition: Swift.String,
+                        source: Components.Schemas.Run.DataPayload.ConditionsPayload.SourcePayload,
+                        sky: Components.Schemas.Run.DataPayload.ConditionsPayload.SkyPayload? = nil
+                    ) {
+                        self.tempC = tempC
+                        self.feelsLikeC = feelsLikeC
+                        self.humidity = humidity
+                        self.windKph = windKph
+                        self.precipMm = precipMm
+                        self.condition = condition
+                        self.source = source
+                        self.sky = sky
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case tempC
+                        case feelsLikeC
+                        case humidity
+                        case windKph
+                        case precipMm
+                        case condition
+                        case source
+                        case sky
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Run/data/conditions`.
+                internal var conditions: Components.Schemas.Run.DataPayload.ConditionsPayload?
+                /// - Remark: Generated from `#/components/schemas/Run/data/kitId`.
+                internal var kitId: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/Run/data/verdict`.
+                internal struct VerdictPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Run/data/verdict/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case dialed = "dialed"
+                        case aBitWarm = "a_bit_warm"
+                        case wayWarm = "way_warm"
+                        case wayCold = "way_cold"
+                        case aBitCold = "a_bit_cold"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/Run/data/verdict/value1`.
+                    internal var value1: Components.Schemas.Run.DataPayload.VerdictPayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/Run/data/verdict/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `VerdictPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.Run.DataPayload.VerdictPayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Run/data/verdict`.
+                internal var verdict: Components.Schemas.Run.DataPayload.VerdictPayload?
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - source:
+                ///   - startedAt:
+                ///   - timeZone:
+                ///   - durationS:
+                ///   - distanceM:
+                ///   - indoor:
+                ///   - device:
+                ///   - weatherStatus:
+                ///   - canSetConditions:
+                ///   - hasPlace:
+                ///   - conditions:
+                ///   - kitId:
+                ///   - verdict:
+                internal init(
+                    id: Swift.String,
+                    source: Components.Schemas.Run.DataPayload.SourcePayload,
+                    startedAt: Foundation.Date,
+                    timeZone: Swift.String? = nil,
+                    durationS: Swift.Int,
+                    distanceM: Swift.Double,
+                    indoor: Swift.Bool,
+                    device: Swift.String? = nil,
+                    weatherStatus: Components.Schemas.Run.DataPayload.WeatherStatusPayload,
+                    canSetConditions: Swift.Bool,
+                    hasPlace: Swift.Bool,
+                    conditions: Components.Schemas.Run.DataPayload.ConditionsPayload? = nil,
+                    kitId: Swift.String? = nil,
+                    verdict: Components.Schemas.Run.DataPayload.VerdictPayload? = nil
+                ) {
+                    self.id = id
+                    self.source = source
+                    self.startedAt = startedAt
+                    self.timeZone = timeZone
+                    self.durationS = durationS
+                    self.distanceM = distanceM
+                    self.indoor = indoor
+                    self.device = device
+                    self.weatherStatus = weatherStatus
+                    self.canSetConditions = canSetConditions
+                    self.hasPlace = hasPlace
+                    self.conditions = conditions
+                    self.kitId = kitId
+                    self.verdict = verdict
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                    case source
+                    case startedAt
+                    case timeZone
+                    case durationS
+                    case distanceM
+                    case indoor
+                    case device
+                    case weatherStatus
+                    case canSetConditions
+                    case hasPlace
+                    case conditions
+                    case kitId
+                    case verdict
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Run/data`.
+            internal var data: Components.Schemas.Run.DataPayload
+            /// Creates a new `Run`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.Run.DataPayload) {
+                self.data = data
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case data
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HealthRun`.
+        internal struct HealthRun: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HealthRun/data`.
+            internal struct DataPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/HealthRun/data/runId`.
+                internal var runId: Swift.String
+                /// - Remark: Generated from `#/components/schemas/HealthRun/data/deduplicated`.
+                internal var deduplicated: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/HealthRun/data/weatherStatus`.
+                internal struct WeatherStatusPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/HealthRun/data/weatherStatus/value1`.
+                    internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case none = "none"
+                        case pending = "pending"
+                        case attached = "attached"
+                        case manual = "manual"
+                        case failed = "failed"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/HealthRun/data/weatherStatus/value1`.
+                    internal var value1: Components.Schemas.HealthRun.DataPayload.WeatherStatusPayload.Value1Payload?
+                    /// - Remark: Generated from `#/components/schemas/HealthRun/data/weatherStatus/value2`.
+                    internal var value2: Swift.String?
+                    /// Creates a new `WeatherStatusPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - value1:
+                    ///   - value2:
+                    internal init(
+                        value1: Components.Schemas.HealthRun.DataPayload.WeatherStatusPayload.Value1Payload? = nil,
+                        value2: Swift.String? = nil
+                    ) {
+                        self.value1 = value1
+                        self.value2 = value2
+                    }
+                    internal init(from decoder: any Swift.Decoder) throws {
+                        var errors: [any Swift.Error] = []
+                        do {
+                            self.value1 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        do {
+                            self.value2 = try decoder.decodeFromSingleValueContainer()
+                        } catch {
+                            errors.append(error)
+                        }
+                        try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                            [
+                                self.value1,
+                                self.value2
+                            ],
+                            type: Self.self,
+                            codingPath: decoder.codingPath,
+                            errors: errors
+                        )
+                    }
+                    internal func encode(to encoder: any Swift.Encoder) throws {
+                        try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                            self.value1,
+                            self.value2
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/HealthRun/data/weatherStatus`.
+                internal var weatherStatus: Components.Schemas.HealthRun.DataPayload.WeatherStatusPayload
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - runId:
+                ///   - deduplicated:
+                ///   - weatherStatus:
+                internal init(
+                    runId: Swift.String,
+                    deduplicated: Swift.Bool,
+                    weatherStatus: Components.Schemas.HealthRun.DataPayload.WeatherStatusPayload
+                ) {
+                    self.runId = runId
+                    self.deduplicated = deduplicated
+                    self.weatherStatus = weatherStatus
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case runId
+                    case deduplicated
+                    case weatherStatus
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/HealthRun/data`.
+            internal var data: Components.Schemas.HealthRun.DataPayload
+            /// Creates a new `HealthRun`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            internal init(data: Components.Schemas.HealthRun.DataPayload) {
                 self.data = data
             }
             internal enum CodingKeys: String, CodingKey {
