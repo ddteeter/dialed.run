@@ -71,10 +71,12 @@ struct AppPage {
     let email = website.textFields.matching(named("Email")).firstMatch
     let password = website.secureTextFields.matching(named("Password")).firstMatch
     XCTAssertTrue(email.waitForExistence(timeout: 30), "the website's Log in")
-    email.tap()
-    email.typeText(account.email)
+    // The password goes first: the bar over the keyboard covers its field
+    // once Email has the keyboard, and never reaches Email's.
     password.tap()
-    password.typeText("\(account.password)\n")
+    password.typeText(account.password)
+    email.tap()
+    email.typeText("\(account.email)\n")
     refuseTheOfferToSave()
     XCTAssertTrue(password.waitForNonExistence(timeout: 30), "still on Log in")
   }
