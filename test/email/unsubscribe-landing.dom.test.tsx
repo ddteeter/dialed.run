@@ -14,11 +14,6 @@ import { UnsubscribeLanding } from "../../src/modules/email/components/Unsubscri
 import type { SubscriptionLanding } from "../../src/modules/email/landing";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * The unsubscribe landing (round 26 #19, D-64): opening the link asks,
  * its one button unsubscribes, and "Turn them back on" undoes it on the

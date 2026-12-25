@@ -92,8 +92,16 @@ Object.defineProperties(HTMLCanvasElement.prototype, {
   },
 });
 
+/**
+ * The next test starts on a fresh document, as a full page load does:
+ * nothing drawn, and not stamped as hydrated. `cleanup` empties the body
+ * and leaves `<html>`, where any screen drawn in `Layout` puts its stamp
+ * (`ui/use-hydrated.ts`), so a later first render would take itself for a
+ * client navigation's.
+ */
 afterEach(() => {
   cleanup();
+  delete document.documentElement.dataset.hydrated;
 });
 
 /**

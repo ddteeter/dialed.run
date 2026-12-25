@@ -16,7 +16,6 @@ import {
   sweepExpiredStates,
 } from "../auth/expired-rows";
 import { linkTypedGarments } from "../closet";
-import { backfillGenders } from "../closet/genders";
 import { sweepRateLimits, Uncounted } from "../ops/limits";
 import { sweepCopyrightHolds } from "../feed/moderation";
 import { fillMissingTimeZones } from "../onboarding";
@@ -907,9 +906,6 @@ async function runDailyDigest(
         });
       }
     },
-    // Design 369 §5: the products and garments made before the gender
-    // column get one, until there is nothing left to fill.
-    () => backfillGenders(db),
     // D5: the morning email, every day, even when every number is zero
     // (task 125 · OPS-11, through task 126's email module).
     () => oweDigestEmail(db, upkeep.digestMail),

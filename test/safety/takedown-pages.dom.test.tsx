@@ -31,11 +31,6 @@ import type { TurnstileApi } from "../../src/ui/Turnstile";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * `/takedown` and Review's removal requests (design 136, D-117), with
  * their server functions handed in as the routes hand them.

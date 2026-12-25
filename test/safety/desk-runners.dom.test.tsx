@@ -31,11 +31,6 @@ import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * D8 (round 27 #22), its Rename (#16) and Close account (D3), and SAF-6's
  * takedown form — what an operator can do, and what they are told.

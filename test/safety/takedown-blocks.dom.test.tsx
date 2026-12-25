@@ -14,11 +14,6 @@ import { changedSinceLoaded } from "../../src/lib/seen-revision";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Review's Blocked section (design 137): each block on `/takedown`, and
  * its Unblock, which asks in place first.

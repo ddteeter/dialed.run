@@ -1,14 +1,13 @@
 import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { runConditions, userProfiles } from "../../../src/db/schema-core";
 import { env } from "../../../src/env";
 import type { WeatherObservation } from "../../../src/lib/contracts";
 import type { ForecastFetch } from "../../../src/modules/call/request";
 import { callTab } from "../../../src/modules/call/tab";
-import type * as Consensus from "../../../src/modules/feed/consensus";
-import { yourConditionsConsensus } from "../../../src/modules/feed/consensus";
+import * as consensus from "../../../src/modules/feed/consensus";
 import { queriesDuring } from "../../d1-spy";
 import type { CallTabView } from "../../../src/modules/call/screen";
 import type { CallTabDeps } from "../../../src/modules/call/tab/tab";
@@ -43,15 +42,6 @@ const FORECAST: WeatherObservation = {
   precipMm: 0,
   condition: "Clear",
 };
-
-// The consensus as it is, watched, so one test can make it fail.
-vi.mock("../../../src/modules/feed/consensus", async (importOriginal) => {
-  const actual = await importOriginal<typeof Consensus>();
-  return {
-    ...actual,
-    yourConditionsConsensus: vi.fn(actual.yourConditionsConsensus),
-  };
-});
 
 /**
 The verdict count `hasAnyVerdict` asks, when no counted run answers it.
@@ -317,7 +307,12 @@ describe("the runners in the hour's conditions", () => {
   it("are none when their read fails, and the failure is reported", async () => {
     const userId = await aRunnerWithRuns(15);
     const failure = new Error("consensus down");
-    vi.mocked(yourConditionsConsensus).mockRejectedValueOnce(failure);
+    const read = vi
+      .spyOn(consensus, "yourConditionsConsensus")
+      .mockRejectedValueOnce(failure);
+    onTestFinished(() => {
+      read.mockRestore();
+    });
     const deps = forecasting();
 
     const tab = await callTab(userId, {}, deps);

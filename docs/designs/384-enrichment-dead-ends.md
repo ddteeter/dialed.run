@@ -95,4 +95,6 @@ Every page in a test is invented, on `example` addresses.
 
 ## Open questions
 
-- #2015's words and place on the Desk are the owner's; asked before PR 2.
+- #2015 (owner, 2026-12-21): gender joins WRONG?'s fields after Name, with
+  the closet form's four choices; the Desk applies it like any other. A gender
+  that another product of the same name has is refused, as a taken name is.

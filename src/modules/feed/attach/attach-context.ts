@@ -25,6 +25,7 @@ import { z } from "zod";
 import { runs } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { ulidSchema } from "../../../lib/ids";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { runsWithEntry } from "../../runs";
 import { type Conditions, observationsForRuns } from "../conditions";
 import { pickerGroups } from "./picker";
@@ -76,11 +77,13 @@ async function ownRun(userId: string, runId: string) {
 /**
  * The run's conditions. Read from `DIALED_WEATHER` by the run's own cache
  * key — a second database, so the correlation is assembled in code and not
- * joined (CLAUDE.md, D1 discipline's one exception).
+ * joined (CLAUDE.md, D1 discipline's one exception). From its primary, as
+ * the runs screens read it: the runner may have just set them (#2248).
  */
 async function conditionsOf(
   run: NonNullable<Awaited<ReturnType<typeof ownRun>>>,
 ): Promise<Conditions | undefined> {
+  pinPrimary("weather");
   const observations = await observationsForRuns([run]);
   return observations.get(run.id);
 }

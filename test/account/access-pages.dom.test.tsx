@@ -55,11 +55,6 @@ import { bracketed } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { atWidth } from "../ui/desk-width";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Au5 · Request access and Desk D7 · Access (task 126, ACC-5; round 26
  * #20), with their server functions handed in as the routes hand them.

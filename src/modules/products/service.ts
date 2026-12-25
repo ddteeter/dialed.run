@@ -39,7 +39,7 @@ import {
 import { readInChunks } from "../../lib/chunked";
 import { firstRowWhere } from "../../lib/sql/keyed-read";
 import { qualified } from "../../lib/sql/qualified";
-import { hasWrittenSpecs } from "./apply-extraction";
+import { hasWrittenSpecs, ledgerPage } from "./apply-extraction";
 import { addProductLink } from "./links";
 import {
   brandNamed,
@@ -666,7 +666,8 @@ export async function getProductForDetail(
       hasSpecs: hasWrittenSpecs(row.extracted),
       createdAt: row.createdAt,
       tries: row.extractionTries ?? undefined,
-      sourceUrl: applied?.url ?? row.sourceUrl ?? undefined,
+      sourceUrl:
+        ledgerPage(row.extracted) ?? applied?.url ?? row.sourceUrl ?? undefined,
       setAsideUrl: setAsideUrl ?? undefined,
     },
   };
@@ -677,6 +678,7 @@ export async function getProductForDetail(
  * read (design 364 §3). Not `source_url`, which moves to a brand's link as
  * it arrives, before it is read: F names the page that said what it shows,
  * and while a brand's page is still to be read that is the retailer's.
+ * For a product whose ledger does not name its page (`ledgerPage`).
  */
 function lastReadPage(db: Db, productId: string) {
   return db

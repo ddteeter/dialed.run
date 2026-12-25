@@ -13,6 +13,7 @@ const NOTHING = z.null().parse(JSON.parse("null"));
 
 const BLANK = {
   name: "Harrier",
+  gender: NOTHING,
   weight: NOTHING,
   fabric: NOTHING,
   windResistant: NOTHING,
@@ -32,6 +33,7 @@ describe("a correction's value written to the product", () => {
       name: "Women's Harrier",
       normalizedName: "harrier",
     });
+    expect(productPatch("gender", "women")).toStrictEqual({ gender: "women" });
     expect(productPatch("weight", "heavy")).toStrictEqual({ weight: "heavy" });
     expect(productPatch("fabric", "merino")).toStrictEqual({
       fabric: "merino",
@@ -54,6 +56,7 @@ describe("a correction's value written to the product", () => {
   });
 
   it("refuses an enum value the closet form would not offer", () => {
+    expect(() => productPatch("gender", "mens")).toThrow();
     expect(() => productPatch("weight", "medium")).toThrow();
     expect(() => productPatch("fabric", "silk")).toThrow();
   });
@@ -68,6 +71,7 @@ describe("what the product says now", () => {
     expect(
       currentValues({
         name: "Harrier",
+        gender: "women",
         weight: "light",
         fabric: "merino",
         windResistant: true,
@@ -77,6 +81,7 @@ describe("what the product says now", () => {
       }),
     ).toStrictEqual({
       name: "Harrier",
+      gender: "women",
       weight: "light",
       fabric: "merino",
       wind: "yes",

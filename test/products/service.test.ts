@@ -27,6 +27,7 @@ import {
   productSnapshots,
   rateLimits,
   wardrobeItems,
+  productLinks,
 } from "../../src/db/schema-core";
 import {
   addProductLink,
@@ -140,6 +141,8 @@ describe("products: the first pasted link (design 163, Q1)", () => {
 
   it("keeps the first link when a later paste brings another", async () => {
     const { brandId } = await made("https://janji.com/p/rover");
+    // Seen earlier: two saves in one millisecond have no order.
+    await db().update(productLinks).set({ firstSeenAt: 1 });
     const again = await createOrGetProduct(db(), {
       brandId,
       name: "Rover Half-Zip",

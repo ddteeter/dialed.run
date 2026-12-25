@@ -195,6 +195,12 @@ describe("isMet", () => {
     expect(isMet("matrix.os == 'dev'", {}, "dev")).toBe(false);
   });
 
+  it("never holds on a step CI runs only after a failure", () => {
+    expect(
+      isMet("failure() && env.RUN == 'true'", { RUN: "true" }, "dev"),
+    ).toBe(false);
+  });
+
   it("throws on a term it does not understand", () => {
     expect(() =>
       isMet("env.RUN == 'true' || always()", { RUN: "true" }, "dev"),

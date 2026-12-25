@@ -48,6 +48,7 @@ import {
 } from "../../db/schema-core";
 import { coreDb } from "../../env";
 import { readInChunks } from "../../lib/chunked";
+import { pinPrimary } from "../../lib/sql/d1-session";
 import type { WeatherObservation } from "../../lib/contracts";
 import { PAGE_MAX } from "../../lib/contracts/api-v1/reads";
 import { runCursorOf, type ApiRun } from "../../lib/contracts/api-v1/runs";
@@ -86,12 +87,14 @@ export interface RunDeps {
 
 /**
  * The Worker's own: `garmin` runs for the account `garminConfigFor`
- * names and no other, and the weather barrel's reads.
+ * names and no other, and the weather barrel's reads, from the weather
+ * primary, since every run here is the holder's own (#2248).
  */
 export function runDeps(
   vars: Parameters<typeof garminConfigFor>[0],
   userId: string,
 ): RunDeps {
+  pinPrimary("weather");
   return {
     servesGarmin: garminConfigFor(vars, userId) !== undefined,
     observations: observationsForRuns,

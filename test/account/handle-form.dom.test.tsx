@@ -40,11 +40,6 @@ function keysOf(claim: Mock<Claim>) {
   return claim.mock.calls.map(([input]) => input.data.idempotencyKey);
 }
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * O0 and Settings › Username (round 26 #7): one field, checked on Next,
  * lowercased as typed, and the server's "taken" landing on the field.

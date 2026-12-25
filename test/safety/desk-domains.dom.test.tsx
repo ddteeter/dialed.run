@@ -14,11 +14,6 @@ import { renderWithRouter } from "../modules/run-fixtures";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Desk · Denied domains (#1166): Deny domain with its confirm, and the
  * list with Undeny, with their server functions handed in as the route

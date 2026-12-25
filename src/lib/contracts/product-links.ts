@@ -28,8 +28,8 @@ export type ProductCodeSource = (typeof PRODUCT_CODE_SOURCES)[number];
 
 /**
  * Where a match was asked: a pasted link's read, or a save that would
- * create; or the gender backfill (design 369 §5), which logs only the
- * products it leaves.
+ * create. `backfill` is the once-only gender backfill's (design 369 §5),
+ * which finished and is gone (design 384): kept for the rows it wrote.
  */
 export const MATCH_PATHS = ["read", "save", "backfill"] as const;
 export type MatchPath = (typeof MATCH_PATHS)[number];
@@ -43,8 +43,8 @@ export type MatchPath = (typeof MATCH_PATHS)[number];
  * renamed a product, with its old name and its new. And `gender_held`
  * (design 369 §6): a save that would make a second cut of a name while
  * the old identity index (brand and name, no gender) still stands, which
- * falls back to the product it refuses for, and a backfill that would
- * make two products one identity, which leaves the second as it was.
+ * falls back to the product it refuses for, and the backfill, where it
+ * would have made two products one identity, and left the second.
  */
 export const MATCH_RULES = [
   "code",

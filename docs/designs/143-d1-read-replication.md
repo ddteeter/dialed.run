@@ -25,7 +25,10 @@ never reads a replica.
   `verifiedUserId()` read that column in the batch they already send, so it
   costs no round trip; signed-out and `optionalUserId()` pages use the
   cookie alone. Weather opens
-  `first-unconstrained`, because cron is its only writer.
+  `first-unconstrained`. _Changed by #2248:_ cron is not its only writer
+  (a runner sets a band, a retry fetches a reading), so what reads a
+  runner's own runs pins the weather primary. Everyone else's runs are
+  still read from any replica.
 - **Write-class gates pin the primary.** `verifiedUserId()` is already the
   one gate for writes other runners can see (D-113), and
   `verification-class.test.ts` classifies every function. Calling it

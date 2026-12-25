@@ -1,11 +1,12 @@
 /**
  * A product row and a correction's value, each read as the other. Pure, so
- * the seven fields' two directions are tested side by side.
+ * the fields' two directions are tested side by side.
  */
 import { sql, type SQL } from "drizzle-orm";
 
 import { brands, products } from "../../db/schema-core";
 import { fabricSchema, weightSchema } from "../../lib/contracts/garments";
+import { productGenderSchema } from "../../lib/contracts/product-genders";
 import type { CorrectionField } from "../../lib/contracts/product-corrections";
 import { identityName } from "./matching";
 
@@ -33,6 +34,9 @@ export function productPatch(
       // The name's gender word stays in the name, out of the identity
       // (design 369 §1); the product keeps its gender.
       return { name: value, normalizedName: identityName(value) };
+    }
+    case "gender": {
+      return { gender: productGenderSchema.parse(value) };
     }
     case "weight": {
       return { weight: weightSchema.parse(value) };
@@ -69,6 +73,7 @@ export function currentValues(
   row: Pick<
     ProductRow,
     | "name"
+    | "gender"
     | "weight"
     | "fabric"
     | "windResistant"
@@ -79,6 +84,7 @@ export function currentValues(
 ): Partial<Record<CorrectionField, string>> {
   const values: Record<CorrectionField, string | null | undefined> = {
     name: row.name,
+    gender: row.gender,
     weight: row.weight,
     fabric: row.fabric,
     wind: yesNo(row.windResistant),
@@ -111,6 +117,7 @@ export function brandNameColumn() {
 export function productFactColumns() {
   return {
     name: products.name,
+    gender: products.gender,
     weight: products.weight,
     fabric: products.fabric,
     windResistant: products.windResistant,

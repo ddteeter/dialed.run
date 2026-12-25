@@ -116,6 +116,16 @@ describe("clusters do not overlap", () => {
   });
 });
 
+describe("a chain of near names", () => {
+  it.each([
+    [["thermal tight", "thermal tights", "thermal tights 2"]],
+    [["thermal tights 2", "thermal tight", "thermal tights"]],
+  ])("is one cluster, so no product is counted twice (#2250): %j", (names) => {
+    // "tight" and "tights 2" are two apart; "tights" is near both.
+    expect(clustersIn(names)).toEqual([names]);
+  });
+});
+
 describe("the edges of the matching rule", () => {
   it("does not treat a name as a duplicate of itself", () => {
     // `areNearlyTheSame` refuses an exact match, which is what stops a
@@ -207,8 +217,7 @@ describe("the edges of the matching rule", () => {
     // each pair from both ends and a half-working rule still finds the
     // cluster on the second pass. Three names, longest first, is what
     // makes the halves visible: asking in one direction only, "elite
-    // 1000" collects nothing, and the mess arrives as two overlapping
-    // clusters instead of one.
+    // 1000" collects nothing, and the cluster arrives without all three.
     expect(clustersIn(["elite 1000", "elite 100", "elite 10"])).toEqual([
       ["elite 1000", "elite 100", "elite 10"],
     ]);

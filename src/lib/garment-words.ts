@@ -1,4 +1,5 @@
 import type { fabricSchema, weightSchema } from "./contracts";
+import type { ProductGender } from "./contracts/product-genders";
 
 /**
  * Display names for the closet form's weight and fabric selects — "the
@@ -22,6 +23,18 @@ export const FABRIC_LABELS: Readonly<
   cotton: "Cotton",
   blend: "Blend",
   down: "Down",
+};
+
+/**
+ * Each gender as a choice names it (design 369 §4): the closet form's
+ * select, WRONG?'s and the Desk's rows (#2015). A placeholder until Design
+ * answers the form's ask (#1868).
+ */
+export const GENDER_LABELS: Readonly<Record<ProductGender, string>> = {
+  men: "Men's",
+  women: "Women's",
+  unisex: "Unisex",
+  kids: "Kids'",
 };
 
 /**

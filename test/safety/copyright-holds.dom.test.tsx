@@ -19,11 +19,6 @@ import { nowSeconds } from "../../src/lib/now";
 import { drawnText } from "../modules/spoken-text";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * D-130: Review's copyright holds, and the Desk actions on one —
  * "Counter-notice received", then "Court action filed", then, once the

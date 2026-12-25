@@ -30,12 +30,22 @@ export interface TypedPlace {
   readonly regionOrCountry?: string;
 }
 
+/**
+ * A typed region or country written as initials, read as the code it is:
+ * `normalizeIdentity` leaves "D.C." as "d c" and "U.S.A." as "u s a".
+ * Any other name keeps its spaces.
+ */
+function initialsJoined(key: string): string {
+  const words = key.split(" ");
+  return words.every((word) => word.length === 1) ? words.join("") : key;
+}
+
 export function readTypedPlace(label: string): TypedPlace {
-  const parts = label
+  const [city = "", ...around] = label
     .split(",")
     .map((part) => normalizeIdentity(part))
     .filter((part) => part !== "");
-  const [city = "", second, ...rest] = parts;
+  const [second, ...rest] = around.map((part) => initialsJoined(part));
   if (second === undefined) return { city };
   const country = rest.at(-1);
   return country === undefined
@@ -58,10 +68,14 @@ function regionIs(key: string): SQL | undefined {
   );
 }
 
+/**
+ * A typed country: by name, or by its two-letter or three-letter code.
+ * "UK" is the United Kingdom, whose ISO code, and so GeoNames', is GB.
+ */
 function countryIs(key: string): SQL | undefined {
   return or(
     eq(cities.countryKey, key),
-    eq(sql`lower(${cities.countryCode})`, key),
+    eq(sql`lower(${cities.countryCode})`, key === "uk" ? "gb" : key),
     eq(sql`lower(${cities.countryCode3})`, key),
   );
 }

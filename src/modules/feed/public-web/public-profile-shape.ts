@@ -59,10 +59,13 @@ export interface PublicProfile {
 export const FIRST_KITS = 3;
 
 /**
-"Show {N} more", or nothing when the page already lists every kit.
+"Show {N} more", or nothing when the page already lists every kit, or is
+the one the link opens, which stops at a hundred.
 */
 export function moreKits(profile: PublicProfile): number {
-  return profile.kitCount - profile.kits.length;
+  return profile.kits.length > FIRST_KITS
+    ? 0
+    : profile.kitCount - profile.kits.length;
 }
 
 type HeadMeta = { name: string; content: string } | { title: string };

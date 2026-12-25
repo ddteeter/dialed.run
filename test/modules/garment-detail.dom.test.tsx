@@ -684,6 +684,15 @@ describe("GarmentDetail: stats", () => {
     );
   });
 
+  it("leaves off a mileage that would print as 0, as the tile does (#2245)", async () => {
+    await renderWithRouter(
+      garment({
+        overrides: { performance: performance({ runCount: 1, mileageM: 499 }) },
+      }),
+    );
+    expect(part("stats")).not.toHaveTextContent("logged");
+  });
+
   it("prints the mileage in the runner's unit, as the tile does (N1-06)", async () => {
     await renderWithRouter(
       garment({
