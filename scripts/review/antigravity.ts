@@ -51,6 +51,7 @@ export function antigravitySkip(): string | undefined {
   const result = spawnSync(AGY, ["usage", "--json"], {
     encoding: "utf8",
     timeout: 60_000,
+    killSignal: "SIGKILL",
   });
   if (result.error !== undefined) return "not installed, or not answering";
   const usage = fallbackUsage(result.stdout);
@@ -98,6 +99,7 @@ function checkHook(command: string, cwd: string): void {
     input: JSON.stringify({
       toolCall: { name: "run_command", args: { CommandLine: "touch x" } },
     }),
+    killSignal: "SIGKILL",
   });
   if (!probe.stdout.includes('"decision":"deny"')) {
     throw new Error(`the read-only hook does not work: ${probe.stderr}`);
@@ -196,6 +198,7 @@ export function reviewWithAntigravity(review: FallbackReview): string {
         maxBuffer: 1 << 28,
         stdio: ["ignore", "pipe", "inherit"],
         timeout: (LIMIT_MINUTES + 1) * 60_000,
+        killSignal: "SIGKILL",
       },
     );
     // agy ignores a hook that fails, so look at what it left behind too.
