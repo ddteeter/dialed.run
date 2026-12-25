@@ -876,6 +876,44 @@ describe("connectFromCallback (the callback, as one decision)", () => {
     expect(connection?.refreshToken).toBe("refresh-1");
   });
 
+  it("answers a reload after connecting as connected, with no second exchange (#2298)", async () => {
+    const db = primaryCoreDb();
+    const userId = newUlid();
+    const exchangeCode = vi.fn(
+      (...args: Parameters<StravaApi["exchangeCode"]>) =>
+        fakeApi().exchangeCode(...args),
+    );
+    const api = { ...fakeApi(), exchangeCode };
+    const spy = captureExceptionSpy();
+    await connectFromCallback(db, api, userId, GOOD, spy.captureException);
+
+    // The first load cleared the state cookie, so the reload has none.
+    const reloaded = await connectFromCallback(
+      db,
+      api,
+      userId,
+      { ...GOOD, expectedState: undefined },
+      spy.captureException,
+    );
+
+    expect(reloaded).toStrictEqual({ ok: true });
+    expect(exchangeCode).toHaveBeenCalledTimes(1);
+    // The same callback for a runner who never connected is still refused.
+    const stranger = await connectFromCallback(
+      db,
+      api,
+      newUlid(),
+      { ...GOOD, expectedState: undefined },
+      spy.captureException,
+    );
+    expect(stranger).toStrictEqual({
+      ok: false,
+      reason: "That connection link expired. Try again.",
+      full: false,
+    });
+    expect(exchangeCode).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses a forged callback without calling Strava", async () => {
     const db = primaryCoreDb();
     const userId = newUlid();

@@ -392,6 +392,12 @@ export type StravaConnectResult =
  * the screen says so and offers Try again, where a throw from a loader was
  * a crash page. It is reported, because a failure here that is not the
  * capacity is something we did not expect.
+ *
+ * A callback refused before the exchange is read against the runner's
+ * connection first (#2298). The page's first load clears the state cookie,
+ * so a reload after connecting arrives with nothing to compare, and "not
+ * connected" would be false. It is answered as the first load was, ahead
+ * of the count, so it spends no exchange.
  */
 export async function connectFromCallback(
   db: PrimaryCoreDb,
@@ -401,7 +407,11 @@ export async function connectFromCallback(
   captureException: (error: unknown, context: Record<string, string>) => void,
 ): Promise<StravaConnectResult> {
   const outcome = stravaCallbackOutcome(callback);
-  if (!outcome.ok) return { ...outcome, full: false };
+  if (!outcome.ok) {
+    return (await isStravaConnected(db, userId))
+      ? { ok: true }
+      : { ...outcome, full: false };
+  }
   if (api === undefined) {
     return { ok: false, reason: "Strava isn't configured yet.", full: false };
   }
