@@ -1,22 +1,19 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { runAt } from "../../acceptance/drivers/api";
-import type { HttpCaller } from "../../acceptance/drivers/http";
+import { runAt } from "../../drivers/api";
+import type { HttpCaller } from "../../drivers/http";
 import {
   inProcess,
   type Transport,
-} from "../../acceptance/drivers/http/transport";
-import { registryOf, specsFor } from "../../acceptance/dsl";
-import {
-  HTTP_CALLERS,
-  httpDriverAs,
-} from "../../acceptance/hosts/http/callers";
+} from "../../drivers/http/transport";
+import { registryOf, specsFor } from "../../dsl";
+import { HTTP_CALLERS, httpDriverAs } from "../http/callers";
 import {
   type NotCovered,
   operationsNotCovered,
-} from "../../acceptance/operations-not-covered";
-import { matchOperation } from "../../src/modules/api/match";
-import { operations } from "../../src/modules/api/operation-table";
+} from "../../operations-not-covered";
+import { matchOperation } from "../../../src/modules/api/match";
+import { operations } from "../../../src/modules/api/operation-table";
 
 /**
  * Every `/v1` operation is asked by an acceptance spec over HTTP, or is
@@ -25,13 +22,17 @@ import { operations } from "../../src/modules/api/operation-table";
  * answered one: what a spec says it covers is never taken on trust. A
  * refusal covers nothing, and neither does the sign-in a new runner is
  * set up with.
+ *
+ * A host, not a test under `test/`, because it runs every HTTP spec: the
+ * `acceptance` project is left out of Stryker's run (design 282), and from
+ * `test/` those specs would be run again for each mutant they reach.
  */
-const specDefaults = import.meta.glob("../../acceptance/specs/**/*.accept.ts", {
+const specDefaults = import.meta.glob("../../specs/**/*.accept.ts", {
   eager: true,
   import: "default",
 });
 const hostPaths = Object.keys(
-  import.meta.glob("../../acceptance/hosts/http/*.host.ts", { query: "?raw" }),
+  import.meta.glob("../http/*.host.ts", { query: "?raw" }),
 );
 
 const REASON_MIN = 20;
@@ -92,16 +93,13 @@ const runs = Object.entries(HTTP_CALLERS).flatMap(([feature, callers]) =>
 );
 
 describe("the operations the HTTP driver's specs ask", () => {
-  const asked = new Set<string>();
-
-  beforeAll(async () => {
+  it("are every operation but those named with a reason", async () => {
+    const asked = new Set<string>();
     const transport = noting(inProcess, asked);
     for (const [index, { each, caller }] of runs.entries()) {
       await runAt(each, index, httpDriverAs(caller, transport));
     }
-  });
 
-  it("are every operation but those named with a reason", () => {
     expect(
       problemsOf(
         operations().map(({ id }) => id),
