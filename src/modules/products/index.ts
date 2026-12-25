@@ -18,6 +18,7 @@ export {
   productsForBrand,
   getProductAttributeDefaultsBulk,
   getProductForDetail,
+  keptProduct,
   resolveProduct,
   searchBrands,
 } from "./service";

@@ -63,6 +63,7 @@ import { captureException } from "../ops/sentry";
 import {
   getProductAttributeDefaultsBulk,
   getProductForDetail,
+  keptProduct,
   newRowsFor,
   resolveProduct,
 } from "../products";
@@ -460,9 +461,10 @@ export async function updateItemWithProduct(
   itemId: string,
   submitted: Garment,
 ): Promise<WardrobeItemRow> {
-  await getOwnedItem(db, userId, itemId);
-  const garment = await withResolvedProduct(db, submitted, userId, {
-    garmentId: itemId,
+  const row = await getOwnedItem(db, userId, itemId);
+  const garment = await resolvedProduct(db, submitted, userId, {
+    save: { garmentId: itemId },
+    edited: row,
   });
   return updateItem(db, userId, itemId, garment);
 }
@@ -1144,12 +1146,28 @@ export async function claimSharedRows(
  * **The product is only ever the server's answer** (SA-L04): whatever
  * `productId` the submission carried is dropped first, so a garment with
  * no brand, no name or an unconfirmed owner saves with none.
+ *
+ * **An edit that leaves the name alone keeps its product** (#2277):
+ * `edited` is the row as it stands, and its product stays while the edit
+ * names the piece as the row does (`keptProductId`).
  */
 export async function withResolvedProduct(
   db: PrimaryCoreDb,
   submitted: Garment,
   createdBy: string,
   save?: SaveKey,
+): Promise<Garment> {
+  return resolvedProduct(db, submitted, createdBy, { save });
+}
+
+/**
+`withResolvedProduct` for a save (`save`) and for an edit of `edited`.
+*/
+async function resolvedProduct(
+  db: PrimaryCoreDb,
+  submitted: Garment,
+  createdBy: string,
+  { save, edited }: { save: SaveKey | undefined; edited?: NamedRow },
 ): Promise<Garment> {
   const garment = garmentSchema.parse({ ...submitted, productId: undefined });
   const brand = garment.brand ?? "";
@@ -1178,6 +1196,7 @@ export async function withResolvedProduct(
       productUrl: garment.productUrl,
       category: garment.category,
       gender: garment.gender,
+      linked: keptProductId(edited, garment),
     },
     createdBy,
     save,
@@ -1192,6 +1211,44 @@ export async function withResolvedProduct(
     ...(garment.type === undefined &&
       link.type !== undefined && { type: link.type }),
   });
+}
+
+/**
+What an edit's row says the piece is, and the product it links.
+*/
+type NamedRow = Pick<
+  WardrobeItemRow,
+  "brand" | "name" | "gender" | "productId"
+>;
+
+/**
+Whether a stored name and a typed one are one name to the catalogue.
+*/
+function isSameIdentity(stored: string | null, typed: string): boolean {
+  return (
+    stored !== null && normalizeIdentity(stored) === normalizeIdentity(typed)
+  );
+}
+
+/**
+ * The product an edit keeps (#2277): the one the row links, while the
+ * edit gives the piece the brand, the name and the cut the row has. The
+ * name on a garment is the runner's own, and the shared product's can
+ * change under it (a brand's page, a Desk correction), so resolving the
+ * unchanged name again would make a second product under the old one
+ * and move the piece to it. An edit that renames the piece, or changes
+ * its cut, resolves as a save does.
+ */
+function keptProductId(
+  row: NamedRow | undefined,
+  garment: Garment,
+): string | undefined {
+  if (row === undefined) return undefined;
+  const isNamedAsItWas =
+    isSameIdentity(row.brand, garment.brand ?? "") &&
+    isSameIdentity(row.name, garment.name) &&
+    (row.gender ?? undefined) === (garment.gender ?? undefined);
+  return isNamedAsItWas ? (row.productId ?? undefined) : undefined;
 }
 
 /**
@@ -1250,29 +1307,25 @@ export async function productLinkFor(
 The runner's choice (design 369 §4); null or undefined is none.
 */
     gender: ProductGender | null | undefined;
+    /**
+     * The product the garment links already, kept by an edit that leaves
+     * its name alone (`keptProductId`): it makes no row, so it is not
+     * counted, and it is not matched again.
+     */
+    linked?: string | undefined;
   }>,
   createdBy: string,
   save?: SaveKey,
 ): Promise<ProductLink | OverSharedRows> {
-  const gender = typed.gender ?? undefined;
-  const claim = await claimSharedRows(
-    db,
-    createdBy,
-    typed.brand,
-    typed.name,
-    gender,
-  );
-  if (!claim.isAllowed) return { until: claim.until };
   const link = typed.productUrl ?? undefined;
   const allowedLink = (await isDeniedLink(link)) ? undefined : link;
-  const { product } = await resolveProduct(db, {
-    brandName: typed.brand,
-    productName: typed.name,
-    gender,
-    sourceUrl: allowedLink,
-    createdBy,
-    save,
-  });
+  const kept =
+    typed.linked === undefined
+      ? undefined
+      : await keptProduct(db, typed.linked, allowedLink);
+  const product =
+    kept ?? (await countedProduct(db, typed, allowedLink, createdBy, save));
+  if ("until" in product) return product;
   // The link's read, when it was pasted first (design 318), else the
   // product's own enrichment.
   await enqueueEnrichment(
@@ -1292,4 +1345,42 @@ The runner's choice (design 369 §4); null or undefined is none.
       ? product.type
       : undefined;
   return { productId: product.id, type };
+}
+
+type ProductRow = Awaited<ReturnType<typeof resolveProduct>>["product"];
+
+/**
+ * The product a typed brand and name find or make (`resolveProduct`),
+ * counted first (`claimSharedRows`): past the runner's day's count the
+ * answer is `OverSharedRows` and nothing is made.
+ */
+async function countedProduct(
+  db: PrimaryCoreDb,
+  typed: Readonly<{
+    brand: string;
+    name: string;
+    gender: ProductGender | null | undefined;
+  }>,
+  sourceUrl: string | undefined,
+  createdBy: string,
+  save: SaveKey | undefined,
+): Promise<ProductRow | OverSharedRows> {
+  const gender = typed.gender ?? undefined;
+  const claim = await claimSharedRows(
+    db,
+    createdBy,
+    typed.brand,
+    typed.name,
+    gender,
+  );
+  if (!claim.isAllowed) return { until: claim.until };
+  const { product } = await resolveProduct(db, {
+    brandName: typed.brand,
+    productName: typed.name,
+    gender,
+    sourceUrl,
+    createdBy,
+    save,
+  });
+  return product;
 }
