@@ -203,6 +203,7 @@ describe("above the threshold", () => {
       runners: undefined,
     });
     expect(tab.view.header).toMatchObject({ kind: "call" });
+    expect(tab.facts.hasPlace).toBe(true);
     expect(tab.coverage).toMatchObject([{ bandFloorC: 20, verdicts: 15 }]);
     expect(deps.forecast).toHaveBeenCalledExactlyOnceWith(
       HOME.lat,
@@ -295,6 +296,7 @@ describe("above the threshold", () => {
     const tab = await callTab(userId, {}, deps);
 
     expect(tab).toMatchObject({ state: "call", at: "15:30", isUtc: true });
+    expect(tab.facts.hasPlace).toBe(false);
     expect(deps.forecast).not.toHaveBeenCalled();
   });
 
@@ -321,6 +323,8 @@ describe("above the threshold", () => {
 
     expect(tab).toMatchObject({ state: "call", runners: undefined });
     expect(tab.state === "call" && tab.reading).toBeUndefined();
+    // A place, and still no forecast: the note says it failed this once.
+    expect(tab.facts.hasPlace).toBe(true);
     expect(deps.report).toHaveBeenCalledExactlyOnceWith(failure, {
       userId,
       surface: "call-forecast",

@@ -15,6 +15,7 @@ import {
   draftsPollMs,
   readLinksLabel,
   rowName,
+  severalParts,
   STATE_TAGS,
   subLine,
   tagOf,
@@ -40,6 +41,12 @@ describe("the drafts list's words", () => {
     expect(draftsHeading(1)).toBe("1 draft");
     expect(draftsHeading(5)).toBe("5 drafts");
     expect(draftsHeading(0)).toBe("0 drafts");
+  });
+
+  it("names the drafts waiting after the add's way in, and none when there are none", () => {
+    expect(severalParts(0)).toStrictEqual(["Paste several links"]);
+    expect(severalParts(1)).toStrictEqual(["Paste several links", "1 draft"]);
+    expect(severalParts(3)).toStrictEqual(["Paste several links", "3 drafts"]);
   });
 
   it("counts each state the list holds, in order, and leaves out the rest", () => {

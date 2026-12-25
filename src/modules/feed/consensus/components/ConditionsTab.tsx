@@ -14,7 +14,6 @@ import {
   Bracketed,
   BracketHeadline,
   CityFinder,
-  classifyFailure,
   ControlFailureBand,
   FailureBand,
   Mono,
@@ -27,6 +26,7 @@ import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
@@ -120,7 +120,7 @@ export function ConditionsTab({
       try {
         setState((await conditionsFor({ data: coords })) ?? "no-weather");
       } catch (error: unknown) {
-        setState({ failed: classifyFailure(error).message });
+        setState({ failed: lookupFailure(error) });
       }
     },
     [conditionsFor],

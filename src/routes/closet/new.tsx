@@ -7,6 +7,7 @@ import { PasteSeveral } from "../../modules/closet/drafts/components/PasteSevera
 import {
   closetNearbyFn,
   createItemFn,
+  draftCountFn,
   removePhotoFn,
   updateItemFn,
   uploadPhotoFn,
@@ -30,20 +31,22 @@ export const Route = createFileRoute("/closet/new")({
   loader: async ({ location }) => {
     await requireSession(location);
     // F at the desk's rail card (round 26 #10, task 128 · SAF-18).
-    const [nearby, units, bell, zone] = await Promise.all([
+    // The drafts waiting, which "Paste several links" names (390.1).
+    const [nearby, units, bell, zone, drafts] = await Promise.all([
       closetNearbyFn(),
       viewerUnitsQuery(),
       bellStateFn(),
       viewerZoneFn(),
+      draftCountFn(),
     ]);
-    return { nearby, units, bell, zone };
+    return { nearby, units, bell, zone, drafts };
   },
   component: NewGarmentPage,
 });
 
 function NewGarmentPage() {
   const navigate = useNavigate();
-  const { nearby, units, bell, zone } = Route.useLoaderData();
+  const { nearby, units, bell, zone, drafts } = Route.useLoaderData();
 
   return (
     <BelledLayout {...bell}>
@@ -51,7 +54,7 @@ function NewGarmentPage() {
         read={readProductLinkFn}
         poll={linkReadQuery}
         zone={zone}
-        several={<PasteSeveral />}
+        several={<PasteSeveral drafts={drafts} />}
         form={{
           // Design 390.1's title, D-102's name for the page (owner, 2026-12-01).
           heading: "Add a piece",

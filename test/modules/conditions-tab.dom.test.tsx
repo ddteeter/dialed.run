@@ -843,6 +843,17 @@ describe("ConditionsTab: what round 22 does not draw", () => {
     expect(conditionsFor).toHaveBeenCalledTimes(2);
   });
 
+  it("asks the runner to try again when the read fails on our end", async () => {
+    await renderFeedScreen(
+      tab({ conditionsFor: () => Promise.reject(new Error("D1 went away")) }),
+    );
+
+    expect(await screen.findByText("Didn't load")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Try again."),
+    ).toBeVisible();
+  });
+
   it("tries again where the saved city is, without asking where the runner is", async () => {
     // PR #102 review: the loader's `home` predates the save, so a retry
     // that went back through it prompted for the location again and put

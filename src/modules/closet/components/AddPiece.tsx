@@ -14,7 +14,7 @@ import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import type { LinkRead } from "../../enrichment/link-reads";
 import { pasteLinkSchema, type GarmentFormValues } from "../form-schema";
-import { DENIED_LINK } from "../link-copy";
+import { DENIED_FIRST_LINK } from "../link-copy";
 import { useFollowedAdd, type FollowedAdd } from "./add-save";
 import {
   FormHeading,
@@ -182,8 +182,9 @@ interface LinkFirstStepProps {
 /**
  * 390.1's first step: "Paste a product link", Continue, and under them
  * the two other ways on. The link is checked as the save checks it before
- * it is read; a denied one is told on the field in the save's own words,
- * and anything else goes on to F, a page with nothing to read included.
+ * it is read; a denied one is told on the field in words of its own
+ * (`DENIED_FIRST_LINK`), and anything else goes on to F, a page with
+ * nothing to read included.
  * A connection lost on the way is the form's failure band, with Try again.
  */
 function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
@@ -198,10 +199,10 @@ function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
     refusal: {
       matches: isDenied,
       answer: () => {
-        form.markField("productUrl", DENIED_LINK);
+        form.markField("productUrl", DENIED_FIRST_LINK);
         form.focusField("productUrl");
       },
-      said: () => DENIED_LINK,
+      said: () => DENIED_FIRST_LINK,
     },
     // F replaces this step and its status region, and says what it opens
     // with in its own.

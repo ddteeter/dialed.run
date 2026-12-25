@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { CallResult } from "../../../src/modules/call/contract";
 import { CallScreen } from "../../../src/modules/call/screen/components/CallScreen";
 import { drawn } from "../../../src/modules/call/screen/facts";
+import { renderWithRouter } from "../../modules/run-fixtures";
 import { drawnText, saidText } from "../../modules/spoken-text";
 import { violations } from "../../ui/axe";
 import {
@@ -29,6 +31,13 @@ const WHEN = "Tomorrow · 6:10 AM · Steady";
  */
 const SENTENCE =
   "There's no forecast for this hour, so this Call comes from all your runs.";
+
+/**
+ * C0a's sentence for a runner with no place, so never a forecast (the
+ * owner's wording, 2026-12-24).
+ */
+const NO_PLACE =
+  "We don't know where you run, so there's no forecast. This Call comes from all your runs.";
 
 // `null` without the literal, as the repo's other tests write it.
 const NOTHING = z.null().parse(JSON.parse("null"));
@@ -512,6 +521,46 @@ describe("C0a, a Call with no forecast", () => {
     const { container } = draw(noForecastCall());
 
     expect(await violations(container)).toStrictEqual([]);
+  });
+});
+
+describe("C0a for a runner with no place", () => {
+  it("says there is no forecast until a place is added, and leads to where one is", async () => {
+    const { view, facts } = drawnFrom(noForecastCall());
+    const { router, container } = await renderWithRouter(
+      <CallScreen
+        view={view}
+        facts={{ ...facts, hasPlace: false }}
+        slots={{ when: WHEN, sameConditions: undefined }}
+      />,
+    );
+
+    expect(await screen.findByText(NO_PLACE)).toHaveClass(
+      "text-body",
+      "text-quiet",
+    );
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    const note = partOrThrow("no-forecast");
+    expect(drawnText(note)).toBe(
+      `${NO_PLACE}Add where you runPROBABLE · 23 RUNS`,
+    );
+    expect(await violations(container)).toStrictEqual([]);
+
+    await userEvent
+      .setup()
+      .click(within(note).getByRole("link", { name: "Add where you run" }));
+    expect(router.state.location.pathname).toBe(
+      "/onboarding/settings/calibration",
+    );
+  });
+
+  it("keeps the failed forecast's sentence, with no link, for a runner with a place", () => {
+    const { view, facts } = drawnFrom(noForecastCall());
+    render(<CallScreen view={view} facts={{ ...facts, hasPlace: true }} />);
+
+    expect(screen.getByText(SENTENCE)).toBeVisible();
+    expect(screen.queryByText(NO_PLACE)).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 

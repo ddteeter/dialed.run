@@ -28,7 +28,11 @@ import {
 } from "../../src/modules/auth/components/auth-page";
 import { PasswordField } from "../../src/ui/PasswordField";
 import { signIn } from "../../src/modules/auth/credentials";
-import { useGoogleSignIn } from "../../src/modules/auth/components/google-button";
+import {
+  GoogleButton,
+  useGoogleReauth,
+  useGoogleSignIn,
+} from "../../src/modules/auth/components/google-button";
 import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { useCarriedEmail } from "../../src/modules/auth/carried-email";
 import type { CarriedForm } from "../../src/lib/carried-form";
@@ -116,6 +120,20 @@ function LogIn({
       />
     </AuthPage>
   );
+}
+
+/**
+ * Delete account's sign-in again (ACC-9), as the account route wires it:
+ * Google's button alone, for a runner already logged in.
+ */
+function Reauth({ leave }: Readonly<{ leave: (url: string) => void }>) {
+  const google = useGoogleReauth({
+    callbackURL: "/account/data?deleting=true",
+    errorCallbackURL: "/account/data?deleting=true",
+    returnedError: undefined,
+    leave,
+  });
+  return <GoogleButton google={google} />;
 }
 
 /**
@@ -1491,4 +1509,33 @@ describe("Au1 and Au2, signed-out forms: a lapsed session (Au7, D-155)", () => {
 
     expect(carriedSince()).toEqual([undefined]);
   });
+});
+
+describe("Delete account's sign-in again (ACC-9)", () => {
+  it.each([
+    [
+      "Google didn't answer",
+      { status: 502 },
+      "Not confirmedGoogle didn't answer. Try again.Try again",
+    ],
+    [
+      "the hour's Google sign-ins are taken",
+      { code: "google_busy", status: 429 },
+      "Not confirmedLots of people are using Google sign-in right now. Try again in a few minutes.",
+    ],
+  ])(
+    "says Not confirmed when %s, with no email to use instead",
+    async (_, error, band) => {
+      client.social.mockResolvedValue({ data: undefined, error });
+      render(<Reauth leave={vi.fn()} />);
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole("button", { name: "Continue with Google" }));
+
+      await waitFor(() => {
+        expect(part("control-failure")?.textContent).toBe(band);
+      });
+    },
+  );
 });

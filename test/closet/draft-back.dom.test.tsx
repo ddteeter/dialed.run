@@ -67,11 +67,22 @@ describe("RemoveDraft (392)", () => {
 
 describe("PasteSeveral", () => {
   it("leads from the closet's add to the drafts, at the 44px target", async () => {
-    await renderInRouter(<PasteSeveral />);
+    await renderInRouter(<PasteSeveral drafts={0} />);
     const several = await screen.findByRole("link", {
       name: "Paste several links",
     });
     expect(several).toHaveAttribute("href", "/closet/drafts");
     expect(several).toHaveClass("target", "underline");
+  });
+
+  it("names the drafts waiting, drawn with a dot and said with a comma", async () => {
+    await renderInRouter(<PasteSeveral drafts={3} />);
+    const several = await screen.findByRole("link", {
+      name: "Paste several links, 3 drafts",
+    });
+    expect(several).toHaveAttribute("href", "/closet/drafts");
+    expect(several.querySelector("[aria-hidden='true']")?.textContent).toBe(
+      "Paste several links · 3 drafts",
+    );
   });
 });

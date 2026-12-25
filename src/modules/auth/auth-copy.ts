@@ -247,6 +247,28 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
 }
 
 /**
+ * Google's band on Delete account's sign-in again (ACC-9; the owner's
+ * wording, 2026-12-24): the runner is logged in already, so it opens NOT
+ * CONFIRMED, and the sheet has no email form, so neither Au6's fault nor
+ * the hour's cap offers one. Read by their sentences, since the attempt
+ * keeps no code; any other refusal keeps its own words.
+ */
+export function reauthBand(band: AuthBand): AuthBand {
+  const kicker = "Not confirmed";
+  if (band.message === AUTH_COPY.googleBusy) {
+    return {
+      kicker,
+      message:
+        "Lots of people are using Google sign-in right now. Try again in a few minutes.",
+      retry: false,
+    };
+  }
+  return band.message === AUTH_COPY.google
+    ? { kicker, message: "Google didn't answer. Try again." }
+    : band;
+}
+
+/**
 Turnstile's refusal, as a band says it.
 */
 export function turnstileRefused(): AccessRefused {

@@ -150,16 +150,13 @@ export async function callTab(
   );
   const hour = callHour(ask, usual, deps.now, homeZone);
   const effort = ask.effort ?? "easy";
-  const conditions = await conditionsAtHome(
-    placeFrom(profile),
-    hour.hourStart,
-    {
-      fetch: deps.forecast,
-      report: (error) => {
-        deps.report(error, { userId, surface: "call-forecast" });
-      },
+  const place = placeFrom(profile);
+  const conditions = await conditionsAtHome(place, hour.hourStart, {
+    fetch: deps.forecast,
+    report: (error) => {
+      deps.report(error, { userId, surface: "call-forecast" });
     },
-  );
+  });
   const result = score(
     callRequestFrom(half, { hourStart: hour.hourStart, effort, conditions }),
   );
@@ -167,7 +164,10 @@ export async function callTab(
   return {
     state: "call",
     view,
-    facts: screenFacts(result, view, names),
+    facts: {
+      ...screenFacts(result, view, names),
+      hasPlace: place !== undefined,
+    },
     coverage,
     day: hour.day,
     at: hour.at,

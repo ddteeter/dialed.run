@@ -20,6 +20,7 @@ import {
   NOT_SENT,
   SIGNUP_DISABLED,
   authFailure,
+  reauthBand,
   authStatus,
   isAccountClosed,
   turnstileRefused,
@@ -173,6 +174,37 @@ describe("googleRefusals()", () => {
       message: AUTH_COPY.googleNoAccount,
       retry: false,
     });
+  });
+});
+
+describe("reauthBand", () => {
+  it("opens Delete account's sign-in again Not confirmed, with no email to use instead", () => {
+    expect(
+      reauthBand({ kicker: AUTH_KICKER, message: AUTH_COPY.google }),
+    ).toStrictEqual({
+      kicker: "Not confirmed",
+      message: "Google didn't answer. Try again.",
+    });
+    expect(
+      reauthBand({
+        kicker: AUTH_KICKER,
+        message: AUTH_COPY.googleBusy,
+        retry: false,
+      }),
+    ).toStrictEqual({
+      kicker: "Not confirmed",
+      message:
+        "Lots of people are using Google sign-in right now. Try again in a few minutes.",
+      retry: false,
+    });
+  });
+
+  it("keeps any other refusal's own words", () => {
+    const notLinked = {
+      kicker: NOT_LOGGED_IN,
+      message: AUTH_COPY.googleNotLinked,
+    };
+    expect(reauthBand(notLinked)).toBe(notLinked);
   });
 });
 

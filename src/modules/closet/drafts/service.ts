@@ -350,6 +350,15 @@ export async function listDrafts(
   }));
 }
 
+/**
+ * How many drafts the runner has waiting, for the add's "Paste several
+ * links · 3 drafts" (the owner's yes, 2026-12-24): one count, on the
+ * drafts' runner index.
+ */
+export async function draftCount(db: Db, userId: string): Promise<number> {
+  return db.$count(closetDrafts, eq(closetDrafts.userId, userId));
+}
+
 type FoundRead = Readonly<{ id: string; fill: StartingValues }>;
 
 function stateOf(

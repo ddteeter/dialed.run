@@ -7,7 +7,6 @@ import {
   type AddPieceProps,
 } from "../../src/modules/closet/components/AddPiece";
 import { ulidSchema } from "../../src/lib/ids";
-import { DENIED_LINK } from "../../src/modules/closet/link-copy";
 import { SECONDARY_PILL } from "../../src/ui";
 import type { LinkRead } from "../../src/modules/enrichment/link-reads";
 import { withBell } from "../modules/feed-fixtures";
@@ -20,6 +19,12 @@ import { keepAsPicked } from "../photo-steps";
 
 const MISSED =
   "Couldn't read the page. Fill in the rest yourself. The link stays on the piece.";
+
+/**
+The first step's refusal: at this step there is nothing else to save yet.
+*/
+const DENIED_HERE =
+  "That link isn't allowed here. Try a different one, or add the piece by hand.";
 
 type Read = AddPieceProps["read"];
 type Poll = AddPieceProps["poll"];
@@ -208,16 +213,16 @@ describe("the first step", () => {
     expect(screen.getByLabelText("Model / name")).toHaveValue("Afo");
   });
 
-  it("keeps a denied link on the field, in the save's words, and reads nothing more", async () => {
+  it("keeps a denied link on the field, in the first step's words, and reads nothing more", async () => {
     renderAdd(reading({ state: "unread", reason: "denied" }));
 
     await paste("https://denied.example.com/p");
 
     await waitFor(() => {
-      expect(pasteBox()).toHaveAccessibleDescription(DENIED_LINK);
+      expect(pasteBox()).toHaveAccessibleDescription(DENIED_HERE);
     });
     expect(pasteBox()).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent(DENIED_LINK);
+    expect(screen.getByRole("status")).toHaveTextContent(DENIED_HERE);
     expect(
       screen.queryByRole("textbox", { name: "Product link, optional" }),
     ).toBeNull();

@@ -206,7 +206,8 @@ test("the Call: pick an effort, ask for an hour, read the why-nots, then no fore
 
     // C0a (371): a runner with no home has no forecast to ask for, so the
     // Call comes from all their runs: NO FORECAST in the heading, the
-    // sentence under it, no reading and no runners block.
+    // sentence saying why under it, with "Add where you run", no reading
+    // and no runners block.
     await scene(page, "No home, no forecast · the Call from all your runs");
     await forgetPlace(runner.userId);
     await page.reload();
@@ -216,8 +217,13 @@ test("the Call: pick an effort, ask for an hour, read the why-nots, then no fore
     ).toBeVisible();
     await expect(
       page.getByText(
-        "There's no forecast for this hour, so this Call comes from all your runs.",
+        "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
       ),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('[data-part="no-forecast"]')
+        .getByRole("link", { name: "Add where you run" }),
     ).toBeVisible();
     await expect(
       page

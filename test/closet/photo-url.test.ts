@@ -1,21 +1,30 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  oldPhotoLine,
   photoUrlFor,
+  refusedPhotoWords,
   storedPhotoOf,
 } from "../../src/modules/closet/photo-url";
 import { wardrobeItem } from "../modules/closet-fixtures";
 
-describe("oldPhotoLine", () => {
-  it("says the old photo stays only for a piece that has one (#2292)", () => {
+describe("refusedPhotoWords", () => {
+  it("says the old photo stays for a piece that has one (#2292)", () => {
     expect(
-      oldPhotoLine({
+      refusedPhotoWords({
         url: "/closet/photo/01ITEM/card?v=01V2",
         photoKey: "items/01USER/01ITEM/01V2",
       }),
-    ).toBe("Your old photo stays.");
-    expect(oldPhotoLine(undefined)).toBeUndefined();
+    ).toStrictEqual({
+      kicker: "Photo not changed",
+      detail: "Your old photo stays.",
+    });
+  });
+
+  it("says a first photo was not added, and the rest saved (#2292)", () => {
+    expect(refusedPhotoWords(undefined)).toStrictEqual({
+      kicker: "Photo not added",
+      detail: "Everything else is saved.",
+    });
   });
 });
 

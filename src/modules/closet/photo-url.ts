@@ -53,14 +53,25 @@ export function storedPhotoOf(
 }
 
 /**
- * What Edit's band adds under a refused photo's reason (round 70, Design
- * 407), only for a piece that has a photo to keep (#2292): a first photo
- * refused was told its old photo stays, and there was none.
+ * What Edit's band says around a refused photo's reason: for a piece with
+ * a photo to keep, round 70's (Design 407) "Photo not changed" and that
+ * the old photo stays; for a first photo, which had none to keep, that it
+ * was not added and the rest of the edit saved (#2292).
  */
-export function oldPhotoLine(
+export function refusedPhotoWords(
   stored: StoredPhoto | undefined,
-): string | undefined {
-  return stored === undefined ? undefined : "Your old photo stays.";
+): RefusedPhotoWords {
+  return stored === undefined
+    ? { kicker: "Photo not added", detail: "Everything else is saved." }
+    : { kicker: "Photo not changed", detail: "Your old photo stays." };
+}
+
+/**
+Edit's refused-photo band, less the reason the refusal brings.
+*/
+interface RefusedPhotoWords {
+  kicker: string;
+  detail: string;
 }
 
 export interface StoredPhoto {

@@ -1,5 +1,6 @@
 /**
- * "Continue with Google", shared by the log-in and create-account pages.
+ * "Continue with Google", shared by the log-in and create-account pages,
+ * and by Delete account's sign-in again.
  * Like client.ts, deliberately NOT exported from index.ts — route
  * components import this file directly.
  */
@@ -17,6 +18,7 @@ import {
   SIGNUP_DISABLED,
   googleRefusals,
   NOT_CREATED,
+  reauthBand,
   type AuthBand,
 } from "../auth-copy";
 import { GoogleBand } from "../google-band";
@@ -208,6 +210,22 @@ export function useGoogleSignIn({
       // form's own Au4 band would be two answers to one press.
       setShowsReturned(false);
     },
+  };
+}
+
+/**
+ * Google's attempt on Delete account's sign-in again (ACC-9): the same
+ * attempt as log-in's, for a runner already logged in, so its band says
+ * NOT CONFIRMED and offers no email form (`reauthBand`).
+ */
+export function useGoogleReauth(
+  options: Parameters<typeof useGoogleSignIn>[0],
+): GoogleSignIn {
+  const google = useGoogleSignIn(options);
+  return {
+    ...google,
+    failure:
+      google.failure === undefined ? undefined : reauthBand(google.failure),
   };
 }
 

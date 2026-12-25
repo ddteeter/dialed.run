@@ -16,6 +16,7 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  draftCount,
   listDrafts,
   pasteDrafts,
   readWaitingDrafts,
@@ -404,6 +405,18 @@ describe("a paste's key (#1407, design 325)", () => {
     expect(window.fired()).toBe(true);
     expect(outcome.drafted).toBe(3);
     expect(await draftsOf(userId)).toStrictEqual([]);
+  });
+});
+
+describe("draftCount", () => {
+  it("counts the runner's own drafts, read or not, and none of another's", async () => {
+    const userId = newUlid();
+    expect(await draftCount(primaryCoreDb(), userId)).toBe(0);
+    await seedDraft(userId, link("a"), undefined);
+    await seedDraft(userId, link("b"), "r1");
+    await seedDraft(newUlid(), link("c"), undefined);
+
+    expect(await draftCount(primaryCoreDb(), userId)).toBe(2);
   });
 });
 

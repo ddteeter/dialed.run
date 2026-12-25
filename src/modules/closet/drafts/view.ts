@@ -40,6 +40,17 @@ export function draftsHeading(count: number): string {
 }
 
 /**
+ * The add's way into bulk paste, as `Dotted` draws it: "Paste several
+ * links", and after a dot the drafts waiting, when there are any, in the
+ * list's own words ("Paste several links · 3 drafts"; the owner's yes,
+ * 2026-12-24), so the way back to them names them.
+ */
+export function severalParts(drafts: number): readonly string[] {
+  const several = "Paste several links";
+  return drafts === 0 ? [several] : [several, draftsHeading(drafts)];
+}
+
+/**
  * The count line's parts, "2 FILLED · 2 READING · 1 NEEDS YOU": each
  * state the list holds, in that order, and none it does not. `Dotted`
  * draws them with a dot and says them with a comma (#1639's glyph check).

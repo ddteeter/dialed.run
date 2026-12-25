@@ -11,3 +11,12 @@
  */
 export const DENIED_LINK =
   "That link isn't allowed here. Remove it to save the rest.";
+
+/**
+ * The same refusal on the add's first step (Design 390.1), where the link
+ * is all there is so far: nothing else to save, so it says what to do
+ * instead, another link or the piece by hand (the owner's wording,
+ * 2026-12-24).
+ */
+export const DENIED_FIRST_LINK =
+  "That link isn't allowed here. Try a different one, or add the piece by hand.";

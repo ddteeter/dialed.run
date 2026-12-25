@@ -8,6 +8,7 @@ export {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  draftCount,
   listDrafts,
   pasteDrafts,
   readWaitingDrafts,

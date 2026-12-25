@@ -25,6 +25,11 @@ export const SCREEN_WORDS = {
   noForecast: "No forecast",
   noForecastBody:
     "There's no forecast for this hour, so this Call comes from all your runs.",
+  // The owner's wording (2026-12-24), not a board's: the sentence when
+  // there is no place to ask a forecast for, so none comes until one is
+  // added. `noForecastBody` stays for a forecast that failed.
+  noPlaceBody:
+    "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
   // 365: the caption over the why-nots.
   whyNot: "Why not",
   // 362: the line when the runner has verdicts and none counts.

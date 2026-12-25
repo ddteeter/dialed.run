@@ -3,7 +3,6 @@ import { useId, useRef, useState } from "react";
 
 import {
   COLUMN,
-  classifyFailure,
   Drawn,
   FailureBand,
   FormStatus,
@@ -14,6 +13,7 @@ import {
 import { normalizeUsername } from "../../../../lib/contracts";
 import { monthYearLabel } from "../../../../lib/dates";
 import { counted } from "../../../../lib/counted";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
@@ -127,7 +127,7 @@ export function RunnerSearch({
       if (latest.current !== trimmed) return;
       setResults([]);
       setSearched(undefined);
-      setFailed(classifyFailure(error).message);
+      setFailed(lookupFailure(error));
       // The band says why; the region stops saying "Searching".
       setSaid("");
     }

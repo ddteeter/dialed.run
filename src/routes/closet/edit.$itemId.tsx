@@ -6,8 +6,8 @@ import { GarmentForm } from "../../modules/closet/components/GarmentForm";
 import {
   formValuesFromItem,
   garmentLoader,
-  oldPhotoLine,
   productPlaceholders,
+  refusedPhotoWords,
   storedLinkErrors,
   storedPhotoOf,
 } from "../../modules/closet/client";
@@ -95,9 +95,8 @@ function EditGarmentPage() {
           renderStep: photoBlurStep,
           refusedBand: (refusal) => (
             <NoticeBand
-              kicker="Photo not changed"
+              {...refusedPhotoWords(storedPhotoOf(detail.item))}
               message={refusal.reason}
-              detail={oldPhotoLine(storedPhotoOf(detail.item))}
             />
           ),
         }}

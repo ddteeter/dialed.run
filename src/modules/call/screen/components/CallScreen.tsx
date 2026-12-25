@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { JSX, ReactNode } from "react";
 
 import { Mono, Spoken, WeatherAttribution } from "../../../../ui";
@@ -83,6 +84,7 @@ export function CallScreen({
       <CallTop
         header={header}
         noForecast={facts.noForecast}
+        hasPlace={facts.hasPlace}
         when={slots?.when}
         reading={reading}
       />
@@ -122,11 +124,16 @@ interface Qualifier {
 function CallTop({
   header,
   noForecast,
+  hasPlace,
   when,
   reading,
 }: Readonly<{
   header: CallHeader;
   noForecast: Line | undefined;
+  /**
+  `ScreenFacts`' `hasPlace`: none, and the no-forecast note says why.
+  */
+  hasPlace: boolean | undefined;
   when: ReactNode;
   reading: CallReading | undefined;
 }>): JSX.Element {
@@ -137,7 +144,7 @@ function CallTop({
         qualifier={{ text: SCREEN_WORDS.noForecast, isBorrowed: false }}
         when={when}
       >
-        <NoForecastNote chip={noForecast} />
+        <NoForecastNote chip={noForecast} isPlaceless={hasPlace === false} />
       </CallHeading>
     );
   }
@@ -261,13 +268,40 @@ function BorrowedField({ body }: Readonly<{ body: Line }>): JSX.Element {
  * sentence saying so under the heading, then the chip over all the
  * runner's runs, PROBABLE · [N RUNS]. It holds no forecast and no
  * reading, so it carries no weather credit.
+ *
+ * With no place to ask a forecast for, there is none until one is added:
+ * the sentence says so (the owner's wording, 2026-12-24), and "Add where
+ * you run" goes under it, to How you run, as a run with no place offers
+ * it (Round 62 · 354).
  */
-function NoForecastNote({ chip }: Readonly<{ chip: Line }>): JSX.Element {
+function NoForecastNote({
+  chip,
+  isPlaceless,
+}: Readonly<{ chip: Line; isPlaceless: boolean }>): JSX.Element {
   return (
     <div data-part="no-forecast" className="flex flex-col gap-2">
-      <p className="m-0 text-body text-quiet">{SCREEN_WORDS.noForecastBody}</p>
+      <p className="m-0 text-body text-quiet">
+        {isPlaceless ? SCREEN_WORDS.noPlaceBody : SCREEN_WORDS.noForecastBody}
+      </p>
+      {isPlaceless ? <AddPlace /> : undefined}
       <ConfidenceChip line={chip} />
     </div>
+  );
+}
+
+/**
+ * "Add where you run", to How you run, where a place is added: the text
+ * link a run with no place offers (Round 62 · 354), in its look.
+ */
+function AddPlace(): JSX.Element {
+  return (
+    <Link
+      to="/onboarding/settings/$section"
+      params={{ section: "calibration" }}
+      className="target flex items-center self-start text-small font-semibold text-ink underline underline-offset-4"
+    >
+      Add where you run
+    </Link>
   );
 }
 

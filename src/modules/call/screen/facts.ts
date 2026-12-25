@@ -41,6 +41,13 @@ export interface ScreenFacts {
    */
   noForecast?: Line | undefined;
   /**
+   * Whether the runner has a place to ask the forecast for, on a Call
+   * (`callTab` knows it; the result does not). With none there is never a
+   * forecast, and C0a's note says so. Absent on the count, which asks for
+   * no forecast.
+   */
+  hasPlace?: boolean | undefined;
+  /**
    * The view's why-nots as question and answer, in the order the closet
    * draws its groups (365). The view lists ids, best first.
    */

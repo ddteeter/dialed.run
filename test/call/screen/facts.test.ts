@@ -170,6 +170,8 @@ describe("the screen's words", () => {
       noForecast: "No forecast",
       noForecastBody:
         "There's no forecast for this hour, so this Call comes from all your runs.",
+      noPlaceBody:
+        "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
       whyNot: "Why not",
       noneCounted:
         "Verdicts count on runs with conditions. Yours so far have none.",

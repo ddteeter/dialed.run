@@ -1648,6 +1648,20 @@ describe("RunnerSearch", () => {
     expect(screen.queryByText("Didn't load")).toBeNull();
   });
 
+  it("asks the runner to try again when the search fails on our end", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      searchScreen(() => Promise.reject(new Error("D1 went away"))),
+    );
+
+    await user.type(screen.getByLabelText("Search by username"), "A");
+
+    expect(await screen.findByText("Didn't load")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Try again."),
+    ).toBeVisible();
+  });
+
   it("puts a failed follow's band under the whole row", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(
