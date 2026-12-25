@@ -42,9 +42,18 @@ A file can load the helper through any chain of these:
 - Every shard, when the helper was deleted, and when a changed file under `test/`
   is not code (a fixture, a config).
 - A file whose imports nothing can show counts as loading every helper, and so
-  does whatever loads that file. That is an `import(…)` or a `require(…)` of a
-  computed path, an import that does not resolve, vitest's `importActual`, and a
-  glob with a `base` or outside the graph's folders.
+  does whatever loads that file. A test that loads such a file also counts as
+  importing every shard's files, for (c) and (d). That is an `import(…)` or a
+  `require(…)` of a computed path, an import that does not resolve, vitest's
+  `importActual`, and a glob with a `base` or outside the graph's folders.
+
+**A computed path can say enough** (#2315). When an `import(…)` is given a
+template that ends in a path written out to its file name
+(`${at}/design/tokens.js`), what it loads is some file whose path ends so. Every
+file the graph holds with that end counts as loaded, two folders' files of one
+name alike. An end that is a bare extension, a folder, part of a name or has a
+`..` in it says nothing, and one that no file in the graph has names a file whose
+own imports were never read: each still counts as loading anything.
 
 A doc or another data file that a helper names (f) now counts as a change to
 the helper, so it follows the same rule.
@@ -79,19 +88,24 @@ Asked of each helper on main at 0784e89a1, with the reports of main's run
 
 | helper                                                | shards before | after |
 | ----------------------------------------------------- | ------------- | ----- |
-| `test/scripts/ios-machine.ts`, `git-env.ts`           | 48            | 10    |
-| `test/lib/copy-rules.ts`                              | 48            | 10    |
-| `test/ui/axe.ts`                                      | 48            | 15    |
+| `test/scripts/ios-machine.ts`, `git-env.ts`           | 48            | 0     |
+| `test/lib/copy-rules.ts`                              | 48            | 1     |
+| `test/ui/axe.ts`                                      | 48            | 14    |
 | `test/modules/feed-fixtures.tsx`                      | 48            | 20    |
 | `test/feed/helpers.ts` (171 tests)                    | 48            | 42    |
 | `test/apply-migrations.ts`, `test/platform/strict-r2` | 48            | 48    |
 
-The floor of 10 is one file. `scripts/design/ios-contract-files.ts` imports a
-computed path, so nothing shows it does not load a helper, and
-`test/ios/design-gen.node.test.ts` loads it and reaches ten shards with a static
-mutant. It loads only the scripts in `design/`; if it said so in a way the graph
-can read, the floor would be 0. Left alone here: it belongs to the iOS design
-contract.
+The first number would be 10 with `scripts/design/ios-contract-files.ts` as it
+was: it imported a computed path, so its test counted for every helper. It writes
+the ends of its four paths out now, and the graph holds `design/`'s scripts, so it
+is seen to load those and nothing else. No file is left whose imports nothing can
+show, and a test holds that.
+
+Changed acceptance code kept none before. Its cost now depends on what loads it:
+a spec keeps 41 shards while `test/acceptance/operation-coverage.test.ts` runs
+under Stryker, and 1 once that check is a host (#2316). A file of types alone,
+such as `acceptance/dsl/ports.ts`, keeps every shard, because nothing imports it
+at runtime and the picker does not tell that from a file it cannot place.
 
 ## Approach
 
@@ -105,8 +119,11 @@ contract.
   how many tests can load it, so one that keeps no shard leaves a trace.
 - `scripts/mutation-shards/graph.ts`: the graph takes in `acceptance/`, whose
   specs two tests load by glob, and `vitest.config.ts`. `globbed` says what an
-  unseen file loads, where its globs do. A file stays `unseen` for the older
-  rules, so (c), (d) and (e) answer as they did.
+  unseen file loads, where its globs do. For (c) and (d) such a file reaches
+  what its globs match, where it counted as reaching everything.
+- `scripts/mutation-shards/literals.ts`: a glob is compiled only for a file that
+  opens as it does. Asked of each file on the way from a helper to its tests, the
+  whole set took 42 seconds for `test/feed/helpers.ts`; it takes one.
 
 ## Contract touches
 
@@ -120,9 +137,17 @@ tests with no shard import, and a scope file that imports one. The last cases
 cruise this repository, and hold the setup files that vitest's real config names,
 and what they import, to every shard.
 
-**The older rules are unchanged.** Asked of every one of the 3,937 files on main,
-the picker answers differently for 114: 79 helpers and fixtures, and 35 files a
-helper names (iOS shell scripts, which ran every shard too).
+**What else changes.** Asked of every one of the 3,937 files on main, the picker
+answers differently for the 79 helpers and fixtures, the 35 files a helper names
+(iOS shell scripts, which ran every shard too), and these:
+
+- the acceptance suite's code, and `scripts/diagrams/syntax.ts`, which the picker
+  imports and its list left out: both gain shards;
+- the three tests that load modules by glob, when they change themselves:
+  `acceptance-sabotage` goes from 48 shards to 3, `operation-coverage` and
+  `server-functions-are-glue` from 46 to 43. They keep what their globs reach.
+
+Every other file gets the answer it got.
 
 **The proof on recorded kills** (`scripts/mutation-picker-proof.ts`, run by hand).
 Main's cold run records which test killed each mutant. If a changed helper can
@@ -154,4 +179,4 @@ The helper that changed in each pair was `workflow-step.ts` once and
 rule skips those safely, and says nothing of a helper whose tests kill the
 website's mutants. The proof above is what covers those.
 
-Closes #2297, #2253.
+Closes #2297, #2253, #2315.

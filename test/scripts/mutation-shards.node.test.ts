@@ -20,6 +20,7 @@ import {
 } from "../../scripts/mutation-shards/coverage";
 import { isDocsOnly } from "../../scripts/mutation-shards/docs";
 import {
+  filesLoaded,
   hasModuleGlob,
   localImports,
   modulesLoaded,
@@ -129,7 +130,7 @@ function coverageOf(
   );
 }
 
-const NAMED: Named = new Map();
+const NAMED: Named = namedPaths(new Map());
 
 function changed(...paths: string[]): Change[] {
   return paths.map((file) => ({ path: file, deleted: false }));
@@ -300,6 +301,40 @@ describe("a shard with a static mutant (design 360)", () => {
     expect(
       keptNames(changed("test/y/service.test.ts"), { coverage: STATIC }),
     ).toStrictEqual(["lib/a (ts)", "modules/y (ts)"]);
+  });
+
+  it("is kept for a changed test that loads a file nothing can read, wherever that is in the chain", () => {
+    const button = "test/ui/button.dom.test.tsx";
+    const imports = {
+      ...IMPORTS,
+      [button]: ["src/ui/Button.tsx", "scripts/read.ts"],
+      "scripts/read.ts": ["scripts/loader.ts"],
+      "scripts/loader.ts": [],
+    };
+    const graph: Graph = {
+      ...graphOf(["scripts/loader.ts"]),
+      imports: edgesOf(imports),
+    };
+    expect(
+      keptNames(changed(button), { graph, coverage: STATIC }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
+    // One whose globs say what it loads reaches those files and no others.
+    const loading = (file: string): Graph => ({
+      ...graph,
+      globbed: new Map([["scripts/loader.ts", [file]]]),
+    });
+    expect(
+      keptNames(changed(button), {
+        graph: loading("src/ui/Button.tsx"),
+        coverage: STATIC,
+      }),
+    ).toStrictEqual(["ui (tsx)"]);
+    expect(
+      keptNames(changed(button), {
+        graph: loading("src/lib/a.ts"),
+        coverage: STATIC,
+      }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
   });
 
   it("is not kept for that test when it has no static mutant", () => {
@@ -1092,6 +1127,41 @@ describe("the modules a file loads by glob (design 465)", () => {
     ).toStrictEqual([]);
   });
 
+  it("are every file a computed path's written end can name", () => {
+    const globs =
+      modulesLoaded(FILE, "await import(`${at}/design/tokens.js`);") ?? [];
+    expect(globs).toStrictEqual(["**/design/tokens.js"]);
+    // Nothing says which folder the path opens with, so two files with the
+    // same end both count, and one whose name only ends the same does not.
+    const same = ["design/tokens.js", "test/copy/design/tokens.js"];
+    const others = ["test/redesign/tokens.js", "design/old-tokens.js"];
+    expect(filesLoaded(globs, [...same, ...others])).toStrictEqual(same);
+    // An end no file here has names one the graph does not hold.
+    expect(filesLoaded(globs, others)).toBeUndefined();
+    expect(filesLoaded(["src/none/*.ts"], others)).toStrictEqual([]);
+  });
+
+  it("cannot be read from a path whose end is not a whole file name written out", () => {
+    for (const target of [
+      "`${at}/${name}`",
+      "`${at}/design/${name}.js`",
+      "`${at}.js`",
+      "`${at}/.js`",
+      "`${at}/design/`",
+      "`${at}/design`",
+      "`${at}tokens.js`",
+      "`${at}/../design/tokens.js`",
+      "`${at}/design/tokens.js?v=${version}`",
+      "`${at}/design/*.js`",
+      '`${at}` + "/design/tokens.js"',
+    ]) {
+      expect(modulesLoaded(FILE, `await import(${target});`)).toBeUndefined();
+    }
+    expect(
+      modulesLoaded(FILE, "import(`${at}/design/tokens.js`); import(url);"),
+    ).toBeUndefined();
+  });
+
   it("cannot be read from a computed path, an alias, or a glob outside the graph's folders", () => {
     for (const text of [
       "await import(url);",
@@ -1173,9 +1243,14 @@ describe("a file's imports as the resolver gives them", () => {
 describe("a relative path in a literal (design 465)", () => {
   it("names the file from the folder it is written in, and from the root", () => {
     const named = namedBy({
-      "test/y/service.test.ts": ["./rows.ts", "../x.ts?raw"],
+      "test/y/service.test.ts": ["./rows.ts", "../x.ts?raw", "./cases/"],
     });
-    for (const file of ["test/y/rows.ts", "rows.ts", "test/x.ts"]) {
+    for (const file of [
+      "test/y/rows.ts",
+      "rows.ts",
+      "test/x.ts",
+      "test/y/cases/a.json",
+    ]) {
       expect(filesNaming(file, named)).toStrictEqual([
         "test/y/service.test.ts",
       ]);
@@ -1234,6 +1309,11 @@ describe("this repository's graph", () => {
         expect(reasonFor(file)).toBe(`${file} is what every shard runs on`);
       }
       expect(reasonFor("test/scripts/git-env.ts")).toBeUndefined();
+      // Every file says what it loads. One that does not is counted as
+      // loading every helper, and keeps shards for each (#2315).
+      expect(
+        [...graph.unseen].filter((file) => !graph.globbed.has(file)),
+      ).toStrictEqual([]);
     },
     CRUISE_MS,
   );

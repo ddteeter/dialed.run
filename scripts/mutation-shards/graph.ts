@@ -7,7 +7,8 @@
  *
  * `acceptance` is there because tests load its specs with a glob, and the
  * config because it names the setup files: both load test helpers (design
- * 465).
+ * 465). `design`'s scripts are there because the iOS design generator
+ * loads them: what one of them imported would show.
  *
  * Type-only imports are left out: they run nothing, so they cannot change
  * whether a mutant is killed.
@@ -22,7 +23,8 @@ import { cruise, type IModule } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 import ts from "typescript";
 
-import { fileSyntax, parse, pickNodes } from "../diagrams/syntax";
+import { parse, pickNodes } from "../diagrams/syntax";
+import { doesGlobMatch } from "./literals";
 import type { Graph } from "./select";
 
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
@@ -34,7 +36,7 @@ const FOLDERS = ["src", "test", "e2e", "scripts", "acceptance"] as const;
 
 async function cruiseOurFiles(): Promise<readonly IModule[]> {
   const { output } = await cruise(
-    [...FOLDERS, "vitest.config.ts"],
+    [...FOLDERS, "design/*.js", "vitest.config.ts"],
     {
       doNotFollow: { path: "node_modules" },
       tsConfig: { fileName: "tsconfig.json" },
@@ -152,22 +154,64 @@ function isUnreadLoader(node: ts.Node, file: ts.SourceFile): boolean {
 }
 
 /**
+The end of a template that is a path written out to its file name:
+`/design/tokens.js`. It opens with a `/`, so the first name in it is whole.
+*/
+const WRITTEN_TAIL =
+  /^(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)*\/[\w-][\w.-]*\.[A-Za-z]+$/u;
+
+/**
+How the glob for such a path opens. No glob a file writes opens so:
+`globFromRoot` places each one under a folder.
+*/
+const ANYWHERE = "**/";
+
+/**
+What an `import(…)` of a computed path can load: every file whose path ends
+as the path does, as a glob, when that end is written out in a template
+(`${at}/design/tokens.js`). `readGraph` holds it to match a file it knows.
+Undefined when it is not, since nothing says what
+the path names; `[]` for a path the resolver reads.
+*/
+function importedByPath(node: ts.Node): string[] | undefined {
+  if (
+    !ts.isCallExpression(node) ||
+    node.expression.kind !== ts.SyntaxKind.ImportKeyword
+  ) {
+    return [];
+  }
+  const [target] = node.arguments;
+  if (target !== undefined && ts.isStringLiteralLike(target)) return [];
+  const tail =
+    target !== undefined && ts.isTemplateExpression(target)
+      ? target.templateSpans.at(-1)?.literal.text
+      : undefined;
+  return tail !== undefined && WRITTEN_TAIL.test(tail)
+    ? [`${ANYWHERE}${tail.slice(1)}`]
+    : undefined;
+}
+
+/**
 The globs of the modules a file loads, from the repository's root, or
 undefined when its text cannot say what it loads: an `import(…)` of a
-computed path, a glob that is not written out, one `globFromRoot` cannot
-place, a loader the graph does not read (`isUnreadLoader`). A `!` pattern
+computed path with no end written out (`importedByPath`), a glob that is not
+written out, one `globFromRoot` cannot place, a loader the graph does not read (`isUnreadLoader`). A `!` pattern
 only takes files away, so it is left out.
 */
 export function modulesLoaded(
   path: string,
   text: string,
 ): string[] | undefined {
-  if (fileSyntax(path, text).computedImports.length > 0) return undefined;
   const file = parse(path, text);
+  const globs: string[] = [];
+  const computed = pickNodes(file, (node) => ({ globs: importedByPath(node) }));
+  for (const tails of computed) {
+    if (tails.globs === undefined) return undefined;
+    globs.push(...tails.globs);
+  }
   if (pickNodes(file, (node) => isUnreadLoader(node, file) || undefined)[0]) {
     return undefined;
   }
-  const globs: string[] = [];
   for (const call of moduleGlobs(path, text)) {
     const patterns = globPatterns(call);
     if (patterns === undefined) return undefined;
@@ -271,6 +315,25 @@ export function localImports(module: Pick<IModule, "dependencies">): {
   return { imports, isResolved };
 }
 
+/**
+The files these globs match, or undefined when the written end of a computed
+path matches none: it names a file the graph does not hold, and nothing says
+what that one loads.
+*/
+export function filesLoaded(
+  globs: readonly string[],
+  files: readonly string[],
+): string[] | undefined {
+  const isUnknown = globs.some(
+    (glob) =>
+      glob.startsWith(ANYWHERE) &&
+      files.every((file) => !doesGlobMatch(file, glob)),
+  );
+  return isUnknown
+    ? undefined
+    : files.filter((file) => globs.some((glob) => doesGlobMatch(file, glob)));
+}
+
 export async function readGraph(): Promise<Graph> {
   const modules = await cruiseOurFiles();
   const imports = new Map<string, string[]>();
@@ -288,13 +351,10 @@ export async function readGraph(): Promise<Graph> {
     unseen.add(source);
     if (hidden !== undefined && local.isResolved) globs.set(source, hidden);
   }
-  const globbed = new Map(
-    [...globs].map(([source, patterns]) => [
-      source,
-      files.filter((file) =>
-        patterns.some((pattern) => nodePath.matchesGlob(file, pattern)),
-      ),
-    ]),
-  );
+  const globbed = new Map<string, string[]>();
+  for (const [source, patterns] of globs) {
+    const found = filesLoaded(patterns, files);
+    if (found !== undefined) globbed.set(source, found);
+  }
   return { imports, unseen, globbed };
 }

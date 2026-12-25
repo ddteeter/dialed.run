@@ -25,6 +25,23 @@ A character only a glob gives meaning to.
 const GLOB = /[*?[\]{}]/u;
 
 /**
+The first character a glob does not match as itself.
+*/
+const GLOB_START = /[*?[\]{}()!+@\\]/u;
+
+/**
+Whether a glob matches a file. A file that does not open with what the glob
+opens with, before its first special character, cannot match it, and is told
+so without compiling the glob: the selector asks this hundreds of thousands
+of times.
+*/
+export function doesGlobMatch(file: string, glob: string): boolean {
+  const start = glob.search(GLOB_START);
+  const opening = start === -1 ? glob : glob.slice(0, start);
+  return file.startsWith(opening) && nodePath.matchesGlob(file, glob);
+}
+
+/**
 A literal without its query or fragment.
 */
 function relativePart(literal: string): string {
@@ -55,20 +72,15 @@ function pathsOf(literal: string, from: string): string[] {
   const path = pathOf(literal);
   if (path === undefined) return [];
   return /^\.{1,2}\//u.test(literal)
-    ? [path, nodePath.join(nodePath.dirname(from), relativePart(literal))]
+    ? [path, fromFolderOf(from, relativePart(literal))]
     : [path];
 }
 
 /**
-Whether a named path names `file`: the file itself, a folder above it,
-or a glob that matches it.
+A relative path from the folder `from` is in, with no `/` at its end.
 */
-function isNamedBy(path: string, file: string): boolean {
-  return (
-    file === path ||
-    file.startsWith(`${path}/`) ||
-    (GLOB.test(path) && nodePath.matchesGlob(file, path))
-  );
+function fromFolderOf(from: string, relative: string): string {
+  return nodePath.join(nodePath.dirname(from), relative).replace(/\/$/u, "");
 }
 
 /**
@@ -77,15 +89,24 @@ Each file's literals, by file, as `graph.ts` reads them.
 export type Literals = ReadonlyMap<string, readonly string[]>;
 
 /**
-Each path the literals name, with the files that name it: built once,
-then asked of every changed file.
+Each path the literals name, with the files that name it, and the paths
+among them that are globs: built once, then asked of every changed file and
+of every file on the way from a helper to its tests.
 */
-export type Named = ReadonlyMap<string, readonly string[]>;
+export interface Named {
+  readonly namers: ReadonlyMap<string, readonly string[]>;
+  readonly globs: readonly string[];
+}
 
 export function namedPaths(literals: Literals): Named {
-  return reversed(
+  const namers = reversed(
     [...literals].map(([file, found]) => [file, pathsIn(file, found)] as const),
   );
+  const globs: string[] = [];
+  for (const path of namers.keys()) {
+    if (GLOB.test(path)) globs.push(path);
+  }
+  return { namers, globs };
 }
 
 /**
@@ -96,13 +117,21 @@ function pathsIn(file: string, found: readonly string[]): Set<string> {
 }
 
 /**
-The files with a literal that names `file`.
+A path and every folder above it: `a/b/c.ts` is `a`, `a/b` and itself.
+*/
+function withFolders(file: string): string[] {
+  const parts = file.split("/");
+  return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
+}
+
+/**
+The files with a literal that names `file`: the file itself, a folder above
+it, or a glob that matches it.
 */
 export function filesNaming(file: string, named: Named): string[] {
-  const namers = new Set<string>();
-  for (const [path, files] of named) {
-    if (!isNamedBy(path, file)) continue;
-    for (const namer of files) namers.add(namer);
-  }
-  return [...namers];
+  const paths = [
+    ...withFolders(file),
+    ...named.globs.filter((glob) => doesGlobMatch(file, glob)),
+  ];
+  return [...new Set(paths.flatMap((path) => named.namers.get(path) ?? []))];
 }

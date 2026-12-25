@@ -25,10 +25,8 @@
  * in `graph.ts`, the coverage in `coverage.ts`, and the CLI is
  * `scripts/mutation-shards.ts`.
  */
-import nodePath from "node:path";
-
 import { reachBy, reversed } from "../lib/reach";
-import { filesNaming, type Named } from "./literals";
+import { doesGlobMatch, filesNaming, type Named } from "./literals";
 
 export interface Shard {
   /**
@@ -80,9 +78,8 @@ export function isInScope(shard: Shard, file: string): boolean {
   const paths = shard.mutate.split(",");
   const negated = paths.filter((path) => path.startsWith("!"));
   return (
-    paths.some(
-      (path) => !path.startsWith("!") && nodePath.matchesGlob(file, path),
-    ) && negated.every((path) => !nodePath.matchesGlob(file, path.slice(1)))
+    paths.some((path) => !path.startsWith("!") && doesGlobMatch(file, path)) &&
+    negated.every((path) => !doesGlobMatch(file, path.slice(1)))
   );
 }
 
@@ -280,7 +277,9 @@ function isSupport(path: string, shards: readonly Shard[]): boolean {
  */
 function loadersOf(path: string, context: LoadContext): Set<string> {
   const { graph, loaders, named } = context;
-  const unplaced = [...graph.unseen].filter((file) => !graph.globbed.has(file));
+  const unplaced = [...graph.unseen].filter((file) =>
+    isUnreadable(file, graph),
+  );
   return reachBy([path, ...unplaced], (file) => {
     // A test's own readers scan its text: what they check of it is not a
     // mutant's result, and a changed test does not ask them either. The
@@ -357,17 +356,42 @@ interface Context extends LoadContext {
   readonly shards: readonly Shard[];
   readonly coverage: Coverage;
   readonly importers: ReadonlyMap<string, readonly string[]>;
+  /**
+  What each test asked about so far loads: a test is asked once a shard.
+  */
+  readonly reached: Map<string, readonly string[]>;
+}
+
+/**
+Whether nothing shows what a file loads.
+*/
+function isUnreadable(file: string, graph: Graph): boolean {
+  return graph.unseen.has(file) && !graph.globbed.has(file);
+}
+
+/**
+Every file a test loads, through any chain of imports and globs.
+*/
+function loadedBy(test: string, graph: Graph): string[] {
+  return [
+    ...reachBy([test], (file) => [
+      ...(graph.imports.get(file) ?? []),
+      ...(graph.globbed.get(file) ?? []),
+    ]),
+  ];
 }
 
 /**
 Whether a test imports one of the shard's files, through any chain. A
-test whose imports the graph cannot see in full may import any of them.
+test whose imports nothing can read may import any of them, and so may one
+that loads such a file. One that loads by glob reaches what its globs match.
 */
 function doesImportInto(test: string, shard: Shard, context: Context): boolean {
-  const { graph } = context;
-  return (
-    graph.unseen.has(test) ||
-    [...reach([test], graph.imports)].some((file) => isInScope(shard, file))
+  const { graph, reached } = context;
+  const loaded = reached.get(test) ?? loadedBy(test, graph);
+  reached.set(test, loaded);
+  return loaded.some(
+    (file) => isUnreadable(file, graph) || isInScope(shard, file),
   );
 }
 
@@ -521,6 +545,7 @@ export function selectShards(
     shards,
     coverage,
     importers: reversed(graph.imports),
+    reached: new Map<string, readonly string[]>(),
     ...loadContext(graph, named),
   };
   for (const change of changes) {
