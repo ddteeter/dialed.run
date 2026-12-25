@@ -12,11 +12,6 @@ import { formatWorksAt } from "../../src/lib/contracts/measures";
 import { carriedSince } from "../ui/carry-spy";
 import { keepAsPicked } from "../photo-steps";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Screen F, driven.
  *

@@ -1,6 +1,13 @@
 import type { JSX, ReactNode } from "react";
 
 /**
+ * `account`'s confirm band, composed by the route. It is handed the
+ * screen's status region to speak in, so the screen keeps one region
+ * (Accessibility Contract rule 08; design-deltas round 29, item 10).
+ */
+export type ConfirmBand = (announce: (status: string) => void) => ReactNode;
+
+/**
  * Where Feed and G set the confirm band (R55·211, R29): flush under the
  * header, out of the column's top padding. On a phone it runs edge to
  * edge, out of the gutter with the gutter put back inside. From 720 the

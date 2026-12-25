@@ -1,13 +1,20 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { productMatchDecisions, products } from "../../src/db/schema-core";
+import {
+  productMatchDecisions,
+  products,
+  wardrobeItems,
+} from "../../src/db/schema-core";
 import { env, primaryCoreDb } from "../../src/env";
 import { newUlid } from "../../src/lib/ids";
+import { applyCorrection } from "../../src/modules/products/correction-queue";
+import { fileCorrection } from "../../src/modules/products/corrections";
 import {
   createOrGetBrand,
   createOrGetProduct,
 } from "../../src/modules/products/service";
+import { makeItem, makeUser } from "../feed/helpers";
 
 /**
  * Create-if-missing once the contract step has dropped
@@ -19,6 +26,14 @@ import {
 
 function db() {
   return primaryCoreDb();
+}
+
+async function genderOf(productId: string) {
+  const [row] = await db()
+    .select({ gender: products.gender })
+    .from(products)
+    .where(eq(products.id, productId));
+  return row?.gender;
 }
 
 beforeAll(async () => {
@@ -73,5 +88,42 @@ describe("createOrGetProduct with only the new identity index", () => {
       createOrGetProduct(db(), input),
     ]);
     expect(a.id).toBe(b.id);
+  });
+});
+
+describe("a gender correction with only the new identity index (#2015)", () => {
+  it("refuses the gender of the name's other cut, and applies a free one", async () => {
+    const brand = await createOrGetBrand(db(), `Brand ${newUlid()}`);
+    const cut = (name: string, gender: "women" | "men" | "unisex") =>
+      createOrGetProduct(db(), {
+        brandId: brand.id,
+        name,
+        gender,
+        createdBy: newUlid(),
+      });
+    const wrong = await cut("Harrier Tee", "men");
+    await cut("Harrier Tee", "women");
+    // The same gender on another name is no clash.
+    await cut("Rover Tee", "unisex");
+    const userId = await makeUser();
+    const garmentId = await makeItem({ userId, category: "top" });
+    await db()
+      .update(wardrobeItems)
+      .set({ productId: wrong.id })
+      .where(eq(wardrobeItems.id, garmentId));
+    const correctTo = async (value: string) => {
+      const key = { productId: wrong.id, field: "gender", value } as const;
+      await fileCorrection(userId, {
+        ...key,
+        garmentId,
+        idempotencyKey: newUlid(),
+      });
+      return applyCorrection({ actorId: "op", key });
+    };
+
+    expect(await correctTo("women")).toStrictEqual({ outcome: "name_taken" });
+    expect(await genderOf(wrong.id)).toBe("men");
+    expect(await correctTo("unisex")).toStrictEqual({ outcome: "applied" });
+    expect(await genderOf(wrong.id)).toBe("unisex");
   });
 });

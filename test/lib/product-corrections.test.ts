@@ -34,9 +34,10 @@ function messagesFor(field: string, value: string, note?: string) {
 }
 
 describe("WRONG?'s schema (R48·129)", () => {
-  it("offers the seven fields in the sheet's order", () => {
+  it("offers the eight fields in the sheet's order", () => {
     expect(CORRECTION_FIELDS).toStrictEqual([
       "name",
+      "gender",
       "weight",
       "fabric",
       "wind",
@@ -52,6 +53,7 @@ describe("WRONG?'s schema (R48·129)", () => {
   it("names each field as a sentence does", () => {
     expect(CORRECTION_FIELD_NOUNS).toStrictEqual({
       name: "name",
+      gender: "gender",
       weight: "weight",
       fabric: "fabric",
       wind: "wind resistance",
@@ -75,6 +77,7 @@ describe("WRONG?'s schema (R48·129)", () => {
   it("accepts a value of each field's type, trimmed", () => {
     const ok: [string, string, string][] = [
       ["name", "  AFO Middle Layer ", "AFO Middle Layer"],
+      ["gender", "women", "women"],
       ["weight", "light", "light"],
       ["fabric", "down", "down"],
       ["wind", "yes", "yes"],
@@ -101,6 +104,7 @@ describe("WRONG?'s schema (R48·129)", () => {
       ["value", "Keep the composition to 120 characters."],
     ]);
     expect(messagesFor("composition", "x".repeat(120))).toBeUndefined();
+    expect(messagesFor("gender", "Women's")?.[0]?.[0]).toBe("value");
     expect(messagesFor("weight", "medium")?.[0]?.[0]).toBe("value");
     expect(messagesFor("wind", "maybe")?.[0]?.[0]).toBe("value");
     expect(messagesFor("link", "not a link")).toStrictEqual([
@@ -208,7 +212,7 @@ describe("Decline's reasons (R48·130)", () => {
 });
 
 describe("the fields a piece's category has (WRONG? on a shoe)", () => {
-  it("offers what the closet form asks of each category, and always name, composition and link", () => {
+  it("offers what the closet form asks of each category, and always name, gender, composition and link", () => {
     // The closet form's own attributes per category (`garmentFieldSpec`),
     // written out: a top has all four, a shoe only water, an accessory none.
     expect(
@@ -219,9 +223,9 @@ describe("the fields a piece's category has (WRONG? on a shoe)", () => {
         ]),
       ),
     ).toStrictEqual({
-      top: ["name", "weight", "fabric", "wind", "water", "composition", "link"],
-      bottom: [
+      top: [
         "name",
+        "gender",
         "weight",
         "fabric",
         "wind",
@@ -229,12 +233,38 @@ describe("the fields a piece's category has (WRONG? on a shoe)", () => {
         "composition",
         "link",
       ],
-      headwear: ["name", "weight", "fabric", "wind", "composition", "link"],
-      neckwear: ["name", "weight", "fabric", "composition", "link"],
-      gloves: ["name", "weight", "wind", "water", "composition", "link"],
-      socks: ["name", "weight", "fabric", "composition", "link"],
-      shoes: ["name", "water", "composition", "link"],
-      accessory: ["name", "composition", "link"],
+      bottom: [
+        "name",
+        "gender",
+        "weight",
+        "fabric",
+        "wind",
+        "water",
+        "composition",
+        "link",
+      ],
+      headwear: [
+        "name",
+        "gender",
+        "weight",
+        "fabric",
+        "wind",
+        "composition",
+        "link",
+      ],
+      neckwear: ["name", "gender", "weight", "fabric", "composition", "link"],
+      gloves: [
+        "name",
+        "gender",
+        "weight",
+        "wind",
+        "water",
+        "composition",
+        "link",
+      ],
+      socks: ["name", "gender", "weight", "fabric", "composition", "link"],
+      shoes: ["name", "gender", "water", "composition", "link"],
+      accessory: ["name", "gender", "composition", "link"],
     });
   });
 });

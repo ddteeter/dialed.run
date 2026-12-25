@@ -41,6 +41,7 @@ import {
 import { signUp } from "../../src/modules/auth/credentials";
 import { useGoogleSignIn } from "../../src/modules/auth/components/google-button";
 import { AccountClosed } from "../../src/modules/safety/runners/components/AccountClosed";
+import { fakeAuthClient } from "../auth/fake-auth-client";
 
 /**
  * Au2 in the invite stage (task 126, ACC-5; round 26 #20, round 27 #12),
@@ -48,13 +49,7 @@ import { AccountClosed } from "../../src/modules/safety/runners/components/Accou
  * network client replaced and the Turnstile widget standing in as a slot
  * that has already answered.
  */
-const client = vi.hoisted(() => ({ social: vi.fn(), signUp: vi.fn() }));
-vi.mock("../../src/modules/auth/auth-client", () => ({
-  authClient: {
-    signIn: { social: client.social },
-    signUp: { email: client.signUp },
-  },
-}));
+const client = { social: vi.fn(), signUp: vi.fn() };
 
 const TOKEN = "turnstile-answer";
 
@@ -194,6 +189,10 @@ async function fill(
 }
 
 beforeEach(() => {
+  fakeAuthClient({
+    signIn: { social: client.social },
+    signUp: { email: client.signUp },
+  });
   client.social.mockReset();
   client.signUp.mockReset();
 });

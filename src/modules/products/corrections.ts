@@ -1,6 +1,6 @@
 /**
  * Product corrections, the runner's side (D-163; round 48 #129). A runner
- * says one of a shared product's seven facts is wrong, from a garment they
+ * says one of a shared product's facts is wrong, from a garment they
  * own; the Desk's side is `./correction-queue`.
  */
 import { and, asc, eq, sql } from "drizzle-orm";

@@ -3,6 +3,7 @@ import type { JSX } from "react";
 import type { ResendAnswer } from "../verification";
 import type { ViewerZone } from "../../../../lib/dates";
 import { ResendLink } from "./ResendLink";
+import type { Announce } from "./ResendLink";
 
 /**
  * The one nag (round 26 #11): *"A hairline band at the top of Feed and You:
@@ -16,10 +17,15 @@ import { ResendLink } from "./ResendLink";
 export function ConfirmEmailBand({
   account,
   resend,
+  announce,
 }: Readonly<{
   account:
     { email: string; isVerified: boolean; viewer: ViewerZone } | undefined;
   resend: (input: { data: { email: string } }) => Promise<ResendAnswer>;
+  /**
+  Feed and You have a status region of their own, and Resend speaks there.
+  */
+  announce?: Announce | undefined;
 }>): JSX.Element | undefined {
   if (account === undefined || account.isVerified) return undefined;
   return (
@@ -39,6 +45,7 @@ export function ConfirmEmailBand({
         resend={resend}
         viewer={account.viewer}
         look="band"
+        announce={announce}
       />
     </aside>
   );

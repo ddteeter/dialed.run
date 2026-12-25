@@ -10,11 +10,6 @@ import type { QuarantineSummary } from "../../src/modules/safety/takedowns/quara
 import { drawnText, saidText } from "../modules/spoken-text";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * C12: Review's quarantine, and recording a record's NCMEC report, which
  * sets the year it is kept from the report.

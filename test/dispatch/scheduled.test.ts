@@ -1125,30 +1125,6 @@ describe("the digest reports each kind on its own (OPS-2)", () => {
     expect(await env.MEDIA_BACKUP.head(key)).toBeNull();
   });
 
-  it("gives a product made before the gender column its gender on the daily firing (design 369 §5)", async () => {
-    // Made before the expand migration's cutoff, as every product then was.
-    const id = newUlid();
-    await coreDb().insert(products).values({
-      id,
-      brandId: newUlid(),
-      name: "Women's Rover Tee",
-      normalizedName: id,
-      createdBy: "u",
-      createdAt: 1,
-    });
-
-    await handleScheduled(DIGEST, {
-      reporter: recordingReporter().reporter,
-      upkeep: {},
-    });
-
-    const [filled] = await coreDb()
-      .select({ gender: products.gender })
-      .from(products)
-      .where(eq(products.id, id));
-    expect(filled).toStrictEqual({ gender: "women" });
-  });
-
   it("reports each hourly speed finding as its own event on the :30 firing (design 165)", async () => {
     const { reporter, events } = recordingReporter();
     const asked: number[] = [];

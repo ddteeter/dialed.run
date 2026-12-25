@@ -57,19 +57,21 @@ group, What's wrong?
 What's wrong?
 What's wrong?
 end, What's wrong?
-radio, Name, checked, position 1, set size 7
+radio, Name, checked, position 1, set size 8
 Name
-radio, Weight, not checked, position 2, set size 7
+radio, Gender, not checked, position 2, set size 8
+Gender
+radio, Weight, not checked, position 3, set size 8
 Weight
-radio, Fabric, not checked, position 3, set size 7
+radio, Fabric, not checked, position 4, set size 8
 Fabric
-radio, Wind, not checked, position 4, set size 7
+radio, Wind, not checked, position 5, set size 8
 Wind
-radio, Water, not checked, position 5, set size 7
+radio, Water, not checked, position 6, set size 8
 Water
-radio, Composition, not checked, position 6, set size 7
+radio, Composition, not checked, position 7, set size 8
 Composition
-radio, Link, not checked, position 7, set size 7
+radio, Link, not checked, position 8, set size 8
 Link
 end of group, What's wrong?
 It says Rain Shell #. It should say

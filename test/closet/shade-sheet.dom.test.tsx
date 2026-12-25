@@ -350,6 +350,45 @@ describe("ShadeSheet: the sampler", () => {
     expect(screen.getByLabelText("Hex")).toHaveValue("#ffff00");
   });
 
+  it.each([
+    ["portrait", 600, 800, 0, 0, { x: 0, y: 100 }],
+    ["portrait", 600, 800, 0.5, 0.25, { x: 300, y: 250 }],
+    ["portrait", 600, 800, 1, 1, { x: 599, y: 699 }],
+    ["landscape", 800, 600, 0, 0, { x: 100, y: 0 }],
+    ["landscape", 800, 600, 1, 1, { x: 699, y: 599 }],
+  ])(
+    "reads a %s photo (%i by %i) where the square preview shows it, at %f, %f (#2245)",
+    (_, width, height, fractionX, fractionY, pixel) => {
+      // The preview is the photo's centred square, so a tap on its edge is
+      // on the crop's edge, not the photo's.
+      const getImageData = vi.fn(() => ({
+        data: new Uint8ClampedArray([1, 2, 3, 255]),
+      }));
+      installContext(() => ({ drawImage: vi.fn(), getImageData }));
+      render(
+        <button type="button">
+          <img alt="A tee" />
+        </button>,
+      );
+      const target = screen.getByRole("button");
+      const photo = target.querySelector("img");
+      if (photo === null) throw new Error("no photo in the button");
+      vi.spyOn(photo, "naturalWidth", "get").mockReturnValue(width);
+      vi.spyOn(photo, "naturalHeight", "get").mockReturnValue(height);
+      vi.spyOn(target, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(BOX.left, BOX.top, BOX.width, BOX.height),
+      );
+      expect(
+        sampleFromTarget(
+          target,
+          BOX.left + fractionX * BOX.width,
+          BOX.top + fractionY * BOX.height,
+        ),
+      ).toBe("#010203");
+      expect(getImageData).toHaveBeenCalledWith(pixel.x, pixel.y, 1, 1);
+    },
+  );
+
   it("leaves what the runner typed alone when a tap reads nothing", async () => {
     // The sampler failing is not a reason to blank a field the runner
     // filled in by hand.

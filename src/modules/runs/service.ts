@@ -474,10 +474,14 @@ async function entriesByRun(
  * chose for this run, so a real reading someone else's run later fetched
  * into the same cell does not replace it; and it is read by run, never by
  * cell, so it never reaches anyone else's run (B1).
+ *
+ * From the weather primary: the runner may have just set the band, or a
+ * retry fetched the reading, and only core carries a bookmark (#2248).
  */
 async function conditionsFor(
   list: readonly RunRow[],
 ): Promise<Map<string, RunConditions | undefined>> {
+  pinPrimary("weather");
   const ids = list.map((run) => ulidSchema.parse(run.id));
   // Any length: the weather read chunks itself under D1's parameter cap.
   const [observations, bands] = await Promise.all([
@@ -658,9 +662,9 @@ export async function getRunSummary(
  */
 export interface WeatherWrites {
   /**
-   * What the attempt came to — `attachObservation`'s outcome: "attached"
-   * or "manual" when the run's conditions are settled, anything else when
-   * they are not.
+   * What the attempt came to — `attachObservation`'s outcome: "attached",
+   * "manual" or "skipped-resolved" when the run's conditions are settled,
+   * anything else when they are not.
    */
   attach: (runId: Ulid) => Promise<string>;
   record: (runId: Ulid, tempC: number, sky: ManualSky) => Promise<void>;
@@ -760,11 +764,14 @@ export type RetimeOutcome = "moved" | "no-weather" | "refused";
  * an hour too recent to fetch yet (D-156), which the hourly cron fills
  * once it settles. Undoing that move would refuse every correction to a
  * run that just ended, and say the weather failed when nothing was asked.
+ * `skipped-resolved` is another call for the same start, or the cron,
+ * having settled the run first (#2248).
  */
 const MOVE_KEEPING_OUTCOMES: ReadonlySet<string> = new Set([
   "attached",
   "manual",
   "awaiting-hours",
+  "skipped-resolved",
 ]);
 
 function isMoveKept(outcome: string): boolean {
@@ -819,9 +826,8 @@ export async function retimeRun(
     inArray(runs.startedAt, [shownStartedAt, startedAt]),
   );
   // The day is the one the run is drawn on: its conditions' zone, else
-  // the runner's home zone, else UTC, read as run detail reads it, but on
-  // the primary: it decides the write.
-  pinPrimary("weather");
+  // the runner's home zone, else UTC, read as run detail reads it, from
+  // the weather primary: it decides the write.
   const summaries = await summariesOf(db, userId, [run]);
   const [zone] = summaries.map((summary) => summary.clockZone);
   if (calendarDay(startedAt, zone) !== calendarDay(run.startedAt, zone)) {
@@ -851,7 +857,7 @@ export async function retimeRun(
   }
   // Put it back, unless a retry settled it meanwhile. For a call that did
   // not move the run, this writes back what was already there.
-  await db
+  const putBack = await db
     .update(runs)
     .set({ startedAt: run.startedAt, weatherStatus: run.weatherStatus })
     .where(
@@ -860,6 +866,11 @@ export async function retimeRun(
         eq(runs.startedAt, startedAt),
         notInArray(runs.weatherStatus, ["attached", "manual"]),
       ),
-    );
-  return "no-weather";
+    )
+    .returning({ id: runs.id });
+  if (putBack.length > 0) return "no-weather";
+  // Nothing to put back: a retry settled it at the new start, so the move
+  // stood, unless another correction has moved the run since.
+  const now = await getRun(db, userId, runId);
+  return now?.startedAt === startedAt ? "moved" : "no-weather";
 }

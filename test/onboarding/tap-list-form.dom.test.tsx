@@ -9,11 +9,6 @@ import { TapListForm } from "../../src/modules/onboarding/components/TapListForm
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "../modules/spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Screen O3, against design round 6 §AA's six rules.
  *

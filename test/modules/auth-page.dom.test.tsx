@@ -33,29 +33,15 @@ import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { useCarriedEmail } from "../../src/modules/auth/carried-email";
 import type { CarriedForm } from "../../src/lib/carried-form";
 import { AccountClosed } from "../../src/modules/safety/runners/components/AccountClosed";
+import { fakeAuthClient } from "../auth/fake-auth-client";
 import { carriedSince } from "../ui/carry-spy";
-
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
 
 /**
  * Au1–Au7 (round 22, `design/Auth.dc.html`), through the page both auth
  * routes render — driven the way the log-in route drives it, with only
  * Better Auth's network client replaced.
  */
-const client = vi.hoisted(() => ({
-  email: vi.fn(),
-  social: vi.fn(),
-  signUp: vi.fn(),
-}));
-vi.mock("../../src/modules/auth/auth-client", () => ({
-  authClient: {
-    signIn: { email: client.email, social: client.social },
-    signUp: { email: client.signUp },
-  },
-}));
+const client = { email: vi.fn(), social: vi.fn(), signUp: vi.fn() };
 
 async function renderWithRouter(element: ReactElement) {
   const rootRoute = createRootRoute({ component: () => element });
@@ -156,6 +142,10 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
+  fakeAuthClient({
+    signIn: { email: client.email, social: client.social },
+    signUp: { email: client.signUp },
+  });
   client.email.mockReset();
   client.social.mockReset();
 });
@@ -771,6 +761,31 @@ describe("item 23 · a closed account", () => {
       expect(part("failure-band")).not.toBeNull();
     });
     expect(part("account-closed")).toBeNull();
+  });
+
+  it("goes when Google is pressed after it, and Google's failure is heard (#2243)", async () => {
+    const { user } = await logIn();
+    client.email.mockResolvedValue({
+      data: undefined,
+      error: { code: "ACCOUNT_CLOSED", status: 403 },
+    });
+    await fillAndSubmit(user);
+    await waitFor(() => {
+      expect(part("account-closed")).not.toBeNull();
+    });
+
+    client.social.mockResolvedValue({
+      data: undefined,
+      error: { status: 502 },
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    await waitFor(() => {
+      expect(part("control-failure")).not.toBeNull();
+    });
+    expect(part("account-closed")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(AUTH_COPY.google);
   });
 
   it("draws the notice, and no Au6 band, when Google's round trip comes back closed", async () => {

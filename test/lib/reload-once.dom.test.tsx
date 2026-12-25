@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   RELOAD_WINDOW_SECONDS,
@@ -18,12 +18,21 @@ function refused(): Storage {
   throw new DOMException("blocked", "SecurityError");
 }
 
-beforeEach(() => {
-  sessionStorage.clear();
+/**
+ * Storage that reads, with the last reload long past, and cannot write.
+ * Handed in rather than spied onto `sessionStorage`: restoring a spy on
+ * happy-dom's leaves it unable to write in every later test of the process
+ * (#1891).
+ */
+const full = () => ({
+  getItem: () => "0",
+  setItem: () => {
+    throw new DOMException("full", "QuotaExceededError");
+  },
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
+beforeEach(() => {
+  sessionStorage.clear();
 });
 
 describe("didReloadOnce", () => {
@@ -76,10 +85,7 @@ describe("didReloadOnce", () => {
     const reload = vi.fn();
 
     expect(didReloadOnce({ storage: refused, now: START, reload })).toBe(false);
-    vi.spyOn(sessionStorage, "setItem").mockImplementation(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    });
-    expect(didReloadOnce({ storage, now: START, reload })).toBe(false);
+    expect(didReloadOnce({ storage: full, now: START, reload })).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
 });

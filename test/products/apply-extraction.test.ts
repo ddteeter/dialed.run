@@ -5,13 +5,16 @@ import { products } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
 import {
   EXTRACTED_TEXT_MAX,
+  MAX_PRODUCT_LINK_LENGTH,
   type ExtractedProduct,
 } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
+import { orSqlNull } from "../../src/lib/sql/sql-null";
 import {
-  applyExtraction,
+  applyExtraction as applyFrom,
   ExtractionConflictError,
   hasWrittenSpecs,
+  ledgerPage,
 } from "../../src/modules/products/apply-extraction";
 import {
   createOrGetBrand,
@@ -27,6 +30,20 @@ import {
 
 function db() {
   return primaryCoreDb();
+}
+
+const PAGE = "https://janji.com/p/tee";
+
+/**
+What `answer` says, applied as read from `PAGE`.
+*/
+function applyExtraction(
+  client: Parameters<typeof applyFrom>[0],
+  productId: string,
+  answer: ExtractedProduct,
+  rung: Parameters<typeof applyFrom>[3],
+) {
+  return applyFrom(client, productId, answer, rung, PAGE);
 }
 
 async function freshProduct(): Promise<string> {
@@ -111,6 +128,7 @@ describe("applyExtraction: filling", () => {
     // The ledger: the full find, the rung, and the precedence record.
     expect(JSON.parse(row.extracted ?? "")).toStrictEqual({
       rung: "text",
+      page: PAGE,
       found: MERINO,
       written: {
         fabricComposition: "47% merino wool, 53% nylon",
@@ -301,6 +319,70 @@ describe("applyExtraction: precedence", () => {
   });
 });
 
+async function pageOf(productId: string): Promise<string | undefined> {
+  const { extracted } = await rowOf(productId);
+  return ledgerPage(extracted);
+}
+
+describe("ledgerPage: the page the facts last came from (#2247)", () => {
+  it("is the page of the latest read applied", async () => {
+    const id = await freshProduct();
+    expect(await pageOf(id)).toBeUndefined();
+    await applyExtraction(db(), id, { weight: "mid" }, "og");
+    expect(await pageOf(id)).toBe(PAGE);
+    const next = "https://www.rei.com/p/tee";
+    await applyFrom(db(), id, { weight: "light" }, "og", next);
+    expect(await pageOf(id)).toBe(next);
+  });
+
+  it("keeps an address as long as a link may be, and leaves out a longer one, so the ledger still reads", async () => {
+    const longest = `${PAGE}?`.padEnd(MAX_PRODUCT_LINK_LENGTH, "a");
+    for (const [page, kept] of [
+      [longest, longest],
+      [`${longest}a`, undefined],
+    ] as const) {
+      const id = await freshProduct();
+      await applyFrom(db(), id, { weight: "mid" }, "og", page);
+      const { extracted } = await rowOf(id);
+      expect(ledgerPage(extracted)).toBe(kept);
+      expect(hasWrittenSpecs(extracted)).toBe(true);
+    }
+  });
+
+  it("stays the page that gave the facts when a later page gives none of them", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { weight: "mid" }, "og");
+    const brand = "https://brand.example/tee";
+    await applyFrom(db(), id, { name: "Tee" }, "og", brand);
+    expect(await pageOf(id)).toBe(PAGE);
+    // Nor when it only disagrees with what a person chose.
+    await db()
+      .update(products)
+      .set({ weight: "heavy" })
+      .where(eq(products.id, id));
+    await applyFrom(db(), id, { weight: "light" }, "og", brand);
+    expect(await pageOf(id)).toBe(PAGE);
+  });
+
+  it("moves to a later page that says the same as the product already has", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { weight: "mid" }, "og");
+    const brand = "https://brand.example/tee";
+    await applyFrom(db(), id, { weight: "mid" }, "og", brand);
+    expect(await pageOf(id)).toBe(brand);
+  });
+
+  it("names no page while none has given a fact", async () => {
+    const id = await freshProduct();
+    await applyExtraction(db(), id, { name: "Tee" }, "og");
+    expect(await pageOf(id)).toBeUndefined();
+  });
+
+  it("is nothing for a ledger it cannot read", () => {
+    expect(ledgerPage("{not json")).toBeUndefined();
+  });
+});
+
 describe("applyExtraction: the row changing underneath", () => {
   it("throws rather than clobber when two runs race on one row", async () => {
     // Both read the same ledger; the first update matches it and wins, the
@@ -327,6 +409,47 @@ describe("applyExtraction: the row changing underneath", () => {
     // Whichever won, the column and the ledger agree with each other.
     expect(ledger).toMatchObject({ written: { weight: row.weight } });
   });
+
+  it("throws for the second of two runs that write different columns, so the ledger loses neither", async () => {
+    // No column is shared, so only the ledger shows the second its read is
+    // old; written over, it would forget what the first one wrote.
+    const id = await freshProduct();
+    const results = await Promise.allSettled([
+      applyExtraction(db(), id, { weight: "light" }, "og"),
+      applyExtraction(db(), id, { fabric: "merino" }, "text"),
+    ]);
+    const refused = results.filter((result) => result.status === "rejected");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toBeInstanceOf(ExtractionConflictError);
+  });
+
+  it.each([
+    ["a blank a person filled", {}, "heavy"],
+    ["its own value a person changed", { weight: "mid" }, "heavy"],
+    ["its own value a person cleared", { weight: "mid" }, undefined],
+  ] as const)(
+    "throws rather than write over %s between the read and the update (#2247)",
+    async (_, before, edited) => {
+      // The Desk's Apply writes the column and never the ledger, so the
+      // ledger alone cannot show the change. Sent together: the edit
+      // reaches D1 after the read, and before the update that waits for it.
+      const id = await freshProduct();
+      await applyExtraction(db(), id, before, "og");
+      const [applied] = await Promise.allSettled([
+        applyExtraction(db(), id, { weight: "light" }, "og"),
+        db()
+          .update(products)
+          .set({ weight: orSqlNull(edited) })
+          .where(eq(products.id, id)),
+      ]);
+      expect(applied).toMatchObject({
+        status: "rejected",
+        reason: { name: "ExtractionConflictError" },
+      });
+      const after = await rowOf(id);
+      expect(after.weight ?? undefined).toBe(edited);
+    },
+  );
 
   it("refuses to write over a ledger it cannot read", async () => {
     // A corrupted ledger is a ledger that cannot prove precedence. The safe

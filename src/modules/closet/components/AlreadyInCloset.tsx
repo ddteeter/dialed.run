@@ -322,6 +322,8 @@ export function AlreadyInCloset({
 /**
  * A picked type's pieces first, the rest after, each in the order given:
  * a stable sort, so the type sorts and never filters (Round 56 · 248).
+ * Pieces in use stay ahead of retired ones, as Round 55 · 193 has them,
+ * so a retired piece never takes the row of one See all would count.
  */
 function typeFirst(
   pieces: readonly ClosetItemView[],
@@ -331,5 +333,8 @@ function typeFirst(
   // nothing picked no piece matches and the order stands.
   const ofType = (view: ClosetItemView): number =>
     Number(Object.is(view.item.type, type));
-  return pieces.toSorted((a, b) => ofType(b) - ofType(a));
+  return pieces.toSorted(
+    (a, b) =>
+      Number(a.item.retired) - Number(b.item.retired) || ofType(b) - ofType(a),
+  );
 }

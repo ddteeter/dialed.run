@@ -181,6 +181,10 @@ function byPiecesThenName(
  * missing "thermal tight" against "thermal tights 2", which is the shape
  * a real duplicate takes: someone typed the plural, or added the year.
  * Comparing token sets catches the second and refuses the first.
+ *
+ * **A chain is one group.** "tight", "tights" and "tights 2" are near in
+ * pairs, not all three to each other; split, the middle one would sit in
+ * two groups and be counted twice.
  */
 export function clustersIn(names: readonly string[]): string[][] {
   const unique = [...new Set(names)];
@@ -189,17 +193,30 @@ export function clustersIn(names: readonly string[]): string[][] {
 
   for (const name of unique) {
     if (claimed.has(name)) continue;
-    const cluster = unique.filter(
-      (other) => other === name || areNearlyTheSame(name, other),
-    );
-    if (cluster.length <= 1) {
-      continue;
-    }
+    const chain = chainFrom(name, unique);
+    if (chain.size <= 1) continue;
 
-    for (const member of cluster) claimed.add(member);
-    clusters.push(cluster);
+    for (const member of chain) claimed.add(member);
+    clusters.push(unique.filter((other) => chain.has(other)));
   }
   return clusters;
+}
+
+/**
+ * A name, every name near it, every name near those, and so on.
+ */
+function chainFrom(
+  name: string,
+  names: readonly string[],
+  found = new Set<string>(),
+): ReadonlySet<string> {
+  found.add(name);
+  for (const other of names) {
+    if (!found.has(other) && areNearlyTheSame(name, other)) {
+      chainFrom(other, names, found);
+    }
+  }
+  return found;
 }
 
 /**

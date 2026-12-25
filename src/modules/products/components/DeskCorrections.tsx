@@ -41,6 +41,7 @@ import type {
  */
 const FIELD_KICKER: Readonly<Record<CorrectionField, string>> = {
   name: "Name",
+  gender: "Gender",
   weight: "Weight",
   fabric: "Fabric",
   wind: "Wind",

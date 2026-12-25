@@ -37,11 +37,15 @@ describe("Landing, signed out", () => {
     expect(screen.queryByText(/Have an account\?/u)).toBeNull();
   });
 
-  it("sits on the bar's edge: gutters outside, the page measure inside (#625 A-09)", async () => {
+  it("sits on the bar's edge: the gutter inside the page measure, as the bar's is (R57·263, #2243)", async () => {
     await renderWithRouter(<Landing viewer={undefined} Bell={TestBell} />);
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("flex-1", "px-5", "wide:px-6");
-    expect(main.firstElementChild).toHaveClass("mx-auto", "max-w-page");
+    expect(main).toHaveClass("flex-1");
+    expect(main).not.toHaveClass("px-5");
+    const bar = document.querySelector("[data-slot='landing-bar']");
+    const edge = ["mx-auto", "w-full", "max-w-page", "px-5", "wide:px-6"];
+    expect(bar?.firstElementChild).toHaveClass(...edge);
+    expect(main.firstElementChild).toHaveClass(...edge);
     const hero = main.querySelector("[data-part='hero']");
     expect(main.firstElementChild?.firstElementChild).toBe(hero);
     // 96 under the bar at the desk, in the 7 of a 7/5 split whose 5 is the

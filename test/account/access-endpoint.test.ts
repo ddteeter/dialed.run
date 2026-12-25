@@ -230,6 +230,16 @@ describe("receiveAccessRequest", () => {
       "a bad address beside a note over the cap",
       { email: "sam", note: "n".repeat(ACCESS_NOTE_MAX + 1) },
     ],
+    // The address has a cap too, and an address over it is the email's own
+    // failure, with a note over its cap beside it or not (#2243).
+    ["an address over its cap", { email: `${"a".repeat(250)}@x.test` }],
+    [
+      "an address and a note both over their caps",
+      {
+        email: `${"a".repeat(250)}@x.test`,
+        note: "n".repeat(ACCESS_NOTE_MAX + 1),
+      },
+    ],
     ["a file for the address", { email: new Blob(["sam@x.test"]) }],
     ["a file for the note", { email: "sam@x.test", note: new Blob(["n"]) }],
   ])(

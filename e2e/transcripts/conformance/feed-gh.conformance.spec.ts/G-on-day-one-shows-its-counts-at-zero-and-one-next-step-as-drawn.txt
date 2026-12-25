@@ -1,5 +1,6 @@
 document
 main
+status
 heading, @feed_#, level 1
 @feed_#
 end of heading, @feed_#, level 1
