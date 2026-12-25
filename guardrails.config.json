@@ -65,6 +65,8 @@
     "seedTimeoutSeconds": 120,
     "runtimeModules": ["cloudflare:workers"]
   },
+  "//mutationLock": "Temporary (owner, 2026-12-24). guardrails learns this cap from past push gates but reads only the last 1 MiB of its run log, so it finds too few and falls back to an hour, which a branch with many mutants can outlast. Remove it once guardrails reads back far enough.",
+  "mutationLock": { "maxHoldSeconds": 9000 },
   "ship": {
     "preflight": [
       "node ./node_modules/guardrails-core/dist/cli.mjs lock -- sh -c 'npm run build && npm test && npm run diagrams:check'"
