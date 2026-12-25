@@ -1242,7 +1242,7 @@ describe("VerdictForm: tags and sharing", () => {
     ).toBeChecked();
     expect(
       within(group).getByRole("radio", {
-        name: "Public Anyone with the link, no sign-in. Never when or where you ran.",
+        name: "Public Anyone with the link, no sign-in. Shows the day you ran, never the time or place.",
       }),
     ).not.toBeChecked();
   });

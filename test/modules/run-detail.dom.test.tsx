@@ -352,7 +352,7 @@ describe("R: the conditions row", () => {
     );
     expectKicker(slot, "Fetching weather", "text-ink");
     expect(slot).toHaveTextContent(
-      "Fetching weatherUsually under a minute. You can go on without it.",
+      "Fetching weatherIt can take a couple of hours after a run ends. You can go on without it.",
     );
   });
 

@@ -206,7 +206,8 @@ function WaitingForWeather({
       <div className={`flex flex-col gap-2 ${SLOT_REST_CLASS}`}>
         <Kicker className="text-ink">Fetching weather</Kicker>
         <span className="text-small text-label">
-          Usually under a minute. You can go on without it.
+          It can take a couple of hours after a run ends. You can go on without
+          it.
         </span>
       </div>
       {note === undefined ? undefined : (

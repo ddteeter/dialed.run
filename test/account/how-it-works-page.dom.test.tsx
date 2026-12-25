@@ -103,7 +103,7 @@ describe("HowItWorksPage", () => {
     );
     const comingNext = container.querySelector('[data-part="coming-next"]');
     expect(comingNext?.textContent).toBe(
-      `Coming next: once you have logged enough runs, ${LOCKUP} will tell you what to wear before you head out.`,
+      `The Call: after 15 verdicts, ${LOCKUP} tells you what to wear before you head out.`,
     );
     expect(container.querySelector('[data-part="coming-next"]')).toHaveClass(
       "bg-panel",
@@ -154,7 +154,7 @@ describe("HowItWorksPage", () => {
       .getAllByRole("heading", { level: 3 })
       .map((question) => question.nextElementSibling);
     expect(answers[0]?.textContent).toBe(
-      `A private run is seen by you alone. A shared run is seen by runners signed in to ${LOCKUP}. A kit you make public can be seen by anyone, even people without an account, and it never shows when or where you ran. Where you ran is never shown to anyone.`,
+      `A private run is seen by you alone. A shared run is seen by runners signed in to ${LOCKUP}. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.`,
     );
     expect(answers[1]?.textContent).toBe(
       "Only to remind you to log your kit after a run. Strava's API agreement limits what apps like ours may keep, so we never store the activity: not your route, your pace or anything else about it. Disconnect in Settings.",

@@ -76,11 +76,11 @@ Over time, each piece in your closet shows the range it works in for you.
 end of paragraph
 paragraph
 strong
-Coming next:
+The Call:
 end of strong
-once you have logged enough runs,
+after 15 verdicts,
 dialed.run
-will tell you what to wear before you head out.
+tells you what to wear before you head out.
 end of paragraph
 end of region, The loop
 region, See what other runners wore
@@ -135,7 +135,7 @@ heading, Who sees my runs?, level 3
 paragraph
 A private run is seen by you alone. A shared run is seen by runners signed in to
 dialed.run
-. A kit you make public can be seen by anyone, even people without an account, and it never shows when or where you ran. Where you ran is never shown to anyone.
+. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.
 end of paragraph
 heading, Does it connect to Strava?, level 3
 paragraph

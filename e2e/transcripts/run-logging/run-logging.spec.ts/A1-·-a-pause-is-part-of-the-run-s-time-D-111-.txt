@@ -44,7 +44,7 @@ end of paragraph
 heading, Fetching weather, level 2
 Fetching weather
 end of heading, Fetching weather, level 2
-Usually under a minute. You can go on without it.
+It can take a couple of hours after a run ends. You can go on without it.
 link, What did you wear?
 status
 Parsed paused_at_the_light.tcx. Fetching weather.

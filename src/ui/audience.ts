@@ -41,7 +41,8 @@ What each audience means, under its label on A3's picker.
 export const AUDIENCE_HINTS: Readonly<Record<WritableAudience, string>> = {
   private: "Only you.",
   runners: "Runners signed in to dialed.run.",
-  world: "Anyone with the link, no sign-in. Never when or where you ran.",
+  world:
+    "Anyone with the link, no sign-in. Shows the day you ran, never the time or place.",
 };
 
 /**
