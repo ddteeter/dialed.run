@@ -403,7 +403,6 @@ describe("AlreadyInCloset", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
         pieces={[
