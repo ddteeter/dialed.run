@@ -28,7 +28,7 @@ public struct PermissionPrimer<Reasons: View>: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .safeAreaInset(edge: .bottom) {
-      SubmitButton(ButtonWords(.goOn, working: .goOn), isSending: false, action: goOn)
+      SubmitButton(ButtonWords(.action(.goOn), working: .action(.goOn)), isSending: false, action: goOn)
         .padding(Space.step5)
         .background(.role(.ground))
     }

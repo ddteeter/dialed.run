@@ -24,6 +24,8 @@ The commands an agent works with (design 392). Each is a script in
 | `regenerate-client [--check]`                | writes the API client from `openapi/v1.json`, or says how the committed one differs            |
 | `sim boot\|shutdown\|erase\|status\|reset-privacy` | the lane's simulator                                                                     |
 | `shot [--appearance …] [--size …] [<file>]`  | a screenshot of the booted simulator                                                           |
+| `shot --set`                                 | three: light, dark, and light at the largest text size                                         |
+| `probe <steps.json>`                         | does a few steps in the app and takes a picture at each `check`                                |
 | `video start\|stop`, `video -- <command>…`   | a recording of it; seeded data only. Fails on one under a second long                          |
 | `lane-env [show\|start\|stop]`               | the lane's values; starts and stops its local Worker and seed server                           |
 
@@ -70,6 +72,48 @@ Run `ios/scripts/regenerate-client` and commit `DialedAPI`'s `Generated/` in
 the same PR (design 396). Nobody edits that folder by hand. A construct the
 generator refuses or skips is fixed in the contract, on the web side. CI fails
 on a client that is not what the generator writes.
+
+## Looking at the app without writing a test
+
+`probe <steps.json>` launches the app, does the file's steps in order and
+prints `SHOT <file.png>` for each `check`. It takes `--fresh`, `--size ax5`
+and `--appearance dark` too.
+
+```json
+[
+  { "seed": "full-closet" },
+  { "wait": "closet" },
+  { "tap": "closet.add" },
+  { "check": "adding" }
+]
+```
+
+| step                              | does                                                             |
+| --------------------------------- | ---------------------------------------------------------------- |
+| `{"seed": "<scenario>"}`          | first only: a new account with that scenario, on the real Worker |
+| `{"stub": "<scenario>"}`          | first only: the stubbed API client, with that scenario           |
+| `{"wait": "<ScreenID>"}`          | waits for the screen                                             |
+| `{"tap": "<id>"}`                 | taps a control, by accessibility identifier                      |
+| `{"type": "<id>", "text": "…"}`   | types into a field                                               |
+| `{"scroll": "down"}`, or `"up"`   | scrolls the screen's list                                        |
+| `{"check": "<state>"}`            | takes a picture, `<state>.png`                                   |
+
+A step that finds nothing to act on fails the probe, and the pictures taken
+before it are still printed. With the app already built, a probe took 18
+seconds on a booted simulator, 33 from shut down and 50 on an erased one
+(2026-12-23), and 37, 49 and 87 with other lanes at work on the same Mac
+(2026-12-24).
+
+## A demo for a PR
+
+1. Write a scratch test in `ios/UITests/Scratch/`, which git ignores: make
+   the folder if it is not there. It uses `SeedClient` and the page objects.
+2. `ios/scripts/build`, `ios/scripts/lane-env start` and
+   `ios/scripts/sim boot`, so the recording does not open with those waits.
+3. `ios/scripts/video -- ios/scripts/journeys --only <Suite>` prints
+   `VIDEO <file.mp4>`.
+
+Seeded data only (`.claude/rules/publishing.md`).
 
 ## Before you ship
 

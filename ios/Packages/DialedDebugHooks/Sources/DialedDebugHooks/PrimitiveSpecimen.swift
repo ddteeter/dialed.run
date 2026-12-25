@@ -24,7 +24,7 @@
       ScrollView {
         VStack(alignment: .leading, spacing: Space.step5) {
           Wordmark()
-          Heading(.placeholderTitle, .screen).takesFocus(with: failures)
+          Heading(.shell(.placeholderTitle), .screen).takesFocus(with: failures)
           Heading(Forms("A section"))
           values
           marks
@@ -78,7 +78,7 @@
 
     private var actions: some View {
       VStack(alignment: .leading, spacing: Space.step2) {
-        IconButton(.add, label: .placeholderTitle) { count += 1 }
+        IconButton(.add, label: .shell(.placeholderTitle)) { count += 1 }
         Button { isLoading.toggle() } label: {
           SlowLabel(Forms(shown: "2h ago", said: "2 hours ago"), isLoading: isLoading)
             .typeStep(.body)

@@ -23,8 +23,10 @@
         "FormSpecimenTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
+        "PhotoSpecimenTests",
         "PlaceholderScreenTests",
         "PrimitiveSpecimenTests",
+        "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
         "TypeSpecimenTests"

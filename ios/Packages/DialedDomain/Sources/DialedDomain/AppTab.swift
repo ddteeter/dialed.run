@@ -8,10 +8,10 @@ public enum AppTab: String, CaseIterable, Sendable {
 
   public var name: CopyKey {
     switch self {
-    case .feed: .tabFeed
-    case .closet: .tabCloset
-    case .call: .tabCall
-    case .you: .tabYou
+    case .feed: .shell(.tabFeed)
+    case .closet: .shell(.tabCloset)
+    case .call: .shell(.tabCall)
+    case .you: .shell(.tabYou)
     }
   }
 }

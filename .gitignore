@@ -64,6 +64,8 @@ ios/.derived/
 # only that package's pins are committed (design 396).
 ios/Packages/**/Package.resolved
 !ios/Packages/Dependencies/Package.resolved
+# Throwaway tests, for a demo or a look (docs/ios/testing.md)
+ios/UITests/Scratch/
 .swiftpm/
 xcuserdata/
 *.xcuserstate

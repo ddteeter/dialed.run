@@ -41,7 +41,7 @@ public struct RetryButton: View {
 
   public var body: some View {
     Button(action: action) {
-      Text(verbatim: CopyKey.formTryAgain.text)
+      Text(verbatim: CopyKey.form(.tryAgain).text)
         .lettered(TypeStep.body, .ground, .bold)
         .padding(.horizontal, Space.step4)
         .padding(.vertical, Space.step2)

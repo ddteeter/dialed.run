@@ -38,6 +38,7 @@
     case form
     case icon
     case motion
+    case photos
     case primitives
     case sheets
     case shell

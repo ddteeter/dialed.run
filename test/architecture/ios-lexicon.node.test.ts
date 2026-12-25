@@ -1,7 +1,7 @@
 /**
  * **The iOS app's words are in one place and keep the web's rules** (design
- * 394, TEST-04). Every user-facing string is a `CopyKey`'s text, in
- * `CopyKey.swift`, so:
+ * 394, TEST-04; design 402). Every user-facing string is a `CopyKey`'s
+ * text, written in `DialedDomain/Copy/`, so:
  *
  * - no SwiftUI call in the app, the views, the design system or the
  *   adapters takes a literal string that a runner would read or hear;
@@ -23,7 +23,7 @@ import { wordProblems } from "../lib/copy-rules";
 import { IOS, swift, swiftFiles, walk, type SourceFile } from "./ios-source";
 import { withoutComments } from "./source-text";
 
-const COPY = `${IOS}/Packages/DialedDomain/Sources/DialedDomain/CopyKey.swift`;
+const COPY = `${IOS}/Packages/DialedDomain/Sources/DialedDomain/Copy`;
 const PLIST = `${IOS}/App/Info.plist`;
 
 /**
@@ -78,16 +78,27 @@ function literalProblems(file: SourceFile): readonly string[] {
 }
 
 /**
-The texts `CopyKey.text` returns: every string in its body.
+Every string in a file of words. Each is a case's raw value; anywhere else, a string there is a runner's to read too.
 */
 function copyTexts(source: string): readonly string[] {
-  const code = withoutComments(source);
-  const start = code.indexOf("var text: String");
-  const body = start === -1 ? "" : code.slice(start);
   return Array.from(
-    body.matchAll(/"((?:\\.|[^"\\])*)"/gu),
+    withoutComments(source).matchAll(/"((?:\\.|[^"\\])*)"/gu),
     (match) => match[1] ?? "",
   );
+}
+
+/**
+Each way a file of words does not hold its words as raw values, one to a case.
+*/
+function copyFileProblems(file: SourceFile): readonly string[] {
+  const wordless = withoutComments(file.text)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("case ") && !line.includes(' = "'))
+    .map((line) => `${file.path} gives no words: ${line}`);
+  return copyTexts(file.text).length === 0
+    ? [`${file.path} holds no words`]
+    : wordless;
 }
 
 /**
@@ -126,11 +137,22 @@ describe("the rules themselves", () => {
     expect(literalProblems(swift(code))).toStrictEqual([]);
   });
 
-  it("reads the texts and not the keys", () => {
+  it("reads the words of each case, and no comment", () => {
     const source =
-      'enum CopyKey: String {\n  case a = "a.key"\n  var text: String {\n    switch self {\n    case .a: "Please wait"\n    }\n  }\n}';
-    expect(copyTexts(source)).toStrictEqual(["Please wait"]);
-    expect(copyTexts("enum CopyKey {}")).toStrictEqual([]);
+      'enum FeedCopy: String {\n  // "Old"\n  case wait = "Please wait"\n  case add = "Add"\n}';
+    expect(copyTexts(source)).toStrictEqual(["Please wait", "Add"]);
+    expect(copyFileProblems(swift(source))).toStrictEqual([]);
+  });
+
+  it("names a file with no words, and a case with none", () => {
+    expect(copyFileProblems(swift("enum FeedCopy: String {}"))).toStrictEqual([
+      "Planted.swift holds no words",
+    ]);
+    const source =
+      'enum FeedCopy: String {\n  case add = "Add"\n  case wait\n}';
+    expect(copyFileProblems(swift(source))).toStrictEqual([
+      "Planted.swift gives no words: case wait",
+    ]);
   });
 
   it("reads the permission prompts", () => {
@@ -142,8 +164,9 @@ describe("the rules themselves", () => {
 
 describe("ios/", () => {
   const files = SHOWS_TEXT.flatMap((folder) => swiftFiles(folder));
+  const words = swiftFiles(COPY);
   const texts = [
-    ...copyTexts(readFileSync(COPY, "utf8")),
+    ...words.flatMap((file) => copyTexts(file.text)),
     ...promptTexts(readFileSync(PLIST, "utf8")),
   ];
 
@@ -151,6 +174,10 @@ describe("ios/", () => {
     expect(files.length).toBeGreaterThan(0);
     expect(texts).toContain("dialed.run");
     expect(texts.length).toBeGreaterThan(1);
+  });
+
+  it("holds words in every file of them", () => {
+    expect(words.flatMap((file) => copyFileProblems(file))).toStrictEqual([]);
   });
 
   it("shows no literal string", () => {

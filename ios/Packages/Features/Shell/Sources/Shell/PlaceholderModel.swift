@@ -10,7 +10,7 @@ public import Observation
 @Observable
 public final class PlaceholderModel {
   public let screen = ScreenID.placeholder
-  public let title = CopyKey.placeholderTitle
+  public let title = CopyKey.shell(.placeholderTitle)
   /// When the screen first appeared, or nil until it has.
   public private(set) var firstShown: Date?
 

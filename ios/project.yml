@@ -50,6 +50,28 @@ packages:
     path: Packages/DialedDebugHooks
   DialedDomain:
     path: Packages/DialedDomain
+  DialedAPI:
+    path: Packages/DialedAPI
+  DialedOutbox:
+    path: Packages/DialedOutbox
+  Dependencies:
+    path: Packages/Dependencies
+  DialedClosetStore:
+    path: Packages/DialedClosetStore
+  DialedMedia:
+    path: Packages/DialedMedia
+  Auth:
+    path: Packages/Features/Auth
+  AuthFeatureUI:
+    path: Packages/FeatureUI/AuthFeatureUI
+  Gates:
+    path: Packages/Features/Gates
+  GatesFeatureUI:
+    path: Packages/FeatureUI/GatesFeatureUI
+  Closet:
+    path: Packages/Features/Closet
+  ClosetFeatureUI:
+    path: Packages/FeatureUI/ClosetFeatureUI
 targets:
   Dialed:
     type: application
@@ -66,6 +88,16 @@ targets:
       - package: ShellFeatureUI
       - package: DialedAdapters
       - package: DialedDebugHooks
+      - package: DialedAPI
+      - package: DialedOutbox
+      - package: DialedClosetStore
+      - package: DialedMedia
+      - package: Auth
+      - package: AuthFeatureUI
+      - package: Gates
+      - package: GatesFeatureUI
+      - package: Closet
+      - package: ClosetFeatureUI
     info:
       path: App/Info.plist
       properties:
@@ -74,6 +106,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
+        NSCameraUsageDescription: Take photos of your kit and your closet pieces.
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
         # The files in App/Resources/Fonts (DES-06).
         UIAppFonts:
@@ -139,6 +172,9 @@ targets:
       - package: DialedDomain
       - package: DialedPlatform
       - package: Shell
+      - package: Auth
+      - package: Gates
+      - package: Closet
   DialedUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -166,3 +202,4 @@ schemes:
         - path: UITests/TestPlans/Screens.xctestplan
         - path: UITests/TestPlans/Journeys.xctestplan
         - path: UITests/TestPlans/Nightly.xctestplan
+        - path: UITests/TestPlans/Probe.xctestplan

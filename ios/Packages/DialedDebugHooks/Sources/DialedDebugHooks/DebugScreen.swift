@@ -24,6 +24,7 @@
       case .form: FormSpecimen()
       case .icon: IconSpecimen()
       case .motion: MotionSpecimen()
+      case .photos: PhotoSpecimen()
       case .primitives: PrimitiveSpecimen()
       case .sheets: SheetSpecimen()
       case .shell: ShellSpecimen()

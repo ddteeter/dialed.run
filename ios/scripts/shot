@@ -2,6 +2,7 @@
 # shellcheck source-path=SCRIPTDIR
 # A screenshot of what the lane's booted simulator shows (design 392):
 #   shot [--appearance light|dark] [--size <content size>] [<file.png>]
+#   shot --set        light.png, dark.png and largest.png, in the run's folder
 # A size is one simctl names, for example accessibility-extra-extra-extra-large.
 # The simulator's own appearance and size are put back afterwards. Exit 0,
 # or 3 on an environment failure.
@@ -11,37 +12,50 @@ set -u
 # shellcheck source=lib/run.sh
 . "$IOS_DIR/scripts/lib/run.sh"
 
+SHOT_USAGE="shot [--appearance light|dark] [--size <content size>] [<file.png>] | shot --set"
 appearance=""
 size=""
 file=""
+set=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
   --appearance) appearance=${2:-} && [ -n "$appearance" ] && shift ;;
   --size) size=${2:-} && [ -n "$size" ] && shift ;;
+  --set) set=1 ;;
   -*) false ;;
   *) file=$1 ;;
-  esac || usage "shot [--appearance light|dark] [--size <content size>] [<file.png>]"
+  esac || usage "$SHOT_USAGE"
   shift
 done
+[ -z "$set" ] || [ -z "$appearance$size$file" ] || usage "$SHOT_USAGE"
 run_begin shot
 run_lane
 [ "$(sim_state)" = Booted ] || run_fail "simulator: not booted; fix: run ios/scripts/sim boot"
-file=${file:-$RUN_DIR/shot.png}
-
 ui() { xcrun simctl ui "$SIM_UDID" "$@"; }
 old_appearance=$(ui appearance)
 old_size=$(ui content_size)
 restore() {
-  [ -z "$appearance" ] || ui appearance "$old_appearance"
-  [ -z "$size" ] || ui content_size "$old_size"
+  ui appearance "$old_appearance"
+  ui content_size "$old_size"
 }
 trap restore EXIT
 
-[ -z "$appearance" ] || ui appearance "$appearance" || run_fail "simulator: no appearance $appearance"
-[ -z "$size" ] || ui content_size "$size" || run_fail "simulator: no content size $size"
-# The app redraws after a change of either.
-[ -z "$appearance$size" ] || sleep 1
-xcrun simctl io "$SIM_UDID" screenshot "$file" >"$RUN_DIR/simctl.log" 2>&1 ||
-  run_fail "simulator: no screenshot; log: $RUN_DIR/simctl.log"
-echo "SHOT $file"
+# take <appearance> <size> <file>: an empty one of the first two is left be.
+take() {
+  [ -z "$1" ] || ui appearance "$1" || run_fail "simulator: no appearance $1"
+  [ -z "$2" ] || ui content_size "$2" || run_fail "simulator: no content size $2"
+  # The app redraws after a change of either.
+  [ -z "$1$2" ] || sleep 1
+  xcrun simctl io "$SIM_UDID" screenshot "$3" >"$RUN_DIR/simctl.log" 2>&1 ||
+    run_fail "simulator: no screenshot; log: $RUN_DIR/simctl.log"
+  echo "SHOT $3"
+}
+
+if [ -n "$set" ]; then
+  take light large "$RUN_DIR/light.png"
+  take dark large "$RUN_DIR/dark.png"
+  take light accessibility-extra-extra-extra-large "$RUN_DIR/largest.png"
+else
+  take "$appearance" "$size" "${file:-$RUN_DIR/shot.png}"
+fi
 run_end 0

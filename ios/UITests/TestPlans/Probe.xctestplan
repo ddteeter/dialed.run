@@ -1,0 +1,32 @@
+{
+  "configurations": [
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "defaultTestExecutionTimeAllowance": 120,
+    "maximumTestExecutionTimeAllowance": 300,
+    "targetForVariableExpansion": {
+      "containerPath": "container:Dialed.xcodeproj",
+      "identifier": "C0D24899470B4F44A5662DE0",
+      "name": "Dialed"
+    },
+    "testTimeoutsEnabled": true
+  },
+  "testTargets": [
+    {
+      "selectedTests": [
+        "ProbeTests"
+      ],
+      "target": {
+        "containerPath": "container:Dialed.xcodeproj",
+        "identifier": "0602E0E8D06806E618933EA2",
+        "name": "DialedUITests"
+      }
+    }
+  ],
+  "version": 1
+}
