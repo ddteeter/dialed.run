@@ -72,8 +72,9 @@ jobs:
             echo "Nothing iOS changed: the macOS jobs skip."
           fi
 
-  # The packages on the macOS host: preflight, every package built and the
-  # logic packages' tests, the Swift linters, and the scripts' own tests.
+  # The packages on the macOS host: preflight, the Swift gate, the logic
+  # packages' tests on main, the API client against its contract, and the
+  # scripts' own tests.
   packages:
     name: iOS packages
     needs: changes
@@ -106,12 +107,18 @@ jobs:
         run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
       - name: Preflight
         run: ios/scripts/preflight
-      # The Swift stack's gate (GR-13): every package built and tested with
-      # the coverage floor, the manifest checks, Periphery and the app build
-      # over everything; SwiftLint, SwiftFormat and ast-grep on the files
-      # the branch changed.
+      # The Swift stack's gate (GR-13): the manifest checks, Periphery and the
+      # app build over everything; SwiftLint, SwiftFormat and ast-grep on the
+      # files the branch changed. It builds and tests every package, with the
+      # coverage floor, only when the branch changes a file of the stack: not
+      # on main, and not for the generated client alone (#2309).
       - name: Swift gate
         run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
+      # So main runs the tests itself. This can go once the gate runs them
+      # whatever changed.
+      - name: The logic packages' tests, on main
+        if: github.event_name == 'push'
+        run: ios/scripts/test-logic
       # REPO-09: the committed client is what the generator makes of
       # openapi/v1.json. It builds the generator first.
       - name: The API client matches its contract
