@@ -1208,11 +1208,61 @@ describe("uploadPhotoFromForm", () => {
     });
 
     const form = formFor(item.id, photoFile("image/gif"));
-    const result = await uploadPhotoFromForm(client, userId, form);
+    const report = vi.fn();
+    const result = await uploadPhotoFromForm(client, userId, form, report);
 
     expect(result).toStrictEqual({
       ok: false,
       error: "Photo must be JPEG, PNG, or WEBP.",
+    });
+    // A rule the runner broke is not a failure of ours.
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("says the piece is not found, and reports nothing, when it is not the runner's", async () => {
+    const client = db();
+    const item = await createItem(client, newUlid(), {
+      category: "top",
+      name: "Someone else's shirt",
+    });
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      newUlid(),
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Item not found." });
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("answers a failure nobody wrote a sentence for with the written one, and reports it", async () => {
+    const client = db();
+    const userId = newUlid();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Write fails form shirt",
+    });
+    await import("@cf-wasm/photon/workerd");
+    const failure = new Error("D1_ERROR: database is locked: SQLITE_BUSY");
+    vi.spyOn(client, "batch").mockRejectedValueOnce(failure);
+    const report = vi.fn();
+
+    const result = await uploadPhotoFromForm(
+      client,
+      userId,
+      formFor(item.id, photoFile()),
+      report,
+    );
+
+    expect(result).toStrictEqual({ ok: false, error: "Photo upload failed." });
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(failure, {
+      userId,
+      itemId: item.id,
+      surface: "closet-photo-upload",
     });
   });
 
@@ -1243,6 +1293,18 @@ describe("reasonFrom", () => {
     // of those says what to do about it.
     expect(reasonFrom(new PhotoValidationError("Photo file is empty."))).toBe(
       "Photo file is empty.",
+    );
+  });
+
+  it("passes on the not-found sentence", () => {
+    expect(reasonFrom(new NotFoundError("Item not found."))).toBe(
+      "Item not found.",
+    );
+  });
+
+  it("keeps an error written for a developer from the runner", () => {
+    expect(reasonFrom(new Error("D1_ERROR: SQLITE_BUSY"))).toBe(
+      "Photo upload failed.",
     );
   });
 
