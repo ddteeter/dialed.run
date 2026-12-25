@@ -33,13 +33,14 @@ import {
   signOutEverywhere,
   signUp,
 } from "../../src/modules/auth/credentials";
+import { fakeAuthClient } from "./fake-auth-client";
 
 /**
  * Better Auth's answers, translated into the two failures the Auth board
  * draws: a field (Au3) or the band (Au4). The network client is the one
  * thing replaced.
  */
-const client = vi.hoisted(() => ({
+const client = {
   email: vi.fn(),
   social: vi.fn(),
   signUp: vi.fn(),
@@ -47,17 +48,7 @@ const client = vi.hoisted(() => ({
   requestPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
   revokeSessions: vi.fn(),
-}));
-vi.mock("../../src/modules/auth/auth-client", () => ({
-  authClient: {
-    signIn: { email: client.email, social: client.social },
-    signUp: { email: client.signUp },
-    signOut: client.signOut,
-    requestPasswordReset: client.requestPasswordReset,
-    resetPassword: client.resetPassword,
-    revokeSessions: client.revokeSessions,
-  },
-}));
+};
 
 /**
 What a promise rejected with, or nothing if it resolved.
@@ -72,6 +63,14 @@ async function caught(promise: Promise<unknown>): Promise<unknown> {
 }
 
 beforeEach(() => {
+  fakeAuthClient({
+    signIn: { email: client.email, social: client.social },
+    signUp: { email: client.signUp },
+    signOut: client.signOut,
+    requestPasswordReset: client.requestPasswordReset,
+    resetPassword: client.resetPassword,
+    revokeSessions: client.revokeSessions,
+  });
   client.email.mockReset();
   client.social.mockReset();
   client.signUp.mockReset();

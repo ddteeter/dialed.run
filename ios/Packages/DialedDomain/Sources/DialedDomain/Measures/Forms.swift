@@ -27,10 +27,9 @@ enum Wording {
     value < 0 ? "minus \(value.magnitude)" : "\(value)"
   }
 
-  /// "33 degrees", "minus 4 degrees". No band's end and no offset is one
-  /// degree, so there is no singular until a measure needs it.
+  /// "33 degrees", "minus 1 degree".
   static func degrees(_ value: Int) -> String {
-    "\(signed(value)) degrees"
+    "\(signed(value)) degree\(value.magnitude == 1 ? "" : "s")"
   }
 
   /// "1 minute", "2 minutes".

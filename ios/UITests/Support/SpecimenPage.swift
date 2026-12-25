@@ -73,6 +73,11 @@ struct SpecimenPage {
     app.navigationBars[label]
   }
 
+  /// The title's words alone, without the bar round them.
+  func barTitleText(_ label: String) -> XCUIElement {
+    barTitle(label).staticTexts[label]
+  }
+
   func content(_ identifier: String) -> XCUIElement {
     app.scrollViews[identifier]
   }
@@ -81,6 +86,15 @@ struct SpecimenPage {
   func open(_ sheet: String) {
     button(sheet).tap()
     XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
+  }
+
+  /// Drags the page by an element on it, and stops there: no flick.
+  func drag(_ element: XCUIElement, by height: CGFloat) {
+    let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: height)),
+      withVelocity: .slow, thenHoldForDuration: 0.3
+    )
   }
 
   /// Drags a sheet down by its heading, as a hand would to close it: slowly,

@@ -39,11 +39,6 @@ import type {
 import { SECONDARY_PILL } from "../../src/ui";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Round 27 #14's deletion screens (ACC-9): U1's Delete account row and
  * its sheet, and the two pages of the week — "Your account goes on …"

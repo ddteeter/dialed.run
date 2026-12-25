@@ -573,6 +573,11 @@ describe("stravaCallbackOutcome (the CSRF guard, R-41)", () => {
     // undefined equals undefined, so a link with no state at all would
     // match a browser that never got a cookie.
     ["neither a cookie nor a state", { expectedState: undefined, code: "c" }],
+    // An empty param is a missing one (#2248), and an empty cookie is no
+    // cookie: the two never match each other.
+    ["an empty code", { expectedState: state, state, code: "" }],
+    ["an empty state", { expectedState: state, state: "", code: "c" }],
+    ["an empty cookie", { expectedState: "", state: "", code: "c" }],
   ])("refuses a callback with %s", (_label, callback) => {
     expect(stravaCallbackOutcome(callback)).toStrictEqual({
       ok: false,

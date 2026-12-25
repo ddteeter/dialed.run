@@ -21,7 +21,10 @@ import {
   handleEnrichmentDlqBatch,
   reextract,
 } from "../../src/modules/enrichment/consume";
-import { createOrGetBrand } from "../../src/modules/products";
+import {
+  createOrGetBrand,
+  getProductForDetail,
+} from "../../src/modules/products";
 import { createOrGetProduct } from "../../src/modules/products/service";
 import { addProductLink } from "../../src/modules/products/links";
 import {
@@ -2753,6 +2756,32 @@ describe("handleEnrichmentBatch: a page is applied only when it agrees with the 
       { kind: "gtin", code: CODED_GTIN },
     ]);
     expect(await linkOf(productId, brandUrl)).toMatchObject({ readOk: true });
+  });
+
+  it("still names the page the facts came from, not a page read and set aside since (#2247)", async () => {
+    const { productId } = await pendingNamedApart();
+    await db()
+      .update(products)
+      .set({ name: "Repeat Merino Tech Tee" })
+      .where(eq(products.id, productId));
+    await storedPage(productId, TWO_HOURS_MS, "none", PAGE);
+    await reextract(depsWith(serving(PAGE)), productId);
+    const read = await getProductForDetail(db(), productId);
+    expect(read?.extraction).toMatchObject({
+      hasSpecs: true,
+      sourceUrl: URL_UNDER_TEST,
+    });
+
+    // Then a newer page of another product, which is set aside.
+    await db()
+      .update(products)
+      .set({ name: "Bislett Pants", normalizedName: "bislett pants" })
+      .where(eq(products.id, productId));
+    await storedPageAt(productId, Date.now(), "none", CODED_PAGE, OTHER_SHOP);
+    const deps = depsWith(serving(PAGE));
+    expect(await reextract(deps, productId)).toBeUndefined();
+    const after = await getProductForDetail(db(), productId);
+    expect(after?.extraction.sourceUrl).toBe(URL_UNDER_TEST);
   });
 
   it("applies nothing on the Desk's re-read of a page that does not agree, and leaves the status", async () => {

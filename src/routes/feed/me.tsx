@@ -29,9 +29,13 @@ function OwnProfilePage() {
     <BelledLayout {...bell}>
       <OwnProfile
         profile={profile}
-        confirmBand={
-          <ConfirmEmailBand account={account} resend={resendConfirmationFn} />
-        }
+        confirmBand={(announce) => (
+          <ConfirmEmailBand
+            account={account}
+            resend={resendConfirmationFn}
+            announce={announce}
+          />
+        )}
       />
     </BelledLayout>
   );

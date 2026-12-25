@@ -39,6 +39,7 @@ import {
   isUnderReviewForAuthor,
   publiclyVisibleEntry,
 } from "../../safety/rules";
+import { pinPrimary } from "../../../lib/sql/d1-session";
 import { columnWhere } from "../../../lib/sql/keyed-read";
 import type { Units } from "../../../lib/contracts";
 import type { Conditions } from "../../../lib/contracts";
@@ -119,6 +120,8 @@ export interface OwnProfile {
  */
 
 export async function ownProfile(userId: string): Promise<OwnProfile> {
+  // Their own runs' weather, never older than their last write (D-123).
+  pinPrimary("weather");
   const database = db();
   const [profile] = await database
     .select()

@@ -77,10 +77,11 @@ interface SignedInViewer<TBell> {
 function SignedOutLanding(): JSX.Element {
   return (
     <SignedOutFrame>
-      {/* The bar's own structure — gutters outside, the measure inside —
-          so the hero's edge is the wordmark's at every width (#625 A-09). */}
-      <main className="flex-1 px-5 wide:px-6">
-        <div className="mx-auto w-full max-w-page">
+      {/* The bar's own structure, the gutter inside the page measure
+          (R57·263), so the hero's edge is the wordmark's at every width
+          (#625 A-09). */}
+      <main className="flex-1">
+        <div className="mx-auto w-full max-w-page px-5 wide:px-6">
           <Hero>
             <SignedOutAsk />
           </Hero>

@@ -168,22 +168,24 @@ describe("a card in any script, with any emoji", () => {
 describe("the live card's assets", () => {
   it("are STATIC and the generated table, read once an isolate", async () => {
     // The emoji's SVG in the test STATIC bucket: the live loader finds it
-    // there, and the card draws it.
-    await env.STATIC.put(emojiKey("🏃"), runner);
+    // there, and the card draws it. An emoji no other test draws, because
+    // the isolate keeps what it read: one a file before this had looked
+    // for is not asked for again (#1891).
+    await env.STATIC.put(emojiKey("🪁"), runner);
     const get = vi.spyOn(env.STATIC, "get");
     try {
       const response = await renderCardSvg(
-        <EntryCard entry={{ ...ENTRY, kit: ["🏃"] }} />,
+        <EntryCard entry={{ ...ENTRY, kit: ["🪁"] }} />,
       );
       const first = await response.text();
       const asked = get.mock.calls.length;
-      await renderCardSvg(<EntryCard entry={{ ...ENTRY, kit: ["🏃"] }} />);
+      await renderCardSvg(<EntryCard entry={{ ...ENTRY, kit: ["🪁"] }} />);
 
       expect(first).toContain("data:image/svg+xml;base64,");
       expect(asked).toBe(1);
       expect(get).toHaveBeenCalledTimes(1);
     } finally {
-      await env.STATIC.delete(emojiKey("🏃"));
+      await env.STATIC.delete(emojiKey("🪁"));
     }
   });
 });

@@ -97,6 +97,8 @@ export function hexFromPixel(
  * A tap, deliberately: *"no magnifier, no drag"*. The image is drawn to an
  * offscreen canvas at its natural size and read once, so the reading is of
  * the photo rather than of whatever the browser scaled it to on screen.
+ * The preview shows the photo's centred square (`object-cover`), so the
+ * tap is placed in that square and then in the photo.
  *
  * **Takes the tapped element, not an image.** The image is found from it,
  * which is what makes "there is no image" a case a test can produce — a
@@ -117,13 +119,16 @@ export function sampleFromTarget(
   if (context === null) return;
   context.drawImage(image, 0, 0);
   const box = target.getBoundingClientRect();
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
   const { x, y } = pixelAt(
     (clientX - box.left) / box.width,
     (clientY - box.top) / box.height,
-    image.naturalWidth,
-    image.naturalHeight,
+    side,
+    side,
   );
-  return hexFromPixel(context.getImageData(x, y, 1, 1).data);
+  const left = Math.floor((image.naturalWidth - side) / 2);
+  const top = Math.floor((image.naturalHeight - side) / 2);
+  return hexFromPixel(context.getImageData(left + x, top + y, 1, 1).data);
 }
 
 export interface ShadeSheetProps {

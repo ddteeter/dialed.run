@@ -13,11 +13,6 @@ import { TakedownConfirm } from "../../src/modules/safety/takedowns/components/T
 import { takedownConfirmSearch } from "../../src/modules/safety/inputs";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * `/takedown/confirm` (design 137): asks before it confirms, because mail
  * scanners follow links, and says what happened.

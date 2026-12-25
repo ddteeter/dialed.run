@@ -10,10 +10,7 @@ import {
   type TempUnit,
   type UiGroup,
 } from "../../../lib/contracts";
-import {
-  wholeDistanceForms,
-  worksAtForms,
-} from "../../../lib/contracts/measures";
+import { mileageForms, worksAtForms } from "../../../lib/contracts/measures";
 import {
   Bracketed,
   Dot,
@@ -306,8 +303,8 @@ function TilePill({
 
 /**
  * The tile's record (board C, Round 55 · 189): how often the piece was
- * dialed, with how far it has run once it has run a mile ("3/17 DIALED ·
- * 109 MI"), then the range it works at when it has one. Drawn "8/9
+ * dialed, with how far it has run once that rounds to a whole unit
+ * ("3/17 DIALED · 109 MI"), then the range it works at when it has one. Drawn "8/9
  * DIALED", said "8 of 9 runs dialed", as F's record line says it (a11y
  * judgment audit, 2026-11-04). A piece never judged says so: "No runs
  * yet" before its first run, "No verdict yet" after it. A piece with no
@@ -325,9 +322,9 @@ function TileRecord({
 }>): JSX.Element {
   const summary = view.performance?.summary;
   const miles =
-    summary === undefined || summary.mileageM === 0
+    summary === undefined
       ? undefined
-      : wholeDistanceForms(summary.mileageM, distanceUnit);
+      : mileageForms(summary.mileageM, distanceUnit);
   const range =
     view.tempRange === undefined
       ? undefined

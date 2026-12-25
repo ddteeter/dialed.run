@@ -311,7 +311,7 @@ async function extractFrom(
   if (link !== undefined) {
     await keepRead(deps.db, link, check, extracted.availability);
   }
-  return applyExtraction(deps.db, productId, extracted, rung);
+  return applyExtraction(deps.db, productId, extracted, rung, snapshot.url);
 }
 
 /**

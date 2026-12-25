@@ -19,9 +19,19 @@
  */
 const PROMPT_TIMEOUT_MS = 10_000;
 
+/**
+ * The types say it is always there. A browser with it switched off, or a
+ * page not served over https, has none.
+ */
+function browserGeolocation(): Geolocation | undefined {
+  return navigator.geolocation;
+}
+
 export function geolocate(): Promise<{ lat: number; lng: number } | undefined> {
+  const geolocation = browserGeolocation();
+  if (geolocation === undefined) return Promise.resolve(undefined);
   return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
+    geolocation.getCurrentPosition(
       (position) => {
         resolve({
           lat: position.coords.latitude,

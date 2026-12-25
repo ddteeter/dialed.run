@@ -24,11 +24,6 @@ import {
 } from "../../src/modules/auth/credentials";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * ACC-4 and ACC-7 as a runner meets them: forgot, reset, change, and
  * signing out everywhere.

@@ -38,6 +38,12 @@ describe("moreKits", () => {
     expect(moreKits(PROFILE)).toBe(9);
     expect(moreKits({ ...PROFILE, kitCount: 3 })).toBe(0);
   });
+
+  it("is nothing on the page that lists them all, which stops at 100 (#2246)", () => {
+    // The link opens the page the reader is already on.
+    const listed = Array.from({ length: 100 }, () => ROW);
+    expect(moreKits({ ...PROFILE, kitCount: 105, kits: listed })).toBe(0);
+  });
 });
 
 describe("publicProfileHead", () => {

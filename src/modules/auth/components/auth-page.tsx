@@ -115,16 +115,18 @@ export function AuthPage(
   // The slots (notice, legal, cross-link, Turnstile, request link) are read
   // off `props` where they are placed; the rest are the page's own.
   const { heading, submitLabel, pendingLabel, form, cause } = props;
-  const { band, google, pressForm } = useOneBand(
+  const { band, google, isFormLast, pressForm } = useOneBand(
     authFailure(form.failure, cause, props.kicker),
     props.google,
   );
   // Item 23: "D4's band on Au1, over the empty form". Neither the form's
   // band nor Google's speaks for it — there is nothing to try again — so
   // the status region says the notice's own words. A closed account never
-  // has a band beside it: the ban gate's refusal draws none, and Google's
-  // closed return is cleared by the submit any band would come from.
-  const isClosed = google.closed || isAccountClosed(form.failure, cause);
+  // has a band beside it: the ban gate's refusal draws none and goes once
+  // Google is pressed after it, and Google's closed return is cleared by
+  // the submit any band would come from.
+  const isClosed =
+    google.closed || (isFormLast && isAccountClosed(form.failure, cause));
   const isRetry = band !== undefined && band.retry !== false;
   const said = isClosed
     ? CLOSED_SAID
@@ -222,11 +224,17 @@ function useOneBand(
 ): {
   band: AuthBand | undefined;
   google: GoogleSignIn;
+  /**
+  Whether what the form said still stands: Google was not pressed after it.
+  */
+  isFormLast: boolean;
   pressForm: () => void;
 } {
   const [pressed, setPressed] = useState<"form" | "google">();
+  const isFormLast = pressed !== "google";
   return {
-    band: pressed === "google" ? undefined : formBand,
+    band: isFormLast ? formBand : undefined,
+    isFormLast,
     google: {
       ...google,
       failure: pressed === "form" ? undefined : google.failure,

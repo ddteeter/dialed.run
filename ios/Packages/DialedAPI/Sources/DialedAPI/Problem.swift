@@ -15,6 +15,8 @@ public struct Problem: Error, Equatable, Sendable {
   public let title: String
   public let detail: String?
   public let issues: [Issue]
+  /// How long to wait before asking again, where the server says.
+  public internal(set) var retryAfter: Duration?
 }
 
 extension Problem: Decodable {
@@ -41,11 +43,15 @@ public enum APIFailure: Error, Equatable, Sendable {
   case unreadable(status: Int)
   /// No answer came: no signal, or it took too long.
   case unreachable
+  /// The phone has not been unlocked since it restarted, so the session cannot
+  /// be read yet. Ask again later, and do not show sign-in.
+  case locked
 
   /// Reads an answer that is not a success.
-  public init(status: Int, contentType: String?, body: Data) {
+  public init(status: Int, contentType: String?, retryAfter: String? = nil, body: Data) {
     let isProblem = contentType?.hasPrefix("application/problem+json") ?? false
-    let problem = isProblem ? try? JSONDecoder().decode(Problem.self, from: body) : nil
+    var problem = isProblem ? try? JSONDecoder().decode(Problem.self, from: body) : nil
+    problem?.retryAfter = retryAfter.flatMap { Int($0) }.map { .seconds($0) }
     self = problem.map(APIFailure.refused) ?? .unreadable(status: status)
   }
 

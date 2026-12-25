@@ -85,9 +85,13 @@ function FeedPage() {
         compact={compact}
         setUseful={setUsefulAction}
         entryDeleted={deleted}
-        confirmBand={
-          <ConfirmEmailBand account={account} resend={resendConfirmationFn} />
-        }
+        confirmBand={(announce) => (
+          <ConfirmEmailBand
+            account={account}
+            resend={resendConfirmationFn}
+            announce={announce}
+          />
+        )}
         conditions={{
           home,
           locate: geolocate,

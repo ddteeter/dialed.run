@@ -8,11 +8,6 @@ import { INK_PILL, MONO_CLASS, SECONDARY_PILL } from "../../src/ui";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "./spoken-text";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * R2b's two picks (round 26, item 2), on the sheet itself — the parts the
  * run screens do not reach: the button naming only a whole pick, the

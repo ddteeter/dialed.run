@@ -146,7 +146,11 @@ async function insertRead(
   return id;
 }
 
-async function linkTo(productId: string, url: string): Promise<void> {
+async function linkTo(
+  productId: string,
+  url: string,
+  seenAt?: number,
+): Promise<void> {
   const [row] = await db()
     .select({ brandId: products.brandId })
     .from(products)
@@ -155,6 +159,7 @@ async function linkTo(productId: string, url: string): Promise<void> {
     db(),
     { id: productId, brandId: row?.brandId ?? "" },
     url,
+    seenAt,
   );
 }
 
@@ -1437,9 +1442,9 @@ describe("a save with a link that was read first", () => {
     const domain = await listedDomainOf(brand.id);
     const other = `https://${domain}/p/other`;
     const link = `https://${domain}/p/tee`;
-    await linkTo(product.id, other);
+    await linkTo(product.id, other, 1);
     // Seen last, so it is the one the product reads first.
-    await linkTo(product.id, link);
+    await linkTo(product.id, link, 2);
     await insertRead({
       url: link,
       status: "done",

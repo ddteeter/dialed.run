@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { runAt } from "../../acceptance/drivers/api";
 import type { HttpCaller } from "../../acceptance/drivers/http";
@@ -92,16 +92,16 @@ const runs = Object.entries(HTTP_CALLERS).flatMap(([feature, callers]) =>
 );
 
 describe("the operations the HTTP driver's specs ask", () => {
-  const asked = new Set<string>();
-
-  beforeAll(async () => {
+  // The specs run inside the test, never in a hook. What runs outside a test
+  // is in no test's coverage, so Stryker reruns the whole suite for each
+  // mutant in all the code they reach (#2217).
+  it("are every operation but those named with a reason", async () => {
+    const asked = new Set<string>();
     const transport = noting(inProcess, asked);
     for (const [index, { each, caller }] of runs.entries()) {
       await runAt(each, index, httpDriverAs(caller, transport));
     }
-  });
 
-  it("are every operation but those named with a reason", () => {
     expect(
       problemsOf(
         operations().map(({ id }) => id),

@@ -91,7 +91,7 @@ private extension APIFailure {
     switch self {
     case let .refused(problem): problem.status
     case let .unreadable(status): status
-    case .unreachable: nil
+    case .locked, .unreachable: nil
     }
   }
 }

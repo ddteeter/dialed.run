@@ -45,11 +45,6 @@ import type { ApiTokenCreated } from "../../src/modules/auth/api-tokens/create";
 import type { ApiTokenView } from "../../src/modules/auth/api-tokens/view";
 import { carriedSince } from "../ui/carry-spy";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Settings › Account › API tokens (Round 30 #6a–6e; Round 70 #411.1–.6;
  * design 346): the list, Create with its scope, expiry and proof, the

@@ -93,12 +93,12 @@ async function formOf(
 }
 
 /**
- * An issue that is a field over its cap. The note is the only field with
- * one, so with every issue this kind the address parsed and the note is
- * too long; a note that's a file is `invalid_type`, not this.
+ * An issue that is the note over its cap. The address has a cap too, and
+ * over it is the email's own failure; a note that's a file is
+ * `invalid_type`, not this.
  */
 function isNoteTooLong(issue: z.core.$ZodIssue): boolean {
-  return issue.code === "too_big";
+  return issue.code === "too_big" && issue.path[0] === "note";
 }
 
 export async function receiveAccessRequest(

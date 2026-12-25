@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import type { JSX, KeyboardEvent } from "react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import type { VerdictValue } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
@@ -390,6 +390,84 @@ function useRowSave({
 }
 
 /**
+ * What each row shows and what was stored for it. Two saves can be in
+ * flight at once, and a digit can land while one is, so every change is
+ * made to the latest marks, not to those of the press that made it.
+ */
+interface RowMarks {
+  /**
+  The verdict each row shows.
+  */
+  readonly verdicts: ReadonlyMap<string, VerdictValue>;
+  /**
+  The verdict last stored for each row. Asked of no row, it has none.
+  */
+  readonly stored: ReadonlyMap<string | undefined, VerdictValue>;
+}
+
+/**
+ * Whether a row is saved: what it shows is what was stored. One whose
+ * verdict changed since, or while it was being saved, is not.
+ */
+function isSaved({ verdicts, stored }: RowMarks, row: BacklogRow): boolean {
+  const kept = stored.get(row.runId);
+  return kept !== undefined && kept === verdicts.get(row.runId);
+}
+
+function useRowMarks() {
+  const [marks, setMarks] = useState<RowMarks>({
+    verdicts: new Map(),
+    stored: new Map(),
+  });
+  const latest = useRef(marks);
+  function mark(
+    which: keyof RowMarks,
+    row: BacklogRow,
+    verdict: VerdictValue,
+  ): RowMarks {
+    const now = latest.current;
+    latest.current = {
+      ...now,
+      [which]: new Map(now[which]).set(row.runId, verdict),
+    };
+    setMarks(latest.current);
+    return latest.current;
+  }
+  return { marks, mark };
+}
+
+/**
+ * The row the table is on, kept by its run, since the table read again can
+ * list other rows. When that run has left: a saved one leaves the table
+ * at its first row still to do, and any other leaves it where it was, or
+ * on the last row there is.
+ */
+function useSelectedRow(rows: readonly BacklogRow[], marks: RowMarks) {
+  const runIds = rows.map((row) => row.runId);
+  const [on, setOn] = useState({ index: 0, runId: runIds[0] });
+  function hereNow(): number {
+    const index = rows.findIndex((row) => row.runId === on.runId);
+    if (index !== -1) return index;
+    return marks.stored.has(on.runId)
+      ? rows.findIndex((row) => !isSaved(marks, row))
+      : Math.min(on.index, rows.length - 1);
+  }
+  function select(index: number): void {
+    setOn({ index, runId: runIds[index] });
+  }
+  /**
+  Moves on from `row`, unless the table is on another by now.
+  */
+  function moveOnFrom(row: BacklogRow): void {
+    const next = rowAfterMove(rows.indexOf(row), 1, rows.length);
+    setOn((now) =>
+      now.runId === row.runId ? { index: next, runId: runIds[next] } : now,
+    );
+  }
+  return { here: hereNow(), select, moveOnFrom };
+}
+
+/**
 What a row's save answers: its entry, and the revision it left.
 */
 interface SavedKit {
@@ -432,16 +510,12 @@ export function VerdictBacklog({
   saveRow,
   judgeKit,
 }: Readonly<VerdictBacklogProps>): JSX.Element {
-  const [selected, setSelected] = useState(0);
-  // The table read again (after a refused row) can be shorter than the
-  // row the selection was on: it is then on the last row there is.
-  const here = Math.min(selected, rows.length - 1);
-  const [verdicts, setVerdicts] = useState<ReadonlyMap<string, VerdictValue>>(
-    new Map(),
-  );
+  const { marks, mark } = useRowMarks();
+  const { here, select, moveOnFrom } = useSelectedRow(rows, marks);
+  const [keyMove, setKeyMove] = useState<object>();
   const [kits, setKits] = useState<ReadonlyMap<string, BacklogKit>>(new Map());
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
-  const [saving, setSaving] = useState<string | undefined>();
+  // How many saves are on their way: the keys can start a second first.
+  const [saving, setSaving] = useState(0);
   const [failures, setFailures] = useState<ReadonlyMap<string, ControlFailure>>(
     new Map(),
   );
@@ -450,11 +524,11 @@ export function VerdictBacklog({
   const router = useRouter();
 
   function use(row: BacklogRow, kit: BacklogSuggestion): void {
-    setKits(new Map(kits).set(row.runId, kit));
+    setKits((now) => new Map(now).set(row.runId, kit));
   }
 
   function choose(row: BacklogRow, value: VerdictValue): void {
-    setVerdicts(new Map(verdicts).set(row.runId, value));
+    mark("verdicts", row, value);
   }
 
   function dayOf(row: BacklogRow): string {
@@ -468,8 +542,26 @@ export function VerdictBacklog({
     return row.kit ?? kits.get(row.runId);
   }
 
-  async function save(row: BacklogRow): Promise<void> {
-    const verdict = verdicts.get(row.runId);
+  /**
+  Selects the row `by` steps on, and takes focus there with it (#2242).
+  */
+  function moveFocus(by: number): void {
+    const next = rowAfterMove(here, by, rows.length);
+    if (next === here) return;
+    select(next);
+    setKeyMove({});
+  }
+
+  /**
+   * `pressedOn` is the row Enter was pressed on: when focus is still there
+   * as the save lands, it goes on to the next row with the selection. When
+   * the runner has gone elsewhere meanwhile, both stay where they went:
+   * the keys answer for the selected row, so it is never moved off the one
+   * with focus. Try again has no such row, and moves the selection on
+   * from its own.
+   */
+  async function save(row: BacklogRow, pressedOn?: Element): Promise<void> {
+    const verdict = marks.verdicts.get(row.runId);
     const kit = kitOf(row);
     // Both halves, and the message names the missing one: a row is A3's
     // three inputs, and A3 does not save without an outfit either.
@@ -484,8 +576,8 @@ export function VerdictBacklog({
     // A retry starts clean: leaving last attempt's band on a row that is
     // being saved again would say "this failed" about something still in
     // flight.
-    setFailures(without(failures, row.runId));
-    setSaving(row.runId);
+    setFailures((now) => without(now, row.runId));
+    setSaving((now) => now + 1);
     try {
       // A row refused for holding an old revision reads the table again,
       // so its next press holds the one there now (design 321).
@@ -493,14 +585,17 @@ export function VerdictBacklog({
         () => saveOne(row, kit.itemIds, verdict),
         () => void router.invalidate(),
       );
-      const nowSaved = new Set(saved).add(row.runId);
-      setSaved(nowSaved);
+      const now = mark("stored", row, verdict);
+      // Another verdict was picked meanwhile: the row still needs saving,
+      // so the table stays on it, and what was said of the pick stands.
+      if (!isSaved(now, row)) return;
       setSaid(`Saved ${dayOf(row)}.`);
-      setSelected(rowAfterMove(here, 1, rows.length));
+      if (pressedOn === undefined) moveOnFrom(row);
+      else if (pressedOn.matches(":focus")) moveFocus(1);
       // The last row cleared: the queue is empty, so the bar's count goes
       // (round 22, item 18) — asked of the server, which is the only thing
       // that knows the count.
-      if (rows.every((each) => nowSaved.has(each.runId))) {
+      if (rows.every((each) => isSaved(now, each))) {
         await router.invalidate();
       }
     } catch (error: unknown) {
@@ -514,15 +609,15 @@ export function VerdictBacklog({
       // Nothing animates: the failure path is static (task 114's
       // `failure-path-is-static` test says so for the form components,
       // and the rule is the doctrine's, not that file's).
-      setFailures(
-        new Map(failures).set(row.runId, {
+      setFailures((now) =>
+        new Map(now).set(row.runId, {
           kicker: "Not logged",
           message: classifyFailure(error).message,
         }),
       );
       setSaid(`Could not save ${dayOf(row)}. Try again.`);
     } finally {
-      setSaving(undefined);
+      setSaving((now) => now - 1);
     }
   }
 
@@ -534,9 +629,12 @@ export function VerdictBacklog({
     // A key the table does not claim stays the browser's — Tab above all,
     // which is how the outfit cell is reached at all.
     if (action === undefined) return;
+    // Enter on Use, Pick or a verdict presses that control: only the row
+    // itself saves with it (#2241).
+    if (action.kind === "save" && event.target !== event.currentTarget) return;
     event.preventDefault();
     if (action.kind === "move") {
-      setSelected(rowAfterMove(here, action.by, rows.length));
+      moveFocus(action.by);
       return;
     }
     if (action.kind === "verdict") {
@@ -544,12 +642,15 @@ export function VerdictBacklog({
       setSaid(`${dayOf(row)}: ${action.slot.label}.`);
       return;
     }
-    void save(row);
+    void save(row, event.currentTarget);
   }
 
   // Every row cleared — on this visit, or before it. "Clearing the last
   // shows [ ALL LOGGED ] and the bar's count goes."
-  const isClear = rows.every((row) => saved.has(row.runId));
+  const saved = new Set(
+    rows.filter((row) => isSaved(marks, row)).map((row) => row.runId),
+  );
+  const isClear = saved.size === rows.length;
   // The row the table is on, or none once it is clear — which is also the
   // only way to have no rows at all (a typed URL with an empty queue), so
   // the one question narrows both.
@@ -585,12 +686,19 @@ export function VerdictBacklog({
             units={units}
             selection={{
               selected: here,
-              onSelect: setSelected,
+              onSelect: select,
+              keyMove,
               onKeyDown: (event) => {
                 onKeyDown(event, current);
               },
             }}
-            rowState={{ saved, failures, kitOf, dayOf, verdicts }}
+            rowState={{
+              saved,
+              failures,
+              kitOf,
+              dayOf,
+              verdicts: marks.verdicts,
+            }}
             rowActions={{
               onUse: use,
               onChoose: choose,
@@ -614,7 +722,7 @@ export function VerdictBacklog({
         <PendingLabel
           label={said}
           pendingLabel="Saving"
-          pending={saving !== undefined}
+          pending={saving > 0}
           align="start"
         />
       </p>
@@ -650,13 +758,15 @@ interface BacklogRowActions {
 
 /**
  * Which row has the roving focus, and the two ways that changes — a mouse
- * focus and an arrow key. Grouped for the same reason `BacklogRowState` and
+ * focus and an arrow key. `keyMove` is a new object for each move the keys
+ * made, and the table then focuses the selected row. Grouped for the same reason `BacklogRowState` and
  * `BacklogRowActions` are: one thing the table is told, not three loose
  * same-shaped props.
  */
 interface BacklogSelection {
   selected: number;
   onSelect: (index: number) => void;
+  keyMove: object | undefined;
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }
 
@@ -741,12 +851,19 @@ function BacklogTable({
   rowState: Readonly<BacklogRowState>;
   rowActions: Readonly<BacklogRowActions>;
 }>): JSX.Element {
-  const { selected, onSelect, onKeyDown } = selection;
+  const { selected, onSelect, keyMove, onKeyDown } = selection;
   const { saved, failures, kitOf, dayOf, verdicts } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
   // Each row's day cell describes that row's controls.
   const dayIdPrefix = useId();
+  const hereRow = useRef<HTMLTableRowElement>(null);
+  // After the render, since the row the keys reached may be one that was
+  // still behind Show more.
+  useEffect(() => {
+    const reached = keyMove === undefined ? undefined : hereRow.current;
+    reached?.focus();
+  }, [keyMove]);
   return (
     <>
       {/* Round 55 · 236a: at the desk, one --panel card with a hairline
@@ -782,6 +899,7 @@ function BacklogTable({
                     // Roving focus: one row is in the tab order and the
                     // arrows move which. A table of fifty rows that put every
                     // row in the sequence would be fifty tab stops.
+                    ref={isHere ? hereRow : undefined}
                     tabIndex={isHere ? 0 : -1}
                     aria-current={isHere ? "true" : undefined}
                     data-saved={saved.has(row.runId) ? "true" : undefined}
@@ -793,7 +911,7 @@ function BacklogTable({
                     // (plan 161 step 7: a key handler on the body is one on
                     // a non-interactive element). Every row has it, and the
                     // one with focus answers: `↑`/`↓` move the selection,
-                    // and focus follows it to the next row's handler.
+                    // and focus follows it to the next row (`keyMove`).
                     onKeyDown={onKeyDown}
                     className={rowClass(isHere, failure !== undefined)}
                   >

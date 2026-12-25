@@ -32,11 +32,6 @@ import {
 } from "../ui/slow-route";
 import { noCalibration } from "./no-calibration";
 
-vi.mock("../../src/ui/use-form-submit", async (importOriginal) => {
-  const { spyOnCarry } = await import("../ui/carry-spy");
-  return spyOnCarry(await importOriginal());
-});
-
 /**
  * Settings as round 22 rules it (item 20): U1/N's tap-through index, one
  * small form per sub-page.

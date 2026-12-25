@@ -4,7 +4,7 @@
  *
  * Here rather than in `products/`, because the WRONG? sheet (a client
  * component), the server's parse, the schema's enums and the Desk's apply
- * step all read the same seven fields, and a component may not import
+ * step all read the same fields, and a component may not import
  * server code. One table, read by all four (CLAUDE.md, "Derive, don't
  * mirror").
  */
@@ -18,12 +18,15 @@ import {
   type GarmentCategory,
 } from "./garment-fields";
 import { fabricSchema, GARMENT_NAME_MAX, weightSchema } from "./garments";
+import { productGenderSchema } from "./product-genders";
 
 /**
- * The seven, in the sheet's order (R48·129b): one field per correction.
+ * The fields, in the sheet's order (R48·129b): one field per correction.
+ * Gender joined them after the name (owner, 2026-12-21, #2015).
  */
 export const CORRECTION_FIELDS = [
   "name",
+  "gender",
   "weight",
   "fabric",
   "wind",
@@ -41,13 +44,15 @@ const correctionFieldSchema = z.enum(CORRECTION_FIELDS, {
 
 /**
  * The garment attribute a field corrects, where only some categories have
- * it. Name, composition and link are every product's; a shoe states no
- * weight and an accessory no wind or water, so WRONG? does not offer them.
+ * it. Name, gender, composition and link are every product's; a shoe
+ * states no weight and an accessory no wind or water, so WRONG? does not
+ * offer them.
  */
 const CATEGORY_ATTRIBUTES: Readonly<
   Record<CorrectionField, GarmentAttributeKey | undefined>
 > = {
   name: undefined,
+  gender: undefined,
   weight: "weight",
   fabric: "fabric",
   wind: "windResistant",
@@ -59,7 +64,7 @@ const CATEGORY_ATTRIBUTES: Readonly<
 /**
  * The fields a piece of this category can be corrected on, in the sheet's
  * order: the closet form's own attributes for the category
- * (`garmentFieldSpec`), and the three every product has.
+ * (`garmentFieldSpec`), and the four every product has.
  */
 export function correctionFieldsFor(
   category: GarmentCategory,
@@ -130,6 +135,7 @@ export const CORRECTION_VALUE_MAX = 2048;
  */
 const correctionValueSchemas = {
   name: textValue(CORRECTION_NAME_MAX, "name"),
+  gender: productGenderSchema,
   weight: weightSchema,
   fabric: fabricSchema,
   wind: yesNoSchema,
@@ -150,6 +156,7 @@ const correctionValueSchemas = {
 export const CORRECTION_FIELD_NOUNS: Readonly<Record<CorrectionField, string>> =
   {
     name: "name",
+    gender: "gender",
     weight: "weight",
     fabric: "fabric",
     wind: "wind resistance",

@@ -22,6 +22,11 @@ import type { ResendAnswer } from "../verification";
 export const SENT_FOR_MS = 60_000;
 
 /**
+Puts a sentence in the screen's status region.
+*/
+export type Announce = (status: string) => void;
+
+/**
  * The kicker every failed resend wears: the link is the thing not sent.
  */
 const NOT_SENT = "Not sent";
@@ -71,19 +76,21 @@ function refusalMessage(
  * send failed. Never disabled: a runner can always press it, and the
  * server says whether it went.
  *
- * It carries the screen's status region, since every screen it sits on has
- * no other.
+ * It carries its own status region where the screen has no other (Au4, the
+ * sheet). On a screen with one, the screen passes `announce` and this
+ * mounts none: one region a screen (Accessibility Contract rule 08).
  *
- * **Two looks, one control** (round 29 #12): the text link in the band
- * and on Au4, and on the "Confirm your email first" sheet the ink pill,
+ * **Three looks, one control** (round 29 #12): the text link in the band
+ * (its own colour) and on Au4, and on the "Confirm your email first" sheet the ink pill,
  * because there it is the sheet's act (R58·270); focus still lands on Not
- * now, the way out. Both run the same three states.
+ * now, the way out. All run the same three states.
  */
 export function ResendLink({
   email,
   resend,
   viewer,
   look = "link",
+  announce,
 }: Readonly<{
   email: string;
   /**
@@ -96,6 +103,10 @@ export function ResendLink({
    * confirm band's `--cold-text` link (R55·211, R29), or the sheet's pill.
    */
   look?: keyof typeof RESEND_LOOK | undefined;
+  /**
+  Says the link's status in the screen's own region, instead of one here.
+  */
+  announce?: Announce | undefined;
 }>): JSX.Element {
   const [isSent, setIsSent] = useState(false);
   const [refusal, setRefusal] = useState<
@@ -125,10 +136,13 @@ export function ResendLink({
   const limited =
     refusal === undefined ? undefined : refusalMessage(refusal, viewer);
   const status = statusOf(control.status, isSent, limited);
+  useEffect(() => {
+    announce?.(status);
+  }, [announce, status]);
 
   return (
     <div data-part="resend" className="flex flex-col items-start gap-3">
-      <FormStatus>{status}</FormStatus>
+      {announce === undefined ? <FormStatus>{status}</FormStatus> : undefined}
       <button
         type="button"
         {...inFlight(control.pending)}

@@ -23,7 +23,7 @@ public struct RunInterval: Equatable, Sendable {
     return shared > 0 && shared >= shorter * Self.sharedPart
   }
 
-  private var end: Date {
+  var end: Date {
     start.addingTimeInterval(Double(duration.seconds))
   }
 }

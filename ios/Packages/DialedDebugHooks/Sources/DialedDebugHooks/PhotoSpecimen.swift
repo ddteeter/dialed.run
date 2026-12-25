@@ -18,9 +18,9 @@
     @State private var opened: Opened?
 
     private let photos = [
-      PhotoItem(id: "wide") { Self.drawn(CGSize(width: 400, height: 200)) },
+      PhotoItem(id: "tall") { Self.drawn(CGSize(width: 200, height: 400)) },
       PhotoItem(id: "missing") { throw NoPhoto() },
-      PhotoItem(id: "tall") { Self.drawn(CGSize(width: 200, height: 400)) }
+      PhotoItem(id: "wide") { Self.drawn(CGSize(width: 400, height: 200)) }
     ]
 
     var body: some View {

@@ -55,6 +55,14 @@ struct TemperatureTests {
     }
   }
 
+  @Test func `what a piece works at is the web's`() {
+    for row in web.worksAtForms {
+      let forms = WorksAt(lowC: row.lowC, highC: row.highC)?.forms(in: row.unit)
+      #expect(forms?.shown == row.shown)
+      #expect(forms?.said == row.said)
+    }
+  }
+
   @Test func `an offset is the web's, drawn and said`() {
     for row in web.thermalOffsetLabel {
       #expect(ThermalOffset(level: row.level).forms(in: row.unit).shown == row.out)

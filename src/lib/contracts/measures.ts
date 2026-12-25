@@ -187,6 +187,19 @@ export function wholeDistanceForms(
   return spacedForms(wholeDistanceNumber(distanceM, unit), unit);
 }
 
+/**
+ * What a piece has run, both ways, or nothing until it rounds to a whole
+ * unit: the closet never prints "0 mi" (R47.115).
+ */
+export function mileageForms(
+  mileageM: number,
+  unit: DistanceUnit,
+): { shown: string; said: string } | undefined {
+  return wholeDistanceNumber(mileageM, unit) === "0"
+    ? undefined
+    : wholeDistanceForms(mileageM, unit);
+}
+
 function spacedForms(
   value: string,
   unit: DistanceUnit,
