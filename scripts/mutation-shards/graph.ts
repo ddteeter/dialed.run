@@ -1,9 +1,13 @@
 /**
  * The import graph `select.ts` decides from (design 259): every file under
- * `src`, `test`, `e2e` and `scripts`, the local imports between them as
- * dependency-cruiser resolves them (the same resolver the commit gate's
- * boundary rules use, tsconfig aliases included), and the files whose
- * imports it cannot see in full.
+ * `src`, `test`, `e2e`, `scripts` and `acceptance`, with vitest's config,
+ * the local imports between them as dependency-cruiser resolves them (the
+ * same resolver the commit gate's boundary rules use, tsconfig aliases
+ * included), and the files whose imports it cannot see in full.
+ *
+ * `acceptance` is there because tests load its specs with a glob, and the
+ * config because it names the setup files: both load test helpers (design
+ * 465).
  *
  * Type-only imports are left out: they run nothing, so they cannot change
  * whether a mutant is killed.
@@ -12,6 +16,7 @@
  * read at runtime (design 360).
  */
 import { readFileSync } from "node:fs";
+import nodePath from "node:path";
 
 import { cruise, type IModule } from "dependency-cruiser";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
@@ -25,9 +30,11 @@ const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 // package (`zod`, `cloudflare:workers`) that does not resolve is not.
 const OURS = /^(?:\.{1,2}\/|[#@]\/)/u;
 
+const FOLDERS = ["src", "test", "e2e", "scripts", "acceptance"] as const;
+
 async function cruiseOurFiles(): Promise<readonly IModule[]> {
   const { output } = await cruise(
-    ["src", "test", "e2e", "scripts"],
+    [...FOLDERS, "vitest.config.ts"],
     {
       doNotFollow: { path: "node_modules" },
       tsConfig: { fileName: "tsconfig.json" },
@@ -79,37 +86,76 @@ function isDataOnly(call: ts.CallExpression): boolean {
 }
 
 /**
-Whether a file calls `import.meta.glob` for modules, not for `?raw` text
-or for data files. Its keys are files the resolver never sees, loaded and
-run.
+The `import.meta.glob` calls that load modules, not `?raw` text or data
+files. Their keys are files the resolver never sees, loaded and run.
 */
-export function hasModuleGlob(path: string, text: string): boolean {
+function moduleGlobs(path: string, text: string): ts.CallExpression[] {
   const file = parse(path, text);
-  return (
-    pickNodes(file, (node) =>
-      ts.isCallExpression(node) &&
-      node.expression.getText(file) === "import.meta.glob" &&
-      !node.getText(file).includes('"?raw"') &&
-      !isDataOnly(node)
-        ? true
-        : undefined,
-    ).length > 0
+  return pickNodes(file, (node) =>
+    ts.isCallExpression(node) &&
+    node.expression.getText(file) === "import.meta.glob" &&
+    !node.getText(file).includes('"?raw"') &&
+    !isDataOnly(node)
+      ? node
+      : undefined,
   );
 }
 
+export function hasModuleGlob(path: string, text: string): boolean {
+  return moduleGlobs(path, text).length > 0;
+}
+
 /**
-Whether a file's own syntax hides imports from the resolver.
+A glob as a path from the repository's root, or undefined when it is not
+one: an alias, or a pattern that can match outside the folders the graph
+holds.
 */
-function doesHideImports(path: string): boolean {
-  if (!CODE.test(path)) return false;
+function globFromRoot(path: string, pattern: string): string | undefined {
+  const isRelative = /^\.{1,2}\//u.test(pattern);
+  if (!isRelative && !pattern.startsWith("/")) return undefined;
+  const rooted = isRelative
+    ? nodePath.join(nodePath.dirname(path), pattern)
+    : pattern.slice(1);
+  return FOLDERS.some((folder) => rooted.startsWith(`${folder}/`))
+    ? rooted
+    : undefined;
+}
+
+/**
+The globs of the modules a file loads, from the repository's root, or
+undefined when its text cannot say what it loads: an `import(…)` of a
+computed path, a glob that is not written out, one `globFromRoot` cannot
+place. A `!` pattern only takes files away, so it is left out.
+*/
+export function modulesLoaded(
+  path: string,
+  text: string,
+): string[] | undefined {
+  if (fileSyntax(path, text).computedImports.length > 0) return undefined;
+  const globs: string[] = [];
+  for (const call of moduleGlobs(path, text)) {
+    const patterns = globPatterns(call);
+    if (patterns === undefined) return undefined;
+    for (const pattern of patterns) {
+      if (pattern.startsWith("!")) continue;
+      const rooted = globFromRoot(path, pattern);
+      if (rooted === undefined) return undefined;
+      globs.push(rooted);
+    }
+  }
+  return globs;
+}
+
+/**
+What a file's own syntax hides from the resolver: `[]` when nothing, the
+globs of the modules it loads, or undefined when that cannot be read.
+*/
+function hiddenImports(path: string): string[] | undefined {
+  if (!CODE.test(path)) return [];
   const text = readFileSync(path, "utf8");
   const isSuspect =
     text.includes("import(") || text.includes("import.meta.glob");
-  return (
-    isSuspect &&
-    (fileSyntax(path, text).computedImports.length > 0 ||
-      hasModuleGlob(path, text))
-  );
+  return isSuspect ? modulesLoaded(path, text) : [];
 }
 
 /**
@@ -166,22 +212,49 @@ export function readPathLiterals(graph: Graph): Map<string, string[]> {
   return literals;
 }
 
+/**
+A module's local imports, as resolved, and whether each one did.
+*/
+function localImports(module: IModule): {
+  readonly imports: string[];
+  readonly isResolved: boolean;
+} {
+  const imports: string[] = [];
+  let isResolved = true;
+  for (const dependency of module.dependencies) {
+    if (dependency.couldNotResolve) {
+      if (OURS.test(dependency.module)) isResolved = false;
+    } else if (!dependency.resolved.startsWith("node_modules/")) {
+      imports.push(dependency.resolved);
+    }
+  }
+  return { imports, isResolved };
+}
+
 export async function readGraph(): Promise<Graph> {
   const modules = await cruiseOurFiles();
   const imports = new Map<string, string[]>();
   const unseen = new Set<string>();
-  for (const { source, dependencies } of modules) {
+  const globs = new Map<string, string[]>();
+  const files: string[] = [];
+  for (const module of modules) {
+    const { source } = module;
     if (source.startsWith("node_modules/")) continue;
-    const local: string[] = [];
-    for (const dependency of dependencies) {
-      if (dependency.couldNotResolve) {
-        if (OURS.test(dependency.module)) unseen.add(source);
-      } else if (!dependency.resolved.startsWith("node_modules/")) {
-        local.push(dependency.resolved);
-      }
-    }
-    imports.set(source, local);
-    if (doesHideImports(source)) unseen.add(source);
+    const local = localImports(module);
+    imports.set(source, local.imports);
+    files.push(source);
+    const hidden = hiddenImports(source);
+    if (local.isResolved && hidden?.length === 0) continue;
+    unseen.add(source);
+    if (hidden !== undefined && local.isResolved) globs.set(source, hidden);
   }
-  return { imports, unseen };
+  const globbed = new Map(
+    [...globs].map(([source, patterns]) => [
+      source,
+      files.filter((file) =>
+        patterns.some((pattern) => nodePath.matchesGlob(file, pattern)),
+      ),
+    ]),
+  );
+  return { imports, unseen, globbed };
 }
