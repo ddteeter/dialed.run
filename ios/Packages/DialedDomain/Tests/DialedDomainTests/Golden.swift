@@ -24,8 +24,6 @@ struct Golden<File: Decodable> {
   }
 }
 
-extension TempUnit: Decodable {}
-extension DistanceUnit: Decodable {}
 extension Audience: Decodable {}
 extension WritableAudience: Decodable {}
 
@@ -43,6 +41,7 @@ struct MeasuresFile: Decodable {
 
   let formatDistance: [DistanceLabel]
   let distanceForms: [DistanceForms]
+  let wholeDistanceForms: [DistanceForms]
   let formatWind: [WindLabel]
   let formatDuration: [Duration]
   let spokenDuration: [Duration]
@@ -51,7 +50,22 @@ struct MeasuresFile: Decodable {
   let paceUnit: [PaceUnit]
 }
 
+struct ClosetFile: Decodable {
+  struct TypeWord: Decodable { let type: String, out: String }
+  struct CategoryWord: Decodable { let category: String, out: String }
+  struct Group: Decodable { let group: String }
+
+  let typeWords: [TypeWord]
+  let categoryWords: [CategoryWord]
+  let groups: [Group]
+}
+
 struct TemperatureFile: Decodable {
+  struct WorksAtForms: Decodable {
+    let lowC: Double?, highC: Double?, unit: TempUnit, shown: String?, said: String?
+  }
+
+  let worksAtForms: [WorksAtForms]
   struct Label: Decodable { let tempC: Double, unit: TempUnit, out: String }
   struct Whole: Decodable { let tempC: Double, unit: TempUnit, out: Int }
   struct Typed: Decodable { let value: Double, unit: TempUnit, out: Double }

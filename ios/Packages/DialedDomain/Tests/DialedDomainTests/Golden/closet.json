@@ -1,0 +1,41 @@
+{
+  "typeWords": [
+    {"type":"singlet","out":"Singlet"},
+    {"type":"tee","out":"Tee"},
+    {"type":"longSleeve","out":"L/S crew"},
+    {"type":"halfZip","out":"Half-zip"},
+    {"type":"jacket","out":"Jacket"},
+    {"type":"vest","out":"Vest"},
+    {"type":"sportsBra","out":"Sports bra"},
+    {"type":"shorts","out":"Shorts"},
+    {"type":"halfTights","out":"Half tights"},
+    {"type":"tights","out":"Tights"},
+    {"type":"cap","out":"Cap"},
+    {"type":"beanie","out":"Beanie"},
+    {"type":"headband","out":"Headband"},
+    {"type":"neckGaiter","out":"Neck gaiter"},
+    {"type":"gloves","out":"Gloves"},
+    {"type":"socks","out":"Socks"},
+    {"type":"shoes","out":"Shoes"},
+    {"type":"sunglasses","out":"Sunglasses"},
+    {"type":"armSleeves","out":"Arm sleeves"}
+  ],
+  "categoryWords": [
+    {"category":"top","out":"Top"},
+    {"category":"bottom","out":"Bottom"},
+    {"category":"headwear","out":"Headwear"},
+    {"category":"neckwear","out":"Neckwear"},
+    {"category":"gloves","out":"Gloves"},
+    {"category":"socks","out":"Socks"},
+    {"category":"shoes","out":"Shoes"},
+    {"category":"accessory","out":"Accessory"}
+  ],
+  "groups": [
+    {"group":"tops"},
+    {"group":"bottoms"},
+    {"group":"outer"},
+    {"group":"hands_head"},
+    {"group":"shoes"},
+    {"group":"socks_extras"}
+  ]
+}

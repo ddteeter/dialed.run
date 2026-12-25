@@ -49,6 +49,25 @@ final class ShellSpecimenTests: XCTestCase {
     XCTAssertTrue(page.tab("Feed").exists)
   }
 
+  /// The title is drawn the same with the page at rest and with a block of the
+  /// other theme's colour behind it.
+  @MainActor
+  func testNothingShowsBehindAPushedScreensTitle() {
+    for theme in [XCUIDevice.Appearance.light, .dark] {
+      let page = launchShell(theme)
+      page.button("A pushed screen").tap()
+      let block = page.text("Under the bar")
+      XCTAssertTrue(block.waitForExistence(timeout: 5))
+      let title = page.barTitleText("Run")
+      let atRest = title.screenshot().pngRepresentation
+      let start = block.frame.minY
+      page.drag(block, by: -120)
+      keepScreenshot(of: page.app, "pushed, scrolled \(theme == .dark ? "dark" : "light")")
+      XCTAssertLessThan(block.frame.minY, start - 60)
+      XCTAssertEqual(title.screenshot().pngRepresentation, atRest)
+    }
+  }
+
   @MainActor
   private func checkLogARun(_ page: SpecimenPage) {
     let button = page.button("Log a run")

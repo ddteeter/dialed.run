@@ -19,7 +19,7 @@
     }
 
     @ViewBuilder private var screen: some View {
-      if let defect = settings.stubScenario.flatMap(A11yDefect.init(scenario:)) {
+      if let defect = settings.defect {
         DefectScreen(defect: defect)
       } else {
         specimen

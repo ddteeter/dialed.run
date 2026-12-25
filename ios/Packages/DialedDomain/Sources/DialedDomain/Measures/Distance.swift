@@ -20,6 +20,12 @@ public struct Distance: Equatable, Sendable {
     )
   }
 
+  /// "412 mi" drawn, "412 miles" said, for a total. A single one is "1 mile".
+  public func wholeForms(in unit: DistanceUnit) -> Forms {
+    let whole = Rounding.whole(metres / unit.metres)
+    return Forms(shown: "\(whole) \(unit.rawValue)", said: Wording.counted(whole, unit.word))
+  }
+
   private func number(in unit: DistanceUnit) -> String {
     Rounding.tenth(metres / unit.metres)
   }
