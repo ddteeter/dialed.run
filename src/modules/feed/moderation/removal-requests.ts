@@ -142,6 +142,11 @@ export async function decideRemovalRequest(
     },
     { dedupeKey: `removal_request_decided:${request.id}` },
   );
+  const giveBack = await releaseHoldWrites(
+    db,
+    { id: request.id, declinedAt: now },
+    subject,
+  );
   await db.batch([
     // batch-unguarded -- a request another decision settled first is not
     // claimed here; the email and the give-back after it each ask that this
@@ -154,14 +159,13 @@ export async function decideRemovalRequest(
       { table: takedownRequests, where: decided },
       now,
     ),
-    // A Decline gives back what the request hid (round 35 #58e), in the
-    // claim's batch and only where the claim landed. Owed on every
-    // decision about a subject of ours: the give-back moves a subject only
-    // when this request is the one just *declined*, so after a removal it
-    // matches nothing — the outcome needs no second check here.
-    ...(subject === undefined
-      ? []
-      : releaseHoldWrites(db, { id: request.id, declinedAt: now }, subject)),
+    // A Decline gives back what the request hid (round 35 #58e), and tells
+    // its author it was left up (R-163), in the claim's batch and only
+    // where the claim landed. Owed on every decision about a subject of
+    // ours: the give-back moves a subject only when this request is the
+    // one just *declined*, so after a removal it matches nothing — the
+    // outcome needs no second check here.
+    ...giveBack,
   ]);
   // A repeat of this press, its own takedown on record, finds the claim
   // its first attempt landed in an earlier second: decided all the same.

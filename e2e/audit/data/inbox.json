@@ -128,7 +128,7 @@
     },
     {
       "kind": "content_removed",
-      "body": "A moderator removed this entry from the feed: it's an ad or spam.",
+      "body": "A moderator removed your run from the feed: it's an ad or spam.",
       "hoursAgo": 96,
       "read": true
     },

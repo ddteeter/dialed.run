@@ -9,6 +9,7 @@ import {
   isTimeZone,
   isoCalendarDay,
   longDayLabel,
+  longMonthDayLabel,
   monthYearLabel,
   previousCalendarDay,
   proseDayLabel,
@@ -370,6 +371,18 @@ describe("longDayLabel (the Desk's Today heading, STR-13)", () => {
   it("reads the day in the zone it is given", () => {
     expect(longDayLabel(LATE_ON_THE_21ST, "Pacific/Auckland")).toBe(
       "Tuesday, Sep 22",
+    );
+  });
+});
+
+describe("longMonthDayLabel (the removal receipt's deadline)", () => {
+  it("spells the month out, then the day, with no weekday", () => {
+    expect(longMonthDayLabel(LATE_ON_THE_21ST)).toBe("September 21");
+  });
+
+  it("reads the day in the zone it is given", () => {
+    expect(longMonthDayLabel(LATE_ON_THE_21ST, "Pacific/Auckland")).toBe(
+      "September 22",
     );
   });
 });

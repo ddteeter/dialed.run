@@ -226,6 +226,9 @@ describe("requestAccountDeletion", () => {
       to: email,
       subject: `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`,
     });
+    expect(mail.sent[0]?.text).toContain(
+      "Didn't ask? Log in and keep it, then change your password.",
+    );
     expect(await owedFor(userId)).toStrictEqual([]);
   });
 
@@ -372,6 +375,32 @@ describe("requestAccountDeletion", () => {
       expect(await claimOf(userId)).toHaveLength(1);
       await fx.settled();
     }
+  });
+
+  it("tells an account with no password to log out everywhere, not to change it", async () => {
+    const mail = fakeMail();
+    const fx = effectsFor(mail);
+    const { userId } = await seedUser();
+
+    await requestAccountDeletion(
+      db,
+      {
+        userId,
+        currentPassword: undefined,
+        checkPassword: checks({ status: "wrong" }),
+        signedInAt: NOW,
+        idempotencyKey: newUlid(),
+      },
+      fx.effects,
+      NOW,
+    );
+    await fx.settled();
+
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.text).toContain(
+      "Didn't ask for this? Log in and keep it, then log out everywhere.",
+    );
+    expect(mail.sent[0]?.text).not.toContain("change your password");
   });
 
   it("asks a Google-only account to sign in again when its sign-in is older, and writes nothing", async () => {

@@ -165,6 +165,19 @@ export function longDayLabel(epochSeconds: number, timeZone?: string): string {
 }
 
 /**
+ * The month in full and the day, with no weekday — "December 26" — for a
+ * date a person reads once in a sentence, as the removal receipt's
+ * deadline (owner, 2026-12-24).
+ */
+export function longMonthDayLabel(
+  epochSeconds: number,
+  timeZone?: string,
+): string {
+  const month = part(epochSeconds, timeZone, { month: "long" });
+  return `${month} ${part(epochSeconds, timeZone, { day: "numeric" })}`;
+}
+
+/**
  * The month and year — "Mar 2026" — for a date read across years, as F's
  * rail card dates retired gear (round 28 #13).
  */

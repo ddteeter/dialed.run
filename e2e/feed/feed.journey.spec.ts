@@ -186,7 +186,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     // Round 49 #137: it names garment types, not the bars' groups.
     await scene(page, "E2-lite · the summary sentence, under the bars");
     await expect(page.locator('[data-part="summary"]')).toHaveText(
-      "All got it right in long sleeve. Most added tights.",
+      "Of the 5 who got it right, all wore long sleeve. Most added tights.",
     );
 
     // Following is a tab away, and its empty state is drawn (E1).

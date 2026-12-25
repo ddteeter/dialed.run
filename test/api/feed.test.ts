@@ -258,7 +258,7 @@ describe("what runners wore in the conditions now", () => {
           matched: {
             runners: 5,
             groups: [{ group: "tops", runners: 5, share: "all" }],
-            summary: "All got it right in tee.",
+            summary: "Of the 5 who got it right, all wore tee.",
           },
         },
       },

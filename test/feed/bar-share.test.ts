@@ -82,8 +82,9 @@ function worn(
 
 describe("summarySentence (round 47 #114, round 49 #137)", () => {
   it("names types in their own words, leading with the highest tier (137c′)", () => {
-    // The board's own example: "Most got it right in long sleeve and
-    // shorts. Some added gloves."
+    // The board's own example, as the owner words it (2026-12-24): "Of
+    // the 3 who got it right, most wore long sleeve and shorts. Some
+    // added gloves."
     expect(
       summarySentence({
         runners: 6,
@@ -93,7 +94,9 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("longSleeve", 5, "tops"),
         ],
       }),
-    ).toBe("Most got it right in long sleeve and shorts. Some added gloves.");
+    ).toBe(
+      "Of the 6 who got it right, most wore long sleeve and shorts. Some added gloves.",
+    );
   });
 
   it("goes All, then Most, then Some, and never merges a tier (137c′)", () => {
@@ -106,7 +109,9 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("tights", 4, "bottoms"),
         ],
       }),
-    ).toBe("All got it right in tights. Most added tee. Some added shoes.");
+    ).toBe(
+      "Of the 4 who got it right, all wore tights. Most added tee. Some added shoes.",
+    );
   });
 
   it("names each type at its own strength, with no fallback to category (137b′)", () => {
@@ -121,7 +126,9 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("longSleeve", 3, "tops"),
         ],
       }),
-    ).toBe("Some got it right in tee, long sleeve, and singlet.");
+    ).toBe(
+      "Of the 9 who got it right, some wore tee, long sleeve, and singlet.",
+    );
   });
 
   it("names at most three to a clause, dropping the lowest counts (137b′)", () => {
@@ -135,7 +142,7 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("gloves", 3, "hands_head"),
         ],
       }),
-    ).toBe("Some got it right in tee, shorts, and gloves.");
+    ).toBe("Of the 10 who got it right, some wore tee, shorts, and gloves.");
   });
 
   it("breaks a tie at the cut toward the one dialed most recently (137b′)", () => {
@@ -146,7 +153,7 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
       worn("gloves", 2, "hands_head", 200),
     ];
     expect(summarySentence({ runners: 10, types })).toBe(
-      "Some got it right in tee, shorts, and gloves.",
+      "Of the 10 who got it right, some wore tee, shorts, and gloves.",
     );
     expect(
       summarySentence({
@@ -155,7 +162,7 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           row.type === "beanie" ? { ...row, lastDialedAt: 300 } : row,
         ),
       }),
-    ).toBe("Some got it right in tee, shorts, and beanie.");
+    ).toBe("Of the 10 who got it right, some wore tee, shorts, and beanie.");
   });
 
   it("puts a clause's types in C's rail group order, then by count (137c′)", () => {
@@ -169,7 +176,7 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("tee", 3, "tops"),
         ],
       }),
-    ).toBe("Some got it right in tee, shorts, and gloves.");
+    ).toBe("Of the 10 who got it right, some wore tee, shorts, and gloves.");
     expect(
       summarySentence({
         runners: 10,
@@ -179,7 +186,7 @@ describe("summarySentence (round 47 #114, round 49 #137)", () => {
           worn("shorts", 4, "bottoms"),
         ],
       }),
-    ).toBe("Some got it right in tee, singlet, and shorts.");
+    ).toBe("Of the 10 who got it right, some wore tee, singlet, and shorts.");
   });
 
   it("says nothing when nobody dialed, or no type holds two of them", () => {

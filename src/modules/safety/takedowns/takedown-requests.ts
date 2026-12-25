@@ -81,7 +81,7 @@ import {
 import { adminUserIds } from "../rules";
 import { REMOVAL_DUE_SECONDS, removalDueLabel } from "../rules";
 import { subjectCacheTagsOf } from "../rules";
-import { hiddenNotice } from "../notices";
+import { hiddenNotice, keptNotice } from "../notices";
 import { otherPhotosOf, type OtherPhotos } from "../review";
 import { photoMatchesOf, type PhotoMatches } from "../review";
 import {
@@ -913,12 +913,20 @@ const SUBJECT_ROWS = {
  * - no review row is still open on the subject (reports hid it too, and
  *   that is a person's call still to make); and
  * - no other request for it still holds it (`requestHolds`).
+ *
+ * Its author's "left it up" goes first (R-163: the hide notice's "We'll
+ * tell you what we decide", kept), under the same conditions and only
+ * while the subject is still in the state a hold leaves (`subjectHeld`),
+ * so they are told exactly where the give-back after it acts. The author
+ * is read before the batch, which cannot branch. A link that is not ours
+ * gives back nothing and tells nobody.
  */
-export function releaseHoldWrites(
+export async function releaseHoldWrites(
   db: Db,
   request: { readonly id: string; readonly declinedAt: number },
-  subject: TakedownSubject,
-): BatchItem<"sqlite">[] {
+  subject: TakedownSubject | undefined,
+): Promise<BatchItem<"sqlite">[]> {
+  if (subject === undefined) return [];
   const thisDeclined = and(
     eq(takedownRequests.id, request.id),
     eq(takedownRequests.status, "declined"),
@@ -941,12 +949,31 @@ export function releaseHoldWrites(
     notExists(rowsWhere(db, reviewQueue, reviewOpen)),
     sql`not ${otherHolds}`,
   );
+  const told = await keptNotice(
+    db,
+    subject.subjectType,
+    subject.subjectId,
+    sql`${and(when, subjectHeld(subject))}`,
+  );
   return [
+    ...told,
     visibilityWrites[subject.subjectType](db, subject.subjectId, {
       hold: false,
       when,
     }),
   ];
+}
+
+/**
+ * Whether the subject is in the state a hold leaves it in, "not public, a
+ * person will look": the state a give-back moves it from.
+ */
+function subjectHeld(subject: TakedownSubject): SQL {
+  const { table, where } = holdable(subject, {
+    entry: eq(outfitEntries.moderationStatus, "hidden_pending_review"),
+    photo: eq(entryPhotos.screenStatus, "hidden_pending_review"),
+  });
+  return sql`exists (select 1 from ${table} where ${where})`;
 }
 
 function rowsWhere(
@@ -1538,7 +1565,8 @@ export type BlockResult =
  * Block and decline all (design 137), for a request still pending: it is
  * declined with no outcome email, and with it the pending requests that
  * share both its address's key and its network's — none when it has no
- * network key. What each hid is given back. Its network's key goes into
+ * network key. What each hid is given back, and its author told it was
+ * left up. Its network's key goes into
  * `takedown_blocks`, and its address's key only when this request itself
  * was confirmed from its receipt's link, so what they file next is
  * recorded and does nothing.
@@ -1639,12 +1667,13 @@ export async function blockAndDeclineAll(
         ),
       );
   };
-  const giveBacks = declined.flatMap((row, index) => {
-    const subject = subjects[index];
-    return subject === undefined
-      ? []
-      : releaseHoldWrites(db, { id: row.id, declinedAt: now }, subject);
-  });
+  // Each give-back with its author's notice, read before the batch.
+  const releases = await Promise.all(
+    declined.map((row, index) =>
+      releaseHoldWrites(db, { id: row.id, declinedAt: now }, subjects[index]),
+    ),
+  );
+  const giveBacks = releases.flat();
   const block = (kind: "email" | "ip") =>
     // batch-unguarded -- a key already blocked stays blocked, and none is
     // blocked unless the pressed request is still open, as the decline asks

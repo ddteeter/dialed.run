@@ -45,10 +45,12 @@ describe("emailTemplateSchema", () => {
       },
       { kind: "account_reopened" },
       { kind: "account_reopened", handle: "maya_runs" },
+      { kind: "account_reopened", hasUsername: false },
       { kind: "invite", code: "DIAL-7K2Q-M9XP" },
       { kind: "strava_disconnected" },
       { kind: "deletion_scheduled", day: "Sat, Oct 4" },
       { kind: "deletion_scheduled", day: "Sat, Oct 4", closed: true },
+      { kind: "deletion_scheduled", day: "Sat, Oct 4", hasPassword: false },
       { kind: "deletion_link", url: link, until: "Fri, Dec 4" },
       { kind: "deletion_link", url: link, until: "Fri, Dec 4", handle: "ada" },
       { kind: "account_closed_age", day: "Fri, Dec 4" },
@@ -101,7 +103,9 @@ describe("emailTemplateSchema", () => {
       },
       { kind: "account_closed_age", day: "" },
       { kind: "account_closed_age", day: "Fri, Dec 4", handle: "" },
+      { kind: "account_reopened", hasUsername: true },
       { kind: "deletion_scheduled", day: "Fri, Dec 4", closed: false },
+      { kind: "deletion_scheduled", day: "Fri, Dec 4", hasPassword: true },
     ]) {
       expect(
         emailTemplateSchema().safeParse(payload).success,

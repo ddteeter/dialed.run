@@ -26,6 +26,7 @@ import {
 import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
+import { clockLabel, longMonthDayLabel } from "../../lib/dates";
 import { EXPORT_LINK_DAYS } from "../../lib/contracts/data-export";
 import { ACCESS_CONFIRM_HOURS } from "../../lib/contracts/access";
 import {
@@ -71,9 +72,11 @@ export interface EmailContent {
   */
   readonly button?: EmailLink | undefined;
   /**
-  A quiet line under the button: how long the link works, what to ignore.
-  */
-  readonly foot: string;
+   * A quiet line under the button: how long the link works, what to
+   * ignore. Absent only where there is nothing true to say: the reopen
+   * email to a runner with no username.
+   */
+  readonly foot?: string | undefined;
   /**
   A list under the foot, for the reset email's tokens.
   */
@@ -286,6 +289,16 @@ function aboutSentence(about: RemovalReceipt["about"], origin: string): string {
     : ` This email is about the request for a photo on the kit at ${kit}. Only confirm it if that is the photo you asked us about.`;
 }
 
+/**
+ * The receipt's deadline as its reader says it (owner, 2026-12-24):
+ * "December 26 at 1:05 PM UTC". A requester may have no account, so no
+ * home zone: read on UTC, and marked so, as every UTC clock is. The
+ * operators' emails keep `utcMinute`.
+ */
+function receiptDue(epochSeconds: number): string {
+  return `${longMonthDayLabel(epochSeconds)} at ${clockLabel(epochSeconds)} UTC`;
+}
+
 function utcMinute(epochSeconds: number): string {
   const iso = new Date(epochSeconds * 1000).toISOString();
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
@@ -491,12 +504,16 @@ const CONTENT: {
     // D-89, as round 29 #7 draws it: the account named by its handle.
     // A reopen owed before the handle was carried (law 9), or for a
     // runner closed before they picked one, says the account instead.
-    return {
+    const said = {
       subject: "Your dialed.run account is open again",
       body: `${reopened(template.handle)} You can log in, and your runs are back as you shared them.`,
       button: logIn(origin),
-      foot: "Your username is still yours.",
     };
+    // A runner with no username has none to keep, so no foot (owner,
+    // 2026-12-24). A row owed before `hasUsername` was carried keeps it.
+    return template.hasUsername === false
+      ? said
+      : { ...said, foot: "Your username is still yours." };
   },
   invite: (template, { origin }) => {
     return {
@@ -568,7 +585,12 @@ const CONTENT: {
       : {
           ...said,
           button: { label: "Keep my account", href: `${origin}/auth/login` },
-          foot: "Didn't ask? Log in and keep it, then change your password.",
+          // An account with no password logs out everywhere instead
+          // (owner, 2026-12-24), as the token email's foot does.
+          foot:
+            template.hasPassword === false
+              ? "Didn't ask for this? Log in and keep it, then log out everywhere."
+              : "Didn't ask? Log in and keep it, then change your password.",
         };
   },
   deletion_link: (template) => {
@@ -656,7 +678,7 @@ const CONTENT: {
     };
   },
   removal_request_received: (template, { origin }) => {
-    const due = utcMinute(template.dueAt);
+    const due = receiptDue(template.dueAt);
     return {
       subject: "We have your removal request",
       // Round 35 #58e. The hidden line is true only of what was hidden.

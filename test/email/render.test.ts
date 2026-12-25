@@ -318,7 +318,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "The image is hidden while we look. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
+        body: "The image is hidden while we look. We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way.",
         foot: "Sent because someone asked at dialed.test/takedown with this address.",
         footer: LEGAL,
       },
@@ -333,7 +333,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
+        body: "We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way.",
         foot: "Sent because someone asked at dialed.test/takedown with this address.",
         footer: LEGAL,
       },
@@ -349,7 +349,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
+        body: "It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way.",
         button: {
           label: "Confirm the request",
           href: `${ORIGIN}/takedown/confirm?token=abc123`,
@@ -370,7 +370,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: `It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. This email is about the request for the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the kit you asked us about.`,
+        body: `It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way. This email is about the request for the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the kit you asked us about.`,
         button: {
           label: "Confirm the request",
           href: `${ORIGIN}/takedown/confirm?token=abc123`,
@@ -391,7 +391,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: `We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. Confirming tells us this address is yours. The image is already hidden while we look. This email is about the request for a photo on the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the photo you asked us about.`,
+        body: `We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way. Confirming tells us this address is yours. The image is already hidden while we look. This email is about the request for a photo on the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the photo you asked us about.`,
         button: {
           label: "Confirm it's me",
           href: `${ORIGIN}/takedown/confirm?token=abc123&for=address`,
@@ -411,7 +411,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. Confirming tells us this address is yours.",
+        body: "We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way. Confirming tells us this address is yours.",
         button: {
           label: "Confirm it's me",
           href: `${ORIGIN}/takedown/confirm?token=abc123&for=address`,
@@ -431,7 +431,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
+        body: "We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way.",
         foot: "Sent because someone asked at dialed.test/takedown with this address.",
         footer: LEGAL,
       },
@@ -448,7 +448,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. Confirming tells us this address is yours. This email is about a request we couldn't match to a photo or kit on dialed.test. Only confirm it if you sent us that request.",
+        body: "We'll decide within 48 hours, by October 12 at 1:05 PM UTC, and email you either way. Confirming tells us this address is yours. This email is about a request we couldn't match to a photo or kit on dialed.test. Only confirm it if you sent us that request.",
         button: {
           label: "Confirm it's me",
           href: `${ORIGIN}/takedown/confirm?token=abc123&for=address`,
@@ -618,14 +618,24 @@ describe("emailContent", () => {
       },
     ],
     [
-      // Owed by the build before round 29 #7, or for a runner closed
-      // before they picked a handle (law 9: the field is optional).
+      // Owed by the build before round 29 #7, or before `hasUsername` was
+      // carried (law 9: both fields are optional), so the foot stays.
       { kind: "account_reopened" },
       {
         subject: "Your dialed.run account is open again",
         body: "Your dialed.run account is open again. You can log in, and your runs are back as you shared them.",
         button: LOG_IN,
         foot: "Your username is still yours.",
+        footer: LEGAL,
+      },
+    ],
+    // A runner with no username has none to keep (owner, 2026-12-24).
+    [
+      { kind: "account_reopened", hasUsername: false },
+      {
+        subject: "Your dialed.run account is open again",
+        body: "Your dialed.run account is open again. You can log in, and your runs are back as you shared them.",
+        button: LOG_IN,
         footer: LEGAL,
       },
     ],
@@ -659,6 +669,17 @@ describe("emailContent", () => {
         body: "You asked to delete your account. Everything in it will be deleted on Sat, Oct 4.",
         button: { label: "Keep my account", href: `${ORIGIN}/auth/login` },
         foot: "Didn't ask? Log in and keep it, then change your password.",
+        footer: LEGAL,
+      },
+    ],
+    // An account with no password (owner, 2026-12-24).
+    [
+      { kind: "deletion_scheduled", day: "Sat, Oct 4", hasPassword: false },
+      {
+        subject: "Your dialed.run account will be deleted on Sat, Oct 4",
+        body: "You asked to delete your account. Everything in it will be deleted on Sat, Oct 4.",
+        button: { label: "Keep my account", href: `${ORIGIN}/auth/login` },
+        foot: "Didn't ask for this? Log in and keep it, then log out everywhere.",
         footer: LEGAL,
       },
     ],
@@ -1159,9 +1180,23 @@ describe("renderEmail", () => {
       ),
     ];
     for (const notice of notices) {
-      const words = `${notice.body} ${notice.foot}`;
+      const words = `${notice.body} ${notice.foot ?? ""}`;
       expect(words).not.toMatch(/\bdays?\b|\bwithin\b|different moderator/iu);
     }
+  });
+
+  it("draws no foot where there is nothing to say (a reopen with no username)", () => {
+    const told = renderEmail({ kind: "account_reopened" }, { origin: ORIGIN });
+    const untold = renderEmail(
+      { kind: "account_reopened", hasUsername: false },
+      { origin: ORIGIN },
+    );
+    // One paragraph fewer, not an empty one.
+    expect(told.html.split("<p").length - untold.html.split("<p").length).toBe(
+      1,
+    );
+    expect(told.text).toContain("Your username is still yours.");
+    expect(untold.text).not.toContain("username");
   });
 
   it("draws no button where the board draws none (the ban email)", () => {

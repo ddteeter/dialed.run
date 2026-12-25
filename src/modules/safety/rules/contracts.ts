@@ -366,7 +366,7 @@ export function removalSentence(
   subjectType: "entry" | "photo",
   reason: RemovalReason,
 ): string {
-  return `A moderator removed ${removedThing(subjectType)}: ${removalStatements[reason]}.`;
+  return `A moderator removed ${moderatorRemovedThing(subjectType)}: ${removalStatements[reason]}.`;
 }
 
 /**
@@ -419,6 +419,18 @@ export function removalNotice(
  */
 export function garmentRemovalNotice(reason: RemovalReason): string {
   return `${GARMENT_PHOTO_REMOVED}. Reason: ${removalStatements[reason]}.`;
+}
+
+/**
+ * The thing a moderator's removal sentence names (owner, 2026-12-24): read
+ * in the bell too, where nothing is beside it, so it says whose it is and
+ * where from rather than "this". The copyright takedown keeps
+ * `removedThing`'s words.
+ */
+function moderatorRemovedThing(subjectType: "entry" | "photo"): string {
+  return subjectType === "photo"
+    ? "a photo from your run"
+    : "your run from the feed";
 }
 
 /**

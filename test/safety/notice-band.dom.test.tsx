@@ -49,7 +49,7 @@ describe("ContentRemoved (SAF-8)", () => {
     expect(screen.getByText("Photo removed")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "A moderator removed this photo: it shows where someone lives.",
+        "A moderator removed a photo from your run: it shows where someone lives.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Your run and verdict stay.")).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe("ContentRemoved (SAF-8)", () => {
     );
     expect(screen.getByText("Removed from the feed")).toBeInTheDocument();
     expect(band()).toHaveTextContent(
-      /^Removed from the feedA moderator removed this entry from the feed: it's an ad or spam\.That breaks our community rules: don't post spam, advertising or promotion we have not allowed\.$/u,
+      /^Removed from the feedA moderator removed your run from the feed: it's an ad or spam\.That breaks our community rules: don't post spam, advertising or promotion we have not allowed\.$/u,
     );
     expect(band().children).toHaveLength(3);
   });
@@ -104,7 +104,7 @@ describe("ContentRemoved (SAF-8)", () => {
       />,
     );
     expect(band()).toHaveTextContent(
-      /^Photo removedA moderator removed this photo: it's an intimate image shared without consent\.Your run and verdict stay\.That breaks our community rules: don't post sexual or explicit content\.$/u,
+      /^Photo removedA moderator removed a photo from your run: it's an intimate image shared without consent\.Your run and verdict stay\.That breaks our community rules: don't post sexual or explicit content\.$/u,
     );
   });
 

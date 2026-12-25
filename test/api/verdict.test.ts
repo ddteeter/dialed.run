@@ -472,7 +472,8 @@ describe("GET /v1/runs/{runId}/removals", () => {
     const removedPhoto = {
       id: photo,
       removed: "photo",
-      sentence: "A moderator removed this photo: it shows where someone lives.",
+      sentence:
+        "A moderator removed a photo from your run: it shows where someone lives.",
     };
     expect(await bodyOf(path, bearer)).toStrictEqual({
       data: [

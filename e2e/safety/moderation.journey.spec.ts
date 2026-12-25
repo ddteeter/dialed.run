@@ -284,7 +284,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
         .toSorted((one, other) => one.localeCompare(other)),
     ).toStrictEqual(["ban", "remove", "rename"]);
     expect(left.notice.map((n) => n.body)).toContain(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
     expect(left.profile[0]?.bannedAt).toEqual(expect.any(Number));
 
@@ -375,7 +375,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
       "[data-part='run-removals'] [data-part='notice-band']",
     );
     await expect(band).toHaveText(
-      "Removed from the feedA moderator removed this entry from the feed: it's an ad or spam.That breaks our community rules: don't post spam, advertising or promotion we have not allowed.",
+      "Removed from the feedA moderator removed your run from the feed: it's an ad or spam.That breaks our community rules: don't post spam, advertising or promotion we have not allowed.",
     );
 
     // C8: the bell. The hide's notice to the kit's author, and the outcome

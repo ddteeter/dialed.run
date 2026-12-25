@@ -28,7 +28,10 @@ import {
 } from "../../src/modules/safety/takedowns/takedown-requests";
 import { releaseHolds } from "../../src/modules/safety/review/release";
 import { nowSeconds } from "../../src/lib/now";
-import { HIDDEN_NOTICE } from "../../src/modules/safety/notices/notice-copy";
+import {
+  HIDDEN_NOTICE,
+  KEPT_NOTICE,
+} from "../../src/modules/safety/notices/notice-copy";
 import { queriesDuring } from "../d1-spy";
 import { noPurge } from "../purge-spy";
 import { oweInCoreWhere } from "../../src/modules/ops/outbox/owe-in-core";
@@ -732,6 +735,116 @@ describe("the author's notice of a request's hold (R-163)", () => {
     await sharedEntry();
     await file("https://elsewhere.example/img");
     expect(await core().select().from(notifications)).toStrictEqual([]);
+  });
+});
+
+/**
+The "left it up" notices a runner holds: what each is about, its words, and whether read.
+*/
+async function keptNoticesTo(userId: string) {
+  return core()
+    .select({
+      subjectId: notifications.subjectId,
+      body: notifications.body,
+      read: notifications.read,
+    })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, userId),
+        eq(notifications.kind, "content_kept"),
+      ),
+    );
+}
+
+describe("the author's notice of a Decline (R-163)", () => {
+  beforeEach(async () => {
+    await core().delete(notifications);
+  });
+
+  it("tells the author of a kit it gives back that it was left up", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await file(entryLink(entryId));
+
+    expect(await decline(id)).toBe("decided");
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await keptNoticesTo(author)).toStrictEqual([
+      { subjectId: entryId, body: KEPT_NOTICE.entry, read: false },
+    ]);
+  });
+
+  it("tells the author of a photo it gives back, in the photo's words", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const photoId = await photoOn(entryId, "pass");
+    const id = await file(photoLink(entryId, photoId));
+
+    await decline(id);
+
+    expect(await photoStatus(photoId)).toBe("pending");
+    expect(await keptNoticesTo(author)).toStrictEqual([
+      { subjectId: photoId, body: KEPT_NOTICE.photo, read: false },
+    ]);
+  });
+
+  it("does not tell them again when the Decline is pressed again", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await file(entryLink(entryId));
+    await decline(id);
+    await core()
+      .update(notifications)
+      .set({ read: true })
+      .where(eq(notifications.userId, author));
+
+    await decline(id);
+
+    expect(await keptNoticesTo(author)).toStrictEqual([
+      { subjectId: entryId, body: KEPT_NOTICE.entry, read: true },
+    ]);
+  });
+
+  it("tells nobody of a kit the request never hid", async () => {
+    // Filed straight into the table, so it held nothing: the kit stayed
+    // public, and there is nothing to give back or to tell.
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await seedRequest({ subjectType: "entry", subjectId: entryId });
+
+    expect(await decline(id)).toBe("decided");
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await keptNoticesTo(author)).toStrictEqual([]);
+  });
+
+  it("tells nobody while a review row still holds the kit", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await file(entryLink(entryId));
+    await openRow("entry", entryId, "reports");
+
+    await decline(id);
+
+    expect(await entryStatus(entryId)).toBe("hidden_pending_review");
+    expect(await keptNoticesTo(author)).toStrictEqual([]);
+  });
+
+  it("tells the author when Block and decline all gives it back", async () => {
+    const entryId = await sharedEntry();
+    const author = await authorOf(entryId);
+    const id = await file(entryLink(entryId));
+    const shown = await shownBlockOf(id);
+
+    expect(
+      await blockAndDeclineAll(core(), "op-one", { requestId: id, shown }, NOW),
+    ).toMatchObject({ status: "blocked" });
+
+    expect(await entryStatus(entryId)).toBe("ok");
+    expect(await keptNoticesTo(author)).toStrictEqual([
+      { subjectId: entryId, body: KEPT_NOTICE.entry, read: false },
+    ]);
   });
 });
 

@@ -611,7 +611,7 @@ describe("ConditionsTab: matched", () => {
     );
 
     const summary = await screen.findByText(
-      "Most got it right in long sleeve. Some added shorts.",
+      "Of the 4 who got it right, most wore long sleeve. Some added shorts.",
     );
     expect(summary).toHaveAttribute("data-part", "summary");
     // After the last bar, before the credit.
