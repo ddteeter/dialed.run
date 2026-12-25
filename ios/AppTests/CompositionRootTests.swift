@@ -2,6 +2,7 @@ import Auth
 import Closet
 @testable import Dialed
 import DialedDebugHooks
+import DialedDesignCore
 import DialedDomain
 import DialedPlatform
 import Foundation

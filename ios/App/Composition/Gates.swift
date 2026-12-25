@@ -1,4 +1,5 @@
 import DialedClosetStore
+import DialedDesignCore
 import DialedMedia
 import DialedPlatform
 import DialedRunStore

@@ -69,7 +69,11 @@
 
     /// The browser sheet's data, when a scenario plays it.
     public func websiteData() -> (any WebsiteData)? {
-      stubScenario == .websiteStaysShut ? NeverCleared() : nil
+      switch stubScenario {
+      case .websiteOpensLate: SlowlyCleared(time: .seconds(12))
+      case .websiteStaysShut: SlowlyCleared(time: .seconds(3600))
+      default: nil
+      }
     }
 
     /// The server's part, when a scenario plays it.
@@ -78,10 +82,12 @@
     }
   }
 
-  /// A clearing that never answers.
-  private struct NeverCleared: WebsiteData {
+  /// A clearing that takes as long as it is told to.
+  private struct SlowlyCleared: WebsiteData {
+    let time: Duration
+
     func clear() async {
-      try? await Task.sleep(for: .seconds(3600))
+      try? await Task.sleep(for: time)
     }
   }
 
