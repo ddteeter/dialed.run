@@ -32,6 +32,7 @@ import { didClaim } from "../../lib/sql/claim";
 import type { GaveUpWrites } from "../../lib/sql/gave-up";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { rowWhere } from "../../lib/sql/row-where";
+import { proseDayLabel } from "../../lib/dates";
 import { newUlid, type Ulid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere, hasRowWhere } from "../../lib/sql/keyed-read";
@@ -477,6 +478,9 @@ async function didSettle(
     .where(duplicateRunWhere(importRow.userId, draft.startedAt));
   const unique = rowWhere(runs, row, notExists(inWindow));
   const goes = fileGoes(deps, importRow);
+  // Read before the batch, which cannot branch: the zone the reminder
+  // names the run's day in.
+  const zone = await runnerTimeZoneOf(deps, importRow.userId);
   const saved = await runGuarded(deps.db, [
     ...guarded(deps.db, deps.db.insert(runs).select(unique), "import-run"),
     deps.db
@@ -490,7 +494,7 @@ async function didSettle(
       userId: importRow.userId,
       kind: "kit_reminder",
       subjectId: runId,
-      body: "Add your kit for the run you just imported.",
+      body: kitReminderBody(draft.startedAt, zone),
     }),
   ]);
   if (!saved.ok) return false;
@@ -799,6 +803,22 @@ async function isClaimed(db: CoreDb, job: ReminderJob): Promise<boolean> {
 // No description: nothing reads one, and an unread string is a mutant
 // no test can kill.
 const LOOKUP_FAILED = Symbol();
+
+/**
+ * The bell row an import leaves: which run wants its kit, by its day in
+ * the runner's zone, since several runs look alike (the owner's wording,
+ * 2026-12-24). The run has no observation yet, so the runner's zone is the
+ * only one there is. With no zone the day is not guessed: reckoned in UTC
+ * it could be a day off, so the row says what it said before.
+ */
+function kitReminderBody(
+  startedAt: number,
+  zone: string | typeof LOOKUP_FAILED,
+): string {
+  return zone === LOOKUP_FAILED
+    ? "Add your kit for the run you just imported."
+    : `Add your kit for your ${proseDayLabel(startedAt, zone)} run.`;
+}
 
 /**
  * The runner's zone, or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed

@@ -50,7 +50,3 @@ else. Each names the board, what it draws and what is built.
 - **Delete account, Google's confirmation (ACC-9).** No board draws Google
   failing here. The band opens "Not confirmed" and says "Google didn't answer.
   Try again.", with no offer of an email form the sheet does not have.
-- **A removal request declined (Round 35 #58e).** The author gets the notice a
-  report left up already sends, "We reviewed the reported photo on your run
-  and left it up." (and the kit's), when a request that hid their photo or kit
-  is declined. No board draws a notice for this case.

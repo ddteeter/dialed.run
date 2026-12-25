@@ -1448,12 +1448,55 @@ describe("what the consumer tells the runner", () => {
       .from(notifications)
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("kit_reminder");
-    expect(notification?.body).toMatch(/kit/i);
+    // The run's day (the fixture starts 2026-08-15T12:00Z), so the row
+    // says which run.
+    expect(notification?.body).toBe("Add your kit for your Sat, Aug 15 run.");
     const [after] = await db
       .select()
       .from(imports)
       .where(eq(imports.id, importId));
     expect(notification?.subjectId).toBe(after?.runId);
+  });
+
+  it("names the run's day in the runner's zone, not UTC's", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+
+    // Noon UTC on the 15th is the 16th's first minute in Auckland.
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(
+      batch,
+      makeDeps({ runnerTimeZone: () => Promise.resolve("Pacific/Auckland") }),
+    );
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe("Add your kit for your Sun, Aug 16 run.");
+  });
+
+  it("guesses no day when the runner's zone cannot be read, and still asks", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const failure = new Error("no zone");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.reject(failure) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([
+      { error: failure, context: { userId, surface: "runnerTimeZone" } },
+    ]);
   });
 });
 
