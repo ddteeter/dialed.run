@@ -36,11 +36,14 @@ import { noCalibration } from "./no-calibration";
  * Settings as round 22 rules it (item 20): U1/N's tap-through index, one
  * small form per sub-page.
  */
-async function renderWithRouter(element: ReactElement) {
+async function renderWithRouter(
+  element: ReactElement,
+  at = "/onboarding/settings",
+) {
   const rootRoute = createRootRoute({ component: () => element });
   const router = createRouter({
     routeTree: rootRoute,
-    history: createMemoryHistory({ initialEntries: ["/onboarding/settings"] }),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   await router.load();
   return render(<RouterProvider router={router} />);
@@ -494,6 +497,14 @@ describe("the sub-pages", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
       "/onboarding/settings",
+    );
+  });
+
+  it("is not heard as the current page from a sub-page under it (#1786)", async () => {
+    await renderWithRouter(<SettingsBack />, "/onboarding/settings/sharing");
+
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute(
+      "aria-current",
     );
   });
 
