@@ -120,7 +120,7 @@ const READERS: Readonly<Record<string, Reason>> = {
   "src/modules/ops/owed-email/still-true.ts": "machinery",
   "src/modules/ops/public-web/public-photos.ts": "floor",
   "src/modules/products/correction-queue.ts": "operator",
-  "src/modules/runs/awaiting-verdict.ts": "own",
+  "src/modules/runs/awaiting/awaiting-verdict.ts": "own",
   "src/modules/runs/service.ts": "own",
   "src/modules/safety/runners/bans.ts": "operator",
   // The blocker's own list, of runners they found to block.

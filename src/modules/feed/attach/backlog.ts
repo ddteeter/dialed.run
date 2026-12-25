@@ -20,7 +20,7 @@ import type {
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
 import { viewerZone } from "../../notifications";
-import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs";
+import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs/awaiting";
 
 /**
  * DS2 — the verdict backlog's reads.

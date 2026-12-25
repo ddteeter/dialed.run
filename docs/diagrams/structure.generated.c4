@@ -131,6 +131,7 @@ model {
       matching = module 'products/matching'
     }
     runs = module 'runs' {
+      awaiting = module 'runs/awaiting'
       garmin = module 'runs/garmin'
       imports = module 'runs/imports'
       parsers = module 'runs/parsers'
@@ -236,7 +237,7 @@ model {
   cf.app.account.purge -[imports]-> cf.app.safety.takedowns
   cf.app.account.purge -[imports]-> cf.app.weather
   cf.app.account.terms -[imports]-> cf.app.notifications
-  cf.app.account.terms -[imports]-> cf.app.runs
+  cf.app.account.terms -[imports]-> cf.app.runs.awaiting
   cf.app.account.verification -[imports]-> cf.app.email
   cf.app.account.verification -[imports]-> cf.app.ops.createKeys
   cf.app.account.verification -[imports]-> cf.app.ops.limits
@@ -382,7 +383,7 @@ model {
   cf.app.feed.attach -[imports]-> cf.app.feed.conditions
   cf.app.feed.attach -[imports]-> cf.app.feed.entries
   cf.app.feed.attach -[imports]-> cf.app.notifications
-  cf.app.feed.attach -[imports]-> cf.app.runs
+  cf.app.feed.attach -[imports]-> cf.app.runs.awaiting
   cf.app.feed.conditions -[imports]-> cf.app.ops.sentry
   cf.app.feed.conditions -[imports]-> cf.app.safety.rules
   cf.app.feed.conditions -[imports]-> cf.app.weather
@@ -448,7 +449,7 @@ model {
   cf.app.feed.publicWeb -[imports]-> cf.app.ops.publicWeb
   cf.app.feed.publicWeb -[imports]-> cf.app.safety.rules
   cf.app.notifications -[wiring]-> cf.app.auth
-  cf.app.notifications -[wiring]-> cf.app.runs
+  cf.app.notifications -[wiring]-> cf.app.runs.awaiting
   cf.app.notifications -[wiring]-> cf.app.safety.rules
   cf.app.onboarding -[wiring]-> cf.app.auth
   cf.app.onboarding -[imports]-> cf.app.closet

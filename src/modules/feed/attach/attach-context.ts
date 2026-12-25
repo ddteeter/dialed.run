@@ -26,7 +26,7 @@ import { runs } from "../../../db/schema-core";
 import { coreDb } from "../../../env";
 import { ulidSchema } from "../../../lib/ids";
 import { pinPrimary } from "../../../lib/sql/d1-session";
-import { runsWithEntry } from "../../runs";
+import { runsWithEntry } from "../../runs/awaiting";
 import { type Conditions, observationsForRuns } from "../conditions";
 import { pickerGroups } from "./picker";
 import type { PickerGroup } from "./picker";

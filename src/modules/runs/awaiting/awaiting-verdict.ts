@@ -1,7 +1,7 @@
 import { and, asc, count, eq, isNull, or } from "drizzle-orm";
 
-import { outfitEntries, runs } from "../../db/schema-core";
-import type { CoreDb } from "./core-db";
+import { outfitEntries, runs } from "../../../db/schema-core";
+import type { CoreDb } from "../core-db";
 
 /**
  * Runs as a screen about attaching a kit reads them: what the run was,

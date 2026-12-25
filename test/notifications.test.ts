@@ -18,7 +18,7 @@ import {
   markAllNotificationsRead,
   unreadNotificationCount,
 } from "../src/modules/notifications/service";
-import { runsAwaitingVerdict } from "../src/modules/runs";
+import { runsAwaitingVerdict } from "../src/modules/runs/awaiting";
 import {
   makeEntry,
   makeRun,

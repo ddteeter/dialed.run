@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { env } from "../../src/env";
-import { runsAwaitingVerdict } from "../../src/modules/runs";
+import { runsAwaitingVerdict } from "../../src/modules/runs/awaiting";
 import {
   makeEntry,
   makeRun,

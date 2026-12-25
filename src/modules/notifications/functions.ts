@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { coreDb } from "../../env";
 import { requireUserId, requireUserIdBeforeTerms } from "../auth";
 import { runnerVisibleToViewer } from "../safety/rules";
-import { runsAwaitingVerdict } from "../runs";
+import { runsAwaitingVerdict } from "../runs/awaiting";
 import { notificationsDb } from "./db";
 import { markAllReadInput } from "./inputs";
 import {
