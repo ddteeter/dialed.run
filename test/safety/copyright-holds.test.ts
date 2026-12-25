@@ -1605,6 +1605,9 @@ describe("which holds a take-down reads (owner, 2026-11-21)", () => {
     const { author, entryId, photoId } = await posted();
     const stray = entryPhotoKeyFor(author, entryId, newUlid());
     await env.MEDIA.put(stray, new Uint8Array([9]));
+    // Its upload is done, or the clean-up would keep it as one still on
+    // its way (#2161), whatever was owed.
+    await storedByAPress(author, "entry_photo", stray);
 
     await takeDown("photo", photoId);
     await takeDown("photo", photoId, "intimate");
