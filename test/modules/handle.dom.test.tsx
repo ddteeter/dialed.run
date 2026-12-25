@@ -154,10 +154,12 @@ describe("RunnerAtHandle", () => {
     );
 
     expectTheColumn();
-    expect(screen.getByText("This runner changed their name.")).toBeVisible();
+    expect(
+      screen.getByText("This runner changed their username."),
+    ).toBeVisible();
     // The sentence is the page's one heading, its h1, in the lead it was
     // drawn in (#1633 A33).
-    expectOneH1("This runner changed their name.");
+    expectOneH1("This runner changed their username.");
     expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute(
       "href",
       "/feed",
@@ -184,7 +186,7 @@ describe("RunnerAtHandle", () => {
 
     expect(screen.getByText("This runner isn't here.")).toBeVisible();
     expectOneH1("This runner isn't here.");
-    expect(screen.queryByText(/changed their name/u)).toBeNull();
+    expect(screen.queryByText(/changed their username/u)).toBeNull();
     expect(screen.getByRole("link", { name: "Back to feed" })).toHaveAttribute(
       "href",
       "/feed",

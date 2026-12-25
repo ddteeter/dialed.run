@@ -122,8 +122,8 @@ describe("B2 for a runner the Call is confident about", () => {
       header: {
         kind: "call",
         title: {
-          shown: "CONFIDENT · [7 RUNS] IN BAND",
-          said: "Confident, 7 runs in band",
+          shown: "CONFIDENT · [7 RUNS] LIKE THIS",
+          said: "Confident, 7 runs like this",
         },
         verb: "Wear this",
       },
@@ -148,7 +148,7 @@ describe("B2 for a runner the Call is confident about", () => {
         ),
       ],
       paragraph:
-        "You've been too warm twice in this band. Skip the vest — too much once in this band.",
+        "You've been too warm twice on runs like this. Skip the vest — too much once on runs like this.",
       whyNot: ["tights", "zip", "vest"],
     });
   });
@@ -172,7 +172,7 @@ describe("B2 for a runner the Call is confident about", () => {
     };
 
     expect(b2View(stillInTheVest, { unit: "f", names: NAMES }).paragraph).toBe(
-      "Skip the vest — too much once in this band.",
+      "Skip the vest — too much once on runs like this.",
     );
   });
 
@@ -183,16 +183,16 @@ describe("B2 for a runner the Call is confident about", () => {
       {
         question: "Why not the tights?",
         answer:
-          "The split shorts: dialed 5 of 7 in this band. No verdicts here yet for the tights.",
+          "The split shorts: dialed 5 of 7 on runs like this. No verdicts here yet for the tights.",
       },
       {
         question: "Why not the half-zip?",
         answer:
-          "The grey tee: dialed 5 of 5 in this band. The half-zip: 0 of 2.",
+          "The grey tee: dialed 5 of 5 on runs like this. The half-zip: 0 of 2.",
       },
       {
         question: "Why not the vest?",
-        answer: "You marked the vest too much once in this band.",
+        answer: "You marked the vest too much once on runs like this.",
       },
     ]);
   });
@@ -218,8 +218,8 @@ describe("B2 for a runner with a few runs in the band", () => {
       header: {
         kind: "call",
         title: {
-          shown: "PROBABLE · [3 RUNS] IN BAND",
-          said: "Probable, 3 runs in band",
+          shown: "PROBABLE · [3 RUNS] LIKE THIS",
+          said: "Probable, 3 runs like this",
         },
         verb: "Probably wear",
       },
@@ -243,7 +243,7 @@ describe("B2 for a runner with a few runs in the band", () => {
           "Dialed 1 of 3, minus 5 to 0 degrees",
         ),
       ],
-      paragraph: "You've been too cold twice in this band.",
+      paragraph: "You've been too cold twice on runs like this.",
       whyNot: ["vest", "shorts", "tee"],
     });
   });
@@ -312,8 +312,8 @@ describe("B2 for a runner with no run in the band", () => {
       line(
         "tee",
         "grey tee",
-        "CLIMATE COHORT · [90%] AT [77–86°]",
-        "Climate cohort, 90 percent at 77 to 86 degrees",
+        "RUNNERS IN YOUR CLIMATE · [90%] AT [77–86°]",
+        "Runners in your climate, 90 percent at 77 to 86 degrees",
       ),
       line(
         "shorts",
@@ -332,8 +332,8 @@ describe("B2 for a runner with no run in the band", () => {
       line(
         "tee",
         "grey tee",
-        "CLIMATE COHORT · [90%] AT [77–86°]",
-        "Climate cohort, 90 percent at 77 to 86 degrees",
+        "RUNNERS IN YOUR CLIMATE · [90%] AT [77–86°]",
+        "Runners in your climate, 90 percent at 77 to 86 degrees",
       ),
       line(
         "shorts",
@@ -400,7 +400,7 @@ describe("B2 for a runner below the verdict threshold", () => {
       "pegasus",
     ]);
     expect(view.paragraph).toBe(
-      "You've been too cold twice in this band. Skip the vest — too much once in this band.",
+      "You've been too cold twice on runs like this. Skip the vest — too much once on runs like this.",
     );
     expect(view.whyNot).toStrictEqual(["tee", "vest", "tights"]);
   });

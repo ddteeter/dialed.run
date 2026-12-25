@@ -87,7 +87,7 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     await hydrated(page);
     const line = page.locator("[data-part='shop-page'] p");
     await expect(line).toContainText("[Specs from patagonia.com] · ");
-    await expect(line).toContainText("Grey values are from the page");
+    await expect(line).toContainText("Gray details are from the page");
     // #1118: said without naming the grey, which a listener cannot see;
     // its dot said as a comma (#1639 A10).
     await expect(line.locator(".sr-only")).toHaveText([
@@ -113,7 +113,7 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     await expect(
       page.getByText("87% polyester · 13% elastane", { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("As labelled by Patagonia")).toBeVisible();
+    await expect(page.getByText("As labeled by Patagonia")).toBeVisible();
   } finally {
     await removeProductPieces([piece]);
   }
@@ -250,7 +250,7 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
       worn.getByText("It comes off the kit of all 3 runs"),
     ).toBeVisible();
     await expect(
-      worn.getByText("Its record in 2 temperature bands"),
+      worn.getByText("Its record in 2 temperature ranges"),
     ).toBeVisible();
     await expect(worn.getByRole("button", { name: "Cancel" })).toBeFocused();
 

@@ -214,18 +214,18 @@ describe("Feed: the queue", () => {
     // DS2's entry point — "reached from 'Clear the queue ›' on X".
     await renderFeedScreen(feed({ unjudgedCount: 4 }));
 
-    const link = screen.getByRole("link", { name: /Clear the queue/ });
+    const link = screen.getByRole("link", { name: /Add verdicts/ });
     expect(link).toHaveAttribute("href", "/runs/backlog");
     expect(link.textContent).toContain("4");
     // The chevron is drawn, not said.
     expect(link).toHaveAccessibleName(
-      "4 runs still need a verdict Clear the queue",
+      "4 runs still need a verdict Add verdicts",
     );
   });
 
   it("says nothing when one run is waiting, because one is a sheet", async () => {
     await renderFeedScreen(feed({ unjudgedCount: 1 }));
-    expect(screen.queryByRole("link", { name: /Clear the queue/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Add verdicts/ })).toBeNull();
   });
 });
 
@@ -374,7 +374,7 @@ describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
     await renderFeedScreen(feed({ ...shape, entryDeleted: true }));
     const [region, ...others] = screen.getAllByRole("status");
     expect(others).toHaveLength(0);
-    expect(region).toHaveTextContent(/^Entry deleted\.$/u);
+    expect(region).toHaveTextContent(/^Kit deleted\.$/u);
     // Heard, not drawn.
     expect(region).toHaveClass("sr-only");
   });
@@ -421,7 +421,7 @@ describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
         );
       }
       await renderFeedScreen(<Arrived />);
-      expect(screen.getByRole("status")).toHaveTextContent("Entry deleted.");
+      expect(screen.getByRole("status")).toHaveTextContent("Kit deleted.");
       await user.click(screen.getByRole("button", { name: "Arrive again" }));
       expect(screen.getByRole("status")).toHaveTextContent("");
     },

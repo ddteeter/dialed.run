@@ -396,7 +396,7 @@ describe("the public kit, signed out", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "dialed.run keeps what you wore on each run and how it felt, then tells you what to wear when that weather comes round again.",
+        "dialed.run keeps what you wore on each run and how it felt, then tells you what to wear when that weather comes around again.",
       ),
     ).toBeVisible();
     const invite = within(

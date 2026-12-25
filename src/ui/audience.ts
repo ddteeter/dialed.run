@@ -42,7 +42,7 @@ export const AUDIENCE_HINTS: Readonly<Record<WritableAudience, string>> = {
   private: "Only you.",
   runners: "Runners logged in to dialed.run.",
   world:
-    "Anyone with the link, no sign-in. Shows the day you ran, never the time or place.",
+    "Anyone with the link, no account needed. Shows the day you ran, never the time or place.",
 };
 
 /**

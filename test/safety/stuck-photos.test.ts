@@ -739,7 +739,7 @@ describe("Clear photo on a missing file (owner, 2026-10-31)", () => {
       photo:
         "We couldn't find the file for a photo on your run, so we took it off. Add it again if you'd like it there.",
       garment:
-        "We couldn't find the file for the photo of one of your garments, so we took it off. Add it again from your Closet if you'd like it there.",
+        "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
     });
   });
 

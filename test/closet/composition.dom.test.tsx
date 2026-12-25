@@ -120,7 +120,7 @@ describe("CompositionBlock (design round 10 §AG)", () => {
 
   it("sets the credit tight under the composition (Round 55 · 191e)", () => {
     render(<CompositionBlock composition={arcteryx} />);
-    const credit = screen.getByText("As labelled by Arc'teryx").closest("p");
+    const credit = screen.getByText("As labeled by Arc'teryx").closest("p");
     // No gap at all: the lines' own leading is the space (N1-10).
     const credited = credit?.parentElement?.parentElement;
     expect(credited).toHaveAttribute("data-part", "credited");
@@ -139,7 +139,7 @@ describe("CompositionBlock (design round 10 §AG)", () => {
     );
 
     expect(screen.getByText("100% merino")).toBeVisible();
-    expect(screen.queryByText(/as labelled/i)).toBeNull();
+    expect(screen.queryByText(/as labeled/i)).toBeNull();
   });
 
   it("ends on the line itself when neither a brand nor WRONG? follows it", () => {
@@ -158,7 +158,7 @@ describe("CompositionBlock (design round 10 §AG)", () => {
 
   it("credits the brand when there is one", () => {
     render(<CompositionBlock composition={arcteryx} />);
-    expect(screen.getByText("As labelled by Arc'teryx")).toBeVisible();
+    expect(screen.getByText("As labeled by Arc'teryx")).toBeVisible();
   });
 
   it("keeps the percentages out of mono — a claim is not a measurement", () => {
@@ -254,8 +254,8 @@ describe("CompositionBlock: WRONG? › (R-74)", () => {
         wrong={<button type="button">Wrong?</button>}
       />,
     );
-    const line = screen.getByText("As labelled by Arc'teryx").closest("div");
-    expect(line).toHaveTextContent("As labelled by Arc'teryxWrong?");
+    const line = screen.getByText("As labeled by Arc'teryx").closest("div");
+    expect(line).toHaveTextContent("As labeled by Arc'teryxWrong?");
   });
 
   it("keeps the line for WRONG? alone when no brand labelled it", () => {
@@ -265,7 +265,7 @@ describe("CompositionBlock: WRONG? › (R-74)", () => {
         wrong={<button type="button">Wrong?</button>}
       />,
     );
-    expect(screen.queryByText(/As labelled by/u)).toBeNull();
+    expect(screen.queryByText(/As labeled by/u)).toBeNull();
     expect(screen.getByRole("button", { name: "Wrong?" })).toBeVisible();
   });
 });

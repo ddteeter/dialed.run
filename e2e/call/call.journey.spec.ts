@@ -96,7 +96,7 @@ test("the Call: pick an effort, ask for an hour, read the why-nots, then no fore
     ).toBeChecked();
     await expect(
       page.getByText(
-        "Harder runs dress lighter: a workout reads about 9° warmer.",
+        "Dress lighter for harder runs: a workout feels about 9° warmer.",
       ),
     ).toBeVisible();
     await expect(hourLine(page)).toHaveText(/ · Easy$/iu);
@@ -148,7 +148,7 @@ test("the Call: pick an effort, ask for an hour, read the why-nots, then no fore
     await scene(page, "Your coverage · the rungs and their credit");
     const coverage = page.locator('[data-part="coverage"]');
     await expect(
-      coverage.getByRole("heading", { name: "Your coverage" }),
+      coverage.getByRole("heading", { name: "Your verdicts by temperature" }),
     ).toBeVisible();
     await expect(coverage).toContainText(`${String(COUNTED_RUNS)} verdicts`, {
       ignoreCase: true,

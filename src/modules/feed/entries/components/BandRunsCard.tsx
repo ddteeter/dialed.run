@@ -64,7 +64,7 @@ export function BandRunsCard({
       }
     >
       {runs.length === 0 ? (
-        <p className="m-0 text-small text-muted">No runs in this band yet.</p>
+        <p className="m-0 text-small text-muted">No runs in these temps yet.</p>
       ) : (
         <ul role="list" className="m-0 flex list-none flex-col p-0">
           {runs.map((run) => (

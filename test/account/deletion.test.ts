@@ -224,7 +224,7 @@ describe("requestAccountDeletion", () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]).toMatchObject({
       to: email,
-      subject: `Your dialed.run account goes on ${proseDayLabel(purgeAfter)}`,
+      subject: `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`,
     });
     expect(await owedFor(userId)).toStrictEqual([]);
   });
@@ -446,7 +446,7 @@ describe("requestAccountDeletion", () => {
         closedUnder18At: undefined,
       },
     ]);
-    const subject = `Your dialed.run account goes on ${proseDayLabel(purgeAfter)}`;
+    const subject = `Your dialed.run account will be deleted on ${proseDayLabel(purgeAfter)}`;
     expect(mail.sent.map((message) => message.subject)).toStrictEqual([
       subject,
       subject,
@@ -557,7 +557,7 @@ describe("requestAccountDeletion", () => {
     expect(owed?.payload).toContain('"day":"Thu, Jan 21"');
     await fx.settled();
     expect(mail.sent.map((message) => message.subject)).toStrictEqual([
-      "Your dialed.run account goes on Thu, Jan 21",
+      "Your dialed.run account will be deleted on Thu, Jan 21",
     ]);
   });
 

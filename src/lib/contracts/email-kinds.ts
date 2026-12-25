@@ -194,7 +194,7 @@ export const COPYRIGHT_NOTICE_CLAUSE = "after a copyright notice";
  * the sentence the bell row and the email both open with, written once.
  */
 export const GARMENT_PHOTO_REMOVED =
-  "We removed the photo of one of your garments";
+  "We removed the photo of one of your pieces";
 
 /**
  * Round 27 #15/#20's "Email content removed": a moderator's Remove or a

@@ -255,7 +255,7 @@ describe("A1: Import from Garmin (G3)", () => {
       await within(section()).findByRole("button", { name: "Import" }),
     );
 
-    expect(await screen.findByText("Parsed · From Garmin")).toBeVisible();
+    expect(await screen.findByText("Loaded · From Garmin")).toBeVisible();
     expect(getOutcome).toHaveBeenCalledWith({ data: { importId: "01IMPORT" } });
     const sent = importActivity.mock.calls[0]?.[0].data;
     expect(sent?.activityId).toBe("101");

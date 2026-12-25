@@ -398,10 +398,10 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     // R-167: the garment photo's owner, in the owner's approved words.
     await expect(
       rows
-        .filter({ hasText: "We removed the photo of one of your garments." })
+        .filter({ hasText: "We removed the photo of one of your pieces." })
         .locator("[data-part='notification-body']"),
     ).toHaveText(
-      "We removed the photo of one of your garments. Reason: it's sexual or explicit.",
+      "We removed the photo of one of your pieces. Reason: it's sexual or explicit.",
     );
   } finally {
     // A walk that fails partway leaves these waiting on Review for every

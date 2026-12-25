@@ -55,15 +55,15 @@ describe("the pill and the hour line", () => {
 describe("effortLineWords", () => {
   it("reads the workout's step in Fahrenheit as 9 degrees", () => {
     expect(effortLineWords("f")).toStrictEqual({
-      shown: "Harder runs dress lighter: a workout reads about 9° warmer.",
-      said: "Harder runs dress lighter: a workout reads about 9 degrees warmer.",
+      shown: "Dress lighter for harder runs: a workout feels about 9° warmer.",
+      said: "Dress lighter for harder runs: a workout feels about 9 degrees warmer.",
     });
   });
 
   it("reads it in Celsius as 5 degrees", () => {
     expect(effortLineWords("c")).toStrictEqual({
-      shown: "Harder runs dress lighter: a workout reads about 5° warmer.",
-      said: "Harder runs dress lighter: a workout reads about 5 degrees warmer.",
+      shown: "Dress lighter for harder runs: a workout feels about 5° warmer.",
+      said: "Dress lighter for harder runs: a workout feels about 5 degrees warmer.",
     });
   });
 });

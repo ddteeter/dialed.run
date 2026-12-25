@@ -254,11 +254,11 @@ describe("F from the first step", () => {
 
     expect(await linkBox()).toHaveValue("https://shop.example.com/p");
     expect(band()).toHaveTextContent(
-      "No reads leftYou can read this link at 8:00 PM, or fill in the rest yourself.",
+      "Link limit reachedYou can try this link at 8:00 PM, or fill in the rest yourself.",
     );
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "No reads left. You can read this link at 8:00 PM, or fill in the rest yourself.",
+        "Link limit reached. You can try this link at 8:00 PM, or fill in the rest yourself.",
       );
     });
     vi.useRealTimers();

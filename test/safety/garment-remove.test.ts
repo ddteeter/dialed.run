@@ -271,7 +271,7 @@ describe("a garment photo's Remove tells its owner (R-167, design 159)", () => {
       {
         kind: "content_removed",
         subjectId: itemId,
-        body: "We removed the photo of one of your garments. Reason: it shows where someone lives.",
+        body: "We removed the photo of one of your pieces. Reason: it shows where someone lives.",
         read: false,
       },
     ]);
@@ -447,7 +447,7 @@ describe("a garment photo's Remove tells its owner (R-167, design 159)", () => {
       {
         kind: "content_removed",
         subjectId: itemId,
-        body: "We removed the photo of one of your garments. Reason: it shows where someone lives.",
+        body: "We removed the photo of one of your pieces. Reason: it shows where someone lives.",
         read: false,
       },
     ]);

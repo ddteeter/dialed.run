@@ -148,7 +148,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We removed a photo from your closet",
-        body: "We removed the photo of one of your garments. Reason: it's sexual or explicit. That breaks our community rules: don't post sexual or explicit content. A person made this decision. The garment stays in your closet.",
+        body: "We removed the photo of one of your pieces. Reason: it's sexual or explicit. That breaks our community rules: don't post sexual or explicit content. A person made this decision. The piece stays in your closet.",
         button: RULES,
         foot: "Think we got it wrong? Reply to this email and a person will look again. You can also take it to a court.",
         footer: LEGAL,
@@ -164,7 +164,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We removed a photo from your closet",
-        body: "We removed the photo of one of your garments. Reason: it shows where someone lives. That breaks our community rules: don't show where someone lives. Our automatic check flagged it; a person made the decision. The garment stays in your closet.",
+        body: "We removed the photo of one of your pieces. Reason: it shows where someone lives. That breaks our community rules: don't show where someone lives. Our automatic check flagged it; a person made the decision. The piece stays in your closet.",
         button: RULES,
         foot: "Think we got it wrong? Reply to this email and a person will look again. You can also take it to a court.",
         footer: LEGAL,
@@ -655,7 +655,7 @@ describe("emailContent", () => {
     [
       { kind: "deletion_scheduled", day: "Sat, Oct 4" },
       {
-        subject: "Your dialed.run account goes on Sat, Oct 4",
+        subject: "Your dialed.run account will be deleted on Sat, Oct 4",
         body: "You asked to delete your account. Everything in it will be deleted on Sat, Oct 4.",
         button: { label: "Keep my account", href: `${ORIGIN}/auth/login` },
         foot: "Didn't ask? Log in and keep it, then change your password.",
@@ -666,7 +666,7 @@ describe("emailContent", () => {
     [
       { kind: "deletion_scheduled", day: "Fri, Dec 4", closed: true },
       {
-        subject: "Your dialed.run account goes on Fri, Dec 4",
+        subject: "Your dialed.run account will be deleted on Fri, Dec 4",
         body: "You asked to delete your account. Everything in it will be deleted on Fri, Dec 4.",
         foot: "If this wasn't you, reply to this email before Fri, Dec 4.",
         footer: LEGAL,
@@ -682,7 +682,7 @@ describe("emailContent", () => {
       },
       {
         subject: "Delete your closed dialed.run account",
-        body: "Your account @runner_1290 is closed. If you want it deleted too, use this link. Your runs, closet, entries and photos go 7 days after you confirm.",
+        body: "Your account @runner_1290 is closed. If you want it deleted too, use this link. Your runs, closet, kits and photos go 7 days after you confirm.",
         button: {
           label: "Delete my account",
           href: `${ORIGIN}/account/deletion?token=t`,
@@ -699,7 +699,7 @@ describe("emailContent", () => {
       },
       {
         subject: "Delete your closed dialed.run account",
-        body: "Your account is closed. If you want it deleted too, use this link. Your runs, closet, entries and photos go 7 days after you confirm.",
+        body: "Your account is closed. If you want it deleted too, use this link. Your runs, closet, kits and photos go 7 days after you confirm.",
         button: {
           label: "Delete my account",
           href: `${ORIGIN}/account/deletion?token=t`,
@@ -733,8 +733,8 @@ describe("emailContent", () => {
         hasPassword: false,
       },
       {
-        subject: "A read token was made on your account",
-        body: "A read token was made on your account. If that was you, there's nothing to do.",
+        subject: "A read token was created on your account",
+        body: "A read token was created on your account. If that was you, there's nothing to do.",
         lines: [
           "Name: “Blog”",
           "Reads: Everything",
@@ -754,7 +754,7 @@ describe("emailContent", () => {
       { kind: "account_closed_age", day: "Fri, Dec 4", handle: "runner_1290" },
       {
         subject: "Your dialed.run account is closed",
-        body: "We closed @runner_1290 because dialed.run is for runners 18 and over. Your runs, closet, entries and photos will be deleted on Fri, Dec 4.",
+        body: "We closed @runner_1290 because dialed.run is for runners 18 and over. Your runs, closet, kits and photos will be deleted on Fri, Dec 4.",
         foot: "If we got your age wrong, reply to this email before then.",
         footer: LEGAL,
       },
@@ -763,7 +763,7 @@ describe("emailContent", () => {
       { kind: "account_closed_age", day: "Fri, Dec 4" },
       {
         subject: "Your dialed.run account is closed",
-        body: "We closed your account because dialed.run is for runners 18 and over. Your runs, closet, entries and photos will be deleted on Fri, Dec 4.",
+        body: "We closed your account because dialed.run is for runners 18 and over. Your runs, closet, kits and photos will be deleted on Fri, Dec 4.",
         foot: "If we got your age wrong, reply to this email before then.",
         footer: LEGAL,
       },
@@ -772,7 +772,7 @@ describe("emailContent", () => {
       { kind: "export_ready", token: "0123456789abcdef0123456789abcdef" },
       {
         subject: "Your dialed.run export is ready",
-        body: "Your runs, closet, entries and photos are in one ZIP.",
+        body: "Your runs, closet, kits and photos are in one ZIP.",
         button: {
           label: "Download export",
           href: `${ORIGIN}/account/export/0123456789abcdef0123456789abcdef`,
@@ -1047,7 +1047,7 @@ describe("renderEmail", () => {
       "<span>Name: “Build script”</span><span><br/>Reads: Everything</span><span><br/>Made: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
     );
     expect(made.text).toContain(
-      "nothing to do.\n\nName: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
+      "do.\n\nName: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
     );
   });
 

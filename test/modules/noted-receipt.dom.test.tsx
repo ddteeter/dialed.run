@@ -38,7 +38,8 @@ describe("NotedReceipt", () => {
   });
 
   it("draws a sentence with no measure in it once", () => {
-    const logged = "Logged. No kit on this run, so no garment record moved.";
+    const logged =
+      "Logged. No kit on this run, so none of your pieces' records changed.";
     render(<NotedReceipt sentence={{ shown: logged, said: logged }} />);
 
     expect(screen.getByText(logged).tagName).toBe("P");

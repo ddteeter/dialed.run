@@ -568,7 +568,7 @@ describe("ConditionsTab: no matches", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByText("Your own record in this band is on the Call."),
+      screen.getByText("Your own record in these temps is on the Call."),
     ).toBeVisible();
     const call = screen.getByRole("link", { name: "Open the Call" });
     expect(call).toHaveAttribute("href", "/call");

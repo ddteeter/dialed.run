@@ -332,7 +332,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     expect(said).toHaveTextContent(/^Some values are from janji\.com$/u);
     expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     expect(said?.previousElementSibling).toHaveTextContent(
-      /^Grey values are from the page$/u,
+      /^Gray details are from the page$/u,
     );
     expect(screen.getByText("midweight")).toHaveClass("text-quiet");
     expect(screen.getByText("synthetic")).toHaveClass("text-ink");
@@ -354,7 +354,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     ].at(-1);
     expect(said).toHaveTextContent(/^Some values are from the maker's page$/u);
     expect(said?.previousElementSibling).toHaveTextContent(
-      /^Grey values are from the page$/u,
+      /^Gray details are from the page$/u,
     );
   });
 });

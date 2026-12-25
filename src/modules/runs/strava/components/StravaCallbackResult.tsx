@@ -123,7 +123,7 @@ function NotConnected({
           </Mono>
           <p className="m-0 text-body">
             Strava lets a new app connect only a few runners while it is
-            reviewed, and dialed.run is at that limit. Nothing changed.
+            reviewed, and dialed.run is at that limit.
           </p>
           <p className="m-0 text-small text-muted">
             You can still add every run by uploading its file.
@@ -133,7 +133,8 @@ function NotConnected({
         <div data-slot="receipt" className={RECEIPT}>
           <Mono step="xs">Not connected</Mono>
           <p className="m-0 text-body">
-            Strava isn&rsquo;t connected. Nothing changed.
+            Strava didn&rsquo;t connect. You can still add runs by uploading
+            their files.
           </p>
         </div>
       )}

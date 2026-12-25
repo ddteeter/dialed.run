@@ -173,7 +173,7 @@ const LABELS = {
 const COLOR_LABELS = {
   black: "Black",
   white: "White",
-  grey: "Grey",
+  grey: "Gray",
   navy: "Navy",
   brown: "Brown",
   beige: "Beige",

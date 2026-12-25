@@ -35,7 +35,7 @@ export const SCREEN_WORDS = {
   whyNotOne: "why-not",
   whyNotMany: "why-nots",
   // Round 69, 363.5: K's ladder, rungs only, and a band with none.
-  coverage: "Your coverage",
+  coverage: "Your verdicts by temperature",
   noneYet: "None yet",
   // 367.4: B2's runners block, retitled.
   runnersTitle: "Runners in these conditions",
@@ -115,7 +115,7 @@ export function whenWords(
 }
 
 function effortLine(step: string): string {
-  return `Harder runs dress lighter: a workout reads about ${step} warmer.`;
+  return `Dress lighter for harder runs: a workout feels about ${step} warmer.`;
 }
 
 /**

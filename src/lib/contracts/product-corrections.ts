@@ -226,7 +226,7 @@ export const declineReasonSchema = z.enum(DECLINE_REASONS);
 
 export const DECLINE_REASON_LABELS: Readonly<Record<DeclineReason, string>> = {
   none: "No reason given",
-  maker_says_otherwise: "The maker's page says otherwise",
+  maker_says_otherwise: "The brand's page says otherwise",
   not_enough: "Not enough to go on",
 };
 

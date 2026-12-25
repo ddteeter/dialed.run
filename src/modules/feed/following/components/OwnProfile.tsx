@@ -131,7 +131,10 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
   }
   return (
     <>
-      <ListSection title="How you call it, by band" items={profile.coverage}>
+      <ListSection
+        title="Your verdicts by temperature"
+        items={profile.coverage}
+      >
         {(band) => (
           <li
             key={band.bandFloorC}
@@ -175,7 +178,7 @@ function ProfileBody({ profile }: Readonly<{ profile: Profile }>) {
         )}
       </ListSection>
 
-      <ListSection title="Recent entries" items={profile.recentEntries} isRuled>
+      <ListSection title="Recent kits" items={profile.recentEntries} isRuled>
         {(entry) => (
           <RunRow key={entry.entryId} run={entry} units={profile.units} />
         )}
@@ -216,7 +219,7 @@ function NextStep({
       </h2>
       {/* One string, so a reader hears one sentence, not three pieces. */}
       <p className="m-0 text-lead">
-        {`Your last run has no kit yet. Add what you wore, and your closet starts learning ${learning}.`}
+        {`Your last run has no kit yet. Add what you wore and how it felt to start a record of ${learning}.`}
       </p>
       <Link
         data-part="primary-action"

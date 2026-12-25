@@ -98,7 +98,7 @@ async function dropTcx(page: Page, name: string, file: URL): Promise<Locator> {
     mimeType: "application/vnd.garmin.tcx+xml",
     buffer: readFileSync(file),
   });
-  await expect(page.getByText(`Parsed · ${name}`, { exact: true })).toBeVisible(
+  await expect(page.getByText(`Loaded · ${name}`, { exact: true })).toBeVisible(
     {
       timeout: 20_000,
     },
@@ -309,7 +309,7 @@ test.describe("A1 at the phone's width", () => {
         buffer: gpx(fileStart, 6),
       });
       await expect(
-        page.getByText("Parsed · morning_run.gpx", { exact: true }),
+        page.getByText("Loaded · morning_run.gpx", { exact: true }),
       ).toBeVisible({
         timeout: 20_000,
       });
@@ -433,7 +433,9 @@ test("R · a run with no place says so, and R2b opens at its picks (#1111)", asy
     await page.goto(`/runs/${runId}`);
     await hydrated(page);
     await expect(
-      page.getByText("No place on this run, so no weather came."),
+      page.getByText(
+        "This run has no location, so we couldn’t get its weather.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Add where you run" }),

@@ -67,7 +67,7 @@ test("import a run from Garmin: the picker, the credit, the watch's effort", asy
 
     // ---- the parsed card, credited --------------------------------------
     await expect(
-      page.getByText("Parsed · From Garmin", { exact: true }),
+      page.getByText("Loaded · From Garmin", { exact: true }),
     ).toBeVisible({
       timeout: 20_000,
     });

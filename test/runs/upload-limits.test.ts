@@ -31,14 +31,15 @@ describe("checkUpload", () => {
   it("refuses another type first, whatever its size", () => {
     expect(checkUpload({ name: "run.csv", size: 0 })).toStrictEqual({
       ok: false,
-      problem: "That's not a GPX, TCX or FIT file.",
+      problem:
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
     });
   });
 
   it("refuses an empty file, and takes one of a single byte", () => {
     expect(checkUpload({ name: "run.fit", size: 0 })).toStrictEqual({
       ok: false,
-      problem: "That file is empty.",
+      problem: "That file is empty. Export the run again.",
     });
     expect(checkUpload({ name: "run.fit", size: 1 }).ok).toBe(true);
   });
@@ -74,7 +75,7 @@ describe("checkUpload", () => {
 
   it("names the format and its cap, and tells a text file's runner to export a FIT", () => {
     expect(UPLOAD_REFUSALS.tooLarge).toStrictEqual({
-      fit: "That FIT file is larger than 10 MB.",
+      fit: "That FIT file is larger than 10 MB. Enter the run by hand instead.",
       gpx: "That GPX file is larger than 25 MB. Export the run as a FIT file instead.",
       tcx: "That TCX file is larger than 25 MB. Export the run as a FIT file instead.",
     });

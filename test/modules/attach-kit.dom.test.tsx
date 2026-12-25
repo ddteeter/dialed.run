@@ -576,7 +576,7 @@ describe("AttachKit: the rail's band history (round 25)", () => {
         name: "In 32 to 41 degrees, damp",
       }),
     ).toBeInTheDocument();
-    expect(rail()).toHaveTextContent("No runs in this band yet.");
+    expect(rail()).toHaveTextContent("No runs in these temps yet.");
   });
 
   it("keeps the rail to the run while the history is on its way", async () => {
@@ -593,7 +593,7 @@ describe("AttachKit: the rail's band history (round 25)", () => {
       expect(bandRunsFor).toHaveBeenCalled();
     });
     expect(within(rail()).getAllByRole("heading")).toHaveLength(1);
-    expect(rail()).not.toHaveTextContent("No runs in this band yet.");
+    expect(rail()).not.toHaveTextContent("No runs in these temps yet.");
   });
 
   it("asks again, and names the new band, when the run's conditions change", async () => {
@@ -2489,7 +2489,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     await renderWithRouter(attach());
     await user.upload(photoInput(), jpeg());
     await user.click(screen.getByRole("button", { name: "Photo 1 of 1" }));
-    expect(screen.getByRole("img", { name: "Your outfit" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Your kit" })).toBeVisible();
   });
 
   it("lets a removed photo's preview go and keeps the others'", async () => {

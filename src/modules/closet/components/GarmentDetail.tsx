@@ -185,7 +185,7 @@ function outcomeParts(
         // mark that lets the drawn line drop the colour too.
         clause: hasLentWords ? (
           <Spoken
-            shown="Grey values are from the page"
+            shown="Gray details are from the page"
             said={`Some values are from ${sourceSaid(outcome.source)}`}
           />
         ) : undefined,

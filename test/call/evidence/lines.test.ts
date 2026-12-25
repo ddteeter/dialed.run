@@ -108,12 +108,12 @@ describe("factLine, one per kind and unit", () => {
       bandRunners: 100,
     } as const;
     expect(factLine({ ...share, rung: "zone-and-thermal" }, "f")).toEqual({
-      shown: "CLIMATE COHORT · [91%] AT [77–86°]",
-      said: "Climate cohort, 91 percent at 77 to 86 degrees",
+      shown: "RUNNERS IN YOUR CLIMATE · [91%] AT [77–86°]",
+      said: "Runners in your climate, 91 percent at 77 to 86 degrees",
     });
     expect(factLine({ ...share, rung: "zone" }, "c")).toEqual({
-      shown: "CLIMATE COHORT · [91%] AT [25–30°]",
-      said: "Climate cohort, 91 percent at 25 to 30 degrees",
+      shown: "RUNNERS IN YOUR CLIMATE · [91%] AT [25–30°]",
+      said: "Runners in your climate, 91 percent at 25 to 30 degrees",
     });
     expect(factLine({ ...share, rung: "everyone" }, "f")).toEqual({
       shown: "ALL RUNNERS · [91%] AT [77–86°]",
@@ -131,14 +131,14 @@ describe("factLine, one per kind and unit", () => {
     } as const;
     expect(MIN_RUNNERS).toBe(5);
     expect(factLine({ ...share, bandRunners: MIN_RUNNERS }, "c")?.shown).toBe(
-      "CLIMATE COHORT · [80%] AT [5–10°]",
+      "RUNNERS IN YOUR CLIMATE · [80%] AT [5–10°]",
     );
     expect(
       factLine({ ...share, bandRunners: MIN_RUNNERS - 1 }, "c"),
     ).toBeUndefined();
     expect(
       factLine({ ...share, bandRunners: MIN_RUNNERS + 1 }, "c")?.shown,
-    ).toBe("CLIMATE COHORT · [67%] AT [5–10°]");
+    ).toBe("RUNNERS IN YOUR CLIMATE · [67%] AT [5–10°]");
   });
 
   it("draws an estimate as the closet's works-at range", () => {

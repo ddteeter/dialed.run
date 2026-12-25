@@ -281,7 +281,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That's not a GPX, TCX or FIT file.");
+    ).rejects.toThrow(
+      "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+    );
   });
 
   it("caps uploads at 25 MB, in bytes", () => {
@@ -338,7 +340,9 @@ describe("startImport: the rules, in the words the user reads", () => {
         },
         noReport,
       ),
-    ).rejects.toThrow("That FIT file is larger than 10 MB.");
+    ).rejects.toThrow(
+      "That FIT file is larger than 10 MB. Enter the run by hand instead.",
+    );
 
     expect(queue.sent).toStrictEqual([]);
     const stored = await env.IMPORTS.list({ prefix: `imports/${userId}/` });

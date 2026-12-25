@@ -199,7 +199,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
 
     await scene(page, "The parsed card lands where the drop zone was");
     await expect(
-      page.getByText("Parsed · morning_run.gpx", { exact: true }),
+      page.getByText("Loaded · morning_run.gpx", { exact: true }),
     ).toBeVisible({
       timeout: 20_000,
     });
@@ -280,7 +280,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
         name: /^In (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
       }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(kitRail).toContainText("No runs in this band yet.");
+    await expect(kitRail).toContainText("No runs in these temps yet.");
     await scene(page, "A kit is required — the button never relabels");
     await page.getByRole("button", { name: "Next — did it work?" }).click();
     await expect(page.getByText("Pick at least one piece.")).toBeVisible();
@@ -354,7 +354,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
         name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
       }),
     ).toBeVisible();
-    await expect(verdictRail).toContainText("No runs in this band yet.");
+    await expect(verdictRail).toContainText("No runs in these temps yet.");
     await expect(verdictRail).not.toContainText("dialed ·");
     await page.getByRole("radio", { name: "Dialed", exact: true }).click();
     await page.getByRole("button", { name: "Log it" }).click();

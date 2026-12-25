@@ -52,13 +52,13 @@ describe("callHeader", () => {
     expect(callHeader(result({ personalRunsInBand: 11 }), "f")).toEqual({
       kind: "call",
       title: {
-        shown: "CONFIDENT · [11 RUNS] IN BAND",
-        said: "Confident, 11 runs in band",
+        shown: "CONFIDENT · [11 RUNS] LIKE THIS",
+        said: "Confident, 11 runs like this",
       },
       verb: "Wear this",
     });
     expect(callHeader(result({ personalRunsInBand: 1 }), "f")).toMatchObject({
-      title: { shown: "CONFIDENT · [1 RUN] IN BAND" },
+      title: { shown: "CONFIDENT · [1 RUN] LIKE THIS" },
     });
   });
 
@@ -71,8 +71,8 @@ describe("callHeader", () => {
     ).toEqual({
       kind: "call",
       title: {
-        shown: "PROBABLE · [3 RUNS] IN BAND",
-        said: "Probable, 3 runs in band",
+        shown: "PROBABLE · [3 RUNS] LIKE THIS",
+        said: "Probable, 3 runs like this",
       },
       verb: "Probably wear",
     });

@@ -104,7 +104,7 @@ describe("the drafts list's words", () => {
       filled: "Filled",
       reading: "[Reading]",
       "needs-you": "Needs you",
-      "no-reads": "No reads left",
+      "no-reads": "Link limit reached",
     });
     expect(tagOf(row("filled"))).toBe("filled");
     expect(tagOf(row("reading"))).toBe("reading");

@@ -33,7 +33,7 @@ type FeedTab = "following" | "conditions";
  * What the feed says when its runner lands on it from an entry they just
  * deleted (#1633 A3, owner 2026-12-08), the way D says "Pieces saved.".
  */
-const ENTRY_DELETED = "Entry deleted.";
+const ENTRY_DELETED = "Kit deleted.";
 
 /**
  * Which tab the feed opens on (round 22): *"Zero follows lands on Your
@@ -180,7 +180,7 @@ export function Feed(props: Readonly<FeedProps>) {
             <Mono step="sm">{unjudgedCount}</Mono> runs still need a verdict
           </span>
           <span className="font-semibold text-cold-text">
-            Clear the queue <span aria-hidden="true">&rsaquo;</span>
+            Add verdicts <span aria-hidden="true">&rsaquo;</span>
           </span>
         </Link>
       ) : undefined}

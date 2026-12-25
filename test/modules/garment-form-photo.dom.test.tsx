@@ -881,15 +881,15 @@ describe("GarmentForm: editing a garment that has a photo", () => {
 
     // Not round 26 #4's state: there is no photo to add and nothing to
     // pick, so the fields stay and the control's band says what is true.
-    const band = await screen.findByText("Photo still on");
+    const band = await screen.findByText("Photo not removed");
     expect(band.closest("[data-part='failure-band']")).toHaveTextContent(
-      "Photo still onWe had a problem on our end.",
+      "Photo not removedWe had a problem on our end.",
     );
     expect(screen.queryByText("Photo not added")).toBeNull();
     expect(screen.queryByText("Pick another")).toBeNull();
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. We had a problem on our end.",
+      "Photo not removed. We had a problem on our end.",
     );
     expect(onSaved).not.toHaveBeenCalled();
 

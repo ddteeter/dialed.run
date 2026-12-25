@@ -65,15 +65,15 @@ describe("notedPlan", () => {
   it("names the missing kit when there is a band but nothing was worn", () => {
     expect(notedPlan(5, [])).toStrictEqual({
       kind: "nothing-moved",
-      sentence: "Logged. No kit on this run, so no garment record moved.",
+      sentence:
+        "Logged. No kit on this run, so none of your pieces' records changed.",
     });
   });
 
   it("names the missing weather first — the wider gap — kit or not", () => {
     const noBand = {
       kind: "nothing-moved",
-      sentence:
-        "Logged. No weather came with this run, so no temperature record moved.",
+      sentence: "Logged. The Call can't use this run without weather.",
     };
     expect(notedPlan(undefined, [HOUDINI])).toStrictEqual(noBand);
     expect(notedPlan(undefined, [])).toStrictEqual(noBand);

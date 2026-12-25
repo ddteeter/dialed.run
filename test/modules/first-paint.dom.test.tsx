@@ -56,7 +56,7 @@ describe("the status region on first paint", () => {
       />,
     );
     expect(html).toMatch(EMPTY_REGION);
-    expect(html).not.toContain("Entry deleted.");
+    expect(html).not.toContain("Kit deleted.");
   });
 
   it("is empty on D", async () => {

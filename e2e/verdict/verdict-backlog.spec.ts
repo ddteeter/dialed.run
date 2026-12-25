@@ -116,7 +116,7 @@ test("DS2 · two runs with no outfit are a queue: 1–5 sets the verdict, Enter 
   try {
     await page.goto("/feed");
     await hydrated(page);
-    await page.getByRole("link", { name: /Clear the queue/ }).click();
+    await page.getByRole("link", { name: /Add verdicts/ }).click();
     await hydrated(page);
 
     // **Counts are relative, not absolute.** This spec seeds and does not

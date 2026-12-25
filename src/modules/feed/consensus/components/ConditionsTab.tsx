@@ -448,7 +448,7 @@ function TooFew({
           weeks, which is too few to show without showing who.
         </p>
         <p className="m-0 text-body text-quiet">
-          Your own record in this band is on the Call.
+          Your own record in these temps is on the Call.
         </p>
         <OpenTheCall />
         <WeatherAttribution />

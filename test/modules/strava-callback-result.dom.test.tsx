@@ -67,7 +67,10 @@ describe("StravaCallbackResult", () => {
     expect(receipt).toHaveClass("border", "border-ink", "p-4");
     expect(
       [...(receipt?.children ?? [])].map((line) => line.textContent),
-    ).toEqual(["Not connected", "Strava isn’t connected. Nothing changed."]);
+    ).toEqual([
+      "Not connected",
+      "Strava didn’t connect. You can still add runs by uploading their files.",
+    ]);
     expect(
       within(receipt as HTMLElement).getByText("Not connected"),
     ).toHaveClass("font-mono", "uppercase");
@@ -104,13 +107,15 @@ describe("StravaCallbackResult", () => {
       [...(receipt?.children ?? [])].map((line) => line.textContent),
     ).toEqual([
       "Strava is full",
-      "Strava lets a new app connect only a few runners while it is reviewed, and dialed.run is at that limit. Nothing changed.",
+      "Strava lets a new app connect only a few runners while it is reviewed, and dialed.run is at that limit.",
       "You can still add every run by uploading its file.",
     ]);
     // Trying again would only be refused again.
     expect(screen.queryByRole("link", { name: "Try again" })).toBeNull();
     expect(
-      screen.queryByText("Strava isn’t connected. Nothing changed."),
+      screen.queryByText(
+        "Strava didn’t connect. You can still add runs by uploading their files.",
+      ),
     ).toBeNull();
     const pill = screen.getByRole("link", { name: "Not now" });
     expect(pill).toHaveAttribute("href", "/runs");
@@ -121,7 +126,9 @@ describe("StravaCallbackResult", () => {
     await renderWithRouter(landing(REFUSED, false));
 
     expect(
-      screen.getByText("Strava isn’t connected. Nothing changed."),
+      screen.getByText(
+        "Strava didn’t connect. You can still add runs by uploading their files.",
+      ),
     ).toBeVisible();
     expect(screen.queryByRole("link", { name: "Try again" })).toBeNull();
     expect(screen.getByRole("link", { name: "Not now" })).toHaveAttribute(

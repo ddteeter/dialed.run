@@ -84,14 +84,15 @@ export function importExtensionOf(path: string): ImportExtension | undefined {
  * smaller.
  */
 export const UPLOAD_REFUSALS = {
-  wrongType: "That's not a GPX, TCX or FIT file.",
-  empty: "That file is empty.",
+  wrongType:
+    "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
+  empty: "That file is empty. Export the run again.",
   // Literals, not templates over the caps or `UPLOADS_PER_DAY`: a template
   // here moved every module's server-function stubs into the entry chunk
   // (measured 2026-11-15, +33 kB). The tests pin each number to its
   // constant.
   tooLarge: {
-    fit: "That FIT file is larger than 10 MB.",
+    fit: "That FIT file is larger than 10 MB. Enter the run by hand instead.",
     gpx: "That GPX file is larger than 25 MB. Export the run as a FIT file instead.",
     tcx: "That TCX file is larger than 25 MB. Export the run as a FIT file instead.",
   },

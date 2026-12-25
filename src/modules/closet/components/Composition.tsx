@@ -147,7 +147,7 @@ export function CompositionBlock({
           <div className="flex flex-wrap items-center justify-between gap-3">
             {brand === undefined ? undefined : (
               <p className="m-0 text-muted">
-                <Mono step="xs">As labelled by {brand}</Mono>
+                <Mono step="xs">As labeled by {brand}</Mono>
               </p>
             )}
             {wrong}

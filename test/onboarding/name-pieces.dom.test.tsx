@@ -112,7 +112,9 @@ describe("NamePieces", () => {
     renderScreen();
 
     expect(
-      screen.getByText(/A category can’t remember — a product can\./),
+      screen.getByText(
+        /Name the ones you wear most\. That’s how we tell your pieces apart\./,
+      ),
     ).toBeVisible();
   });
 

@@ -344,7 +344,7 @@ export const formatTempRange = (
  * - `range`: `formatTempRange`'s "38–46°", collapsed as it collapses,
  *   "feels" as a temperature's.
  * - `band`: a 5° band from its floor, `bandLabel`'s "38–46°".
- * - `humidity`: "80% hum". `wind`: `formatWind`'s "6mph".
+ * - `humidity`: "80% humidity". `wind`: `formatWind`'s "6mph".
  * - `distance`: "8.2mi", or "6.2 mi" `spaced`, as A2's header sets it.
  * - `duration`: `formatDuration`'s "51:38", said by `spokenDuration`.
  * - `word`: anything already in words (a sky, a precip class, a
@@ -380,7 +380,7 @@ export type MeasuredLine = readonly (readonly MeasuredPart[])[];
  * A line of abbreviated measures as it is drawn, and as a screen reader
  * should say it: the Accessibility Contract's "Measured lines" row (round
  * 52 #158). Full words, a comma between every part, units spelled out,
- * in the viewer's own units: "Feels 33° · 80% hum · 6mph · overcast" is
+ * in the viewer's own units: "Feels 33° · 80% humidity · 6mph · overcast" is
  * said "Feels like 33 degrees, 80 percent humidity, wind 6 miles per
  * hour, overcast".
  *
@@ -418,7 +418,7 @@ function shownPart(part: MeasuredPart, units: Units): string {
       return bandLabel(part.floorC, units.temp);
     }
     case "humidity": {
-      return `${String(Math.round(part.percent))}% hum`;
+      return `${String(Math.round(part.percent))}% humidity`;
     }
     case "wind": {
       return formatWind(part.windKph, units.distance);

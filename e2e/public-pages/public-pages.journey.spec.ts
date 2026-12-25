@@ -195,7 +195,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   await profileSwitch.click();
   await expect(profileSwitch).toBeChecked({ timeout: 15_000 });
   await expect(profileSwitch).toHaveAccessibleDescription(
-    `Anyone can see your public runs at app.dialed.run/@${handle}. No sign-in.`,
+    `Anyone can see your public runs at app.dialed.run/@${handle}. No account needed.`,
   );
   await scene(page, "Show my closet appears, and New runs gains Public");
   const closetSwitch = page.getByRole("switch", { name: "Show my closet" });

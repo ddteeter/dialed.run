@@ -1242,7 +1242,7 @@ describe("VerdictForm: tags and sharing", () => {
     ).toBeChecked();
     expect(
       within(group).getByRole("radio", {
-        name: "Public Anyone with the link, no sign-in. Shows the day you ran, never the time or place.",
+        name: "Public Anyone with the link, no account needed. Shows the day you ran, never the time or place.",
       }),
     ).not.toBeChecked();
   });
@@ -1540,13 +1540,13 @@ describe("VerdictForm: the history line beneath the row (R-97)", () => {
     // No conditions, no band, no counts — nothing to state.
     await renderWithRouter(form({ bandCounts: { "0": 7 } }));
 
-    expect(screen.queryByText(/Five states/)).toBeNull();
+    expect(screen.queryByText(/in these temps/)).toBeNull();
   });
 
   it("draws no line when the counts did not load", async () => {
     await renderWithRouter(form({ bandFloor: 5 }));
 
-    expect(screen.queryByText(/Five states/)).toBeNull();
+    expect(screen.queryByText(/in these temps/)).toBeNull();
   });
 });
 
@@ -1554,7 +1554,12 @@ describe("VerdictForm: the history line beneath the row (R-97)", () => {
 The history line beneath the row, as drawn.
 */
 function historyLine(): string {
-  const line = screen.getByText(/^Five states\./u).closest("p");
+  // The desk rail's card says the same of an empty range, so the line is
+  // the one outside it.
+  const line = screen
+    .getAllByText(/^(Your history|No runs) in these temps/u)
+    .map((found) => found.closest("p"))
+    .find((found) => found?.closest("[data-part='rail']") === null);
   return drawnText(line);
 }
 
@@ -1593,12 +1598,12 @@ describe("VerdictForm: the history line counts this run once it saves (#1634 A4)
     );
 
     await user.click(screen.getByRole("radio", { name: "Dialed" }));
-    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+    expect(historyLine()).toBe("No runs in these temps yet.");
     await user.click(screen.getByRole("button", { name: "Log it" }));
     await screen.findByText("Noted");
 
     expect(historyLine()).toBe(
-      "Five states. Your history in this band: [41–50°] · 0 cold · 1 dialed · 0 warm",
+      "Your history in these temps: [41–50°] · 0 cold · 1 dialed · 0 warm",
     );
   });
 
@@ -1615,7 +1620,7 @@ describe("VerdictForm: the history line counts this run once it saves (#1634 A4)
     await logIt(user, "Dialed");
 
     expect(historyLine()).toBe(
-      "Five states. Your history in this band: [41–50°] · 2 cold · 4 dialed · 0 warm",
+      "Your history in these temps: [41–50°] · 2 cold · 4 dialed · 0 warm",
     );
   });
 
@@ -1629,7 +1634,7 @@ describe("VerdictForm: the history line counts this run once it saves (#1634 A4)
 
     await logIt(user, "A bit cold");
 
-    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+    expect(historyLine()).toBe("No runs in these temps yet.");
   });
 
   it("counts a warm run judged at its warmest hour when that is in the band", async () => {
@@ -1650,7 +1655,7 @@ describe("VerdictForm: the history line counts this run once it saves (#1634 A4)
     await logIt(user, "Way warm");
 
     expect(historyLine()).toBe(
-      "Five states. Your history in this band: [41–50°] · 0 cold · 0 dialed · 1 warm",
+      "Your history in these temps: [41–50°] · 0 cold · 0 dialed · 1 warm",
     );
   });
 
@@ -1662,7 +1667,7 @@ describe("VerdictForm: the history line counts this run once it saves (#1634 A4)
 
     await logIt(user, "Dialed");
 
-    expect(historyLine()).toBe("Five states. No runs in this band yet.");
+    expect(historyLine()).toBe("No runs in these temps yet.");
   });
 });
 
@@ -1812,11 +1817,11 @@ describe("VerdictForm: what happens after saving", () => {
     await user.click(screen.getByRole("button", { name: "Log it" }));
 
     const sentence = await screen.findByText(
-      "Logged. No weather came with this run, so no temperature record moved.",
+      "Logged. The Call can't use this run without weather.",
     );
     expect(sentence.closest("[data-slot='noted']")).toHaveTextContent(/^Noted/);
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^Noted\. Logged\. No weather came with this run/u,
+      /^Noted\. Logged\. The Call can't use this run without weather\.$/u,
     );
     expect(router.state.location.pathname).toBe("/");
     // No band, no record to read — the stat is never asked for.
@@ -1837,7 +1842,7 @@ describe("VerdictForm: what happens after saving", () => {
 
     expect(
       await screen.findByText(
-        "Logged. No kit on this run, so no garment record moved.",
+        "Logged. No kit on this run, so none of your pieces' records changed.",
       ),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe("/");
@@ -1853,7 +1858,7 @@ describe("VerdictForm: what happens after saving", () => {
 
     expect(
       await screen.findByText(
-        "Logged. No weather came with this run, so no temperature record moved.",
+        "Logged. The Call can't use this run without weather.",
       ),
     ).toBeVisible();
   });
@@ -2876,7 +2881,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
         name: "Before, in 32 to 41 degrees, damp",
       }),
     ).toBeInTheDocument();
-    expect(railOf()).toHaveTextContent("No runs in this band yet.");
+    expect(railOf()).toHaveTextContent("No runs in these temps yet.");
   });
 
   it("shows no record and no history without a band", async () => {

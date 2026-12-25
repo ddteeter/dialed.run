@@ -649,9 +649,9 @@ describe("GarmentDetail: Remove photo", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
-    expect(await screen.findByText("Photo still on")).toBeVisible();
+    expect(await screen.findByText("Photo not removed")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. We had a problem on our end.",
+      "Photo not removed. We had a problem on our end.",
     );
     expect(invalidate).not.toHaveBeenCalled();
     expect(part("photo-well")).toHaveAttribute("data-state", "filled");
@@ -842,7 +842,7 @@ describe("GarmentDetail: composition", () => {
     );
     expect(within(part("composition")).getByText("Made of")).toBeVisible();
     expect(screen.getByText("100% merino wool")).toBeVisible();
-    expect(screen.getByText("As labelled by Tracksmith")).toBeVisible();
+    expect(screen.getByText("As labeled by Tracksmith")).toBeVisible();
   });
 
   it("omits the attribution for a piece with no brand rather than inventing one", async () => {
@@ -855,7 +855,7 @@ describe("GarmentDetail: composition", () => {
       }),
     );
     expect(screen.getByText("100% cotton")).toBeVisible();
-    expect(screen.queryByText(/as labelled/i)).toBeNull();
+    expect(screen.queryByText(/as labeled/i)).toBeNull();
   });
 
   it("names every attribute it knows, and visibility after them", async () => {
@@ -1206,7 +1206,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     expect(sheetHeading("Retire the Harrier?")).toBeVisible();
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. Its 14 runs and verdicts stay, and still count. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. Its 14 runs and verdicts stay, and still count. You can bring it back.",
       ),
     ).toBeVisible();
     expect(sheet().closest("dialog")).toHaveAttribute(
@@ -1223,7 +1223,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     await user.click(screen.getByRole("button", { name: "Retire" }));
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. Its 1 run and verdict stay, and still count. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. Its 1 run and verdict stay, and still count. You can bring it back.",
       ),
     ).toBeVisible();
     unmount();
@@ -1232,7 +1232,7 @@ describe("GarmentDetail: the retire confirm (round 22)", () => {
     await user.click(screen.getByRole("button", { name: "Retire" }));
     expect(
       within(sheet()).getByText(
-        "It leaves the closet and the picker. You can bring it back.",
+        "It leaves your closet and won't show when you pick a kit. You can bring it back.",
       ),
     ).toBeVisible();
   });
@@ -1417,7 +1417,7 @@ describe("GarmentDetail: deleting a piece with runs (round 26 #3)", () => {
       within(sheet()).getByText("It comes off the kit of all 14 runs"),
     ).toBeVisible();
     expect(
-      await within(sheet()).findByText("Its record in 4 temperature bands"),
+      await within(sheet()).findByText("Its record in 4 temperature ranges"),
     ).toBeVisible();
     expect(bandCount).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },

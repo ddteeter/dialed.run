@@ -303,7 +303,7 @@ function many(count: number): DraftRow[] {
 }
 
 const KEEP_READING =
-  "Drafts still reading stay here, and keep reading if you leave.";
+  "Drafts we’re still reading stay here, and we’ll keep going if you leave.";
 
 describe("BulkPaste", () => {
   it("shows no list before there is a draft", async () => {
@@ -542,8 +542,9 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
     await renderBulk([waiting("w1", DAY), waiting("w2", DAY - 60), FILLED]);
     const [link] = await screen.findAllByRole("link");
     expectChip(
-      within(link ?? document.body).getByText("No reads left").parentElement,
-      "No reads left",
+      within(link ?? document.body).getByText("Link limit reached")
+        .parentElement,
+      "Link limit reached",
     );
     expect(link).not.toHaveTextContent("Couldn't read the page");
     // No sub-line at all: the tag says why.
@@ -551,7 +552,7 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
     expect(screen.getByText("1 filled · 2 needs you")).toBeVisible();
     expect(
       screen.getByText(
-        /^You can read these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
+        /^You can try these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
       ),
     ).toHaveAttribute("data-part", "reads-back");
     expect(screen.queryByRole("button", { name: /^Read \d/u })).toBeNull();
@@ -572,7 +573,7 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
       answers: [READING],
       readWaiting,
     });
-    expect(screen.queryByText(/You can read these at/u)).toBeNull();
+    expect(screen.queryByText(/You can try these at/u)).toBeNull();
     const read = await screen.findByRole("button", { name: "Read 2 links" });
     expect(read).toHaveClass("target", ...INK_PILL.split(" "));
     await userEvent.click(read);

@@ -176,7 +176,9 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Add by hand" }).click();
   await scene(page, "P2.5 · ranked, never filtered; a fraction, not a quota");
-  await expect(page.getByText(/A category can.t remember/)).toBeVisible();
+  await expect(
+    page.getByText(/That.s how we tell your pieces apart/),
+  ).toBeVisible();
   // Not a step of its own: the tap list's kicker, with the bar full.
   await expect(page.getByText("Step 3 of 3 · Optional")).toBeVisible();
   await expect(
@@ -206,7 +208,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
     timeout: 15_000,
   });
   await expect(
-    page.getByText(/verdicts we start making the call for you/),
+    page.getByText(/verdicts, the Call tells you what to wear/),
   ).toBeVisible();
 
   // The closet the tap list actually created — six real rows, grouped, and

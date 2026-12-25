@@ -53,7 +53,7 @@ describe("a drawn line", () => {
     expect(view.pieces.map((piece) => drawn(piece.line.shown))).toStrictEqual([
       ["DIALED 8 OF 9", "32–41°"],
       ["TOO MUCH ONCE", "32–41°"],
-      ["CLIMATE COHORT", "78% AT 32–41°"],
+      ["RUNNERS IN YOUR CLIMATE", "78% AT 32–41°"],
       ["NO VERDICTS YET"],
     ]);
   });
@@ -88,7 +88,7 @@ describe("the screen's facts", () => {
         pieceId: "tee",
         question: "Why not the tee?",
         answer:
-          "The Merino half-zip: dialed 8 of 9 in this band. No verdicts here yet for the tee.",
+          "The Merino half-zip: dialed 8 of 9 on runs like this. No verdicts here yet for the tee.",
       },
       {
         pieceId: "shorts",
@@ -99,17 +99,17 @@ describe("the screen's facts", () => {
       {
         pieceId: "vest",
         question: "Why not the vest?",
-        answer: "Your runs in this band don't call for the vest.",
+        answer: "Your runs like this don't call for the vest.",
       },
       {
         pieceId: "gloves",
         question: "Why not the gloves?",
-        answer: "You marked the gloves too much twice in this band.",
+        answer: "You marked the gloves too much twice on runs like this.",
       },
       {
         pieceId: "racers",
         question: "Why not the racers?",
-        answer: "Your runs in this band don't call for the racers.",
+        answer: "Your runs like this don't call for the racers.",
       },
     ]);
   });
@@ -175,7 +175,7 @@ describe("the screen's words", () => {
         "Verdicts count on runs with conditions. Yours so far have none.",
       whyNotOne: "why-not",
       whyNotMany: "why-nots",
-      coverage: "Your coverage",
+      coverage: "Your verdicts by temperature",
       noneYet: "None yet",
       runnersTitle: "Runners in these conditions",
       title: "The Call",

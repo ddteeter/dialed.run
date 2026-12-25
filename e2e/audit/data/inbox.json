@@ -83,7 +83,7 @@
     },
     {
       "kind": "photo_missing",
-      "body": "We couldn't find the file for the photo of one of your garments, so we took it off. Add it again from your Closet if you'd like it there.",
+      "body": "We couldn't find the file for the photo of one of your pieces, so we took it off. Add it again from your Closet if you'd like it there.",
       "hoursAgo": 44,
       "read": true
     },
@@ -96,7 +96,7 @@
     },
     {
       "kind": "correction_declined",
-      "body": "We left the fabric on Tracksmith Harrier Tee as it is: the maker's page says otherwise.",
+      "body": "We left the fabric on Tracksmith Harrier Tee as it is: the brand's page says otherwise.",
       "hoursAgo": 56,
       "read": true,
       "link": {

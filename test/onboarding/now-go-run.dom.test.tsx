@@ -47,7 +47,7 @@ describe("NowGoRun", () => {
 
     expect(
       screen.getByText(
-        `After ${String(CALL_VERDICT_THRESHOLD)} verdicts we start making the call for you.`,
+        `After ${String(CALL_VERDICT_THRESHOLD)} verdicts, the Call tells you what to wear.`,
       ),
     ).toBeVisible();
   });
@@ -76,7 +76,7 @@ describe("NowGoRun", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "Each piece learns the range it actually works in, for you.",
+        "Each piece shows the temps it really works in for you.",
       ),
     ).toBeVisible();
   });

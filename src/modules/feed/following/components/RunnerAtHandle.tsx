@@ -35,7 +35,7 @@ export function RunnerAtHandle({
   reportAffordanceFor: (profile: OtherProfileData) => ReactNode;
 }>) {
   if (found.kind === "changed") {
-    return <NoRunnerHere>This runner changed their name.</NoRunnerHere>;
+    return <NoRunnerHere>This runner changed their username.</NoRunnerHere>;
   }
   if (found.kind === "gone") {
     return <NoRunnerHere>{RUNNER_GONE}</NoRunnerHere>;

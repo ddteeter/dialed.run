@@ -114,7 +114,9 @@ test("the closet: real products, a record per piece, retire not delete", async (
       .locator("dialog[open]")
       .getByRole("heading", { name: "Retire the Pegasus 41?" }),
   ).toBeVisible();
-  await expect(sheet).toContainText("It leaves the closet and the picker.");
+  await expect(sheet).toContainText(
+    "It leaves your closet and won't show when you pick a kit.",
+  );
   await expect(sheet).toContainText("You can bring it back.");
   await scene(page, "Worn out? Retire it · never delete it", {
     say: "When a shoe wears out, you retire it. You don't delete it, because whatever runs and verdicts it has are part of your history.",

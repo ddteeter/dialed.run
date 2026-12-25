@@ -222,7 +222,7 @@ describe("R: a run before its kit", () => {
       "text-muted",
     );
     expect(kit).toHaveTextContent(
-      "No kit yet. Without one, this run can’t teach your closet anything.",
+      "No kit yet. Without one, the Call can’t use this run.",
     );
     const primary = screen.getByRole("link", { name: "What did you wear?" });
     expect(primary).toHaveAttribute("href", `/feed/attach/${RUN_ID}`);
@@ -258,11 +258,13 @@ describe("R: the conditions row", () => {
     const sky = within(block).getByText("damp");
     expect(sky.closest(".text-dialed-text")).not.toBeNull();
     expect(sky.closest(".text-teal")).toBeNull();
-    expect(block).toHaveTextContent("Feels 36° · 88% hum · 9mph · Light rain");
+    expect(block).toHaveTextContent(
+      "Feels 36° · 88% humidity · 9mph · Light rain",
+    );
     // Round 52 #158: each line of measures is drawn for the eye and said
     // in words, once.
     const feels = within(block).getByText(
-      "Feels 36° · 88% hum · 9mph · Light rain",
+      "Feels 36° · 88% humidity · 9mph · Light rain",
     );
     expect(feels).toHaveAttribute("aria-hidden", "true");
     expect(feels.nextElementSibling).toHaveClass("sr-only");
@@ -439,7 +441,9 @@ describe("R: a run with no place (Round 62 · 354)", () => {
     expect(row).not.toHaveClass("border");
     expect(within(row).getByText("Conditions")).toHaveClass("text-muted");
     expectKicker(row, "Conditions", "text-muted");
-    expect(row).toHaveTextContent("No place on this run, so no weather came.");
+    expect(row).toHaveTextContent(
+      "This run has no location, so we couldn’t get its weather.",
+    );
     expect(row).not.toHaveTextContent("No weather came back");
 
     const set = within(row).getByRole("button", { name: "Set conditions" });

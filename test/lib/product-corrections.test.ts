@@ -184,7 +184,7 @@ describe("Decline's reasons (R48·130)", () => {
     ]);
     expect(DECLINE_REASON_LABELS).toStrictEqual({
       none: "No reason given",
-      maker_says_otherwise: "The maker's page says otherwise",
+      maker_says_otherwise: "The brand's page says otherwise",
       not_enough: "Not enough to go on",
     });
   });

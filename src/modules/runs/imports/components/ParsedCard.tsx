@@ -103,7 +103,7 @@ export function focusIfLost(line: HTMLElement | null | undefined): void {
  * strip's own words, so the strip knows when the region is saying it.
  */
 export function parsedSentence(strip: string): string {
-  return `Parsed ${strip}.`;
+  return `Loaded ${strip}.`;
 }
 
 /**
@@ -590,7 +590,7 @@ export function ParsedCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          facts={["Parsed", filename]}
+          facts={["Loaded", filename]}
           onReplace={onReplace}
           isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}

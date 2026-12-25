@@ -393,7 +393,7 @@ function useHeldPhoto({
       typeof photoError === "object" ? unsentWords(photos.length) : photoError,
     isSendingPhoto,
     isBusy: pick.stepping || isSendingPhoto,
-    photos: photos.map((photo) => ({ src: photo.url, alt: "Your outfit" })),
+    photos: photos.map((photo) => ({ src: photo.url, alt: "Your kit" })),
     remove: (index: number) => {
       setPhotos((held) => held.filter((_, at) => at !== index));
     },

@@ -448,7 +448,7 @@ test.describe("as the dense runner", () => {
     );
     await press(
       page,
-      page.getByRole("button", { name: "Delete this entry" }),
+      page.getByRole("button", { name: "Delete this kit" }),
       "delete entry confirm",
     );
     await see(page, `/feed/entry/${seed.ownPhotoEntryId}`, "photo");
@@ -584,7 +584,7 @@ test("06 garmin: the picker, then the parsed card", async ({ page }) => {
     await shoot(page, "garmin picker");
     await imports.first().click();
     await expect(
-      page.getByText("Parsed · From Garmin", { exact: true }),
+      page.getByText("Loaded · From Garmin", { exact: true }),
     ).toBeVisible({ timeout: 20_000 });
     await shoot(page, "garmin parsed card");
     await see(page, "/runs/new", "imported");

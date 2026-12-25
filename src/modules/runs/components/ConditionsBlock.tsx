@@ -262,7 +262,9 @@ function NoPlaceRow({
       className="flex flex-col gap-2"
     >
       <Kicker className="text-muted">Conditions</Kicker>
-      <p className="m-0 text-body">No place on this run, so no weather came.</p>
+      <p className="m-0 text-body">
+        This run has no location, so we couldn&rsquo;t get its weather.
+      </p>
       <div className="flex flex-wrap gap-x-5">
         {onSet === undefined ? undefined : (
           <button

@@ -32,15 +32,15 @@ function costRows(
   // Which bands, said (round 71 #424): "bands" alone is our word.
   const record =
     bandCount === 1
-      ? "Its record in 1 temperature band"
-      : `Its record in ${String(bandCount)} temperature bands`;
+      ? "Its record in 1 temperature range"
+      : `Its record in ${String(bandCount)} temperature ranges`;
   return [
     { kind: "goes", text: kit },
     // Not yet counted, or not countable, reads as no record at all.
     ...((bandCount ?? 0) > 0 ? [{ kind: "goes" as const, text: record }] : []),
     {
       kind: "stays",
-      text: "Every entry and verdict, and the rest of each kit",
+      text: "Every run and verdict, and the rest of each kit",
     },
   ];
 }
@@ -117,7 +117,7 @@ function sheetWords(
       }
     : {
         heading: `Delete the ${name}? Retire it instead.`,
-        lead: `${on} Retiring takes it out of the picker and keeps everything it taught you.`,
+        lead: `${on} Retire it and it won't show when you pick a kit, but its history stays.`,
       };
 }
 

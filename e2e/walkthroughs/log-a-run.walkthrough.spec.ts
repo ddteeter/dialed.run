@@ -78,7 +78,7 @@ test("log a run: the file, its conditions, the kit, the verdict", async ({
       buffer: gpx(fileStart, TRACK_POINTS),
     });
     const card = page.locator('[data-slot="parsed-card"]');
-    await expect(card).toContainText("Parsed · morning_run.gpx", {
+    await expect(card).toContainText("Loaded · morning_run.gpx", {
       timeout: 20_000,
     });
     await expect(card).toContainText(formatDuration((TRACK_POINTS - 1) * 60));

@@ -188,7 +188,7 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
   // The band count is asked for when the sheet opens, not with the page,
   // so its row arrives a moment after the sheet does.
   await expect(
-    page.locator(sheet).getByText("Its record in 4 temperature bands"),
+    page.locator(sheet).getByText("Its record in 4 temperature ranges"),
   ).toBeVisible();
 
   // `PendingLabel` keeps each action's in-flight label in the DOM, hidden

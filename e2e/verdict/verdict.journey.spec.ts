@@ -238,7 +238,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   // R-97: beneath the row, this runner's own history in the run's band —
   // loaded by the route all along, and until round 20 never shown.
   await scene(page, "Beneath the row: your history in this band");
-  await expect(page.getByText(/^Five states\./)).toBeVisible();
+  await expect(page.getByText(/^Your history in these temps/)).toBeVisible();
 
   // Round 20: the chips are generated, never composed. The Houdini was
   // called cold here last week, so a cold verdict suggests it "not

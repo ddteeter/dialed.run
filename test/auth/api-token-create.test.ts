@@ -239,12 +239,12 @@ describe("createApiToken", () => {
     const [sent] = mail.sent;
     expect(sent).toMatchObject({
       to: email,
-      subject: "A read token was made on your account",
+      subject: "A read token was created on your account",
     });
     // Round 70 #411.7, one fact a line; the runner's clock is UTC while
     // they have no place.
     expect(said(mail)).toContain(
-      "A read token was made on your account. If that was you, there's nothing to do. Name: “Build script” Reads: Everything Made: Fri Jan 15, 08:00 UTC Expires: Never ",
+      "A read token was created on your account. If that was you, there's nothing to do. Name: “Build script” Reads: Everything Made: Fri Jan 15, 08:00 UTC Expires: Never ",
     );
     expect(sent?.text).toContain(
       "Name: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never",

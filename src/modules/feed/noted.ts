@@ -16,9 +16,8 @@ import { judgedFeelsLikeC } from "./judged-conditions";
  * where the runner most wonders if it worked".
  */
 export const NOTHING_MOVED = {
-  noBand:
-    "Logged. No weather came with this run, so no temperature record moved.",
-  noKit: "Logged. No kit on this run, so no garment record moved.",
+  noBand: "Logged. The Call can't use this run without weather.",
+  noKit: "Logged. No kit on this run, so none of your pieces' records changed.",
 } as const;
 
 /**

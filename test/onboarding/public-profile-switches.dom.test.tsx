@@ -54,9 +54,9 @@ async function renderWithRouter(element: ReactElement) {
 const OFF_LINE =
   "Off. Anyone signed out who opens app.dialed.run/@maya_runs sees nothing. Public runs still open from their own links.";
 const ON_LINE =
-  "Anyone can see your public runs at app.dialed.run/@maya_runs. No sign-in.";
+  "Anyone can see your public runs at app.dialed.run/@maya_runs. No account needed.";
 const CLOSET_LINE =
-  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes or flags.";
+  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes, or what you marked too much or not enough.";
 const MOVED = "New runs now default to Shared.";
 
 function state(overrides: Partial<PublicProfileState>): PublicProfileState {

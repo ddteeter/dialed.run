@@ -55,11 +55,11 @@ export function RetractEntry({
           Yours
         </Mono>
         <ConfirmLink
-          label="Delete this entry"
+          label="Delete this kit"
           tone="owner"
-          heading="Delete this entry?"
+          heading="Delete this kit?"
           body="Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone."
-          verb="Delete entry"
+          verb="Delete kit"
           pendingVerb="Deleting"
           kicker="Not deleted"
           state="confirm-delete-entry"

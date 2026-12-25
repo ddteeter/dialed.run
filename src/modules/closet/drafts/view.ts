@@ -25,7 +25,7 @@ export const STATE_TAGS: Readonly<Record<DraftTag, string>> = {
   filled: "Filled",
   reading: "[Reading]",
   "needs-you": "Needs you",
-  "no-reads": "No reads left",
+  "no-reads": "Link limit reached",
 };
 
 export function tagOf(row: DraftRow): DraftTag {

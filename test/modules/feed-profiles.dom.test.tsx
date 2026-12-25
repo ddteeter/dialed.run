@@ -423,9 +423,9 @@ describe("OwnProfile (G): past day one", () => {
         profile={ownProfile({ runCount: 1 })}
       />,
     );
-    expect(screen.queryByText("How you call it, by band")).toBeNull();
+    expect(screen.queryByText("Your verdicts by temperature")).toBeNull();
     expect(screen.queryByText("Most worn")).toBeNull();
-    expect(screen.queryByText("Recent entries")).toBeNull();
+    expect(screen.queryByText("Recent kits")).toBeNull();
     // No bands, so nothing of Visual Crossing's to credit (D-144).
     expect(queryWeatherCredit(document.body)).toBeNull();
   });
@@ -714,7 +714,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
     expect(drawnText(heading)).toBe("Next");
     expect(
       screen.getByText(
-        "Your last run has no kit yet. Add what you wore, and your closet starts learning what works at 43° and dry.",
+        "Your last run has no kit yet. Add what you wore and how it felt to start a record of what works at 43° and dry.",
       ),
     ).toHaveClass("text-lead");
     const add = screen.getByRole("link", { name: "Add your kit" });
@@ -736,7 +736,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       settings[1],
     );
     expect(screen.queryByText("No runs yet")).toBeNull();
-    expect(screen.queryByText("Recent entries")).toBeNull();
+    expect(screen.queryByText("Recent kits")).toBeNull();
   });
 
   it("says the run's own wetness and temperature, in the runner's unit", async () => {
@@ -754,7 +754,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       />,
     );
     expect(
-      screen.getByText(/learning what works at 6° and wet\.$/u),
+      screen.getByText(/to start a record of what works at 6° and wet\.$/u),
     ).toBeVisible();
   });
 
@@ -770,7 +770,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
     );
     expect(
       screen.getByText(
-        "Your last run has no kit yet. Add what you wore, and your closet starts learning what works.",
+        "Your last run has no kit yet. Add what you wore and how it felt to start a record of what works.",
       ),
     ).toBeVisible();
   });
