@@ -68,7 +68,8 @@ token and contrast tests read `design/tokens.js`, `motion.js` and
   scope, through any chain;
 - (f) a changed file that is not code, and that a string literal in
   another file names, counts as a change to that file: (a) to (e) are
-  asked of it;
+  asked of it. A path in a `watch.ignored` list is not counted, because
+  the file leaves it alone (#2252);
 - (g) it has no seed report to read.
 
 The `scopes` job emits the shards left. An empty list skips the
