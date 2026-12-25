@@ -6,6 +6,8 @@
  * - element queries live in `UITests/Support/`, where the page objects and
  *   the harness are;
  * - nothing sleeps;
+ * - Apple's audit is asked for in `Support/Audit.swift` alone, which asks for
+ *   contrast first;
  * - no static text or other element is tapped, so tappable text with no
  *   button trait is a failure and not a pass;
  * - every test plan has a time allowance;
@@ -58,6 +60,8 @@ const QUERY = new RegExp(
   "u",
 );
 const SLEEP = /\bu?sleep\(|\bTask\.sleep\b|\bThread\.sleep\b/u;
+const APPLES_AUDIT = /\bperformAccessibilityAudit\b/u;
+const AUDIT_FILE = `${SUPPORT}Audit.swift`;
 const TEXT_QUERY = /\.(?:staticTexts|otherElements)\b/u;
 const TAP = /\.(?:tap|doubleTap|press)\(/u;
 
@@ -81,6 +85,9 @@ function testProblems(file: SourceFile): readonly string[] {
       ? [`${file.path} queries elements outside Support/`]
       : []),
     ...(SLEEP.test(code) ? [`${file.path} sleeps`] : []),
+    ...(APPLES_AUDIT.test(code) && file.path !== AUDIT_FILE
+      ? [`${file.path} asks for Apple's audit itself, not app.audit(for:)`]
+      : []),
     ...(code.split("\n").some((line) => doesTapText(line))
       ? [`${file.path} taps a static text or other element`]
       : []),
@@ -154,6 +161,14 @@ describe("the rules themselves", () => {
     expect(testProblems(planted)).toStrictEqual([
       `${SUPPORT}Settle.swift sleeps`,
     ]);
+  });
+
+  it("keeps Apple's audit in one file", () => {
+    const code = "try app.performAccessibilityAudit(for: .contrast)";
+    expect(testProblems(swift(code, SCREEN_TEST))).toStrictEqual([
+      `${SCREEN_TEST} asks for Apple's audit itself, not app.audit(for:)`,
+    ]);
+    expect(testProblems(swift(code, AUDIT_FILE))).toStrictEqual([]);
   });
 
   it("refuses a tap on text, even in a page object", () => {

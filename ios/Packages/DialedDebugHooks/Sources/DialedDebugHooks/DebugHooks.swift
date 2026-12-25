@@ -23,6 +23,7 @@
       DebugSettings(
         apiBaseURL: environment["API_BASE_URL"].flatMap { URL(string: $0) },
         stubScenario: environment["DIALED_STUB_SCENARIO"].flatMap(StubScenario.init),
+        defect: environment["DIALED_STUB_SCENARIO"].flatMap(A11yDefect.init(scenario:)),
         specimen: environment["DIALED_SPECIMEN"].flatMap(Specimen.init),
         isMotionReduced: arguments.contains("-reduceMotion"),
         testSession: environment["DIALED_TEST_SESSION"]
@@ -33,6 +34,8 @@
   public struct DebugSettings: Equatable, Sendable {
     public let apiBaseURL: URL?
     public let stubScenario: StubScenario?
+    /// The harness's own screen to show in place of the app, and its defect.
+    public let defect: A11yDefect?
     /// The specimen to show in place of the app.
     public let specimen: Specimen?
     /// Whether the app moves as if Reduce Motion is on.
