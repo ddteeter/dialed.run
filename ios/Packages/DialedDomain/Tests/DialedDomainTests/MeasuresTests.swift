@@ -19,6 +19,13 @@ struct MeasuresTests {
     }
   }
 
+  @Test func `a whole distance is the web's`() {
+    for row in web.wholeDistanceForms {
+      let forms = Distance(metres: row.distanceM).wholeForms(in: row.unit)
+      #expect(forms == Forms(shown: row.shown, said: row.said))
+    }
+  }
+
   @Test func `a tenth is rounded from the exact value`() {
     // 0.15 is a little under itself in binary and 0.35 too, so `toFixed`
     // takes both down though ten times each is a half exactly.

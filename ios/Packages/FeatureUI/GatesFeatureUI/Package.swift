@@ -24,6 +24,8 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "GatesFeatureUI", targets: ["GatesFeatureUI"])],
   dependencies: [
+    .package(path: "../../DialedDomain"),
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDesignSystem"),
     .package(path: "../../Features/Gates")
   ],
@@ -31,7 +33,9 @@ let package = Package(
     .target(
       name: "GatesFeatureUI",
       dependencies: [
+        .product(name: "DialedDomain", package: "DialedDomain"),
         .product(name: "Gates", package: "Gates"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "DialedDesignSystem", package: "DialedDesignSystem")
       ],
       swiftSettings: strict

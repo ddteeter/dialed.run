@@ -23,11 +23,33 @@ so that is built first.
 | `Problem`, `ProblemCode`, `APIFailure`         | DialedAPI         | a refusal, typed; a code from a later server reads as `other` |
 | `AppVersion`                                   | DialedAPI         | whether the server asks for an update (D-255)                 |
 
-**With REPO-09:** a `ClientMiddleware` that sends the token, passes a rotated
-one to `replace(_:with:)` and a refusal to `refused(_:)`; the calls
-(`signIn`, `signOut`, `session`, `meta`); `Retry-After` on a 429; the stubbed
-contract tests, with an unknown enum value in an answer; and the scan that no
-other package imports the generated client.
+**With REPO-09**, in `DialedAPI` around the generated client:
+
+| type                | does                                                                 |
+| ------------------- | -------------------------------------------------------------------- |
+| `SessionMiddleware` | sends the token, keeps a swapped one, throws each refusal as ours    |
+| `DialedClient`      | `signIn`, `signOut`, `account`, `closetPhoto`; the only public calls |
+| `APIFailure.locked` | the phone has not been unlocked since it restarted                   |
+
+- **A refusal is thrown by the middleware**, before the generated code reads
+  it, so a call handles its success and nothing else.
+- **The generated client's error never leaves the package.** It carries the
+  whole request, so a sign-in's would carry the password.
+- **What launch asks** (`accountGate`, `needsOnboarding`, `units`, design 378)
+  answers in the app's own types. A gate this build does not know counts as
+  open (design 415). A unit it does not know is a failure, since a distance in
+  the wrong unit is worse than none.
+- **`signOut` forgets the session here whatever the server says.** With no
+  signal the server's copy stays open until it runs out (D-254).
+- **No cookies and no cache** in the transport: the token is the session, and a
+  cache could show one account's answer to the next.
+- **The operations that send no session** are a list held to
+  `openapi/v1.json` by a test.
+- **`GET /v1/meta` is not called yet.** It does not serve `minimumAppVersion`
+  (D-255), so there is nothing to compare `AppVersion` with. The call comes
+  with the field.
+- **The tests stub the transport**, not `URLProtocol`, whose stub would be
+  global mutable state. The real transport is 32d's `APIIntegrationTests`.
 
 - **Each answer is matched to the token its request carried.** A slow refusal
   of an old session must not end a new one, and a slow rotation must not sign

@@ -10,6 +10,8 @@ public enum ActionCopy: String, CaseIterable, Sendable {
   case discardQuestion = "Discard what you typed?"
   case keepEditing = "Keep editing"
   case logARun = "Log a run"
+  /// Said after the name of whatever opens the website.
+  case opensTheWeb = "opens the web"
 }
 
 public extension CopyKey {

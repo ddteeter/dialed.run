@@ -34,7 +34,14 @@ import {
   paceUnit,
   spokenDuration,
   thermalOffsetSaid,
+  wholeDistanceForms,
+  worksAtForms,
 } from "../../src/lib/contracts/measures";
+import {
+  garmentCategories,
+  garmentCategoryLabels,
+  uiGroups,
+} from "../../src/lib/contracts/garments";
 import {
   distanceUnitSchema,
   tempUnitSchema,
@@ -57,6 +64,7 @@ import {
   runDayOf,
   runZoneOf,
 } from "../../src/lib/dates";
+import { garmentTypeLabels } from "../../src/modules/closet/type-labels";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 
 type Value = string | number | boolean;
@@ -106,6 +114,20 @@ const PACES = [
   { durationS: 0, distanceM: 5000 },
   { durationS: 1800, distanceM: 0 },
   { durationS: 1800, distanceM: -1 },
+];
+
+/**
+ * A piece's range with both ends, one, and none, and a degree alone on
+ * each side of zero.
+ */
+const WORKS_AT = [
+  { lowC: 3.3, highC: 7.8 },
+  { lowC: -5, highC: 1 },
+  { lowC: 4.4, highC: undefined },
+  { lowC: -1, highC: undefined },
+  { lowC: undefined, highC: 14.4 },
+  { lowC: undefined, highC: -1 },
+  { lowC: undefined, highC: undefined },
 ];
 
 /**
@@ -201,6 +223,12 @@ function measures(): Readonly<Record<string, readonly Vector[]>> {
       DISTANCE_UNITS,
       distanceForms,
     ),
+    wholeDistanceForms: each(
+      "distanceM",
+      DISTANCES_M,
+      DISTANCE_UNITS,
+      wholeDistanceForms,
+    ),
     formatWind: each("windKph", WINDS_KPH, DISTANCE_UNITS, formatWind),
     formatDuration: DURATIONS_S.map((durationS) => ({
       durationS,
@@ -255,6 +283,12 @@ function temperature(): Readonly<Record<string, readonly Vector[]>> {
       storedC: bandMiddleC(floorC),
       out: bandFloorOf(bandMiddleC(floorC)),
     })),
+    worksAtForms: WORKS_AT.flatMap((range) =>
+      TEMP_UNITS.map((unit) => {
+        const forms = worksAtForms(range, unit);
+        return { ...range, unit, shown: forms?.shown, said: forms?.said };
+      }),
+    ),
     thermalOffsetLabel: each("level", levels, TEMP_UNITS, thermalOffsetLabel),
     thermalOffsetSaid: each("level", levels, TEMP_UNITS, thermalOffsetSaid),
   };
@@ -331,6 +365,23 @@ function verdicts(): Readonly<Record<string, readonly Vector[]>> {
 }
 
 /**
+ * The closet's words and its order.
+ */
+function closet(): Readonly<Record<string, readonly Vector[]>> {
+  return {
+    typeWords: Object.entries(garmentTypeLabels).map(([type, out]) => ({
+      type,
+      out,
+    })),
+    categoryWords: garmentCategories.map((category) => ({
+      category,
+      out: garmentCategoryLabels[category],
+    })),
+    groups: uiGroups.map((group) => ({ group })),
+  };
+}
+
+/**
  * Where the files go, from the repo's root.
  */
 export const GOLDEN_FOLDER =
@@ -340,7 +391,7 @@ export const GOLDEN_FOLDER =
  * Every file's name and its text.
  */
 export function goldenFiles(): ReadonlyMap<string, string> {
-  const subjects = { audience, days, measures, temperature, verdicts };
+  const subjects = { audience, closet, days, measures, temperature, verdicts };
   return new Map(
     Object.entries(subjects).map(([name, vectors]) => [
       `${name}.json`,

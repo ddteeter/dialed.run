@@ -24,6 +24,8 @@ let package = Package(
   platforms: [.iOS(.v26)],
   products: [.library(name: "AuthFeatureUI", targets: ["AuthFeatureUI"])],
   dependencies: [
+    .package(path: "../../DialedDomain"),
+    .package(path: "../../DialedDesignCore"),
     .package(path: "../../DialedDesignSystem"),
     .package(path: "../../Features/Auth")
   ],
@@ -31,6 +33,8 @@ let package = Package(
     .target(
       name: "AuthFeatureUI",
       dependencies: [
+        .product(name: "DialedDomain", package: "DialedDomain"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
         .product(name: "Auth", package: "Auth"),
         .product(name: "DialedDesignSystem", package: "DialedDesignSystem")
       ],

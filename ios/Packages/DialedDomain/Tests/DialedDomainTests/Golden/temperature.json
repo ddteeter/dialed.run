@@ -141,6 +141,22 @@
     {"storedC":7.5,"out":5},
     {"storedC":37.5,"out":35}
   ],
+  "worksAtForms": [
+    {"lowC":3.3,"highC":7.8,"unit":"f","shown":"38–46°","said":"38 to 46 degrees"},
+    {"lowC":3.3,"highC":7.8,"unit":"c","shown":"3–8°","said":"3 to 8 degrees"},
+    {"lowC":-5,"highC":1,"unit":"f","shown":"23–34°","said":"23 to 34 degrees"},
+    {"lowC":-5,"highC":1,"unit":"c","shown":"−5–1°","said":"minus 5 to 1 degree"},
+    {"lowC":4.4,"unit":"f","shown":"40°+","said":"40 degrees and up"},
+    {"lowC":4.4,"unit":"c","shown":"4°+","said":"4 degrees and up"},
+    {"lowC":-1,"unit":"f","shown":"30°+","said":"30 degrees and up"},
+    {"lowC":-1,"unit":"c","shown":"−1°+","said":"minus 1 degree and up"},
+    {"highC":14.4,"unit":"f","shown":"under 58°","said":"under 58 degrees"},
+    {"highC":14.4,"unit":"c","shown":"under 14°","said":"under 14 degrees"},
+    {"highC":-1,"unit":"f","shown":"under 30°","said":"under 30 degrees"},
+    {"highC":-1,"unit":"c","shown":"under −1°","said":"under minus 1 degree"},
+    {"unit":"f"},
+    {"unit":"c"}
+  ],
   "thermalOffsetLabel": [
     {"level":-2,"unit":"f","out":"−8°"},
     {"level":-2,"unit":"c","out":"−4°"},

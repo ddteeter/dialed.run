@@ -52,9 +52,11 @@ public struct SubmitButton: View {
 struct WorkingLabel: View {
   let words: ButtonWords
   let isWorking: Bool
+  /// Which edge the shorter label keeps to.
+  var alignment = Alignment.center
 
   var body: some View {
-    ZStack {
+    ZStack(alignment: alignment) {
       Text(verbatim: words.resting.text)
         .opacity(isWorking ? 0 : 1)
       HStack(spacing: Space.step1) {
@@ -73,7 +75,7 @@ struct WorkingLabel: View {
   }
 }
 
-private struct ToneStyle: ButtonStyle {
+struct ToneStyle: ButtonStyle {
   let tone: ButtonTone
 
   func makeBody(configuration: Configuration) -> some View {

@@ -23,6 +23,22 @@ final class PhotoSpecimenTests: XCTestCase {
   }
 
   @MainActor
+  func testATapBesideAWidePhotoOpensTheOneUnderTheFinger() {
+    let page = launchSpecimen("photos", .light)
+    XCTAssertTrue(page.button("Photo 1 of 3").waitForExistence(timeout: 5))
+    page.button("Photo 1 of 3").swipeLeft()
+    let second = page.button("Photo 2 of 3 didn't load")
+    XCTAssertTrue(second.waitForExistence(timeout: 5))
+    // The third is drawn, and wider than its place.
+    second.swipeLeft()
+    XCTAssertTrue(page.button("Photo 3 of 3").waitForExistence(timeout: 5))
+    page.button("Photo 3 of 3").swipeRight()
+    second.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    XCTAssertTrue(page.button("Close").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("Photo 2 of 3").exists, "the one pressed")
+  }
+
+  @MainActor
   func testAPullDownClosesUnlessThePhotoIsZoomed() {
     let page = launchSpecimen("photos", .dark)
     open(page)

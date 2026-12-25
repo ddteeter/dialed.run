@@ -27,9 +27,12 @@ export const accountMail = recordingMail();
 /**
 The accounts' instance, built afresh each time a test calls it, not while a
 file is collected (#1844). Not kept between calls either: an instance built
-before a mutant is on would never see it.
+before a mutant is on would never see it. `google` is a deployment that offers
+its button.
 */
-export function makeAccounts() {
+export function makeAccounts(
+  google: Pick<Parameters<typeof createAuth>[0], "google"> = {},
+) {
   return createAuth({
     db,
     secret: env.BETTER_AUTH_SECRET,
@@ -43,6 +46,7 @@ export function makeAccounts() {
     },
     mail: accountMail,
     access: OPEN_ACCESS,
+    ...google,
   });
 }
 
