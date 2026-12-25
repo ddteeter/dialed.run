@@ -287,12 +287,14 @@ function productIdsOf(rows: readonly ReadRow[]): string[] {
 }
 
 /**
- * A product a read names: its facts, and the keys of its links whose page
- * it set aside as another product's (`read_ok` false, `applyReadTo`).
+ * A product a read names: its facts, the keys of its links whose last
+ * read did not go to it (`read_ok` false), and whether its own last read
+ * ended with a page.
  */
 interface ProductHit {
   facts: ProductFacts;
-  setAside: Set<string>;
+  notItsOwn: Set<string>;
+  hasPage: boolean;
 }
 
 /**
@@ -304,6 +306,13 @@ interface ProductHit {
  * link under a name of their own that its page does not agree with. That
  * product is theirs, not the page's, so the read fills from what it
  * found, as it does for a hidden product.
+ *
+ * **`read_ok` alone does not say so**: it is false for a page that would
+ * not come too, and a shop that refuses us is where the product's facts
+ * are all there is. A page was set aside only if one was read, by this
+ * read (`done`) or by the product's own, which leaves the product `done`
+ * where a page that would not come leaves it `failed`. A product `done`
+ * from another of its links is taken as having read this one.
  */
 function answerFor(
   row: ReadRow,
@@ -312,13 +321,22 @@ function answerFor(
 ): StartingValues {
   const hit = hits.get(String(row.productId));
   const product =
-    hit?.setAside.has(urlKey(row.url)) === false ? hit.facts : undefined;
+    hit === undefined || isSetAside(row, hit) ? undefined : hit.facts;
   const extracted = storedExtraction(row.extracted);
   const values =
     product === undefined
       ? fillFromExtracted(extracted)
       : fillFromProduct(withReadBeneath(product, extracted));
   return { state: readStateOf(row, values, now), values };
+}
+
+/**
+Whether the product read this link's page and found it to be another's.
+*/
+function isSetAside(row: ReadRow, hit: ProductHit): boolean {
+  return (
+    hit.notItsOwn.has(urlKey(row.url)) && (row.status === "done" || hit.hasPage)
+  );
 }
 
 /**
@@ -353,15 +371,15 @@ function activeAmong(ids: readonly string[]) {
 
 /**
  * The products the hits name, by id, each with its brand's name and the
- * links it set aside: one read, a row for each such link, or one row for
- * a product with none.
+ * links that did not read as its own: one read, a row for each such link,
+ * or one row for a product with none.
  */
 async function productHitsOf(
   db: Db,
   productIds: readonly string[],
 ): Promise<Map<string, ProductHit>> {
   const ids = [...new Set(productIds)];
-  const itsLinkSetAside = and(
+  const itsLinkNotOwn = and(
     eq(productLinks.productId, products.id),
     eq(productLinks.readOk, false),
   );
@@ -370,21 +388,22 @@ async function productHitsOf(
       .select({
         product: products,
         brand: brands.name,
-        setAside: productLinks.urlKey,
+        notItsOwn: productLinks.urlKey,
       })
       .from(products)
       .innerJoin(brands, eq(brands.id, products.brandId))
-      .leftJoin(productLinks, itsLinkSetAside)
+      .leftJoin(productLinks, itsLinkNotOwn)
       .where(activeAmong(chunk)),
   );
   const hits = new Map<string, ProductHit>();
-  for (const { product, brand, setAside } of rows) {
+  for (const { product, brand, notItsOwn } of rows) {
     const hit = hits.get(product.id) ?? {
       facts: { ...product, brand },
-      setAside: new Set<string>(),
+      notItsOwn: new Set<string>(),
+      hasPage: product.extractionStatus === "done",
     };
     // No branch for a product with no such link: `"null"` is no link's key.
-    hit.setAside.add(String(setAside));
+    hit.notItsOwn.add(String(notItsOwn));
     hits.set(product.id, hit);
   }
   return hits;

@@ -914,6 +914,44 @@ describe("connectFromCallback (the callback, as one decision)", () => {
     expect(exchangeCode).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      "turned down on Strava's own screen",
+      { error: "access_denied" },
+      "Strava connection was cancelled.",
+    ],
+    [
+      "that is not the one this browser started",
+      { state: "other" },
+      "That connection link expired. Try again.",
+    ],
+  ])(
+    "refuses a connected runner's new try %s, and keeps the connection",
+    async (_what, callback, reason) => {
+      const db = primaryCoreDb();
+      const userId = newUlid();
+      const spy = captureExceptionSpy();
+      await connectFromCallback(
+        db,
+        fakeApi(),
+        userId,
+        GOOD,
+        spy.captureException,
+      );
+
+      const again = await connectFromCallback(
+        db,
+        fakeApi(),
+        userId,
+        { ...GOOD, ...callback },
+        spy.captureException,
+      );
+
+      expect(again).toStrictEqual({ ok: false, reason, full: false });
+      expect(await getStravaConnection(db, userId)).toBeDefined();
+    },
+  );
+
   it("refuses a forged callback without calling Strava", async () => {
     const db = primaryCoreDb();
     const userId = newUlid();

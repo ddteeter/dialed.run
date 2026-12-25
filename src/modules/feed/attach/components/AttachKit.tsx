@@ -444,14 +444,11 @@ function LandingWeather(props: Readonly<AttachKitProps>): JSX.Element {
 }
 
 /**
- * Whether the picks are the kit the entry may hold, in whatever order
- * they were pressed. Neither list names a piece twice.
+ * Whether two kits are the same pieces, in whatever order they were
+ * pressed. Neither list names a piece twice.
  */
-function isKept(
-  kept: readonly string[] | undefined,
-  picked: readonly string[],
-): boolean {
-  const held = new Set(kept);
+function isSameKit(kit: readonly string[], picked: readonly string[]): boolean {
+  const held = new Set(kit);
   return (
     held.size === picked.length && picked.every((itemId) => held.has(itemId))
   );
@@ -482,9 +479,9 @@ function useKitSave(
   // retry (design 321, #1404): its row outlives the entry, so a late
   // duplicate after a Retract makes nothing.
   const [attachKey] = useState(newUlid);
-  // The pieces the entry may hold: the first press's, since that one may
-  // have landed whatever came back, and then the ones last saved.
-  const kept = useRef<readonly string[] | undefined>(undefined);
+  // The kits the entry may hold: every one sent since the last save that
+  // was answered, since any of them may have landed whatever came back.
+  const mayHold = useRef<readonly (readonly string[])[]>([]);
 
   const change = useControlAction({
     kicker: "Not saved",
@@ -493,20 +490,21 @@ function useKitSave(
       // Gone since (a Retract in another tab): nothing to change, and
       // the entry's own page says so.
       if (kit !== undefined) {
+        mayHold.current = [...mayHold.current, itemIds];
         await changePieces({
           data: { entryId, itemIds, seenRevision: kit.revision },
         });
       }
-      kept.current = itemIds;
+      mayHold.current = [itemIds];
     },
     onSuccess: (entryId) => onward(entryId),
   });
 
   /**
-  The kit as picked, onto the entry if it is not that already, then on.
+  The kit as picked, onto the entry unless it can hold no other, then on.
   */
   async function settle(entryId: string, itemIds: string[]): Promise<void> {
-    if (isKept(kept.current, itemIds)) {
+    if (mayHold.current.every((kit) => isSameKit(kit, itemIds))) {
       await onward(entryId);
       return;
     }
@@ -518,7 +516,7 @@ function useKitSave(
     // The picks are what a terms refusal loses (D-102).
     isSave: true,
     action: async (itemIds: string[]) => {
-      kept.current ??= itemIds;
+      mayHold.current = [...mayHold.current, itemIds];
       // The entry, and only the entry: this is what "Nothing attached" is
       // about. The photo belongs to an entry and there is none until this
       // returns, so it goes after, and its failure is its own.

@@ -109,8 +109,10 @@ export interface ConsumerDeps {
    * handed in by the queue entry — `ops` imports this module and onboarding
    * reaches it through `ops`, so this module cannot import onboarding — and
    * so a test can make it fail. Failing, the email is not owed.
+   * Undefined for a runner with no zone known, whose clock is UTC's and
+   * says so.
    */
-  runnerTimeZone: (userId: string) => Promise<string>;
+  runnerTimeZone: (userId: string) => Promise<string | undefined>;
   /**
    * Owes a read file's deletion in the caller's batch, and pays it once
    * the batch has landed (D-116): ops' `oweImportFileDeleteInCore`, handed
@@ -822,26 +824,28 @@ const LOOKUP_FAILED = Symbol();
  * The bell row an import leaves: which run wants its kit, by its day in
  * the runner's zone, since several runs look alike (the owner's wording,
  * 2026-12-24). The run has no observation yet, so the runner's zone is the
- * only one there is. With no zone the day is not guessed: reckoned in UTC
- * it could be a day off, so the row says what it said before.
+ * only one there is. With none known, or none that could be read, the day
+ * is not guessed: reckoned in UTC it could be a day off, so the row says
+ * what it said before.
  */
 function kitReminderBody(
   startedAt: number,
-  zone: string | typeof LOOKUP_FAILED,
+  zone: string | undefined | typeof LOOKUP_FAILED,
 ): string {
-  return zone === LOOKUP_FAILED
+  return zone === undefined || zone === LOOKUP_FAILED
     ? "Add your kit for the run you just imported."
     : `Add your kit for your ${proseDayLabel(startedAt, zone)} run.`;
 }
 
 /**
- * The runner's zone, or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed
- * lookup is reported and never fails the reminder (law 5).
+ * The runner's zone, undefined when none is known, or `LOOKUP_FAILED`. The
+ * email is secondary to the bell row, so a failed lookup is reported and
+ * never fails the reminder (law 5).
  */
 async function runnerTimeZoneOf(
   deps: Pick<ConsumerDeps, "runnerTimeZone" | "captureException">,
   userId: string,
-): Promise<string | typeof LOOKUP_FAILED> {
+): Promise<string | undefined | typeof LOOKUP_FAILED> {
   try {
     return await deps.runnerTimeZone(userId);
   } catch (error) {

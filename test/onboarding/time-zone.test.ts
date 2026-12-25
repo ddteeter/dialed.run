@@ -584,7 +584,7 @@ async function indoorRun(userId: string, startedAt: number) {
   });
 }
 
-describe("runnerTimeZone: the profile, then the latest observed run, then UTC", () => {
+describe("runnerTimeZone: the profile, then the latest observed run, then none", () => {
   it("answers the profile's zone first, over any run's", async () => {
     const userId = newUlid();
     await savedAt(userId, PORTLAND, zonesAnswering("America/Los_Angeles"));
@@ -631,10 +631,10 @@ describe("runnerTimeZone: the profile, then the latest observed run, then UTC", 
     const other = await makeUser();
     await observedRun(other, NOW, "America/Chicago");
 
-    expect(await runnerTimeZone(coreDb(), userId)).toBe("UTC");
+    expect(await runnerTimeZone(coreDb(), userId)).toBeUndefined();
   });
 
-  it("answers UTC for a runner with no zone and no observed run", async () => {
-    expect(await runnerTimeZone(coreDb(), newUlid())).toBe("UTC");
+  it("answers none for a runner with no zone and no observed run, rather than UTC as theirs", async () => {
+    expect(await runnerTimeZone(coreDb(), newUlid())).toBeUndefined();
   });
 });

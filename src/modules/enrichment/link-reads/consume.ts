@@ -13,7 +13,7 @@ import { isHomeLanding } from "../home-landing";
 import { runLadder, type LadderResult } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
-import { requestEnrichment } from "../request";
+import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
 import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
@@ -231,7 +231,7 @@ async function applyOrHandOn(
  * enrichment of its own while the read ran (`enqueueEnrichment`), so the
  * product is still `none`, which no sweep reads: its piece would say the
  * page is being read until it was saved again. Only a product never read
- * is claimed (`requestEnrichment`), so a redelivery asks once, and a
+ * is claimed (`requestFirstRead`), so a redelivery asks once, and a
  * product the read did fill is left alone. Not counted against a runner:
  * the consumer has none, as its re-read has none (`rereadIfOwed`).
  *
@@ -242,7 +242,7 @@ async function ownReadOwed(
   deps: Pick<EnrichmentDeps, "db" | "captureException">,
   productId: string | null | undefined,
 ): Promise<void> {
-  await requestEnrichment(deps.db, String(productId), {
+  await requestFirstRead(deps.db, String(productId), {
     queue: env.ENRICHMENT_QUEUE,
     captureException: deps.captureException,
   });

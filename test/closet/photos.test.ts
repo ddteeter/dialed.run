@@ -907,6 +907,31 @@ const PNG_1X1 = Uint8Array.from(
   (char) => char.codePointAt(0) ?? 0,
 );
 
+describe("a photo whose header reads and whose pixels do not", () => {
+  it("is refused as a photo is, storing nothing, so nothing reports it", async () => {
+    const userId = newUlid();
+    const client = db();
+    const item = await createItem(client, userId, {
+      category: "top",
+      name: "Damaged",
+    });
+    // The PNG's signature and its header, and none of its picture.
+    const damaged = PNG_1X1.slice(0, 33);
+
+    const upload = uploadItemPhoto(
+      client,
+      userId,
+      item.id,
+      damaged,
+      "image/png",
+    );
+
+    await expect(upload).rejects.toThrow(PhotoValidationError);
+    await expect(upload).rejects.toThrow("Photo upload failed.");
+    expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
+  });
+});
+
 describe("replacing a photo", () => {
   it("writes a new version, and the replaced one leaves storage", async () => {
     const userId = newUlid();

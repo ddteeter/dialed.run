@@ -340,7 +340,9 @@ function minutesOf(hhmm: string): number {
  * between two times on one clock, and on a day the clocks change the
  * start's offset may not be the picked time's, so the first step can land
  * an hour out; the second, from there, is on the picked time's own
- * offset. A time the clocks skip that day reads on neither step, and is
+ * offset. Each step is to the time on the start's own day, so one that
+ * lands past midnight, on a day of 23 or 25 hours, is brought back by the
+ * other. A time the clocks skip that day reads on neither step, and is
  * the later of the two: 02:30 on a morning the clocks go from 02:00 to
  * 03:00 is 03:30, as a clock set to it would show.
  */
@@ -349,24 +351,35 @@ export function startAtTimeOfDay(
   timeZone: string | undefined,
   hhmm: string,
 ): number {
-  const first = alongTheClock(epochSeconds, timeZone, hhmm);
-  const second = alongTheClock(first, timeZone, hhmm);
-  const isRead = minutesOf(timeOfDay(second, timeZone)) === minutesOf(hhmm);
-  return isRead ? second : Math.max(first, second);
+  const picked =
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) + minutesOf(hhmm);
+  const first =
+    epochSeconds + (picked - clockMinutes(epochSeconds, timeZone)) * 60;
+  const second = first + (picked - clockMinutes(first, timeZone)) * 60;
+  return clockMinutes(second, timeZone) === picked
+    ? second
+    : Math.max(first, second);
 }
 
 /**
- * `epochSeconds` moved by the difference between `hhmm` and the time it
- * reads now: the picked time, when both are on one offset.
+The minutes from the epoch to a calendar day's midnight, were it UTC's.
+*/
+function dayMinutesOf(isoDay: string): number {
+  return Date.parse(isoDay) / 60_000;
+}
+
+/**
+ * What a zone's clock and calendar read at an instant, as minutes: the
+ * difference between two of them is how far apart the clock reads, days
+ * included.
  */
-function alongTheClock(
+function clockMinutes(
   epochSeconds: number,
   timeZone: string | undefined,
-  hhmm: string,
 ): number {
   return (
-    epochSeconds +
-    (minutesOf(hhmm) - minutesOf(timeOfDay(epochSeconds, timeZone))) * 60
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) +
+    minutesOf(timeOfDay(epochSeconds, timeZone))
   );
 }
 

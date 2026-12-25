@@ -3846,6 +3846,75 @@ describe("AttachKit: pieces changed once the kit is attached (#2274)", () => {
     expect(screen.queryByText("Nothing attached")).toBeNull();
   });
 
+  it("saves the first press's picks again when a second press with others may have landed", async () => {
+    // Neither press was answered, so the entry may hold either kit.
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.attachKit
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { router } = await renderWithRouter(attach(saves));
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await screen.findByText("Nothing attached");
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+    await waitFor(() => {
+      expect(saves.attachKit).toHaveBeenCalledTimes(2);
+    });
+    await screen.findByText("Nothing attached");
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).toHaveBeenCalledExactlyOnceWith({
+      data: { entryId: "01NEW", itemIds: [HOUDINI], seenRevision: 4 },
+    });
+  });
+
+  it("saves the attached picks again after a change to others that may have landed", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.changePieces.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+    await screen.findByText("Not saved");
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).toHaveBeenCalledTimes(2);
+    expect(saves.changePieces).toHaveBeenLastCalledWith({
+      data: { entryId: "01NEW", itemIds: [HOUDINI], seenRevision: 4 },
+    });
+    // The failed change's band went with the save that answered it.
+    expect(screen.queryByText("Not saved")).toBeNull();
+  });
+
+  it("sends the same picks on after an attach whose answer was lost, changing nothing", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.attachKit.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { router } = await renderWithRouter(attach(saves));
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await screen.findByText("Nothing attached");
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).not.toHaveBeenCalled();
+  });
+
   it("changes nothing after a first attach that lands", async () => {
     const user = userEvent.setup();
     const saves = kitSaves();

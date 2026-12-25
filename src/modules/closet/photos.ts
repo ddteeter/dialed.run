@@ -194,7 +194,7 @@ export async function uploadItemPhoto(
   // puts the decode before the first write, which is why a photo that will
   // not decode now stores nothing at all rather than a raw original.
   const { original, fingerprint } = await withReleased(
-    PhotonImage.new_from_byteslice(bytes),
+    decoded(() => PhotonImage.new_from_byteslice(bytes)),
     async (input) => {
       // Before the re-encode (D-142, design 146): the hash describes what
       // the runner sent, not our copy of it.
@@ -514,6 +514,26 @@ export function clearedPhoto(
 }
 
 /**
+ * The photo's pixels. One that will not decode is a damaged file, not a
+ * failure of ours: refused as a photo is, so nothing reports it (law 7),
+ * and its sentence is the one any upload that failed has.
+ */
+function decoded<TImage>(decode: () => TImage): TImage {
+  try {
+    return decode();
+  } catch {
+    throw new PhotoValidationError(uploadFailed());
+  }
+}
+
+/**
+The one sentence that is true of any upload that failed.
+*/
+function uploadFailed(): string {
+  return "Photo upload failed.";
+}
+
+/**
  * A photo upload's outcome, kept apart from the item save.
  *
  * Requirement 8 (degrade, don't fail): the item row is already written by
@@ -600,7 +620,7 @@ function isWritten(error: unknown): error is Error {
  * `importFailureReason` in `modules/runs`.
  */
 export function reasonFrom(error: unknown): string {
-  return isWritten(error) ? error.message : "Photo upload failed.";
+  return isWritten(error) ? error.message : uploadFailed();
 }
 
 /**

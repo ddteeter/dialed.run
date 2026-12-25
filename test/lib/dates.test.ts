@@ -307,6 +307,20 @@ describe("startAtTimeOfDay", () => {
       expect(timeOfDay(HALF_THREE_EDT, zone)).toBe("03:30");
     });
 
+    it("keeps the day for a time further off than the short day is long, either way (#2283)", () => {
+      const quarterPastMidnight = Date.UTC(2026, 2, 8, 5, 15) / 1000;
+      const halfPastEleven = Date.UTC(2026, 2, 9, 3, 30) / 1000;
+      expect(timeOfDay(quarterPastMidnight, zone)).toBe("00:15");
+      expect(timeOfDay(halfPastEleven, zone)).toBe("23:30");
+
+      expect(startAtTimeOfDay(halfPastEleven, zone, "00:15")).toBe(
+        quarterPastMidnight,
+      );
+      expect(startAtTimeOfDay(quarterPastMidnight, zone, "23:30")).toBe(
+        halfPastEleven,
+      );
+    });
+
     it("gives a skipped time the same start however often it is asked", () => {
       expect(startAtTimeOfDay(HALF_THREE_EDT, zone, "02:30")).toBe(
         HALF_THREE_EDT,

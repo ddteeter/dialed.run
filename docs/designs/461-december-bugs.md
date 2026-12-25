@@ -14,9 +14,10 @@ Three needed wording, which the owner gave on 2026-12-24 (see "Wording").
 **#2274, pieces changed after the kit is attached.** A2 attaches the kit under one
 idempotency key (law 8b), and a keyed replay answers the first entry and writes
 nothing. A runner who attached, had the photo step fail, changed the pieces and
-pressed again was sent on with the first kit. `AttachKit` now keeps the pieces it
-last saved (`useKitSave`). A press with the same pieces goes on as before. A press
-with other pieces reads the entry's revision (`piecesContextQuery`) and saves them
+pressed again was sent on with the first kit. `AttachKit` now keeps every kit sent
+since the last save that was answered (`useKitSave`), since any of them may have
+landed. A press whose pieces are the only ones sent goes on as before. Any other
+press reads the entry's revision (`piecesContextQuery`) and saves them
 with `changePiecesAction`, held to that revision (design 321), under its own
 "Saving" label and "Not saved" band. A changed kit is checked as a new one is: at
 least one piece.
@@ -35,8 +36,10 @@ names the read's product and asks nothing more: the read fills the product when 
 lands. A read that failed, was given up by the sweep, or landed past its deadline
 (design 318 §5: nothing it finds is applied) left that product never read, and the
 piece said it was reading. Each of those ends now hands the product to its own
-enrichment (`requestEnrichment`, which claims only a product nothing has read), on
-the delivery, on a redelivery, in the dead-letter queue and in the sweep. A late
+enrichment (`requestFirstRead`, which claims only a product nothing has read), on
+the delivery, on a redelivery, in the dead-letter queue and in the sweep, which
+asks before it gives the read up, so one that stops part way is finished by the
+next. A late
 read still applies nothing of its own. A read no save named asks nothing.
 
 **#2279, one runner's name for a link filled in for everyone.** A read names the
@@ -46,7 +49,12 @@ owner's 2026-12-11 rule), the link was set aside for the product but still fille
 from it, so a name a runner made up filled the next paster's form and a bulk
 paste's draft. A product that set the link aside is no longer a hit for it: the
 paste fills from what the read found, as it does for a hidden product
-(`productHitsOf` reads the set-aside links in the join it already made). Until a
+(`productHitsOf` reads such links in the join it already made). `read_ok` is false
+for a page that would not come too, and there the product still fills: a link
+counts as set aside only if its page was read, by this read or by the product's
+own (`isSetAside`). With several links that is an approximation: a product `done`
+from one is taken as having read the others. Telling them apart exactly needs a
+column. Until a
 page has been checked against the product (a read still running, or one that
 failed), the product a save named fills as before; #2278's hand-over is what gets
 that page checked.

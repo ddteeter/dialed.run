@@ -1551,6 +1551,25 @@ describe("what the consumer tells the runner", () => {
     expect(notification?.body).toBe("Add your kit for your Sun, Aug 16 run.");
   });
 
+  it("guesses no day for a runner with no zone known, and reports nothing", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.resolve(undefined) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([]);
+  });
+
   it("guesses no day when the runner's zone cannot be read, and still asks", async () => {
     const db = coreDb();
     const userId = newUlid();
