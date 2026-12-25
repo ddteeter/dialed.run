@@ -595,7 +595,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               add={{
                 max: maxPhotosPerEntry,
                 hint: "Flat on the floor works best.",
-                accept: photoAcceptAttribute,
+                accept: photoAcceptAttribute(),
                 pending: held.isBusy,
                 error: held.photoError,
                 onFiles: held.onPhotoFiles,
