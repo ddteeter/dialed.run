@@ -34,5 +34,5 @@ already said it. At the desk the same press is still said and not drawn.
 **Y Delete with runs, a piece already retired (round 26 #3 draws one in use).**
 The sheet has no "Retire it"; the delete is its one action and keeps the
 hairline pill. Its heading is "Delete the {name}?" and its first sentence "It's
-on 38 runs. It's already retired, so it's out of the picker." Both are guesses,
-pending the owner's answer.
+on 38 runs. It's already retired, so it won't show up when you pick a kit."
+Both are the owner's words (2026-12-24).

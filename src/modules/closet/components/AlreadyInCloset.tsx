@@ -266,8 +266,8 @@ export function AlreadyInCloset({
         // It names the group, as the heading does (#1785): the card lists
         // a whole group, so a picked type's plural said "No half-zips
         // yet." to a runner editing their only one, which `pieces` leaves
-        // out. "Other" is true on Add and on Edit alike. The sentence is a
-        // guess, pending the owner's answer.
+        // out. "Other" is true on Add and on Edit alike. The owner's words
+        // (2026-12-24).
         <p className="m-0 text-body text-quiet">
           {`No other pieces in ${label}.`}
         </p>

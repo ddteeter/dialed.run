@@ -114,7 +114,7 @@ owner.
   piece already retired, and pressing it retired the piece again and left for the
   closet. `DeleteWithRuns` takes no `retire` for a retired piece and offers the
   delete alone, under a heading and first sentence that no longer offer
-  retiring (a guess; see "Wording").
+  retiring (see "Wording").
 - _Edit's refused first photo (#2292)._ The band said "Your old photo stays." to
   a piece with no photo. The line is drawn only for a piece that has one
   (`oldPhotoLine`).
@@ -149,16 +149,16 @@ owner.
   that waits (`countAwaitingVerdict`, one statement); the table still shows 50
   at a time.
 
-These sentences are guesses, on the owner's wording page as of 2026-12-24 and
-not approved; nothing with them ships before the owner answers:
+These were built as guesses. The owner accepted all five on 2026-12-24, the
+delete sheet's first sentence in other words (design 464):
 
-| Where                                         | Now                                                                                        | Built as a guess                                                    |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Delete sheet, a retired piece: heading        | "Delete the {name}? Retire it instead."                                                    | "Delete the {name}?"                                                |
-| Delete sheet, a retired piece: first sentence | "It's on 38 runs. Retiring takes it out of the picker and keeps everything it taught you." | "It's on 38 runs. It's already retired, so it's out of the picker." |
-| A run file dated more than a day ahead        | "We couldn't read this file. Export it again."                                             | "This run starts in the future. Enter it by hand instead."          |
-| The Strava reminder, no zone known            | "…at 2:00 PM."                                                                             | "…at 2:00 PM UTC."                                                  |
-| The feed's count of runs waiting              | the table's rows, at most 50                                                               | every run that waits ("73 runs still need a verdict")               |
+| Where                                         | Now                                                                                        | Accepted                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Delete sheet, a retired piece: heading        | "Delete the {name}? Retire it instead."                                                    | "Delete the {name}?"                                                              |
+| Delete sheet, a retired piece: first sentence | "It's on 38 runs. Retiring takes it out of the picker and keeps everything it taught you." | "It's on 38 runs. It's already retired, so it won't show up when you pick a kit." |
+| A run file dated more than a day ahead        | "We couldn't read this file. Export it again."                                             | "This run starts in the future. Enter it by hand instead."                        |
+| The Strava reminder, no zone known            | "…at 2:00 PM."                                                                             | "…at 2:00 PM UTC."                                                                |
+| The feed's count of runs waiting              | the table's rows, at most 50                                                               | every run that waits ("73 runs still need a verdict")                             |
 
 ## Wording
 

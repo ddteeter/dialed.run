@@ -188,8 +188,8 @@ async function kitsFor(ask: {
  * draw a link would cost three reads and a weather round trip on every
  * feed load.
  *
- * Every run that waits, past the table's cap (#2293; a guess, pending the
- * owner's answer): the table shows its first fifty at a time, and the
+ * Every run that waits, past the table's cap (#2293; owner,
+ * 2026-12-24): the table shows its first fifty at a time, and the
  * number capped there read as all of them.
  */
 export async function unjudgedRunCount(userId: string): Promise<number> {

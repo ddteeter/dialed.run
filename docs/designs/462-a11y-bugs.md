@@ -8,8 +8,7 @@
 ## Problem
 
 Four places where a listener is told something untrue, or nothing. Two need no new
-words. Two need a sentence, and both are built with a guess that waits for the
-owner (see "Wording").
+words. Two need a sentence, and the owner has accepted both (see "Wording").
 
 ## Approach
 
@@ -53,10 +52,9 @@ still be changed once only a photo is stuck, and Next ignored the change) is
 
 ## Wording
 
-Both are guesses, on the owner's wording page as of 2026-12-24 and not approved.
-Nothing with them ships before the owner answers.
+Both were built as guesses, and the owner accepted both on 2026-12-24.
 
-| Where                                              | Now                                                    | Built as a guess                                                                                                                |
+| Where                                              | Now                                                    | Accepted                                                                                                                        |
 | -------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | The rail card with no piece to list (#1785)        | "No half-zips yet." (the picked type, or the category) | "No other pieces in Tops." (the group's own name, on Add and on Edit)                                                           |
 | A2, a photo refused after the kit attached (#1787) | The refusal alone, drawn only                          | The refusal, then "Your kit is attached. To go on, remove any photo still here and press Next." (both refusals; drawn and said) |
