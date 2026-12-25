@@ -186,12 +186,14 @@ views {
     opt 'Decline' {
       // source: src/modules/feed/functions.ts decideRemovalRequestAction; src/modules/feed/moderation/removal-requests.ts RemovalDecision
       operator -> cf.app.feed.decideRemoval 'presses Decline, with a reason'
-      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch), claimable, takenDownFor; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, releaseHoldWrites; src/modules/safety/review/request-holds.ts requestHolds; src/modules/dispatch/scheduled.ts runScreeningRetry, sweepPublicPhotoCopies
-      cf.app.feed.decideRemoval -> cf.coreDb 'claims the request as declined, owes the answer, and gives the subject back, in one batch' {
+      // source: src/modules/feed/moderation/removal-requests.ts decideRemovalRequest (db.batch), claimable, takenDownFor; src/modules/safety/takedowns/takedown-requests.ts requestDecidedWrite, releaseHoldWrites, subjectHeld; src/modules/safety/notices/notices.ts keptNotice; src/modules/safety/review/request-holds.ts requestHolds; src/modules/dispatch/scheduled.ts runScreeningRetry, sweepPublicPhotoCopies
+      cf.app.feed.decideRemoval -> cf.coreDb 'claims the request as declined, owes the answer, tells the author, and gives the subject back, in one batch' {
         notes '''
           **Guard: no takedown for this request.** The claim lands only while the request is pending and no Take it down of it has been recorded, so a Take it down sent at the same moment and this Decline cannot both act.
 
           **Guard: the give-back waits for every other hold.** The subject comes back only if no review is open on it and no other request still holds it.
+
+          The author is told in the app that it was reviewed and left up, by the same batch and only where the give-back acts: the notice is written just before it, while the subject is still held. One notice per subject, so a repeated press tells them once.
 
           A kit goes back to public. A photo goes back to pending, so the screener sees it again before anyone else does. Nothing is screened at the press: the hourly firing at :15 screens the photo, then copies a public kit\'s photos back.
         '''
@@ -201,12 +203,12 @@ views {
     opt 'Block and decline all' {
       // source: src/modules/safety/functions.ts blockTakedownRequesterAction; src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll, BlockShown
       operator -> cf.app.safety.blockRequester 'presses Block and decline all'
-      // source: src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll (db.batch), giveBacks, releaseHoldWrites, notTakenDown, BLOCKED_REASON; src/modules/safety/takedowns/takedown-blocks.ts unblockTakedownKey; src/modules/safety/reports/retention.ts moderationRecordDeletes, MODERATION_RECORD_KEPT_SECONDS
+      // source: src/modules/safety/takedowns/takedown-requests.ts blockAndDeclineAll (db.batch), giveBacks, releaseHoldWrites, notTakenDown, BLOCKED_REASON; src/modules/safety/notices/notices.ts keptNotice; src/modules/safety/takedowns/takedown-blocks.ts unblockTakedownKey; src/modules/safety/reports/retention.ts moderationRecordDeletes, MODERATION_RECORD_KEPT_SECONDS
       cf.app.safety.blockRequester -> cf.coreDb 'declines the request and its requester\'s others, blocks them, and gives back what each hid, in one batch' {
         notes '''
           **Guard: held to the pressed request still pending, as the page showed it.** Its decline goes first, and every other write lands only where it did. A request a Take it down was recorded for is declined by none of it.
 
-          The others are the pending requests that share both its address\'s key and its network\'s. Its network is blocked, and its address only if this request was confirmed. Nobody is emailed. This is the only thing that makes a block. The Desk\'s Unblock lifts one, and the daily sweep drops it after three years.
+          The others are the pending requests that share both its address\'s key and its network\'s. Its network is blocked, and its address only if this request was confirmed. Each author is told in the app that theirs was left up, where it is given back. Nobody is emailed. This is the only thing that makes a block. The Desk\'s Unblock lifts one, and the daily sweep drops it after three years.
         '''
       }
     }

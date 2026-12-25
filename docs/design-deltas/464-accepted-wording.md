@@ -37,3 +37,20 @@ else. Each names the board, what it draws and what is built.
   keeps "Notifications, 3 new".
 - **R1, manual entry's button.** The board's "Next · pick the outfit" is "Next
   · pick your kit".
+- **C0a, the Call with no forecast (Round 63 · 371).** The board has one
+  sentence for every Call with no forecast. A runner with no place never gets
+  one, so theirs reads "We don't know where you run, so there's no forecast.
+  This Call comes from all your runs.", with an "Add where you run" link under
+  it, to How you run: the link a run with no place already offers (Round 62 ·
+  354). No board draws the link here. A forecast that failed keeps the
+  board's sentence.
+- **Add a piece, "Paste several links" (Round 66 · 390.1).** With drafts
+  waiting the link names them, "Paste several links · 3 drafts", in the
+  drafts list's own words. The board draws the link alone.
+- **Delete account, Google's confirmation (ACC-9).** No board draws Google
+  failing here. The band opens "Not confirmed" and says "Google didn't answer.
+  Try again.", with no offer of an email form the sheet does not have.
+- **A removal request declined (Round 35 #58e).** The author gets the notice a
+  report left up already sends, "We reviewed the reported photo on your run
+  and left it up." (and the kit's), when a request that hid their photo or kit
+  is declined. No board draws a notice for this case.
