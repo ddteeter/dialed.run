@@ -324,6 +324,8 @@ describe("a row's method", () => {
       ["feedConditions", "GET"],
       ["savedConditions", "GET"],
       ["kitPhoto", "GET"],
+      ["run", "GET"],
+      ["healthRun", "POST"],
     ]);
     const refused = await serveApi(
       request("/v1/pieces", { method: "POST", body: "{}" }),

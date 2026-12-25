@@ -33,13 +33,13 @@ import {
   stravaCallbackInput,
   disconnectStravaInput,
 } from "./inputs";
+import { getRunSummary } from "./ops";
 import {
   countRuns,
   saveManualRun,
   retimeRun,
   didRetryRunWeather,
   didSetRunConditions,
-  getRunSummary,
   listRunPage,
 } from "./service";
 import { env, primaryCoreDb, waitUntil } from "../../env";

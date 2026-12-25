@@ -1034,6 +1034,23 @@ describe("a run retimed while its hours were fetched (design 278)", () => {
     expect(await statusOf(runId)).toBe("attached");
   });
 
+  it.each(["attached", "manual"] as const)(
+    "does not put back to pending a run found %s when its own hours fail",
+    async (weatherStatus) => {
+      silenceWarn();
+      const runId = await insertRun({ lat: 65.25, lng: 25.25 });
+      const fetchSpy = mockFetchJson({ unexpected: "shape" });
+      fetchSpy.mockImplementationOnce(async () => {
+        await retimed(runId, { weatherStatus })();
+        return Response.json({ unexpected: "shape" });
+      });
+
+      expect(await attachObservation(runId)).toBe("pending");
+
+      expect(await statusOf(runId)).toBe(weatherStatus);
+    },
+  );
+
   it("still attaches a run nobody moved", async () => {
     const runId = await insertRun({ lat: 64.25, lng: 24.25 });
     const fetchSpy = answeringAfter(() => Promise.resolve());

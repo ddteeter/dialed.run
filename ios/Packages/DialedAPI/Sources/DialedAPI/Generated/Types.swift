@@ -114,6 +114,12 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/kits/{kitId}/photos/{photoId}`.
     /// - Remark: Generated from `#/paths//v1/kits/{kitId}/photos/{photoId}/get(kitPhoto)`.
     func kitPhoto(_ input: Operations.KitPhoto.Input) async throws -> Operations.KitPhoto.Output
+    /// - Remark: HTTP `GET /v1/runs/{runId}`.
+    /// - Remark: Generated from `#/paths//v1/runs/{runId}/get(run)`.
+    func run(_ input: Operations.Run.Input) async throws -> Operations.Run.Output
+    /// - Remark: HTTP `POST /v1/runs/health`.
+    /// - Remark: Generated from `#/paths//v1/runs/health/post(healthRun)`.
+    func healthRun(_ input: Operations.HealthRun.Input) async throws -> Operations.HealthRun.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -469,6 +475,28 @@ extension APIProtocol {
         try await kitPhoto(Operations.KitPhoto.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/runs/{runId}`.
+    /// - Remark: Generated from `#/paths//v1/runs/{runId}/get(run)`.
+    internal func run(
+        path: Operations.Run.Input.Path,
+        headers: Operations.Run.Input.Headers = .init()
+    ) async throws -> Operations.Run.Output {
+        try await run(Operations.Run.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/runs/health`.
+    /// - Remark: Generated from `#/paths//v1/runs/health/post(healthRun)`.
+    internal func healthRun(
+        headers: Operations.HealthRun.Input.Headers,
+        body: Operations.HealthRun.Input.Body
+    ) async throws -> Operations.HealthRun.Output {
+        try await healthRun(Operations.HealthRun.Input(
+            headers: headers,
+            body: body
         ))
     }
 }

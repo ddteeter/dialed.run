@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { rateLimits } from "../../src/db/schema-core";
 import { primaryCoreDb } from "../../src/env";
@@ -26,6 +26,7 @@ import {
 } from "../../src/modules/enrichment/spend-limit";
 import { cspReportDepsFromEnv } from "../../src/modules/ops/edge/csp-report";
 import { isWithinUploadCap } from "../../src/modules/runs/imports/imports";
+import { saveHealthRun } from "../../src/modules/runs/ops";
 import { createManualRun } from "../../src/modules/runs/service";
 import {
   isWithinAtOnceLimit,
@@ -92,6 +93,19 @@ describe("the rate-limit kinds", () => {
       distanceM: 5000,
       indoor: true,
     });
+    await saveHealthRun(
+      db,
+      runner,
+      {
+        externalId: crypto.randomUUID(),
+        startedAt: NOW - 86_400,
+        durationS: 1800,
+        distanceM: 5000,
+        indoor: true,
+      },
+      newUlid(),
+      { attach: vi.fn(), keepAlive: vi.fn(), report: vi.fn() },
+    );
     await claimLimit(db, "handle-runner", runner, NOW);
     await countLimit(db, "api-token-runner", runner, NOW);
     await countLimit(db, "takedown-valve", runner, NOW);

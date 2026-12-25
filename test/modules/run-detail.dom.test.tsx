@@ -175,6 +175,17 @@ describe("R: a run before its kit", () => {
     );
   });
 
+  it("names Apple Health on a run that came from it (design 379)", async () => {
+    await renderWithRouter(detail(runSummary({ source: "health" })));
+
+    expect(drawnText(region("run-strip"))).toContain(
+      "Sat Aug 29 · 6:04 AM · Apple Health",
+    );
+    expect(saidText(region("run-strip"))).toContain(
+      "Sat Aug 29, 6:04 AM, from Apple Health",
+    );
+  });
+
   it("is headed Run, and heard with its day, so a run is told from another by heading (#1634 A21)", () => {
     render(
       <h1 className="uppercase">

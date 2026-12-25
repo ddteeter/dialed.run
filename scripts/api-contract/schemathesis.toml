@@ -34,3 +34,11 @@ checks.positive_data_acceptance.enabled = false
 [[operations]]
 include-operation-id = ["startLinkRead", "addClosetPiece"]
 checks.positive_data_acceptance.enabled = false
+
+# A run starts after 1970 and no more than a day from now, and its key is
+# made no later (design 379). JSON Schema has no word for a date's range,
+# so a date outside it is refused, a 400 as the document says. Every other
+# check holds on this row.
+[[operations]]
+include-operation-id = "healthRun"
+checks.positive_data_acceptance.enabled = false

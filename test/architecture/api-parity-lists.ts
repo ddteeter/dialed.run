@@ -186,7 +186,6 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "runs/functions.ts disconnectStravaFn": { webOnly: STRAVA },
   "runs/functions.ts getGarminPickerFn": { webOnly: GARMIN },
   "runs/functions.ts getImportOutcomeFn": "pending",
-  "runs/functions.ts getRunSummaryFn": "pending",
   "runs/functions.ts getStravaStatusFn": "pending",
   "runs/functions.ts importGarminActivityFn": { webOnly: GARMIN },
   "runs/functions.ts isGarminImportEnabledFn": { webOnly: GARMIN },
@@ -329,6 +328,11 @@ export const OPERATION_MIRRORS: Readonly<Record<string, Mirror>> = {
   feedConditions: { mirrors: ["feed/functions.ts yourConditionsQuery"] },
   savedConditions: { mirrors: ["feed/functions.ts compactConditionsQuery"] },
   kitPhoto: { mirrors: ["routes/feed/photo.$.tsx GET"] },
+  // One run, and a run from Apple Health (design 379), through `runs/ops`.
+  run: { mirrors: ["runs/functions.ts getRunSummaryFn"] },
+  healthRun: {
+    mirrorsNone: "a run from Apple Health, which only the app can read",
+  },
   session: {
     mirrors: [
       "auth/functions.ts getSession",

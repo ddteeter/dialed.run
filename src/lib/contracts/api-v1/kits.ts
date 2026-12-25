@@ -27,7 +27,7 @@ import {
   RUN_SECONDS_MAX,
 } from "../runs";
 import { entryTagSchema, itemFlagSchema, verdictScale } from "../verdicts";
-import { manualSkySchema } from "../weather";
+import { manualSkySchema, weatherReadingShape } from "../weather";
 import { rowIdSchema } from "../../ids";
 import { celsius, COUNT_MAX, listUpTo, textUpTo } from "../../sized";
 import { seenRevisionSchema } from "../../seen-revision";
@@ -78,12 +78,14 @@ function verdictSchema() {
  * `sky` they picked.
  */
 function conditionsSchema() {
+  const { tempC, feelsLikeC, precipMm, windKph, condition } =
+    weatherReadingShape();
   return z.strictObject({
-    tempC: celsius(),
-    feelsLikeC: celsius(),
-    precipMm: z.number().min(0).max(5000),
-    windKph: z.number().min(0).max(1000),
-    condition: textUpTo(WORDS_MAX),
+    tempC,
+    feelsLikeC,
+    precipMm,
+    windKph,
+    condition,
     source: z.enum(CONDITIONS_SOURCES),
     sky: manualSkySchema.optional(),
     span: z.strictObject({

@@ -1,6 +1,8 @@
+import { ulid } from "ulidx";
 import { describe, expect, it } from "vitest";
 
 import {
+  isMintedAfter,
   newUlid,
   ROW_ID_MAX,
   rowIdSchema,
@@ -93,5 +95,18 @@ describe("rowIdSchema", () => {
     expect(rowIdSchema.safeParse("a".repeat(ROW_ID_MAX + 1)).success).toBe(
       false,
     );
+  });
+});
+
+describe("isMintedAfter", () => {
+  it("reads the time an id says it was made", () => {
+    const id = ulidSchema.parse(ulid(1_757_000_000_000));
+    expect(isMintedAfter(id, 1_756_999_999)).toBe(true);
+    expect(isMintedAfter(id, 1_757_000_000)).toBe(false);
+    expect(isMintedAfter(id, 1_757_000_001)).toBe(false);
+  });
+
+  it("reads a time past any an id is made with", () => {
+    expect(isMintedAfter("Z".repeat(26), 1_757_000_000)).toBe(true);
   });
 });
