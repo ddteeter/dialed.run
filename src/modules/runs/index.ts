@@ -12,7 +12,11 @@ export {
   type ReminderJob,
 } from "./queue-messages";
 export { stravaApiFromEnv } from "./strava";
-export { runsAwaitingVerdict, runsWithEntry } from "./awaiting-verdict";
+export {
+  countAwaitingVerdict,
+  runsAwaitingVerdict,
+  runsWithEntry,
+} from "./awaiting-verdict";
 export { runCountsOf } from "./counts";
 export { pruneStravaIds } from "./strava";
 export { isReminderStillOwed, reminderEmailSent } from "./strava";

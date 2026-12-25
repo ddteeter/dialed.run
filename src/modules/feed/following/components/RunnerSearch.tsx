@@ -11,6 +11,7 @@ import {
   PendingLabel,
   PhoneBell,
 } from "../../../../ui";
+import { normalizeUsername } from "../../../../lib/contracts";
 import { monthYearLabel } from "../../../../lib/dates";
 import { counted } from "../../../../lib/counted";
 import { BOUND_SEPARATOR } from "../../posted";
@@ -40,8 +41,13 @@ import type { FollowAction, UnfollowAction } from "./Follow";
  */
 const SEARCHING = "Searching";
 
+/**
+ * The handle as the search read it (`normalizeUsername`, the server's own
+ * rule): a runner who typed the "@" a handle is shown with was told "No
+ * runner called @@maya." (#2293).
+ */
 function noRunnerCalled(prefix: string): string {
-  return `No runner called @${prefix}.`;
+  return `No runner called @${normalizeUsername(prefix)}.`;
 }
 
 /**

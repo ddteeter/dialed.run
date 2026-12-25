@@ -20,7 +20,7 @@ import type {
 } from "../../../lib/contracts";
 import { readInChunks } from "../../../lib/chunked";
 import { viewerZone } from "../../notifications";
-import { runsAwaitingVerdict } from "../../runs";
+import { countAwaitingVerdict, runsAwaitingVerdict } from "../../runs";
 
 /**
  * DS2 — the verdict backlog's reads.
@@ -188,12 +188,12 @@ async function kitsFor(ask: {
  * draw a link would cost three reads and a weather round trip on every
  * feed load.
  *
- * The cap is the table's, so the number never promises more than the
- * table will show.
+ * Every run that waits, past the table's cap (#2293; a guess, pending the
+ * owner's answer): the table shows its first fifty at a time, and the
+ * number capped there read as all of them.
  */
 export async function unjudgedRunCount(userId: string): Promise<number> {
-  const waiting = await unjudgedRuns(userId);
-  return waiting.length;
+  return countAwaitingVerdict(coreDb(), userId);
 }
 
 export async function verdictBacklog(userId: string): Promise<Backlog> {

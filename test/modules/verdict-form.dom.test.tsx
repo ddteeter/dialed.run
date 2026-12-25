@@ -1714,6 +1714,49 @@ describe("VerdictForm: what happens after saving", () => {
     });
   });
 
+  it("counts a cold run in the band it is judged in, so the receipt has this run in it (#2293)", async () => {
+    // Started at 7°C, in the 5 band; its coldest hour was 2°C, a band
+    // below, which is where the verdict's record moved.
+    const user = userEvent.setup();
+    const itemBandWearStat = vi.fn(() =>
+      Promise.resolve({ worn: 1, total: 1 }),
+    );
+    await renderWithRouter(
+      form({
+        entry: {
+          items: [item("01JTEMA0000000000000000000", "Houdini")],
+          conditions: {
+            tempC: 8,
+            feelsLikeC: 7,
+            precipMm: 0,
+            condition: "clear",
+            windKph: 5,
+            source: "visualcrossing" as const,
+            timeZone: "America/Chicago",
+            span: {
+              minTempC: 3,
+              maxTempC: 13,
+              minFeelsLikeC: 2,
+              maxFeelsLikeC: 12,
+            },
+          },
+        },
+        bandFloor: 5,
+        itemBandWearStat,
+      }),
+    );
+
+    await user.click(screen.getByRole("radio", { name: "A bit cold" }));
+    await user.click(screen.getByRole("button", { name: "Log it" }));
+
+    expect(
+      await screen.findByText("Houdini is now 1 of 1 in 32–41°."),
+    ).toBeVisible();
+    expect(itemBandWearStat).toHaveBeenCalledWith({
+      data: { itemId: "01JTEMA0000000000000000000", bandFloorC: 0 },
+    });
+  });
+
   it("locks and lands Noted when the save worked but the count did not come back", async () => {
     // The stat is read after the verdict has landed. A throw from it used
     // to reach the form as the submission's own failure — "Nothing saved",

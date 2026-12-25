@@ -135,6 +135,8 @@ async function renderTableWatching(
 }
 
 const rowsOf = () => screen.getAllByRole("row").slice(1);
+const first = () => rowsOf()[0] ?? document.body;
+const refusal = () => document.querySelector("[data-part='row-refusal']");
 
 /**
 A ULID, as `newUlid` mints one.
@@ -1862,6 +1864,37 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
     }
     // Nothing to skip to: every run is on the page.
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+  });
+
+  it("draws why Log it did nothing on the card with no outfit, until one is taken (#2293)", async () => {
+    const saveRow = await renderTable([row(), bare]);
+
+    fireEvent.click(within(first()).getByRole("button", { name: "Dialed" }));
+    expect(refusal()).toBeNull();
+    fireEvent.click(within(first()).getByRole("button", { name: "Log it" }));
+
+    expect(saveRow).not.toHaveBeenCalled();
+    expect(refusal()).toHaveTextContent(
+      /^Pick an outfit for this run first\.$/u,
+    );
+    expect(refusal()).toHaveClass("desk:hidden");
+    // On the card it was pressed on, and no other.
+    expect(first().contains(refusal())).toBe(true);
+    expect(document.querySelectorAll("[data-part='row-refusal']")).toHaveLength(
+      1,
+    );
+    // Heard once: the status region is saying it.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Pick an outfit for this run first.",
+    );
+    expect(refusal()?.firstElementChild).toHaveAttribute("aria-hidden", "true");
+
+    // The region moves on: the drawn copy is a reader's again.
+    fireEvent.keyDown(first(), { key: "4" });
+    expect(refusal()?.firstElementChild).not.toHaveAttribute("aria-hidden");
+
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    expect(refusal()).toBeNull();
   });
 
   it("shows LOG IT on a card only once a verdict is picked", async () => {

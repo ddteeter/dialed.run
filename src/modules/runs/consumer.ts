@@ -342,11 +342,14 @@ export function importFailureReason(error: unknown): string {
 /**
  * A parsed run, refused when it starts more than `MAX_START_AHEAD_SECONDS`
  * past `now`: the bound a manual run has, so a file is held to it too.
- * Refused as a file that could not be read.
+ * Refused in its own words (#2293): the file was read, and exporting it
+ * again would carry the same date.
  */
 export function heldToTheClock(draft: RunDraft, now = nowSeconds()): RunDraft {
   if (draft.startedAt > now + MAX_START_AHEAD_SECONDS) {
-    throw new RunParseError("import: the run starts more than a day ahead");
+    throw new RunParseError("import: the run starts more than a day ahead", {
+      problem: "ahead",
+    });
   }
   return draft;
 }

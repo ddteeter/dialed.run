@@ -1427,6 +1427,27 @@ describe("RunnerSearch", () => {
     expect(screen.getByRole("link", { name: "@ana" })).toBeVisible();
   });
 
+  it("names the handle as the search read it, with one @ (#2293)", async () => {
+    const user = userEvent.setup();
+    const found = vi
+      .fn<(prefix: string) => Promise<SearchResult[]>>()
+      .mockResolvedValue([]);
+    await renderFeedScreen(searchScreen(found));
+
+    await user.type(screen.getByLabelText("Search by name"), "@Maya");
+
+    const drawn = await screen.findByText("No runner called @maya.", {
+      selector: "p > span",
+    });
+    expect(drawn).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^No runner called @maya\.$/u,
+      );
+    });
+    expect(screen.queryByText(/@@/u)).toBeNull();
+  });
+
   it("draws No runner called for the eye while the region says it, once (#1123)", async () => {
     const user = userEvent.setup();
     const later = Promise.withResolvers<SearchResult[]>();

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, isNull, or } from "drizzle-orm";
 
 import { outfitEntries, runs } from "../../db/schema-core";
 import type { CoreDb } from "./core-db";
@@ -51,12 +51,38 @@ export async function runsAwaitingVerdict(
   userId: string,
   limit: number,
 ) {
-  const verdictMissing = or(
-    isNull(outfitEntries.id),
-    isNull(outfitEntries.verdict),
-  );
   return runsWithEntry(db)
-    .where(and(eq(runs.userId, userId), verdictMissing))
+    .where(awaitingVerdict(userId))
     .orderBy(asc(runs.startedAt))
     .limit(limit);
+}
+
+/**
+The set's own `WHERE`: the runner's runs with no entry, or one unjudged.
+*/
+function awaitingVerdict(userId: string) {
+  return and(
+    eq(runs.userId, userId),
+    or(isNull(outfitEntries.id), isNull(outfitEntries.verdict)),
+  );
+}
+
+/**
+ * How many runs await a verdict, all of them (#2293): the feed's link
+ * counted the table's rows, which stop at the table's cap, so a runner
+ * with 73 waiting read "50 runs still need a verdict" as the whole of it.
+ *
+ * One statement over the same scan and probe as the rows. A count answers
+ * one row; summing says that without a fallback no input reaches.
+ */
+export async function countAwaitingVerdict(
+  db: CoreDb,
+  userId: string,
+): Promise<number> {
+  const rows = await db
+    .select({ waiting: count() })
+    .from(runs)
+    .leftJoin(outfitEntries, eq(outfitEntries.runId, runs.id))
+    .where(awaitingVerdict(userId));
+  return rows.reduce((total, row) => total + row.waiting, 0);
 }

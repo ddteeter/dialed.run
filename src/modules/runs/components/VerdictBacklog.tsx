@@ -12,8 +12,9 @@ import {
   ACTION_HOVER_CLASS,
   Bracketed,
   classifyFailure,
-  dotted,
   ControlFailureBand,
+  dotted,
+  FieldMessage,
   Mono,
   MONO_CLASS,
   PendingLabel,
@@ -520,6 +521,9 @@ export function VerdictBacklog({
     new Map(),
   );
   const [said, setSaid] = useState("");
+  // The run whose save was refused for want of an outfit, drawn on its
+  // card until one is taken (#2293).
+  const [needsKit, setNeedsKit] = useState<string>();
   const saveOne = useRowSave({ saveRow, judgeKit });
   const router = useRouter();
 
@@ -566,7 +570,8 @@ export function VerdictBacklog({
     // Both halves, and the message names the missing one: a row is A3's
     // three inputs, and A3 does not save without an outfit either.
     if (kit === undefined) {
-      setSaid("Pick an outfit for this run first.");
+      setSaid(PICK_FIRST);
+      setNeedsKit(row.runId);
       return;
     }
     if (verdict === undefined) {
@@ -698,6 +703,8 @@ export function VerdictBacklog({
               kitOf,
               dayOf,
               verdicts: marks.verdicts,
+              needsKit,
+              saying: said,
             }}
             rowActions={{
               onUse: use,
@@ -743,6 +750,41 @@ interface BacklogRowState {
   */
   dayOf: (row: BacklogRow) => string;
   verdicts: ReadonlyMap<string, VerdictValue>;
+  /**
+  The run whose save was refused for want of an outfit, if one was.
+  */
+  needsKit: string | undefined;
+  /**
+  What the screen's status region says now, for a drawn copy heard once.
+  */
+  saying: string;
+}
+
+/**
+ * A row's refusal with no outfit taken (A3 does not save without one
+ * either). Said in the status region, and drawn on a card under Log it
+ * (#2293): on a phone nothing showed, and only a listener knew why the
+ * press did nothing. The field message's look, the system's mark for "this
+ * was not accepted"; a guess, on design 461's delta list.
+ */
+const PICK_FIRST = "Pick an outfit for this run first.";
+
+function RowRefusal({
+  runId,
+  isShown,
+  isHeard,
+}: Readonly<{ runId: string; isShown: boolean; isHeard: boolean }>):
+  JSX.Element | undefined {
+  if (!isShown) return undefined;
+  return (
+    <span data-part="row-refusal" className="mt-2 flex desk:hidden">
+      <FieldMessage
+        name={`backlog-${runId}`}
+        error={PICK_FIRST}
+        isHeard={isHeard}
+      />
+    </span>
+  );
 }
 
 /**
@@ -853,6 +895,7 @@ function BacklogTable({
 }>): JSX.Element {
   const { selected, onSelect, keyMove, onKeyDown } = selection;
   const { saved, failures, kitOf, dayOf, verdicts } = rowState;
+  const { needsKit, saying } = rowState;
   const { onUse, onChoose, onSave } = rowActions;
   const { shown, more, showAll } = useShownRows(rows, selected);
   // Each row's day cell describes that row's controls.
@@ -1018,6 +1061,13 @@ function BacklogTable({
                           Log it
                         </button>
                       )}
+                      <RowRefusal
+                        runId={row.runId}
+                        isShown={
+                          needsKit === row.runId && kitOf(row) === undefined
+                        }
+                        isHeard={saying === PICK_FIRST}
+                      />
                     </td>
                   </tr>
                   {failure === undefined ? undefined : (

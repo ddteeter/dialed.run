@@ -128,14 +128,14 @@ describe("owedReminderEmail: whether a landing owes the email", () => {
     expect(REMINDER_EMAIL_DELAY_S).toBe(1200);
   });
 
-  it("writes the clock and the day in UTC when the runner's zone is unknown", () => {
+  it("writes the clock and the day in UTC, and marks the clock as UTC's, when the runner's zone is unknown (#2293)", () => {
     const debt = owedReminderEmail(
       { earlier: [], emailed: [] },
       landing({ zone: undefined }),
     );
     expect(debt?.message).toMatchObject({
       payload: {
-        email: { template: { landedAt: "2:00 PM" } },
+        email: { template: { landedAt: "2:00 PM UTC" } },
         reminder: { day: "12 Oct 2026" },
       },
     });
@@ -339,7 +339,7 @@ describe("the consumer owes it in the bell row's batch", () => {
             to: { userId },
             template: {
               kind: "run_reminder",
-              landedAt: clockLabel(landed),
+              landedAt: `${clockLabel(landed)} UTC`,
               runs: 1,
             },
           },

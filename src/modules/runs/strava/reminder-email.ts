@@ -39,8 +39,8 @@ import {
 } from "../../../db/schema-core";
 import {
   calendarDay,
-  clockLabel,
   previousCalendarDay,
+  viewerClockLabel,
 } from "../../../lib/dates";
 import { hasRowWhere } from "../../../lib/sql/keyed-read";
 import type { ReminderEmailRef } from "../../../lib/sql/outbox";
@@ -159,6 +159,17 @@ export interface Landing {
 }
 
 /**
+ * The landing's time of day on the runner's clock, marked "UTC" when that
+ * is the clock it was read on (#2293), as a viewer's clock is marked
+ * everywhere else (`viewerClockLabel`; owner, 2026-11-05). A runner with
+ * no zone yet is reckoned in UTC, and the unmarked time read as their own
+ * and could be hours off.
+ */
+function landedLabel(landing: Landing): string {
+  return viewerClockLabel(landing.at, { homeZone: landing.zone });
+}
+
+/**
  * The email this reminder owes, or none when today's email already went.
  * A redelivered event never gets here — the consumer stops at its claim.
  * Uncounted for that reason: the consumer owes it only in the batch of
@@ -192,7 +203,7 @@ export function owedReminderEmail(
         to: { userId: landing.userId },
         template: {
           kind: "run_reminder",
-          landedAt: clockLabel(landing.at, landing.zone),
+          landedAt: landedLabel(landing),
           runs: 1 + carried,
         },
       },

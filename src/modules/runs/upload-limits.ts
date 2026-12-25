@@ -139,6 +139,14 @@ export const NO_TRACK_MESSAGE =
   "This file has no track in it. Export the run again.";
 
 /**
+ * A file that read, and whose run starts more than a day ahead (#2293):
+ * it was told "We couldn't read this file. Export it again.", and another
+ * export carries the same date. A guess, pending the owner's answer.
+ */
+export const STARTS_AHEAD_MESSAGE =
+  "This run starts in the future. Enter it by hand instead.";
+
+/**
  * The sentence A1 shows for a failed parse. Round 22 names the file —
  * *"MORNING_RUN.GPX has no track in it. Export the run again."* — and only
  * the screen knows it, so the stored "This file" becomes its name here.

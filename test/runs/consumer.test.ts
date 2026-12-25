@@ -2456,7 +2456,7 @@ describe("heldToTheClock", () => {
     expect(tooFar).toThrow(
       expect.objectContaining({
         reason: "import: the run starts more than a day ahead",
-        message: PARSE_FAILURE_MESSAGE,
+        message: "This run starts in the future. Enter it by hand instead.",
       }),
     );
   });
@@ -2485,9 +2485,10 @@ describe("a file whose run starts more than a day ahead", () => {
       .select({ status: imports.status, reason: imports.failureReason })
       .from(imports)
       .where(eq(imports.id, importId));
+    // In its own words, not "We couldn't read this file" (#2293).
     expect(failed).toStrictEqual({
       status: "failed",
-      reason: PARSE_FAILURE_MESSAGE,
+      reason: "This run starts in the future. Enter it by hand instead.",
     });
     expect(await runIdsOf(userId)).toStrictEqual([]);
     expect(deps.exceptions).toStrictEqual([]);
