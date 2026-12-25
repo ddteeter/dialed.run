@@ -4,44 +4,17 @@ import type { JSX } from "react";
 import {
   uiGroupFor,
   uiGroupLabels,
-  type garmentCategories,
   type TempUnit,
   type UiGroup,
 } from "../../../lib/contracts";
 import type { GarmentType } from "../../../lib/contracts/garment-fields";
 import { normalizeIdentity } from "../../../lib/normalize";
 import { worksAtForms } from "../../../lib/contracts/measures";
-import {
-  Dot,
-  dotted,
-  Dotted,
-  GarmentWords,
-  Mono,
-  RailCard,
-  Spoken,
-} from "../../../ui";
+import { Dot, dotted, Dotted, Mono, RailCard, Spoken } from "../../../ui";
 import { garmentLabel } from "../../../lib/garment-label";
 import { runsLabel } from "../../../lib/runs-label";
 import { photoUrlFor } from "../photo-url";
 import type { ClosetItemView } from "../service";
-import { garmentTypePlurals } from "../type-labels";
-
-type Category = (typeof garmentCategories)[number];
-
-/**
- * Each category as the empty line names it — "No tops yet." Display copy
- * keyed by the contract's categories, which `satisfies` holds to the set.
- */
-const CATEGORY_PLURALS = {
-  top: "tops",
-  bottom: "bottoms",
-  headwear: "headwear",
-  neckwear: "neckwear",
-  gloves: "gloves",
-  socks: "socks",
-  shoes: "shoes",
-  accessory: "accessories",
-} as const satisfies Record<Category, string>;
 
 /**
  * The mono line under a row's name (round 26 #10): how often it has been
@@ -211,7 +184,6 @@ function shownOnC(
 }
 
 interface AlreadyInClosetProps {
-  category: Category;
   /**
   The picked type, if one is.
   */
@@ -273,7 +245,6 @@ function SeeAllLink({
  * draws the title as a heading, in sentence case, not the rail's mono.
  */
 export function AlreadyInCloset({
-  category,
   type,
   group,
   pieces,
@@ -281,22 +252,24 @@ export function AlreadyInCloset({
   typed,
   tempUnit,
 }: Readonly<AlreadyInClosetProps>): JSX.Element {
-  const plural =
-    type === undefined ? CATEGORY_PLURALS[category] : garmentTypePlurals[type];
+  const label = uiGroupLabels()[group];
   return (
     <RailCard
       // The dot drawn, a comma said (owner, 2026-12-10, #1639).
-      title={
-        <Dotted parts={["Already in your closet", uiGroupLabels()[group]]} />
-      }
+      title={<Dotted parts={["Already in your closet", label]} />}
       isHeading
     >
       {/* A group is absent rather than empty: closetNearby lists only a
           group that has pieces. */}
       {pieces === undefined ? (
         // Round 40 C4: the heading stays; this line replaces the rows.
+        // It names the group, as the heading does (#1785): the card lists
+        // a whole group, so a picked type's plural said "No half-zips
+        // yet." to a runner editing their only one, which `pieces` leaves
+        // out. "Other" is true on Add and on Edit alike. The sentence is a
+        // guess, pending the owner's answer.
         <p className="m-0 text-body text-quiet">
-          <GarmentWords drawn={`No ${plural} yet.`} />
+          {`No other pieces in ${label}.`}
         </p>
       ) : (
         <>

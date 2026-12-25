@@ -82,7 +82,6 @@ function card(
 ) {
   return render(
     <AlreadyInCloset
-      category="top"
       group="tops"
       // The service lists a group only when it has pieces.
       pieces={pieces.length === 0 ? undefined : pieces}
@@ -123,7 +122,6 @@ async function linkedCard({
     component: () => (
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="outer"
         pieces={pieces}
@@ -160,36 +158,28 @@ describe("AlreadyInCloset", () => {
     expect(drawnText(heading)).toBe("Already in your closet · Tops");
     // Round 40 C4: sentence case, as the heading it is — not mono caps.
     expect(heading).toHaveClass("font-display", "text-heading");
-    expect(screen.getByText("No tops yet.")).toBeVisible();
-    expect(screen.getByText("No tops yet.")).toHaveClass(
+    expect(screen.getByText("No other pieces in Tops.")).toBeVisible();
+    expect(screen.getByText("No other pieces in Tops.")).toHaveClass(
       "text-body",
       "text-quiet",
     );
     expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it("names every category in the plural it reads in", () => {
+  it("names each group as its heading does when the group holds nothing (#1785)", () => {
     const { rerender } = card([]);
-    const plurals = {
-      bottom: "No bottoms yet.",
-      headwear: "No headwear yet.",
-      neckwear: "No neckwear yet.",
-      gloves: "No gloves yet.",
-      socks: "No socks yet.",
-      shoes: "No shoes yet.",
-      accessory: "No accessories yet.",
-    } as const;
-    for (const [category, empty] of Object.entries(plurals)) {
+    for (const group of uiGroups) {
       rerender(
         <AlreadyInCloset
           tempUnit="c"
-          category={category as keyof typeof plurals}
-          group="tops"
+          group={group}
           pieces={undefined}
           typed={{ brand: "", name: "" }}
         />,
       );
-      expect(screen.getByText(empty)).toBeVisible();
+      expect(
+        screen.getByText(`No other pieces in ${uiGroupLabels()[group]}.`),
+      ).toBeVisible();
     }
   });
 
@@ -366,7 +356,6 @@ describe("AlreadyInCloset", () => {
       rerender(
         <AlreadyInCloset
           tempUnit="c"
-          category="top"
           group={group}
           pieces={undefined}
           typed={NOTHING_TYPED}
@@ -384,7 +373,6 @@ describe("AlreadyInCloset", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
         pieces={[
@@ -446,7 +434,6 @@ describe("AlreadyInCloset", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
         pieces={[...tees, typedPiece("Zip two", "halfZip"), retiredZip]}
@@ -537,14 +524,15 @@ describe("AlreadyInCloset", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("says a picked type's plural when the group holds nothing", () => {
+  it("names the group, not the picked type, when editing the group's only piece (#1785)", () => {
     render(
       <AlreadyInCloset
         tempUnit="c"
-        category="top"
         type="halfZip"
         group="tops"
+        // The half-zip being edited, which the list leaves out.
         pieces={undefined}
+        edited={{ category: "top", layer: "base", retired: false }}
         typed={NOTHING_TYPED}
       />,
     );
@@ -552,7 +540,8 @@ describe("AlreadyInCloset", () => {
     expect(
       screen.getByRole("heading", { name: "Already in your closet, Tops" }),
     ).toBeVisible();
-    expect(screen.getByText("No half-zips yet.")).toBeVisible();
+    expect(screen.getByText("No other pieces in Tops.")).toBeVisible();
+    expect(screen.queryByText(/half-zips/u)).toBeNull();
   });
 
   it("links nowhere: a link would lead away from a half-filled form", () => {

@@ -1636,7 +1636,6 @@ function FormFrame({
       </div>
       <div data-part="rail" className={RAIL_CLASS}>
         <AlreadyInCloset
-          category={values.category}
           type={type}
           group={group}
           pieces={nearby[group]}
