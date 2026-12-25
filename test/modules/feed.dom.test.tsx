@@ -581,6 +581,22 @@ describe("Feed: Following, empty", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("puts the focus on the Your conditions toggle when the foot link goes with Following (#1784)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(feed({ followeeCount: 1 }));
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "what people wore in your conditions",
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Your conditions" }),
+    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Following" })).not.toHaveFocus();
+  });
+
   it("reaches the feed's empty state without a conditions call", async () => {
     const conditionsFor = vi.fn(() => Promise.resolve(undefined));
     await renderFeedScreen(feed({ followeeCount: 1, conditionsFor }));

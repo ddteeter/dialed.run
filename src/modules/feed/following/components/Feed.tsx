@@ -146,6 +146,10 @@ export function Feed(props: Readonly<FeedProps>) {
   // load decided about the late line (R65·383).
   const list = useRef<HTMLDivElement>(null);
   const line = useLateLine(props.compact, list);
+  // Where focus goes when E1's foot button switches the view (#1784): the
+  // button is unmounted with Following, and this toggle stays and says
+  // where the runner now is, "Your conditions, pressed".
+  const conditionsToggle = useRef<HTMLButtonElement>(null);
 
   return (
     // `mx-auto` below 720 only, for DS3's reason: a reflowed column is
@@ -189,6 +193,7 @@ export function Feed(props: Readonly<FeedProps>) {
         {(["following", "conditions"] as const).map((value) => (
           <button
             key={value}
+            ref={value === "conditions" ? conditionsToggle : undefined}
             type="button"
             onClick={() => {
               showTab(value);
@@ -229,6 +234,7 @@ export function Feed(props: Readonly<FeedProps>) {
           onStatus={setStatus}
           onConditions={() => {
             showTab("conditions");
+            conditionsToggle.current?.focus();
           }}
         />
       ) : (
