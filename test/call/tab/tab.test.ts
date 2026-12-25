@@ -61,7 +61,7 @@ function depsWith(fetch: ForecastFetch) {
     now: NOW,
     forecast: vi.fn(fetch),
     report: vi.fn<CallTabDeps["report"]>(),
-    deviceZone: undefined,
+    deviceZone: () => Promise.resolve<string | undefined>(undefined),
   };
   return deps satisfies CallTabDeps;
 }
@@ -260,7 +260,10 @@ describe("above the threshold", () => {
       .update(userProfiles)
       .set({ timeZone: sql`NULL` })
       .where(eq(userProfiles.userId, userId));
-    const deps = { ...forecasting(), deviceZone: "America/Denver" };
+    const deps = {
+      ...forecasting(),
+      deviceZone: () => Promise.resolve("America/Denver"),
+    };
 
     // 15:33 UTC is 09:33 in Denver (MDT).
     expect(await callTab(userId, {}, deps)).toMatchObject({
@@ -276,7 +279,10 @@ describe("above the threshold", () => {
       .update(userProfiles)
       .set({ timeZone: "America/Chicago" })
       .where(eq(userProfiles.userId, userId));
-    const deps = { ...forecasting(), deviceZone: "America/Denver" };
+    const deps = {
+      ...forecasting(),
+      deviceZone: () => Promise.resolve("America/Denver"),
+    };
 
     expect(await callTab(userId, {}, deps)).toMatchObject({ at: "10:30" });
   });

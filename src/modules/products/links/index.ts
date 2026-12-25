@@ -3,6 +3,7 @@
  * a product is known by, and the two it reads and shows.
  */
 export { isCountedOpen, linkOpenPoint, type LinkOpen } from "./clicks";
+export { keptProduct } from "./kept";
 export { rollupLinkOpens } from "./opens-rollup";
 export { isBrandDomain } from "./roles";
 export {

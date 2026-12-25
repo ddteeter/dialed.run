@@ -69,7 +69,7 @@ export async function callAnswer({
     z.ZodObject<ReturnType<typeof callQueryShape>, z.core.$strict>
   >;
 }): Promise<WireCall> {
-  // No device zone: the app sends none, so a runner with no saved place
-  // reads the hour on their latest run's clock, as before (#2283).
-  return callOf(await callTabNow(session.userId, query, undefined));
+  // The app's request carries no device zone, so a runner with no saved
+  // place reads the hour on their latest run's clock, as before (#2283).
+  return callOf(await callTabNow(session.userId, query));
 }

@@ -54,9 +54,10 @@ export interface CallTabDeps {
   /**
    * The zone of the device asking, or none (#2283): the clock a runner
    * with no saved place reads the Call's hour on, as on their other
-   * screens (`viewerZone`). The app's `/v1/call` sends none.
+   * screens (`viewerZone`). Asked only for that runner. The app's
+   * `/v1/call` has no device behind it and answers none.
    */
-  deviceZone: string | undefined;
+  deviceZone: () => Promise<string | undefined>;
 }
 
 /**
@@ -140,7 +141,7 @@ export async function callTab(
   // The saved place's zone, else the device's, else the latest run's.
   const { homeZone } = homeZoneOf(
     profile?.timeZone ??
-      deps.deviceZone ??
+      (await deps.deviceZone()) ??
       (await runnerTimeZone(coreDb(), userId)),
   );
   const usual = usualStart(

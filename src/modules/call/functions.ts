@@ -6,7 +6,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { requireUserId } from "../auth";
-import { requestDeviceZone } from "../notifications";
 import { callAskSchema } from "./ask";
 import { callTabNow } from "./ops";
 
@@ -16,6 +15,4 @@ import { callTabNow } from "./ops";
  */
 export const callTabQuery = createServerFn({ method: "GET" })
   .validator((input: unknown) => callAskSchema.parse(input))
-  .handler(async ({ data }) =>
-    callTabNow(await requireUserId(), data, requestDeviceZone()),
-  );
+  .handler(async ({ data }) => callTabNow(await requireUserId(), data));

@@ -63,10 +63,10 @@ import { captureException } from "../ops/sentry";
 import {
   getProductAttributeDefaultsBulk,
   getProductForDetail,
-  keptProduct,
   newRowsFor,
   resolveProduct,
 } from "../products";
+import { keptProduct } from "../products/links";
 import { isListedProductName, type SaveKey } from "../products/matching";
 import { claimLimit, type SendClaim } from "../ops/limits";
 import {

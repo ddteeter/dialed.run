@@ -183,11 +183,13 @@ is behind.
 
 - No schema change, no binding, no queue message.
 - `GarmentForm`'s `brandOptions` and `onBrandInput` props become `searchBrands`.
-- `callTabNow` takes the device's zone as a third argument, which each caller
-  states.
+- `CallTabDeps` takes `deviceZone`, which `callTabNow` reads through
+  `viewerZone`, so the server function stays its gate and one call.
 - `AttachKit` takes `piecesFor` and `changePieces`; `AddPiece`'s form takes
   `change`.
-- `products` exports `keptProduct`; `notifications` exports `requestDeviceZone`.
+- `products/links` exports `keptProduct`, so the products parent door does not
+  grow (design 240 rule 4). `runs` exports `countAwaitingVerdict` (see "Open
+  questions").
 
 ## Test plan
 
@@ -212,3 +214,9 @@ Closes #2292, #2293.
 
 - The same "usually under a minute" claim as the weather wait is made by A2's
   suggestion line; the owner has not seen that one, and it is unchanged.
+- `countAwaitingVerdict` is a sixteenth name on the `runs` parent door, one past
+  its pin, so `test/architecture/module-shape.node.test.ts` fails on this branch
+  until it is settled. The fix that keeps the pin is a sub-module,
+  `runs/awaiting`, for the waiting set and its count. Moving the file there
+  re-keys one sanction in `guardrails.config.json`, which is the owner's to
+  grant, so it waits for that.
