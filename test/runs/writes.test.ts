@@ -54,7 +54,7 @@ async function failedImport(
     userId,
     r2Key,
     status,
-    failureReason: "We couldn't process this import after several tries.",
+    failureReason: "We couldn't finish this import after several tries.",
     createdAt: NOW,
   });
   await deskRow("import", id);

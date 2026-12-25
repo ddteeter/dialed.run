@@ -65,7 +65,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await scene(page, "Location refused: focus to the field, one plain line");
   await page.getByRole("button", { name: "Use my location" }).click();
   await expect(
-    page.getByText("Location’s off. Type your city instead."),
+    page.getByText("We couldn’t get your location. Type your city instead."),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Where you run")).toBeFocused();
   await scene(page, "Units are two segmented pairs, from the locale");

@@ -1190,7 +1190,7 @@ describe("requestAccess (Au5)", () => {
     expect(text).toContain("Confirm my email");
     expect(text).toContain(`${ORIGIN}/account/confirm-access?token=${token}`);
     expect(text).toContain(
-      "If it wasn't, ignore this email and nothing happens.",
+      "This link expires in 48 hours. If it wasn't you, ignore this email and nothing happens.",
     );
   });
 

@@ -590,7 +590,7 @@ describe("Use my location (round 22, item 19)", () => {
     await user.click(locateButton());
 
     const line = await screen.findByText(
-      "Location’s off. Type your city instead.",
+      "We couldn’t get your location. Type your city instead.",
     );
     expect(line).toHaveClass("text-quiet");
     // Directly under the action it answers (R55·228 (b)).
@@ -614,14 +614,18 @@ describe("Use my location (round 22, item 19)", () => {
       locate: () => answers.shift() ?? Promise.resolve(undefined),
     });
     await user.click(locateButton());
-    await screen.findByText("Location’s off. Type your city instead.");
+    await screen.findByText(
+      "We couldn’t get your location. Type your city instead.",
+    );
 
     await user.click(locateButton());
 
     // Gone while the second ask is still out — not only once it lands.
     expect(locateButton()).toHaveAttribute("aria-busy", "true");
     expect(
-      screen.queryByText("Location’s off. Type your city instead."),
+      screen.queryByText(
+        "We couldn’t get your location. Type your city instead.",
+      ),
     ).toBeNull();
 
     await act(async () => {
@@ -633,12 +637,16 @@ describe("Use my location (round 22, item 19)", () => {
   it("lets the denied line go once a city is typed (R55·228 (b))", async () => {
     const { user } = renderForm({ locate: () => Promise.resolve(undefined) });
     await user.click(locateButton());
-    await screen.findByText("Location’s off. Type your city instead.");
+    await screen.findByText(
+      "We couldn’t get your location. Type your city instead.",
+    );
 
     await user.type(screen.getByLabelText("Where you run"), "M");
 
     expect(
-      screen.queryByText("Location’s off. Type your city instead."),
+      screen.queryByText(
+        "We couldn’t get your location. Type your city instead.",
+      ),
     ).toBeNull();
     expect(screen.getByLabelText("Where you run")).toHaveValue("M");
   });
@@ -652,7 +660,9 @@ describe("Use my location (round 22, item 19)", () => {
     await user.click(locateButton());
 
     expect(
-      await screen.findByText("Location’s off. Type your city instead."),
+      await screen.findByText(
+        "We couldn’t get your location. Type your city instead.",
+      ),
     ).toBeVisible();
     expect(locateButton()).not.toHaveAttribute("aria-busy");
     await waitFor(() => {
@@ -662,7 +672,7 @@ describe("Use my location (round 22, item 19)", () => {
 
   it("says nothing about location before it has been asked", () => {
     renderForm();
-    expect(screen.queryByText(/Location’s off/u)).toBeNull();
+    expect(screen.queryByText(/We couldn’t get your location/u)).toBeNull();
     expect(document.querySelector("[data-part='city-chip']")).toBeNull();
   });
 });

@@ -58,7 +58,7 @@ export function RetractEntry({
           label="Delete this kit"
           tone="owner"
           heading="Delete this kit?"
-          body="Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone."
+          body="This deletes your verdict, kit and any photos for this run, for everyone. The Call stops using them. The run stays. This can't be undone."
           verb="Delete kit"
           pendingVerb="Deleting"
           kicker="Not deleted"
@@ -157,7 +157,7 @@ function AskToDeletePhoto({
       <ConfirmSheet
         open
         heading={heading}
-        body="It comes off this entry for everyone. The entry and its other photos stay. This can't be undone."
+        body="This deletes the photo for everyone. Everything else on this run stays. This can't be undone."
         verb="Delete photo"
         pendingVerb="Deleting"
         state="confirm-delete-photo"

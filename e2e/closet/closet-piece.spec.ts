@@ -172,7 +172,9 @@ test("F · the photo is refused and the piece is kept; deleting it with runs ask
 
     const band = page.locator("[data-part='failure-band']");
     await expect(band).toContainText("Photo not added");
-    await expect(band).toContainText("Garment saved, photo didn't. Try again?");
+    await expect(band).toContainText(
+      "Your piece is saved, but the photo didn't upload.",
+    );
     await expect(band).toContainText("Your connection dropped.");
     await expect(
       page.getByRole("heading", { level: 1, name: "Patagonia Houdini Air" }),

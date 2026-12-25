@@ -18,7 +18,7 @@ const CHICAGO = { homeZone: "America/Chicago" };
 describe("the rename cap's sentence", () => {
   it("names the day on the runner's clock", () => {
     expect(tooOftenMessage(UNTIL, CHICAGO)).toBe(
-      "You've changed your handle 3 times in 30 days. You can change it again on Mon, Dec 14.",
+      "You've changed your username 3 times in 30 days. You can change it again on Mon, Dec 14.",
     );
     // Late on Dec 14 UTC is already Dec 15 in Tokyo.
     expect(

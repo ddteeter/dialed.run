@@ -292,7 +292,7 @@ export function invite() {
  * what happened rather than the runner's: the event may be forged.
  */
 export const STRAVA_DISCONNECTED_LINE =
-  "Strava says dialed.run was disconnected, so run reminders have stopped.";
+  "dialed.run is no longer connected to Strava, so run reminders have stopped.";
 
 /**
  * Round 27 #19's "Email Strava disconnected" (task 127 · STR-3): a

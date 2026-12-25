@@ -219,7 +219,7 @@ describe("ConditionsTab: location denied", () => {
     ).toHaveAttribute("aria-hidden", "true");
     expect(
       screen.getByText(
-        "Location is off. Type your city and we’ll match its weather instead.",
+        "We couldn’t get your location. Type your city and we’ll match its weather instead.",
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Your city")).toBeVisible();

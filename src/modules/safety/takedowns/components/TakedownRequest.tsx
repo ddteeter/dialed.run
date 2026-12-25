@@ -136,12 +136,13 @@ export function TakedownRequest({
       <FormElement form={form} dataPart="form" onSubmit={submit}>
         <p className="m-0 text-body">
           For an intimate image of you, or someone you act for, shared without
-          consent. We hide it while we look and decide within 48 hours.
+          consent. If you link to a photo or kit on dialed.run, we can hide it
+          while we look. We decide within 48 hours.
         </p>
         <TextField
           name="email"
           label={LABELS.email}
-          hint="Where we'll write back"
+          hint="Where we'll write back."
           type="email"
           autoComplete="email"
           value={email}
@@ -163,7 +164,7 @@ export function TakedownRequest({
               URL keyboard has no space bar to type them with. */}
         {plainField("location", "A dialed.run link, or say where it is.")}
         {plainField("posterUsername", "If you know who posted it.")}
-        {plainField("description", "One line")}
+        {plainField("description", "A sentence or two is enough.")}
         {/* A checkbox with an error is not `ToggleField`'s job, so its
               sentence goes under it, as O3's tap-list does with a group's. */}
         <div className="flex flex-col gap-2">

@@ -379,7 +379,7 @@ function StartTimeRow({
   fileSaid: string;
   onTime: (time: string) => void;
 }>): JSX.Element {
-  const hint = `The file said ${fileSaid}. Change it if your watch's clock was off.`;
+  const hint = `The start time is ${fileSaid}. Change it if your watch's clock was off.`;
   const error = form.fieldErrors.time;
   const field = form.field("time");
   return (

@@ -45,9 +45,9 @@ describe("emailContent", () => {
       { kind: "existing_account" },
       {
         subject: "You already have a dialed.run account",
-        body: "Someone, probably you, tried to create an account with this address. It already has one.",
+        body: "Someone, probably you, tried to use this address for a dialed.run account. It already has one.",
         button: LOG_IN,
-        foot: "Forgot the password? Reset it from the log-in page. Didn't try to sign up? Ignore this; nothing changed.",
+        foot: "Forgot the password? Reset it from the log-in page. Wasn't you? Ignore this; nothing changed.",
         footer: LEGAL,
       },
     ],
@@ -349,7 +349,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "It isn't hidden yet. To have it hidden while we look, confirm this request. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
+        body: "It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way.",
         button: {
           label: "Confirm the request",
           href: `${ORIGIN}/takedown/confirm?token=abc123`,
@@ -370,7 +370,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: `It isn't hidden yet. To have it hidden while we look, confirm this request. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. This email is about the request for the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the kit you asked us about.`,
+        body: `It isn't hidden yet. Confirm this request so we can hide it while we look. We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. This email is about the request for the kit at ${ORIGIN}/kit/01JABCDEFGHJKMNPQRSTVWXYZ0. Only confirm it if that is the kit you asked us about.`,
         button: {
           label: "Confirm the request",
           href: `${ORIGIN}/takedown/confirm?token=abc123`,
@@ -448,7 +448,7 @@ describe("emailContent", () => {
       },
       {
         subject: "We have your removal request",
-        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. Confirming tells us this address is yours. This email is about a request for something that isn't on dialed.test. Only confirm it if you sent us that request.",
+        body: "We'll decide within 48 hours, by 2026-10-12 13:05 UTC, and email you either way. Confirming tells us this address is yours. This email is about a request we couldn't match to a photo or kit on dialed.test. Only confirm it if you sent us that request.",
         button: {
           label: "Confirm it's me",
           href: `${ORIGIN}/takedown/confirm?token=abc123&for=address`,
@@ -613,7 +613,7 @@ describe("emailContent", () => {
         subject: "Your dialed.run account is open again",
         body: "We reopened @maya_runs. You can log in, and your runs are back as you shared them.",
         button: LOG_IN,
-        foot: "Your handle is still yours.",
+        foot: "Your username is still yours.",
         footer: LEGAL,
       },
     ],
@@ -625,7 +625,7 @@ describe("emailContent", () => {
         subject: "Your dialed.run account is open again",
         body: "Your dialed.run account is open again. You can log in, and your runs are back as you shared them.",
         button: LOG_IN,
-        foot: "Your handle is still yours.",
+        foot: "Your username is still yours.",
         footer: LEGAL,
       },
     ],
@@ -646,7 +646,7 @@ describe("emailContent", () => {
       { kind: "strava_disconnected" },
       {
         subject: "Strava is disconnected",
-        body: "Strava says dialed.run was disconnected, so run reminders have stopped.",
+        body: "dialed.run is no longer connected to Strava, so run reminders have stopped.",
         button: { label: "Connect again", href: `${ORIGIN}/runs/strava` },
         foot: "Runs you already added stay.",
         footer: LEGAL,

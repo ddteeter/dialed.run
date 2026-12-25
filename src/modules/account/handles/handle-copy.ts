@@ -46,7 +46,7 @@ export const HANDLE_COPY = {
  * the runner's clock. A day alone is not marked UTC (owner, 2026-11-05).
  */
 export function tooOftenMessage(until: number, viewer: ViewerZone): string {
-  return `You've changed your handle ${String(RENAME_CAP)} times in ${String(RENAME_WINDOW_DAYS)} days. You can change it again on ${proseDayLabel(until, viewer.homeZone)}.`;
+  return `You've changed your username ${String(RENAME_CAP)} times in ${String(RENAME_WINDOW_DAYS)} days. You can change it again on ${proseDayLabel(until, viewer.homeZone)}.`;
 }
 
 /**

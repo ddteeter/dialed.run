@@ -122,7 +122,7 @@ export function StravaConnect({
                 on a reminder, so disconnecting turns off the reminder, and
                 adding runs by file is untouched. */}
             <KeptOrStops word="Kept">
-              Adding runs: upload any run&rsquo;s file here, as always
+              Adding runs: upload any run&rsquo;s file, as always
             </KeptOrStops>
             <KeptOrStops word="Stops">The reminder after each run</KeptOrStops>
           </dl>

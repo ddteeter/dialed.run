@@ -306,7 +306,7 @@ test("log a verdict on your own run: pick it, flag an item, read the receipt", a
   await totals.click();
   await expect(totals).toBeChecked();
   await expect(
-    sharing.getByText("Shared and private runs add their temperature"),
+    sharing.getByText("Shared and private runs add their weather"),
   ).toBeVisible();
   await sharing.getByRole("button", { name: "Done" }).click();
   await expect(sharing).toBeHidden();

@@ -1223,13 +1223,13 @@ describe("A1: the parsed card", () => {
     expect(field).toHaveFocus();
     expect(
       within(card).getByText(
-        "The file said 6:04 AM. Change it if your watch's clock was off.",
+        "The start time is 6:04 AM. Change it if your watch's clock was off.",
       ),
     ).toBeVisible();
     // The hint is heard with the field, not only seen under it.
     expect(field).toHaveAttribute("aria-describedby", "time-hint");
     expect(field).toHaveAccessibleDescription(
-      "The file said 6:04 AM. Change it if your watch's clock was off.",
+      "The start time is 6:04 AM. Change it if your watch's clock was off.",
     );
     expect(
       within(card).getByRole("button", { name: "Get weather" }),
@@ -1469,7 +1469,7 @@ describe("A1: the parsed card", () => {
     getOutcome.mockImplementation(parsed({ startedAt: since }));
     await user.click(screen.getByRole("button", { name: "Get weather" }));
     await screen.findByText("Nothing saved");
-    await screen.findByText(/The file said 6:34 AM/u);
+    await screen.findByText(/The start time is 6:34 AM/u);
 
     await user.click(screen.getByRole("button", { name: "Get weather" }));
 

@@ -89,7 +89,9 @@ export function BlockedRunners(props: BlockedRunnersProps): JSX.Element {
           className="m-0 flex list-none flex-col gap-2 p-0 text-body"
         >
           <Effect tag="blocked">
-            They can&apos;t see your entries, your closet, or find you in search
+            They can&apos;t see your shared runs or your closet, or find you in
+            search. Anything you made public can still be seen by anyone on the
+            web.
           </Effect>
           <Effect tag="blocked">
             You won&apos;t see them in the feed or in search

@@ -255,7 +255,7 @@ describe("DeleteWithRuns: the two actions", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "It's on 38 runs. It's already retired, so it's out of the picker.",
+        "It's on 38 runs. It's already retired, so it won't show up when you pick a kit.",
       ),
     ).toBeVisible();
     expect(screen.queryByText(/Retir(e it instead|ing takes)/u)).toBeNull();

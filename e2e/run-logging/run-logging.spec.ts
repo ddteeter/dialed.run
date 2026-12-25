@@ -387,10 +387,10 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
     // Drawn with its dot, which is said as a comma (#1639 A9).
-    const waiting = page.getByText(/^Suggestion comes with the weather/u);
+    const waiting = page.getByText(/^The suggestion comes with the weather/u);
     await expect(waiting).toBeVisible();
     expect(await drawnTextsOf(waiting)).toEqual([
-      "Suggestion comes with the weather · usually under a minute.",
+      "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
     ]);
     // The reading arrives as the attach would leave it; A2's poll finds it.
     observations.push(

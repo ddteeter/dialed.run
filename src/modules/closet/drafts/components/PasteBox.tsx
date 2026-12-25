@@ -35,7 +35,12 @@ function leftOverGroups(outcome: PasteOutcome) {
     {
       key: "not-links",
       lines: outcome.notLinks,
-      heading: <p className="m-0 text-small">These lines aren&apos;t links.</p>,
+      heading: (
+        <p className="m-0 text-small">
+          We couldn&apos;t use these lines. Each one needs a full link, starting
+          with https://.
+        </p>
+      ),
     },
     {
       key: "no-room",
@@ -44,8 +49,9 @@ function leftOverGroups(outcome: PasteOutcome) {
         <>
           <p className="m-0 text-small font-semibold">These didn&apos;t fit.</p>
           <p className="m-0 text-small">
-            Up to 50 a paste, and 100 drafts at once. Add or remove some, then
-            read these.
+            We read 50 links at a time and keep up to 100 drafts. If you have
+            100, add some to your closet or remove some first, then try these
+            again.
           </p>
         </>
       ),

@@ -602,7 +602,7 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     expect(actions.loadContext).not.toHaveBeenCalled();
     fireEvent.click(wrong);
     expect(
-      await screen.findByRole("heading", { name: "What's wrong with it?" }),
+      await screen.findByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(actions.loadContext).toHaveBeenCalledWith({
       data: { productId: "prod-1" },
@@ -647,14 +647,14 @@ describe("GarmentDetail: WRONG? › (R-74, R48·129)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(
-        screen.queryByRole("heading", { name: "What's wrong with it?" }),
+        screen.queryByRole("heading", { name: "Suggest a correction" }),
       ).toBeNull();
     });
     // Closed is gone, not a shut dialog left behind.
     expect(document.querySelectorAll("dialog")).toHaveLength(shut);
     fireEvent.click(screen.getByRole("button", { name: WRONG }));
     expect(
-      await screen.findByRole("heading", { name: "What's wrong with it?" }),
+      await screen.findByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(actions.loadContext).toHaveBeenCalledTimes(2);
   });

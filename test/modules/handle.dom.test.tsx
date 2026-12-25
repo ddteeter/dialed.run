@@ -265,7 +265,7 @@ describe("D's under-review band (R-62; round 28 #6)", () => {
     expect([...band.children].map((line) => line.textContent)).toStrictEqual([
       "Hidden while we check",
       "Other runners can't see this while we look at it.",
-      "You can still delete it.",
+      "You can still change its pieces or delete it.",
     ]);
     // First under the heading row, before the strip: "the band at the top".
     const heading = screen.getByRole("heading", { name: "Your run" });

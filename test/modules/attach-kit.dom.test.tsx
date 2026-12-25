@@ -749,7 +749,7 @@ describe("AttachKit: most likely", () => {
     expect(block).toContainElement(none);
     expect(
       screen.getByText(
-        "Pick what you wore. After a few runs here, we’ll suggest it.",
+        "Pick what you wore. We’ll suggest a kit next time the weather is like this.",
       ),
     ).toBeVisible();
     expect(block).not.toHaveClass("rounded-card");
@@ -772,7 +772,7 @@ describe("AttachKit: most likely", () => {
     expect(none).toBeVisible();
     // Said once, by the region; with no measure in it, drawn once too.
     expect(none.textContent).toBe("No weather on this run, so no suggestion.");
-    expect(screen.queryByText(/After a few runs here/)).toBeNull();
+    expect(screen.queryByText(/next time the weather is like this/)).toBeNull();
   });
 
   it("treats a suggestion that failed to load as no suggestion", async () => {
@@ -1772,11 +1772,9 @@ describe("AttachKit: a kit is required", () => {
   it("offers the way out: the run stays in the queue", async () => {
     await renderWithRouter(attach());
 
-    const out = screen.getByRole("link", { name: "leave it in the queue" });
+    const out = screen.getByRole("link", { name: "leave it for later" });
     expect(out).toHaveAttribute("href", "/runs");
-    expect(out.closest("p")).toHaveTextContent(
-      "Not now — leave it in the queue.",
-    );
+    expect(out.closest("p")).toHaveTextContent("Not now — leave it for later.");
     // Centred under the phone's full-width NEXT; from 720 NEXT hugs the
     // column's left and the line sits under it (R58·293).
     expect(out.closest("p")).toHaveClass("text-center", "wide:text-left");
@@ -2839,15 +2837,15 @@ describe("AttachKit: weather on its way (Round 62 · 351, #1107)", () => {
     );
     expect(within(pending).getByText("Most likely")).toHaveClass("text-muted");
     const waiting = within(pending).getByText(
-      /^Suggestion comes with the weather/u,
+      /^The suggestion comes with the weather/u,
     );
     expect(waiting).toHaveClass("text-body", "font-semibold");
     // The dot drawn, said as a comma (#1634, A10's pattern).
     expect(drawnText(waiting)).toBe(
-      "Suggestion comes with the weather · usually under a minute.",
+      "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
     );
     expect(saidText(waiting)).toBe(
-      "Suggestion comes with the weather, usually under a minute.",
+      "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
     );
     // Not asked: with no conditions it could only say none.
     expect(prefillFor).not.toHaveBeenCalled();
@@ -3231,7 +3229,7 @@ describe("AttachKit: the suggestion is said when it comes (#1634 A7)", () => {
     expect(line).toHaveAttribute("aria-hidden", "true");
     expect(line).toHaveClass("text-body", "font-semibold");
     expect(saidText(region("most-likely"))).toBe(
-      "Pick what you wore. After a few runs here, we’ll suggest it.",
+      "Pick what you wore. We’ll suggest a kit next time the weather is like this.",
     );
 
     // Said once: the filter's count takes the region, and the line is

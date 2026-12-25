@@ -412,7 +412,7 @@ describe("Au5 · Request access", () => {
     await user.type(screen.getByLabelText("Email"), "sam");
     await user.click(screen.getByRole("button", { name: "Send request" }));
     expect(
-      await screen.findByText("That does not look like an email address."),
+      await screen.findByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });

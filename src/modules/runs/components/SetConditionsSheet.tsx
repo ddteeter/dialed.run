@@ -117,8 +117,8 @@ export function SetConditionsSheet(
             {/* No kicker: the sheet's own title says "No weather saved"
                 (R55·173), so the box would say it twice (R58·298). */}
             <p className="m-0 text-body">
-              We have no record for that hour. Set the conditions yourself and
-              the run still counts.
+              We couldn&apos;t get the weather for that hour. Set the conditions
+              yourself, or try again.
             </p>
             {/* A sheet's pair (R54·167.1, D-186): the ink pill and the
                 hairline pill, each the sheet's width and stacked

@@ -189,7 +189,7 @@ export function CalibrateForm({
         options={THERMAL_OPTIONS}
         optionLabels={answerLabels(tempUnit)}
         optionNotes={offsetLabels(tempUnit)}
-        hint="The offset is visible on purpose. You'll see it change as we learn."
+        hint="The Call uses this when it picks your kit. You can change it anytime."
         value={thermalLevel}
         field={form.field}
         onChange={setThermalLevel}
@@ -277,7 +277,7 @@ interface FieldBinding {
  * the field goes; the chip's "×" brings the field back empty (R55·228
  * (d) dropped "Change city"). "Use my location" is a text button under
  * the field: in flight it breathes; granted → chip; denied → focus to the
- * field, and under the button the line "Location's off. Type your city
+ * field, and under the button the line "We couldn't get your location. Type your city
  * instead." (not yellow), until a city is typed.
  */
 function WhereYouRun({
@@ -388,7 +388,7 @@ function WhereYouRun({
         // the device, and the field is the way on. Under the action it
         // answers (R55·228 (b)).
         <p className="m-0 text-small text-quiet">
-          Location&rsquo;s off. Type your city instead.
+          We couldn&rsquo;t get your location. Type your city instead.
         </p>
       ) : undefined}
     </div>

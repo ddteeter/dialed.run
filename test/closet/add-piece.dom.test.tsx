@@ -85,7 +85,7 @@ describe("the first step", () => {
     expect(pasteBox()).toHaveAttribute("type", "url");
     expect(pasteBox()).toHaveAttribute("placeholder", "https://");
     expect(pasteBox()).toHaveAccessibleDescription(
-      "We fill what the shop's page says. You set size and colour.",
+      "We fill in what the store page says. You set the size and color.",
     );
     expect(continuePill()).toHaveAttribute("type", "submit");
     expect(screen.getByRole("button", { name: "Add by hand" })).toHaveAttribute(

@@ -77,11 +77,11 @@ describe("WRONG?'s sheet (R48·129)", () => {
   it("asks what's wrong, names the product once it has read it, and says what it changes", async () => {
     const { loadContext } = renderSheet();
     expect(
-      screen.getByRole("heading", { name: "What's wrong with it?" }),
+      screen.getByRole("heading", { name: "Suggest a correction" }),
     ).toBeVisible();
     expect(
       screen.getByText(
-        "This fixes it for every runner. Your own garment keeps what you entered.",
+        "If we agree, we'll fix it for every runner. Your own piece keeps what you entered.",
       ),
     ).toBeVisible();
     const named = await screen.findByText(kicker("Janji · AFO Middle Layer"));
@@ -400,7 +400,7 @@ describe("WRONG?'s sheet, closer", () => {
     const user = userEvent.setup();
     renderSheet();
     expect(
-      screen.getByRole("dialog", { name: "What's wrong with it?" }),
+      screen.getByRole("dialog", { name: "Suggest a correction" }),
     ).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "Wind" }));
     await user.click(screen.getByRole("radio", { name: "Yes" }));

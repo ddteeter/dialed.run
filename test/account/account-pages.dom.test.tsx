@@ -409,7 +409,7 @@ describe("CheckEmail (Au4)", () => {
     expect(resendButton()).toBeVisible();
   });
 
-  it("signed out, offers Start over and log-in — and never says 'You're signed in'", async () => {
+  it("signed out, offers Start over and log-in — and never says 'You're logged in'", async () => {
     await renderWithRouter(
       <CheckEmail
         email="maya@example.com"
@@ -430,7 +430,7 @@ describe("CheckEmail (Au4)", () => {
     expect(
       screen.getByText(/^Continue without confirming\?/u).closest("p"),
     ).toHaveTextContent("Continue without confirming? Log in");
-    expect(screen.queryByText(/signed in/u)).toBeNull();
+    expect(screen.queryByText(/logged in/u)).toBeNull();
   });
 
   it("signed in, says so and offers the closet, as round 26 draws it", async () => {
@@ -443,11 +443,11 @@ describe("CheckEmail (Au4)", () => {
       />,
     );
     expect(
-      screen.getByText(/^You're signed in\./u).closest("p"),
-    ).toHaveTextContent("You're signed in. Carry on to your closet ›");
+      screen.getByText(/^You're logged in\./u).closest("p"),
+    ).toHaveTextContent("You're logged in. Go to dialed.run ›");
     // The chevron is drawn and not said: the link is the way in already.
     const closet = screen.getByRole("link", {
-      name: "Carry on to your closet",
+      name: "Go to dialed.run",
     });
     expect(closet).toHaveAttribute("href", "/");
     expect(within(closet).getByText("›")).toHaveAttribute(
@@ -465,7 +465,7 @@ describe("LinkLanding", () => {
       "Confirmed",
       "text-dialed-text",
       "Email confirmed",
-      "Your runs can go on the feed now.",
+      "New runs follow your sharing setting. Runs you've already logged stay private until you share them.",
       "Open the feed",
       "/feed",
     ],
@@ -492,7 +492,7 @@ describe("LinkLanding", () => {
       "Link expired",
       "text-cold-text",
       "That link has expired",
-      "Links work for 24 hours. Log in and we'll send a fresh one.",
+      "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
       "Log in to resend",
       "/auth/login?redirect=%2Faccount%2Fcheck-email",
     ],
@@ -1175,7 +1175,7 @@ describe("ChangeEmail (ACC-8)", () => {
     await fillChange(user, "not-an-address");
     await user.click(sendLink());
     expect(
-      await screen.findByText("That does not look like an email address."),
+      await screen.findByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     expect(request).not.toHaveBeenCalled();
   });

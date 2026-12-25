@@ -127,7 +127,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await expect(
     page.getByText(
-      "The offset is visible on purpose. You'll see it change as we learn.",
+      "The Call uses this when it picks your kit. You can change it anytime.",
     ),
   ).toBeVisible();
   await expect(thermal).toContainText(/[+−]\d+°/u);

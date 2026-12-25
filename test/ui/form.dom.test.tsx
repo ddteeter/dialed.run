@@ -3341,7 +3341,7 @@ describe("a message drawn in marks is said in words (R-179)", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Username — Handles can't start with an underscore.",
+        name: "Username — Usernames can't start with an underscore.",
       }),
     ).toBeVisible();
     // A message drawn in plain words is said as it is.

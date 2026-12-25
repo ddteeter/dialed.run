@@ -23,7 +23,6 @@ import {
   ACTION_PRIMARY,
   ControlFailureBand,
   DeskSplit,
-  Dot,
   Drawn,
   FlowStep,
   FormStatus,
@@ -743,7 +742,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
                   data-target="inline"
                   className="font-semibold text-cold-text"
                 >
-                  leave it in the queue
+                  leave it for later
                 </Link>
                 .
               </p>
@@ -908,9 +907,8 @@ function WeatherOnItsWay(): JSX.Element {
         Most likely
       </Mono>
       <span className="text-body font-semibold">
-        Suggestion comes with the weather
-        <Dot />
-        usually under a minute.
+        The suggestion comes with the weather. That can take a couple of hours
+        after a run ends. Pick from the closet for now.
       </span>
     </div>
   );
@@ -1144,7 +1142,8 @@ function NoUsualKit({
       </Drawn>
       {isTempKnown ? (
         <span className="text-small text-label">
-          Pick what you wore. After a few runs here, we&rsquo;ll suggest it.
+          Pick what you wore. We&rsquo;ll suggest a kit next time the weather is
+          like this.
         </span>
       ) : undefined}
     </div>

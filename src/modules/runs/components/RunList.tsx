@@ -68,7 +68,9 @@ export function RunList({
         className="flex flex-col gap-4"
       >
         <Bracketed>No runs yet</Bracketed>
-        <p className="m-0 text-body">Upload a file or enter one by hand.</p>
+        <p className="m-0 text-body">
+          Upload a file from your watch or running app, or enter a run by hand.
+        </p>
         <Link to="/runs/new" className={`target ${INK_PILL} no-underline`}>
           Log a run
         </Link>

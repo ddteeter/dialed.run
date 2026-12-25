@@ -66,7 +66,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
     expect(settingsLink).toHaveAttribute("href", "/account/notifications");
     expect(settingsLink).toHaveClass("underline");
     expect(settingsLink.closest("p")).toHaveTextContent(
-      "Change every kind in Settings › Notifications.",
+      "See every kind of email in Settings › Notifications.",
     );
   });
 
@@ -254,7 +254,7 @@ describe("UnsubscribeLanding (round 27 #8)", () => {
         "We'll stop emailing ma•••@example.com when a run lands on Strava. Account emails don't change.",
       ),
     ).toBeVisible();
-    expect(screen.getByText(/^Change every kind in/u)).toBeVisible();
+    expect(screen.getByText(/^See every kind of email in/u)).toBeVisible();
     // No band before anything has failed.
     expect(screen.queryByText("Still subscribed")).toBeNull();
     expect(unsubscribe).not.toHaveBeenCalled();

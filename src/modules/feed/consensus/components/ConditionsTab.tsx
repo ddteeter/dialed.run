@@ -363,8 +363,8 @@ function CityForm({
         Where do you run?
       </h2>
       <p className="m-0 text-lead">
-        Location is off. Type your city and we&rsquo;ll match its weather
-        instead.
+        We couldn&rsquo;t get your location. Type your city and we&rsquo;ll
+        match its weather instead.
       </p>
       <CityFinder
         name="cityLabel"

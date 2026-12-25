@@ -479,7 +479,9 @@ describe("R: a run with no place (Round 62 · 354)", () => {
     expect(
       within(sheet).queryByRole("button", { name: "Try again" }),
     ).toBeNull();
-    expect(sheet).not.toHaveTextContent("We have no record for that hour");
+    expect(sheet).not.toHaveTextContent(
+      "We couldn't get the weather for that hour",
+    );
   });
 
   it("offers only Add where you run when R2b is not offered", async () => {
@@ -513,7 +515,7 @@ describe("R2b: no weather saved", () => {
     expect(box).toHaveClass("border-ink");
     expect(box).not.toHaveTextContent("No weather saved");
     expect(box).toHaveTextContent(
-      "We have no record for that hour. Set the conditions yourself and the run still counts.",
+      "We couldn't get the weather for that hour. Set the conditions yourself, or try again.",
     );
     expect(
       within(sheet).getByRole("button", { name: "Set conditions" }),

@@ -46,7 +46,7 @@ describe("what the screen leads with", () => {
     );
 
     expect(
-      screen.getByText(/can't see your entries, your closet/),
+      screen.getByText(/can't see your shared runs or your closet/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/won't see them in the feed or in search/),
@@ -102,7 +102,7 @@ describe("what the screen leads with", () => {
     }
     // The words sit in the second column, apart from the tag.
     expect(lines[0]?.lastElementChild).toHaveTextContent(
-      /^They can't see your entries/u,
+      /^They can't see your shared runs/u,
     );
   });
 });

@@ -27,6 +27,7 @@ import { APPEAL_ADDRESS, CONTACT_ADDRESS } from "../../lib/contracts/contact";
 import { outboxBehindSentence } from "../../lib/copy";
 import { counted } from "../../lib/counted";
 import { EXPORT_LINK_DAYS } from "../../lib/contracts/data-export";
+import { ACCESS_CONFIRM_HOURS } from "../../lib/contracts/access";
 import {
   COPYRIGHT_NOTICE_CLAUSE,
   GARMENT_PHOTO_REMOVED,
@@ -261,7 +262,7 @@ function receiptBody(
   if (template.confirmToken === undefined) return `${hidden}${decides}`;
   const about = aboutSentence(template.about, origin);
   if (isWaitingOnConfirm(template)) {
-    return `${hidden}It isn't hidden yet. To have it hidden while we look, confirm this request. ${decides}${about}`;
+    return `${hidden}It isn't hidden yet. Confirm this request so we can hide it while we look. ${decides}${about}`;
   }
   const already = template.isHidden
     ? " The image is already hidden while we look."
@@ -277,7 +278,7 @@ function receiptBody(
 function aboutSentence(about: RemovalReceipt["about"], origin: string): string {
   if (about === undefined) return "";
   if (about.kind === "elsewhere") {
-    return ` This email is about a request for something that isn't on ${new URL(origin).host}. Only confirm it if you sent us that request.`;
+    return ` This email is about a request we couldn't match to a photo or kit on ${new URL(origin).host}. Only confirm it if you sent us that request.`;
   }
   const kit = `${origin}/kit/${about.entryId}`;
   return about.kind === "kit"
@@ -409,9 +410,9 @@ const CONTENT: {
   existing_account: (_template, { origin }) => {
     return {
       subject: "You already have a dialed.run account",
-      body: "Someone, probably you, tried to create an account with this address. It already has one.",
+      body: "Someone, probably you, tried to use this address for a dialed.run account. It already has one.",
       button: logIn(origin),
-      foot: "Forgot the password? Reset it from the log-in page. Didn't try to sign up? Ignore this; nothing changed.",
+      foot: "Forgot the password? Reset it from the log-in page. Wasn't you? Ignore this; nothing changed.",
     };
   },
   reset_password: (template, { origin }) => {
@@ -450,7 +451,7 @@ const CONTENT: {
       subject: "Confirm your place on the dialed.run list",
       body: "Someone asked to join dialed.run with this address. If it was you, confirm it here:",
       button: { label: "Confirm my email", href: template.url },
-      foot: "If it wasn't, ignore this email and nothing happens.",
+      foot: `This link expires in ${String(ACCESS_CONFIRM_HOURS)} hours. If it wasn't you, ignore this email and nothing happens.`,
     };
   },
   email_changed: (template, { origin }) => {
@@ -485,7 +486,7 @@ const CONTENT: {
       subject: "Your dialed.run account is open again",
       body: `${reopened(template.handle)} You can log in, and your runs are back as you shared them.`,
       button: logIn(origin),
-      foot: "Your handle is still yours.",
+      foot: "Your username is still yours.",
     };
   },
   invite: (template, { origin }) => {

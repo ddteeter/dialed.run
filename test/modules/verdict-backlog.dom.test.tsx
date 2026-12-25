@@ -879,7 +879,7 @@ describe("VerdictBacklog: Enter on a control inside the row (#2241)", () => {
     expect(fireEvent.keyDown(control(), { key: "Enter" })).toBe(true);
 
     expect(saveRow).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).not.toHaveTextContent("Pick an outfit");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Pick a kit");
   });
 
   it("still saves nothing when the row has all it needs", async () => {
@@ -1054,9 +1054,7 @@ describe("VerdictBacklog: saving", () => {
     fireEvent.keyDown(here(), { key: "Enter" });
 
     await waitFor(() => {
-      expect(screen.getByRole("status").textContent).toContain(
-        "Pick an outfit",
-      );
+      expect(screen.getByRole("status").textContent).toContain("Pick a kit");
     });
     expect(saveRow).not.toHaveBeenCalled();
   });
@@ -1085,7 +1083,7 @@ describe("VerdictBacklog: saving", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain(
-        "Could not save",
+        "We couldn't save",
       );
     });
     expect(rowsOf()[0]).not.toHaveAttribute("data-saved");
@@ -1876,9 +1874,7 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
     fireEvent.click(within(first()).getByRole("button", { name: "Log it" }));
 
     expect(saveRow).not.toHaveBeenCalled();
-    expect(refusal()).toHaveTextContent(
-      /^Pick an outfit for this run first\.$/u,
-    );
+    expect(refusal()).toHaveTextContent(/^Pick a kit for this run first\.$/u);
     expect(refusal()).toHaveClass("desk:hidden");
     // On the card it was pressed on, and no other.
     expect(first().contains(refusal())).toBe(true);
@@ -1887,7 +1883,7 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
     );
     // Heard once: the status region is saying it.
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Pick an outfit for this run first.",
+      "Pick a kit for this run first.",
     );
     expect(refusal()?.firstElementChild).toHaveAttribute("aria-hidden", "true");
 

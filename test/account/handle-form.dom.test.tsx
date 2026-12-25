@@ -215,7 +215,7 @@ describe("Next", () => {
     await user.click(next());
 
     const message =
-      "You've changed your handle 3 times in 30 days. You can change it again on Mon, Dec 14.";
+      "You've changed your username 3 times in 30 days. You can change it again on Mon, Dec 14.";
     const band = await screen.findByText(message);
     const failure = band.closest("[data-part=failure-band]");
     expect(failure).toHaveTextContent(/Not changed/u);

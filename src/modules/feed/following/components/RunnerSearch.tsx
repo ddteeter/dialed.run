@@ -28,7 +28,7 @@ import type { FollowAction, UnfollowAction } from "./Follow";
  *   the one place a stranger sees you, so they see least.
  * - **While typing, results sit under the field and the field's trailing
  *   label breathes** — `[ Searching ]`, the brackets the waiting device.
- * - **None: "No runner called @x."** — only after a search has happened,
+ * - **None: "No runner found for @x."** — only after a search has happened,
  *   never at rest, where it would accuse the runner of having no friends
  *   before they typed.
  * - At desk it is the 620 column (the route's `max-w-column`), not the
@@ -47,11 +47,11 @@ const SEARCHING = "Searching";
  * runner called @@maya." (#2293).
  */
 function noRunnerCalled(prefix: string): string {
-  return `No runner called @${normalizeUsername(prefix)}.`;
+  return `No runner found for @${normalizeUsername(prefix)}.`;
 }
 
 /**
- * The drawn "No runner called @x.", hidden from a reader while the region
+ * The drawn "No runner found for @x.", hidden from a reader while the region
  * is saying it, so it is heard once (#1123, the owner's rule of
  * 2026-12-03). The region moves on to "Searching" while this still shows,
  * and the paragraph is heard again then.
@@ -123,7 +123,7 @@ export function RunnerSearch({
       setSaid(searchOutcome(trimmed, found.length));
     } catch (error: unknown) {
       // A read that failed, not an empty answer: say so, and offer the
-      // same search again rather than "No runner called".
+      // same search again rather than "No runner found for".
       if (latest.current !== trimmed) return;
       setResults([]);
       setSearched(undefined);
@@ -147,8 +147,8 @@ export function RunnerSearch({
       <div className="field-box flex min-h-12 items-center gap-3 rounded-field border border-hairline bg-ground px-4">
         <input
           type="search"
-          aria-label="Search by name"
-          placeholder="Search by name"
+          aria-label="Search by username"
+          placeholder="Search by username"
           value={prefix}
           onChange={(event) => {
             void runSearch(event.target.value);

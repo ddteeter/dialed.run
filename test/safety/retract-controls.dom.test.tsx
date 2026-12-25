@@ -102,7 +102,7 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone.",
+        "This deletes your verdict, kit and any photos for this run, for everyone. The Call stops using them. The run stays. This can't be undone.",
       ),
     ).toBeTruthy();
     expect(retract).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "It comes off this entry for everyone. The entry and its other photos stay. This can't be undone.",
+        "This deletes the photo for everyone. Everything else on this run stays. This can't be undone.",
       ),
     ).toBeTruthy();
     expect(deletePhoto).not.toHaveBeenCalled();
@@ -275,7 +275,7 @@ describe("DeleteRun", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Its entry, verdict and photos go with it, and so does any file you uploaded for it. This can't be undone.",
+        "This deletes the run from your log. This can't be undone.",
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));

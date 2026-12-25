@@ -28,7 +28,7 @@ export function DeleteRun({
       <ConfirmLink
         label="Delete this run"
         heading="Delete this run?"
-        body="Its entry, verdict and photos go with it, and so does any file you uploaded for it. This can't be undone."
+        body="This deletes the run from your log. This can't be undone."
         verb="Delete"
         pendingVerb="Deleting"
         kicker="Not deleted"

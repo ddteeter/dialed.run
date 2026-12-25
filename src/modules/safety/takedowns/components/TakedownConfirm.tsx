@@ -69,7 +69,7 @@ export function TakedownConfirm({
       <p className="m-0 text-body">
         {isForAddress
           ? "Confirm that you asked us to remove an image at this address."
-          : "Confirm that you asked us to remove an image. Then we hide it while we look."}
+          : "Confirm that you asked us to remove an image. Then we can hide it while we look."}
       </p>
     </ConfirmRequestPanel>
   );

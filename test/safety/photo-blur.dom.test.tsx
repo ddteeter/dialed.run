@@ -241,7 +241,7 @@ describe("with blur on", () => {
       expect(screen.getByText("Tap to blur")).toBeInTheDocument();
     });
     expect(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     ).toBeInTheDocument();
   });
 });
@@ -264,7 +264,7 @@ describe("tapping", () => {
     });
 
     await user.click(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     );
 
     await waitFor(() => {
@@ -290,7 +290,7 @@ describe("tapping", () => {
     });
 
     await user.click(
-      screen.getByLabelText("Outfit photo. Tap a spot to blur it."),
+      screen.getByLabelText("Your photo. Tap a spot to blur it."),
     );
 
     // "Auto-blur covered" is a claim about detection; a tap is not one, and
@@ -317,7 +317,7 @@ describe("tapping", () => {
     await waitFor(() => {
       expect(screen.getByText(/Auto-blur found nothing/)).toBeInTheDocument();
     });
-    const photo = screen.getByLabelText("Outfit photo. Tap a spot to blur it.");
+    const photo = screen.getByLabelText("Your photo. Tap a spot to blur it.");
 
     // The same point twice: the second tap lands inside the first spot.
     await user.click(photo);
@@ -427,7 +427,7 @@ describe("with blur turned off", () => {
     // Round 22, item 22: the same paragraph, now saying blur is off —
     // plain body copy, not a warning colour.
     expect(outcome).toHaveTextContent(
-      "Faces won't be blurred. Anyone in this photo can be recognised.",
+      "Faces won't be blurred. Anyone in this photo can be recognized.",
     );
     expect(outcome).toHaveClass("text-small");
     expect(outcome.className).not.toMatch(/failure|hiviz|cold/u);
@@ -1034,7 +1034,7 @@ describe("the keyboard path (R-84(b))", () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          "Faces won't be blurred. Anyone in this photo can be recognised.",
+          "Faces won't be blurred. Anyone in this photo can be recognized.",
         ),
       ).toBeInTheDocument();
     });

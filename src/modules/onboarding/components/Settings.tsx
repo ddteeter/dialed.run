@@ -815,7 +815,7 @@ export function NotificationSettings({
       </NotificationKind>
       <NotificationKind
         title="Account and security"
-        when="Confirming your email, password and email changes."
+        when="Confirming your email, resetting your password, and changes to your account."
       >
         <FixedEmail text="Always sent" />
       </NotificationKind>

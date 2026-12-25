@@ -173,10 +173,10 @@ describe("garmentFormSchema", () => {
    */
   it.each([
     ["name", "", "Give it a name."],
-    ["name", "x".repeat(81), "Keep the name under 80 characters."],
-    ["brand", "b".repeat(61), "Keep the brand under 60 characters."],
-    ["size", "s".repeat(21), "Keep the size under 20 characters."],
-    ["color", "c".repeat(31), "Keep the color under 30 characters."],
+    ["name", "x".repeat(81), "Keep the name to 80 characters."],
+    ["brand", "b".repeat(61), "Keep the brand to 60 characters."],
+    ["size", "s".repeat(21), "Keep the size to 20 characters."],
+    ["color", "c".repeat(31), "Keep the colorway to 30 characters."],
     [
       "productUrl",
       "ftp://example.com",
@@ -334,10 +334,10 @@ describe("text as it is typed", () => {
   });
 
   it.each([
-    ["name", "Keep the name under 80 characters."],
-    ["brand", "Keep the brand under 60 characters."],
-    ["size", "Keep the size under 20 characters."],
-    ["color", "Keep the color under 30 characters."],
+    ["name", "Keep the name to 80 characters."],
+    ["brand", "Keep the brand to 60 characters."],
+    ["size", "Keep the size to 20 characters."],
+    ["color", "Keep the colorway to 30 characters."],
     ["colorHex", "Use a six-digit hex like #1f2a44."],
     ["productUrl", "That link is too long. Paste the shop page's address."],
   ])(

@@ -63,7 +63,7 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
     });
     await findARunner.click();
     await hydrated(page);
-    await typeSlowly(page.getByPlaceholder("Search by name"), handle);
+    await typeSlowly(page.getByPlaceholder("Search by username"), handle);
     const row = page.getByRole("listitem").filter({ hasText: handle });
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
     await scene(page, "Find a runner · by their handle", {

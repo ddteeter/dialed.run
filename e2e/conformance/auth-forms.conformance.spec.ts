@@ -375,7 +375,7 @@ test.describe("Au · phone", () => {
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(
-      page.getByText("That does not look like an email address."),
+      page.getByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     await expect(page.getByLabel("Email")).toBeFocused();
     await expect(page.locator(`${PANEL} [data-part='form']`)).toHaveAttribute(

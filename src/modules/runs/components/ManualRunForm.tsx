@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
+import { effortWords } from "../../../lib/contracts/runs";
 import { metresPer, UNIT_NAMES } from "../../../lib/contracts/measures";
 import { isOneOf } from "../../../lib/narrow";
 import {
@@ -294,7 +295,7 @@ export function ManualRunForm({
             <option value="">Not set</option>
             {EFFORTS.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {effortWords[value]}
               </option>
             ))}
           </Select>

@@ -177,9 +177,9 @@ test("search never finds a runner who has not confirmed their address", async ({
   try {
     await page.goto("/feed/search");
     await hydrated(page);
-    await page.getByPlaceholder("Search by name").fill(waitingUsername);
+    await page.getByPlaceholder("Search by username").fill(waitingUsername);
     // Drawn under the field, and said by the screen's one status region.
-    const nobody = `No runner called @${waitingUsername}.`;
+    const nobody = `No runner found for @${waitingUsername}.`;
     await expect(
       page.getByRole("paragraph").filter({ hasText: nobody }),
     ).toBeVisible();
@@ -204,7 +204,7 @@ test("search finds a runner who has confirmed, as a row with Follow", async ({
     await page.setViewportSize(PHONE);
     await page.goto("/feed/search");
     await hydrated(page);
-    await page.getByPlaceholder("Search by name").fill(username);
+    await page.getByPlaceholder("Search by username").fill(username);
 
     const row = page.getByRole("listitem").filter({ hasText: username });
     await expect(row.getByRole("link", { name: username })).toBeVisible();

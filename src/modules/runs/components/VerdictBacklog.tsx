@@ -620,7 +620,7 @@ export function VerdictBacklog({
           message: classifyFailure(error).message,
         }),
       );
-      setSaid(`Could not save ${dayOf(row)}. Try again.`);
+      setSaid(`We couldn't save ${dayOf(row)}. Try again.`);
     } finally {
       setSaving((now) => now - 1);
     }
@@ -767,7 +767,7 @@ interface BacklogRowState {
  * press did nothing. The field message's look, the system's mark for "this
  * was not accepted"; a guess, on design 461's delta list.
  */
-const PICK_FIRST = "Pick an outfit for this run first.";
+const PICK_FIRST = "Pick a kit for this run first.";
 
 function RowRefusal({
   runId,

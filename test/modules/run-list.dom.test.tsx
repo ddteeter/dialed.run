@@ -72,7 +72,9 @@ describe("R: the empty list", () => {
     expect(empty).toHaveAttribute("data-state", "empty");
     expect(empty).toHaveTextContent("[No runs yet]");
     expect(
-      screen.getByText("Upload a file or enter one by hand."),
+      screen.getByText(
+        "Upload a file from your watch or running app, or enter a run by hand.",
+      ),
     ).toBeVisible();
     const log = screen.getByRole("link", { name: "Log a run" });
     expect(log).toHaveAttribute("href", "/runs/new");

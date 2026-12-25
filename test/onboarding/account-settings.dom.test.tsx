@@ -252,7 +252,7 @@ describe("NotificationSettings", () => {
       ["Useful on your runs", "When a runner finds your run useful."],
       [
         "Account and security",
-        "Confirming your email, password and email changes.",
+        "Confirming your email, resetting your password, and changes to your account.",
       ],
     ] as const) {
       const heading = screen.getByRole("heading", { name: title });

@@ -349,6 +349,9 @@ describe("ManualRunForm: effort is optional", () => {
     expect(
       [...(select?.options ?? [])].map((option) => option.value),
     ).toStrictEqual(["", "easy", "steady", "workout", "race"]);
+    expect(
+      [...(select?.options ?? [])].map((option) => option.textContent),
+    ).toStrictEqual(["Not set", "Easy", "Steady", "Workout", "Race"]);
     expect(screen.getByRole("option", { name: "Not set" })).toBeInTheDocument();
   });
 });

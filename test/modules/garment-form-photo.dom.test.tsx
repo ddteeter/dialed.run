@@ -481,11 +481,13 @@ describe("GarmentForm: a picked photo", () => {
 
     const band = await screen.findByText("Photo not added");
     const region = band.closest("[data-part='failure-band']");
-    expect(region).toHaveTextContent("Garment saved, photo didn't. Try again?");
+    expect(region).toHaveTextContent(
+      "Your piece is saved, but the photo didn't upload.",
+    );
     expect(region).toHaveTextContent("IMG_2231.HEIC isn't a JPG, PNG or WebP.");
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     // The fields have gone, because the row exists.
@@ -547,12 +549,15 @@ describe("GarmentForm: a picked photo", () => {
     await user.click(screen.getByRole("button", { name: "Use this photo" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Photo not added");
-    const drawn = screen.getByText("Garment saved, photo didn't. Try again?", {
-      selector: "[data-part='failure-band'] span",
-    });
+    const drawn = screen.getByText(
+      "Your piece is saved, but the photo didn't upload.",
+      {
+        selector: "[data-part='failure-band'] span",
+      },
+    );
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     expect(drawn).toHaveAttribute("aria-hidden", "true");
@@ -653,7 +658,7 @@ describe("GarmentForm: a picked photo", () => {
     // The cause, and only the cause: "Nothing changed." under "Garment
     // saved, photo didn't." would contradict the garment that saved.
     expect(refused).toHaveTextContent(
-      "Photo not addedGarment saved, photo didn't. Try again?We had a problem on our end.Pick another",
+      "Photo not addedYour piece is saved, but the photo didn't upload.We had a problem on our end.Pick another",
     );
     expect(refused).not.toHaveTextContent("Nothing changed");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -661,7 +666,7 @@ describe("GarmentForm: a picked photo", () => {
     // through the screen's one status region — not just the visible band.
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
   });
@@ -989,7 +994,7 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
     ).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     // The refused file is let go: the well shows the stored photo again.

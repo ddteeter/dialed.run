@@ -113,7 +113,7 @@ function sheetWords(
   return isRetired
     ? {
         heading: `Delete the ${name}?`,
-        lead: `${on} It's already retired, so it's out of the picker.`,
+        lead: `${on} It's already retired, so it won't show up when you pick a kit.`,
       }
     : {
         heading: `Delete the ${name}? Retire it instead.`,

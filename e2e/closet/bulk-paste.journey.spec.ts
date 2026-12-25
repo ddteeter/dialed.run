@@ -53,7 +53,11 @@ test("closet add -> paste links -> drafts filled from their reads -> add the fil
     await expect(
       page.getByText(/^2 filled · 1 (?:reading|needs you)$/u),
     ).toBeVisible();
-    await expect(page.getByText("These lines aren't links.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "We couldn't use these lines. Each one needs a full link, starting with https://.",
+      ),
+    ).toBeVisible();
     await expect(box).toHaveValue("Harrier half-zip");
     const halfZip = page.getByRole("link", { name: /Merino half-zip/u });
     await expect(halfZip).toContainText("Harrier · Half-zip");

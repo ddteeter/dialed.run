@@ -137,7 +137,7 @@ export function CorrectionSheet(
     <Sheet
       open={open}
       onClose={onClose}
-      label={isReceipt ? "Thanks. We'll check it." : "What's wrong with it?"}
+      label={isReceipt ? "Thanks. We'll check it." : "Suggest a correction"}
       kicker={isReceipt ? "Correction sent" : undefined}
     >
       {isReceipt ? (
@@ -248,7 +248,8 @@ function CorrectionForm({
       />
       <ProductKicker context={context} />
       <p className="m-0 text-small text-quiet">
-        This fixes it for every runner. Your own garment keeps what you entered.
+        If we agree, we&apos;ll fix it for every runner. Your own piece keeps
+        what you entered.
       </p>
       <ChoiceList<CorrectionField>
         name="field"

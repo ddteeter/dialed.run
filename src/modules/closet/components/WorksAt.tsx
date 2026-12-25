@@ -682,7 +682,7 @@ export function WorksAt({
       </WorksAtHeading>
       {span === undefined ? (
         <p className="m-0 text-small text-muted">
-          <Bracketed>Untested</Bracketed>
+          <Bracketed>No temps yet</Bracketed>
         </p>
       ) : (
         <WorksAtForm search={search} span={span} tempUnit={tempUnit} />

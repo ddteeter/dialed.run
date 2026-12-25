@@ -27,7 +27,7 @@ const LINK_CLASS = "font-bold text-ink underline underline-offset-4";
 function SettingsFoot(): JSX.Element {
   return (
     <p className="m-0 border-t border-hairline pt-3 text-body text-quiet">
-      Change every kind in{" "}
+      See every kind of email in{" "}
       <Link
         data-target="inline"
         to="/account/$section"

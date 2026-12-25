@@ -38,8 +38,8 @@ test("a runner can't find the smoke account: not in search, not at H, not on the
   try {
     await page.goto("/feed/search");
     await hydrated(page);
-    await page.getByPlaceholder("Search by name").fill(handle);
-    const nobody = `No runner called @${handle}.`;
+    await page.getByPlaceholder("Search by username").fill(handle);
+    const nobody = `No runner found for @${handle}.`;
     await expect(
       page.getByRole("status").filter({ hasText: nobody }),
     ).toHaveText(nobody);

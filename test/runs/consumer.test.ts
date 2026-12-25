@@ -712,7 +712,7 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     // The runner reads this one, so it says what to do next rather than
     // what went wrong inside.
     expect(importRow?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(await unreadNotificationCount(deps.db, userId)).toBe(1);
     expect((deps.exceptions[0]?.error as Error).message).toBe(
@@ -1400,7 +1400,7 @@ describe("what the consumer tells the runner", () => {
 
     expect(await importFailedNotices(userId)).toStrictEqual([
       {
-        body: "Your run import didn't work: We couldn't process this import after several tries. Try uploading it again.",
+        body: "Your run import didn't work. We couldn't finish this import after several tries. Upload the file again.",
         read: false,
       },
     ]);
@@ -1572,7 +1572,7 @@ describe("claim, then work", () => {
 
     expect(row?.status).toBe("failed");
     expect(row?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(reads).toBe(0);
     expect(acked).toBe(true);
@@ -2041,7 +2041,7 @@ describe("the Strava deauthorize job (STR-3, API Policy §7.4)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       subjectId: "1516126040",
-      body: "Strava says dialed.run was disconnected, so run reminders have stopped.",
+      body: "dialed.run is no longer connected to Strava, so run reminders have stopped.",
       read: false,
     });
     // The revoke is owed anyway, because the event may be forged: a

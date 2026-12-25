@@ -233,7 +233,7 @@ function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
           label="Paste a product link"
           type="url"
           placeholder="https://"
-          hint="We fill what the shop's page says. You set size and colour."
+          hint="We fill in what the store page says. You set the size and color."
           value={productUrl}
           onChange={setProductUrl}
           field={form.field}

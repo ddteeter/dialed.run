@@ -271,8 +271,7 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // keeps a full target, and "Read the Terms" has a line of its own.
       "src/modules/account/terms/components/TermsPrompt.tsx",
       // Au4's three foot lines: "Wrong address? Start over", "Continue
-      // without confirming? Log in", "You're signed in. Carry on to your
-      // closet ›" (round 26 #11).
+      // without confirming? Log in", "You're logged in. Go to dialed.run ›" (round 26 #11).
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
       "src/modules/account/verification/components/CheckEmail.tsx",
@@ -301,7 +300,7 @@ describe("03 · every tappable thing has a 44×44 hit area", () => {
       // settings › (asks you to log in)" (round 26 #19).
       "src/modules/email/components/UnsubscribeLanding.tsx",
       "src/modules/email/components/UnsubscribeLanding.tsx",
-      // "Not now — leave it in the queue." (Product Screens A2).
+      // "Not now — leave it for later." (Product Screens A2).
       "src/modules/feed/attach/components/AttachKit.tsx",
       // The public pages' invite, "Have a code? Create an account" (Round
       // 55 · 176).

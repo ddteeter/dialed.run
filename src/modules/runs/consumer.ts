@@ -301,7 +301,7 @@ function failImportWrites(
       userId: importRow.userId,
       kind: "import_failed",
       subjectId: importRow.id,
-      body: `Your run import didn't work: ${reason}`,
+      body: `Your run import didn't work. ${reason}`,
     }),
     deps.owe(
       {
@@ -951,7 +951,7 @@ export async function handleImportsDlqBatch(
 }
 
 const DEAD_IMPORT_REASON =
-  "We couldn't process this import after several tries. Try uploading it again.";
+  "We couldn't finish this import after several tries. Upload the file again.";
 
 /**
  * A dead-lettered import's writes: failed, its runner told, its file's

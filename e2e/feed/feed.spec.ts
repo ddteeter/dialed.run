@@ -194,7 +194,9 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   await expect(hiddenBand).toContainText(
     "Other runners can't see this while we look at it.",
   );
-  await expect(hiddenBand).toContainText("You can still delete it.");
+  await expect(hiddenBand).toContainText(
+    "You can still change its pieces or delete it.",
+  );
   await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });
 

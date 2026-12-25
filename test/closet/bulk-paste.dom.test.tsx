@@ -119,7 +119,7 @@ describe("PasteBox", () => {
     expect(screen.getByRole("status")).toHaveTextContent("2 drafts added.");
 
     const notLinks = screen.getByText(
-      "These lines aren't links.",
+      "We couldn't use these lines. Each one needs a full link, starting with https://.",
     ).parentElement;
     expect(notLinks).toHaveAttribute("data-part", "not-links");
     expect(
@@ -129,7 +129,7 @@ describe("PasteBox", () => {
     expect(noRoom).toHaveAttribute("data-part", "no-room");
     expect(
       within(noRoom ?? document.body).getByText(
-        "Up to 50 a paste, and 100 drafts at once. Add or remove some, then read these.",
+        "We read 50 links at a time and keep up to 100 drafts. If you have 100, add some to your closet or remove some first, then try these again.",
       ),
     ).toBeVisible();
     expect(

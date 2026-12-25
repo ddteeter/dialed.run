@@ -41,7 +41,7 @@ function keptSentence(runCount: number): string {
  */
 function body(kind: ConfirmKind, runCount: number): string {
   return kind === "delete"
-    ? "This can't be undone. Retire keeps the history."
+    ? "This can't be undone."
     : `It leaves your closet and won't show when you pick a kit.${keptSentence(runCount)} You can bring it back.`;
 }
 

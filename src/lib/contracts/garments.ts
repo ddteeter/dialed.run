@@ -207,10 +207,10 @@ export const GARMENT_BRAND_MAX = 60;
  * What a runner reads of a garment's text past its length. Named, so the
  * closet form says the same of text past what it takes as typed.
  */
-export const GARMENT_NAME_TOO_LONG = `Keep the name under ${String(GARMENT_NAME_MAX)} characters.`;
-export const GARMENT_BRAND_TOO_LONG = `Keep the brand under ${String(GARMENT_BRAND_MAX)} characters.`;
-export const GARMENT_SIZE_TOO_LONG = "Keep the size under 20 characters.";
-export const GARMENT_COLOR_TOO_LONG = "Keep the color under 30 characters.";
+export const GARMENT_NAME_TOO_LONG = `Keep the name to ${String(GARMENT_NAME_MAX)} characters.`;
+export const GARMENT_BRAND_TOO_LONG = `Keep the brand to ${String(GARMENT_BRAND_MAX)} characters.`;
+export const GARMENT_SIZE_TOO_LONG = "Keep the size to 20 characters.";
+export const GARMENT_COLOR_TOO_LONG = "Keep the colorway to 30 characters.";
 
 /**
  * The brand and name a page showed a piece with, as stored, sent back
@@ -311,7 +311,7 @@ const layered = garmentBase.extend(layeredAttributes);
  */
 export { EMAIL_MAX_LENGTH } from "../sized";
 
-const EMAIL_FORMAT_REFUSAL = "That does not look like an email address.";
+const EMAIL_FORMAT_REFUSAL = "Enter an email address, like name@example.com.";
 
 function emailField() {
   return z
@@ -617,8 +617,8 @@ export const USERNAME_SHAPE_REFUSAL = {
 } as const;
 
 export const USERNAME_UNDERSCORE_REFUSAL = {
-  shown: "Handles can't start with _.",
-  said: "Handles can't start with an underscore.",
+  shown: "Usernames can't start with _.",
+  said: "Usernames can't start with an underscore.",
 } as const;
 
 function spokenRefusals(): readonly { shown: string; said: string }[] {

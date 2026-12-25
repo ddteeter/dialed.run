@@ -1348,11 +1348,7 @@ describe("GarmentDetail: the delete confirm (round 22)", () => {
     // No runs, so round 26's sheet is not on the page at all.
     expect(document.querySelectorAll("[data-part='sheet']")).toHaveLength(1);
     expect(sheetHeading("Delete the Harrier?")).toBeVisible();
-    expect(
-      within(sheet()).getByText(
-        "This can't be undone. Retire keeps the history.",
-      ),
-    ).toBeVisible();
+    expect(within(sheet()).getByText("This can't be undone.")).toBeVisible();
 
     await user.click(within(sheet()).getByRole("button", { name: "Delete" }));
 

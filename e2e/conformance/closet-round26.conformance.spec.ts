@@ -277,7 +277,7 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Garment saved, photo didn't. Try again?" }),
+      .filter({ hasText: "Your piece is saved, but the photo didn't upload." }),
   ).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
