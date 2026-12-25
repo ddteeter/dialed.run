@@ -48,7 +48,7 @@ import { BackToRun } from "./BackToRun";
 import { EmptyCloset } from "./EmptyCloset";
 import type { RenderAddPiece } from "./EmptyCloset";
 import { BandRunsCard } from "../../entries/components/BandRunsCard";
-import { photosNotSent } from "../../attach-rules";
+import { photoRefused, photosNotSent } from "../../attach-rules";
 import type { UiGroup } from "../../groups";
 import type { PrefillCandidate } from "../prefill";
 import { isProvidersReading } from "../../conditions/strip";
@@ -329,17 +329,19 @@ function useHeldPhoto({
   useReleasedPreviews(photos);
 
   /**
-   * The held photos, sent in order to the entry the attach made. `false`
-   * when one failed, and the screen then goes nowhere.
+   * The held photos, sent in order to the entry the attach made. Answers
+   * the row's sentence when one did not go up, for the screen to say
+   * (#1787), and the screen then goes nowhere.
    *
    * Each photo leaves the row once it is sent, so a failure leaves only
    * the unsent ones held: the runner either presses Next again, which
    * sends each under its own key (law 8b — one photo, however many
    * tries), or removes them and goes on without them.
    */
-  async function didSend(entryId: string): Promise<boolean> {
+  async function sendHeld(entryId: string): Promise<string | undefined> {
     setIsSendingPhoto(true);
     setPhotoError(undefined);
+    let left = photos.length;
     try {
       for (const photo of photos) {
         const upload = new FormData();
@@ -350,15 +352,17 @@ function useHeldPhoto({
         // The day's photos are used up (SA-M14): the row says so, and the
         // photos still held stay for tomorrow or a Remove.
         if ("refusal" in answer) {
-          setPhotoError(answer.refusal);
-          return false;
+          const refused = photoRefused(answer.refusal);
+          setPhotoError(refused);
+          return refused;
         }
         setPhotos((held) => held.filter((each) => each !== photo));
+        left -= 1;
       }
-      return true;
+      return undefined;
     } catch {
       setPhotoError(NOT_SENT);
-      return false;
+      return photosNotSent(left);
     } finally {
       setIsSendingPhoto(false);
     }
@@ -393,7 +397,7 @@ function useHeldPhoto({
     remove: (index: number) => {
       setPhotos((held) => held.filter((_, at) => at !== index));
     },
-    didSend,
+    sendHeld,
     onPhotoFiles,
   };
 }
@@ -572,10 +576,20 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   );
   /**
    * The held photo, sent to the entry the attach made — then on to A3.
-   * A failed upload goes nowhere; see `useHeldPhoto`'s `didSend`.
+   * A failed upload goes nowhere; see `useHeldPhoto`'s `sendHeld`.
+   *
+   * **What did not go up is said** (#1787): the save itself succeeded and
+   * says nothing, the focus is still on Next, and the row's message was
+   * drawn only, so a listener heard nothing and could press again. The
+   * region is emptied first, so a second failure is said again.
    */
   async function sendPhotoThenGo(entryId: string): Promise<void> {
-    if (!(await held.didSend(entryId))) return;
+    setSaid("");
+    const unsent = await held.sendHeld(entryId);
+    if (unsent !== undefined) {
+      setSaid(unsent);
+      return;
+    }
     await navigate({ to: "/feed/verdict/$entryId", params: { entryId } });
   }
 
@@ -692,6 +706,8 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
                 accept: photoAcceptAttribute,
                 pending: held.isBusy,
                 error: held.photoError,
+                // Heard once, from the status region (D-221).
+                isErrorHeard: status === held.photoError,
                 onFiles: held.onPhotoFiles,
                 inputRef: held.pick.wellRef,
               }}

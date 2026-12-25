@@ -2213,6 +2213,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     expect(
       await screen.findByText(
         "The photo didn't upload. Your kit is attached — press Next to try again, or remove the photo to go on.",
+        ROW,
       ),
     ).toBeVisible();
     expect(screen.queryByText("Nothing attached")).toBeNull();
@@ -2242,14 +2243,14 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     await user.upload(photoInput(), jpeg());
     await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
     await user.click(primary());
-    await screen.findByText(/The photo didn't upload/u);
+    await screen.findByText(/The photo didn't upload/u, ROW);
     await user.click(primary());
 
     // Sending again: last attempt's message is not left standing over it.
     await waitFor(() => {
       expect(photoInput()).toHaveAttribute("aria-busy", "true");
     });
-    expect(screen.queryByText(/The photo didn't upload/u)).toBeNull();
+    expect(screen.queryByText(/The photo didn't upload/u, ROW)).toBeNull();
     secondSend.resolve({ key: "k" });
 
     await waitFor(() => {
@@ -2281,7 +2282,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     await user.upload(photoInput(), jpeg());
     await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
     await user.click(primary());
-    await screen.findByText(/The photo didn't upload/u);
+    await screen.findByText(/The photo didn't upload/u, ROW);
     await removePhoto(user);
     await user.click(primary());
 
@@ -2381,7 +2382,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     await user.upload(photoInput(), jpeg("b.jpg"));
     await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
     await user.click(primary());
-    await screen.findByText(/The photo didn't upload/u);
+    await screen.findByText(/The photo didn't upload/u, ROW);
 
     // The sent one has left the row; the failed one is still held.
     expect(thumbnails()).toHaveLength(1);
@@ -2425,8 +2426,14 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
     await user.click(primary());
 
-    expect(await screen.findByText(sentence)).toBeVisible();
-    expect(screen.queryByText(/didn't upload/u)).toBeNull();
+    // With what the refusal leaves out: the kit did attach (#1787).
+    expect(
+      await screen.findByText(
+        `${sentence} Your kit is attached. To go on, remove any photo still here and press Next.`,
+        ROW,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/didn't upload/u, ROW)).toBeNull();
     expect(thumbnails()).toHaveLength(2);
     // The first refusal stops the row: the second photo is not sent.
     expect(uploadPhoto).toHaveBeenCalledTimes(1);
@@ -2457,6 +2464,7 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     expect(
       await screen.findByText(
         "2 photos didn't upload. Your kit is attached — press Next to try again, or remove them to go on.",
+        ROW,
       ),
     ).toBeVisible();
     expect(photoInput()).toHaveAccessibleDescription(/^2 photos didn't/u);
@@ -2465,11 +2473,12 @@ describe("AttachKit: the outfit photo (moved here from A3 by round 20)", () => {
     expect(
       screen.getByText(
         "The photo didn't upload. Your kit is attached — press Next to try again, or remove the photo to go on.",
+        ROW,
       ),
     ).toBeVisible();
 
     await removePhoto(user, "Photo 1 of 1");
-    expect(screen.queryByText(/didn't upload/u)).toBeNull();
+    expect(screen.queryByText(/didn't upload/u, ROW)).toBeNull();
     expect(photoInput()).not.toHaveAttribute("aria-invalid");
   });
 
@@ -3456,6 +3465,125 @@ async function attachedWithAnUnsentPhoto(
   await screen.findByText(/The photo didn't upload/u, ROW);
   return { ...rendered, uploadPhoto };
 }
+
+/**
+The photo row's drawn message, which must be saying `words`.
+*/
+function drawn(words: string): HTMLElement {
+  const message = document.querySelector<HTMLElement>("#photo-row-message");
+  if (message?.textContent !== words) {
+    throw new Error(`the photo row does not draw "${words}"`);
+  }
+  return message;
+}
+
+describe("AttachKit: a photo that did not go up is said (#1787)", () => {
+  type PhotoAnswer = { key: string } | { refusal: string };
+  const ONE_UNSENT =
+    "The photo didn't upload. Your kit is attached — press Next to try again, or remove the photo to go on.";
+
+  it("says the unsent photo's sentence in the status region, and draws it once for a reader", async () => {
+    const user = userEvent.setup();
+    await attachedWithAnUnsentPhoto(user, kitSaves());
+
+    expect(screen.getByRole("status")).toHaveTextContent(ONE_UNSENT);
+    expect(drawn(ONE_UNSENT)).toHaveAttribute("aria-hidden", "true");
+    // Still what the add box is described by.
+    expect(photoInput()).toHaveAccessibleDescription(/^The photo didn't/u);
+  });
+
+  it("says a refusal with the kit that did attach", async () => {
+    const user = userEvent.setup();
+    const refused =
+      "That's 50 photos today. You can add more tomorrow. Your kit is attached. To go on, remove any photo still here and press Next.";
+    const uploadPhoto = vi
+      .fn<(input: { data: FormData }) => Promise<PhotoAnswer>>()
+      .mockResolvedValue({
+        refusal: "That's 50 photos today. You can add more tomorrow.",
+      });
+    await renderWithRouter(attach({ ...kitSaves(), uploadPhoto }));
+    await user.upload(photoInput(), jpeg());
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(refused);
+    });
+    expect(drawn(refused)).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("counts only the photos that did not go up", async () => {
+    const user = userEvent.setup();
+    namedPreviews();
+    const uploadPhoto = vi
+      .fn<(input: { data: FormData }) => Promise<PhotoAnswer>>()
+      .mockResolvedValueOnce({ key: "k" })
+      .mockRejectedValueOnce(new Error("R2 hiccup"));
+    await renderWithRouter(attach({ ...kitSaves(), uploadPhoto }));
+    await user.upload(photoInput(), jpeg("a.jpg"));
+    await user.upload(photoInput(), jpeg("b.jpg"));
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(ONE_UNSENT);
+    });
+    expect(screen.getByRole("status")).not.toHaveTextContent(/photos didn't/u);
+  });
+
+  it("shows the message to a reader again once the region says something else", async () => {
+    const user = userEvent.setup();
+    namedPreviews();
+    const uploadPhoto = vi
+      .fn<(input: { data: FormData }) => Promise<PhotoAnswer>>()
+      .mockRejectedValue(new Error("R2 hiccup"));
+    await renderWithRouter(attach({ ...kitSaves(), uploadPhoto }));
+    await user.upload(photoInput(), jpeg("a.jpg"));
+    await user.upload(photoInput(), jpeg("b.jpg"));
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await screen.findByText(/^2 photos didn't upload/u, ROW);
+
+    // The row's count follows the Remove; the region still says two.
+    await removePhoto(user, "Photo 1 of 2");
+
+    expect(drawn(ONE_UNSENT)).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("empties the region while the photo is sent again, so a second failure is said again", async () => {
+    const user = userEvent.setup();
+    const again: { fail: () => void } = { fail: noPush };
+    const uploadPhoto = vi
+      .fn<(input: { data: FormData }) => Promise<PhotoAnswer>>()
+      .mockRejectedValueOnce(new Error("R2 hiccup"))
+      .mockImplementationOnce(
+        () =>
+          new Promise<PhotoAnswer>((_resolve, reject) => {
+            again.fail = () => {
+              reject(new Error("R2 hiccup"));
+            };
+          }),
+      );
+    await renderWithRouter(attach({ ...kitSaves(), uploadPhoto }));
+    await user.upload(photoInput(), jpeg());
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(ONE_UNSENT);
+    });
+
+    await user.click(primary());
+    await waitFor(() => {
+      expect(uploadPhoto).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/u);
+
+    again.fail();
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(ONE_UNSENT);
+    });
+  });
+});
 
 describe("AttachKit: pieces changed once the kit is attached (#2274)", () => {
   it("saves a piece added after the attach as a change to the kit, then goes on", async () => {

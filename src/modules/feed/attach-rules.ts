@@ -36,6 +36,16 @@ export function photosNotSent(held: number): string {
 }
 
 /**
+ * A refused photo's sentence on A2, with what it leaves out (#1787): the
+ * refusal says why the photo did not go up and nothing of the kit, which
+ * did. Next is refused again while the photo is held, so the way on is
+ * to remove it. The addition is a guess, pending the owner's answer.
+ */
+export function photoRefused(refusal: string): string {
+  return `${refusal} Your kit is attached. To go on, remove any photo still here and press Next.`;
+}
+
+/**
  * A2 for a run that already has a kit is A3 for its entry.
  *
  * The owner's backlog ruling keeps a kitted run with no verdict waiting,
