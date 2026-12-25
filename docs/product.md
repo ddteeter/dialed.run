@@ -163,11 +163,36 @@ announces the value alone (D-150).
 Never a hype coach, never a fashion app, never hedging. Words we use: kit,
 layer, worked, too warm, conditions, wore, reach for, dial in. Words we
 don't: outfit of the day, look, style, curate, fit check, journey, unlock,
-optimize. ("Outfit" itself is fine — it's in the tagline.)
+optimize.
+
+The voice's rules (owner, 2026-12-24, after a read of every sentence the
+website says; design 464):
+
+1. Write it the way you'd say it to a running friend, in American English.
+2. Use the normal word: deleted, expired, created.
+3. Short is fine, but use whole sentences for anything that went wrong.
+4. Use runners' words, not ours: "these temps", not "this band".
+5. Clothes don't learn, teach or remember.
+6. One name for each thing: kit, piece, username, log in.
+7. Say "nothing changed" only when someone might worry that it did.
+
+For whoever rewrites a sentence: don't swap one habit for another. No new
+dashes, no jokes, and no "Something went wrong" where the real cause is
+known. The copy rules for errors (§6 below) still hold.
 
 **Lexicon** (UI copy; internal identifiers unchanged): the Closet, a Kit,
-the Call, Verdict (way cold · a bit cold · dialed · a bit warm · way warm),
-Conditions, Mileage. The reaction is **"useful"**.
+a Piece, the Call, Verdict (way cold · a bit cold · dialed · a bit warm ·
+way warm), Conditions, Mileage. The reaction is **"useful"**. Since the
+2026-12-24 read each of these is the only name for its thing:
+
+- **kit**, never outfit or entry, for what a runner wore on a run. The one
+  exception is the front page's line "Every run has an outfit.", which stays.
+- **piece** for one thing in the closet.
+- **username**, never handle.
+- **log in** and **log out**, never sign in or sign out. "Sign in with
+  Google" is Google's own wording for its button and stays.
+
+The code's names are unchanged: the table is still `outfit_entries`.
 
 ## Forms & failure (from the Form Contract — binding for all UI work)
 
