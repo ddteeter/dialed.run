@@ -357,6 +357,8 @@ describe("createOrGetProduct and its links", () => {
       sourceUrl: "https://shop.com/half-tights",
       createdBy: "u1",
     });
+    // Seen earlier: two saves in one millisecond have no order.
+    await client.update(productLinks).set({ firstSeenAt: 1 });
     const second = await createOrGetProduct(client, {
       brandId: brand.id,
       name: "half tights",
