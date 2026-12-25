@@ -350,7 +350,12 @@ async function pressedOnce(save: ReturnType<typeof renderAdd>["save"]) {
   await waitFor(() => {
     expect(save).toHaveBeenCalledTimes(1);
   });
-  await screen.findByRole("button", { name: "Try again" });
+  // The band takes focus a moment after it is drawn: a key typed before
+  // that would land on the field and the next on Try again.
+  const again = await screen.findByRole("button", { name: "Try again" });
+  await waitFor(() => {
+    expect(again).toHaveFocus();
+  });
   return user;
 }
 
