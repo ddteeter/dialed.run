@@ -18,24 +18,33 @@ change to every test that can load it.** Rules (b) to (d) of design 360 are then
 asked of each of those tests, as if it had changed. A shard also stays when a
 file in its own scope can load the helper.
 
+The same goes for code under `acceptance/` that no shard mutates: tests load the
+suite's drivers and specs, and a change to one kept no shard before. A host
+(`*.host.ts`) keeps none, because Stryker's run leaves that project out (design
+282).
+
 A file can load the helper through any chain of these:
 
 - an import, as dependency-cruiser resolves it;
 - an `import.meta.glob` of modules, when its patterns are written out and stay
   inside the folders the graph holds: the files they match are what it loads;
-- a path a string literal names, which is how a test spawns a script and how
-  vitest's config names its setup files. The files that name a test are not
-  followed: they read its text, and a changed test does not ask them either.
+- a path a string literal names, from the root or from the file's own folder,
+  which is how a test spawns a script and how vitest's config names its setup
+  files. The files that name a test or a host are not followed: they read its
+  text or run it, and a changed test does not ask them either.
 
 **An unknown case runs what it could change:**
 
 - Every shard, when vitest's config can load the helper: a setup file, or
   anything one imports.
-- Every shard, when nothing in the graph imports the helper, when it was
-  deleted, and when the file is not code (a fixture, a config).
-- A file whose imports nothing can show (an `import(…)` of a computed path, an
-  import that does not resolve, a glob outside the graph's folders) counts as
-  loading every helper, and so does whatever loads that file.
+- Every shard, when nothing in the graph imports the helper, or a support file
+  that loads it: something does load that file, and the graph cannot say what.
+- Every shard, when the helper was deleted, and when a changed file under `test/`
+  is not code (a fixture, a config).
+- A file whose imports nothing can show counts as loading every helper, and so
+  does whatever loads that file. That is an `import(…)` or a `require(…)` of a
+  computed path, an import that does not resolve, vitest's `importActual`, and a
+  glob with a `base` or outside the graph's folders.
 
 A doc or another data file that a helper names (f) now counts as a change to
 the helper, so it follows the same rule.
@@ -48,12 +57,20 @@ repository loads a file is an edge above, and what it cannot read counts as
 loading everything. What it cannot find at all is a path put together at runtime
 from pieces, which design 360 already names as its gap.
 
-The shards kept before were not a check on helpers either. A PR's shard is
-seeded from main's report, and Stryker's incremental run re-tests a mutant when
-its own file or a covering **test file** changed. It does not look at what the
-test imports, so on a helper change it reused every kill and re-ran the static
-mutants. The run that measures a helper change in full is main's, after the
-merge: it is not seeded, and it still runs every shard.
+**Two things a PR's Mutation run does not promise**, for a helper or for any
+change:
+
+- _A kept shard re-tests little on a helper change._ A PR's shard is seeded from
+  main's report. Stryker's incremental run (10.1.1, `incremental-differ.js`)
+  reuses a kill, a static mutant's too, while the test that made it is
+  unchanged, and it does not look at what that test imports. So a helper that
+  stops a test from killing a mutant is not found on the PR.
+- _A skipped shard is absent, not passed._ The gate counts only the shards that
+  ran, so a shard that is red on main can be skipped on a PR that stays green.
+  The picker reads one main run's reports, so a test that began to cover a shard
+  since then is not in them either.
+
+Main's run after the merge finds both. It is not seeded, and it runs every shard.
 
 ## What it saves
 
@@ -81,8 +98,11 @@ contract.
 - `scripts/mutation-shards/select.ts`: `loadersOf` follows the edges back from
   the helper, `whyUnplaced` is the every-shard half, and `helperReasons` asks
   the tests it finds. The walk itself is `scripts/lib/reach.ts`, shared with the
-  module-direction check, so a change to it runs every shard as the picker's own
-  files do.
+  module-direction check. A change to anything the picker imports runs every
+  shard, and that is read from the graph: `scripts/diagrams/syntax.ts` was
+  missing from the written list.
+- `scripts/mutation-shards.ts`: the log has a line for each changed helper, with
+  how many tests can load it, so one that keeps no shard leaves a trace.
 - `scripts/mutation-shards/graph.ts`: the graph takes in `acceptance/`, whose
   specs two tests load by glob, and `vitest.config.ts`. `globbed` says what an
   unseen file loads, where its globs do. A file stays `unseen` for the older
@@ -97,21 +117,41 @@ None. It changes CI only.
 `test/scripts/mutation-shards.node.test.ts`, on a hand-built graph: each edge
 above, each unknown case, the reasons it prints, a static shard, a helper only
 tests with no shard import, and a scope file that imports one. The last cases
-cruise this repository.
+cruise this repository, and hold the setup files that vitest's real config names,
+and what they import, to every shard.
 
 **The older rules are unchanged.** Asked of every one of the 3,937 files on main,
 the picker answers differently for 114: 79 helpers and fixtures, and 35 files a
 helper names (iOS shell scripts, which ran every shard too).
 
-**The backtest** (design 360's, a one-off script). For each pair of consecutive
-main runs with every shard's report, the rule is asked of the diff between them,
-less the files that keep every shard on their own, and each shard it would skip
-is compared mutant by mutant. One helper changed in each pair.
+**The proof on recorded kills** (`scripts/mutation-picker-proof.ts`, run by hand).
+Main's cold run records which test killed each mutant. If a changed helper can
+alter that kill, the killing test loads the helper, so the picker has to keep the
+mutant's shard. The script asks it of every test helper and every recorded kill,
+and works out what a test loads with TypeScript's own resolver, not the picker's
+graph, so a hole in that graph would show.
+
+On main's run 51730423854, over 46 shards and 72 helpers, it checked 98,455 pairs
+of a helper and a kill by a test that loads it. The picker keeps the shard for
+every one. With the picker broken on purpose, following only direct imports, 64
+pairs fall outside the shards it keeps, so the script does see a hole. Two test
+files deleted since that run are not checked.
+
+**The backtest** (design 360's, a one-off script) covers less than it did for
+design 360. For three pairs of consecutive main runs, the rule is asked of the
+diff between them, less the files that keep every shard on their own, and each
+shard it would skip is compared mutant by mutant, where both runs have its report
+(46, 46, 45 and 46 of 48).
 
 | main runs              | changes asked | shards skipped | with a mutant whose detection changed |
 | ---------------------- | ------------- | -------------- | ------------------------------------- |
 | e3662fe7f to baeb26798 | 21            | 9              | 0                                     |
 | baeb26798 to ca42feb5a | 41            | 26             | 0                                     |
 | ca42feb5a to d1b0dbcc7 | 119           | 11             | 0                                     |
+
+The helper that changed in each pair was `workflow-step.ts` once and
+`ios-machine.ts` twice, which only tests of scripts load. So it shows that the
+rule skips those safely, and says nothing of a helper whose tests kill the
+website's mutants. The proof above is what covers those.
 
 Closes #2297, #2253.

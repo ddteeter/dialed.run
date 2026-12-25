@@ -40,6 +40,7 @@ import { isDocsOnly } from "./mutation-shards/docs";
 import { readGraph, readPathLiterals } from "./mutation-shards/graph";
 import { namedPaths } from "./mutation-shards/literals";
 import {
+  describeHelpers,
   keptShards,
   parseNameStatus,
   selectShards,
@@ -91,16 +92,20 @@ if (changesFile === undefined) {
 } else {
   const changes = parseNameStatus(readFileSync(changesFile, "utf8"));
   const graph = await readGraph();
+  const named = namedPaths(readPathLiterals(graph));
   const selection = selectShards(
     shards,
     changes,
     graph,
     readCoverage(reportsDirectory, shards),
-    namedPaths(readPathLiterals(graph)),
+    named,
   );
   if (selection.kind === "all") {
     console.error(`Every shard: ${selection.reason}.`);
   } else {
+    for (const line of describeHelpers(shards, changes, graph, named)) {
+      console.error(line);
+    }
     for (const [name, why] of selection.kept) console.error(`${name}: ${why}`);
     console.error(
       `${String(selection.kept.size)} of ${String(shards.length)} shards.`,

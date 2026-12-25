@@ -122,16 +122,51 @@ function globFromRoot(path: string, pattern: string): string | undefined {
 }
 
 /**
+Vitest's own loaders: they take a path the resolver does not follow.
+*/
+const VITEST_LOADERS = new Set([
+  "vi.importActual",
+  "vi.importMock",
+  "importOriginal",
+]);
+
+/**
+Whether a call loads a module in a way the graph does not read: one of
+vitest's loaders, a `require` of a computed path, a glob with a `base`.
+*/
+function isUnreadLoader(node: ts.Node, file: ts.SourceFile): boolean {
+  if (!ts.isCallExpression(node)) return false;
+  const callee = node.expression;
+  const name = callee.getText(file);
+  const [first, options] = node.arguments;
+  if (name === "import.meta.glob") {
+    return options !== undefined && /\bbase\b/u.test(options.getText(file));
+  }
+  const isRequire =
+    name === "require" ||
+    (ts.isCallExpression(callee) &&
+      callee.expression.getText(file) === "createRequire");
+  return isRequire
+    ? first === undefined || !ts.isStringLiteralLike(first)
+    : VITEST_LOADERS.has(name);
+}
+
+/**
 The globs of the modules a file loads, from the repository's root, or
 undefined when its text cannot say what it loads: an `import(…)` of a
 computed path, a glob that is not written out, one `globFromRoot` cannot
-place. A `!` pattern only takes files away, so it is left out.
+place, a loader the graph does not read (`isUnreadLoader`). A `!` pattern
+only takes files away, so it is left out.
 */
 export function modulesLoaded(
   path: string,
   text: string,
 ): string[] | undefined {
   if (fileSyntax(path, text).computedImports.length > 0) return undefined;
+  const file = parse(path, text);
+  if (pickNodes(file, (node) => isUnreadLoader(node, file) || undefined)[0]) {
+    return undefined;
+  }
   const globs: string[] = [];
   for (const call of moduleGlobs(path, text)) {
     const patterns = globPatterns(call);
@@ -147,15 +182,20 @@ export function modulesLoaded(
 }
 
 /**
+A word every load the resolver cannot see has: read before the file is
+parsed, since most files have none.
+*/
+const SUSPECT =
+  /import\(|import\.meta\.glob|require\(|createRequire|importActual|importMock|importOriginal/u;
+
+/**
 What a file's own syntax hides from the resolver: `[]` when nothing, the
 globs of the modules it loads, or undefined when that cannot be read.
 */
 function hiddenImports(path: string): string[] | undefined {
   if (!CODE.test(path)) return [];
   const text = readFileSync(path, "utf8");
-  const isSuspect =
-    text.includes("import(") || text.includes("import.meta.glob");
-  return isSuspect ? modulesLoaded(path, text) : [];
+  return SUSPECT.test(text) ? modulesLoaded(path, text) : [];
 }
 
 /**
@@ -215,7 +255,7 @@ export function readPathLiterals(graph: Graph): Map<string, string[]> {
 /**
 A module's local imports, as resolved, and whether each one did.
 */
-function localImports(module: IModule): {
+export function localImports(module: Pick<IModule, "dependencies">): {
   readonly imports: string[];
   readonly isResolved: boolean;
 } {
