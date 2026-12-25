@@ -2874,3 +2874,125 @@ describe("a read that ends with nothing for the product a save named (#2278)", (
   });
 });
 
+/**
+ * A runner's piece saved with a link under a name of their own: the
+ * link's finished read names their product, and the save found the page
+ * to be another product's.
+ */
+async function savedUnderAnotherName() {
+  const { product, readId, link } = await onlyLinkApart();
+  expect(await useReadOnSave(db(), await readRow(readId), product.id)).toBe(
+    "apart",
+  );
+  return { product, readId, link };
+}
+
+describe("a link its product set aside is no catalogue hit (#2279)", () => {
+  it("fills the next paste from what the page said, not the name a runner saved it under", async () => {
+    const { link, readId } = await savedUnderAnotherName();
+
+    const answer = await readProductLink(
+      db(),
+      link,
+      newUlid(),
+      pasteDeps().deps,
+    );
+
+    expect(answer).toMatchObject({ readId, state: "filled" });
+    // No brand: the page named none, and the runner's product is not its.
+    expect(answer.state === "filled" && answer.values).toStrictEqual({
+      name: "Repeat Merino Tech Tee",
+      category: "top",
+      type: "tee",
+      layer: "base",
+      fabric: "merino",
+    });
+  });
+
+  it("fills a bulk paste's draft the same way", async () => {
+    const { readId } = await savedUnderAnotherName();
+
+    const many = await startingValuesForMany(db(), [readId]);
+
+    expect(many.get(readId)?.values.name).toBe("Repeat Merino Tech Tee");
+    expect(many.get(readId)?.values.brand).toBeUndefined();
+  });
+
+  it("still fills from the product on a link of its own that read OK", async () => {
+    const { product, otherLink, readId } = await readApart();
+    await useReadOnSave(db(), await readRow(readId), product.id);
+    const itsOwn = await insertRead({
+      url: otherLink,
+      status: "done",
+      productId: product.id,
+      extracted: JSON.stringify({ name: "What the page once said" }),
+    });
+
+    const answer = await startingValuesFor(db(), itsOwn);
+
+    expect(answer.values.name).toBe("Bislett Pants");
+  });
+
+  it("sets aside each link the product did, however many", async () => {
+    const { product } = await brandWithProduct("My long run pair");
+    const links = [aLink(), aLink(), aLink()];
+    const readIds: string[] = [];
+    for (const url of links) {
+      readIds.push(
+        await insertRead({
+          url,
+          status: "done",
+          productId: product.id,
+          extracted: JSON.stringify({ name: `Page of ${url}` }),
+        }),
+      );
+      await recordLinkRead(db(), product, url, { ok: false });
+    }
+
+    const many = await startingValuesForMany(db(), readIds);
+
+    expect(readIds.map((id) => many.get(id)?.values.name)).toStrictEqual(
+      links.map((url) => `Page of ${url}`),
+    );
+  });
+
+  it("knows the link by its page, whatever its query or case", async () => {
+    const { product } = await brandWithProduct("My long run pair");
+    const page = aLink();
+    await linkTo(product.id, page);
+    await recordLinkRead(db(), product, page, { ok: false });
+    const [row] = await db()
+      .insert(linkReads)
+      .values({
+        id: newUlid(),
+        url: `${page.replace("shop.", "www.Shop.")}/?colour=blue`,
+        status: "done",
+        productId: product.id,
+        extracted: JSON.stringify({ name: "The page's own name" }),
+        createdAt: nowSeconds(),
+      })
+      .returning();
+
+    const answer = await startingValuesFor(db(), String(row?.id));
+
+    expect(answer.values.name).toBe("The page's own name");
+  });
+
+  it("keeps a product's hit when another product set the same link aside", async () => {
+    const link = aLink();
+    const { product: theirs } = await brandWithProduct("My long run pair");
+    await linkTo(theirs.id, link);
+    await recordLinkRead(db(), theirs, link, { ok: false });
+    const { product } = await brandWithProduct("Repeat Merino Tech Tee");
+    const readId = await insertRead({
+      url: link,
+      status: "done",
+      productId: product.id,
+      extracted: JSON.stringify({ name: "What the page once said" }),
+    });
+
+    const answer = await startingValuesFor(db(), readId);
+
+    expect(answer.values.name).toBe("Repeat Merino Tech Tee");
+  });
+});
