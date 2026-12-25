@@ -188,8 +188,11 @@ targets:
       - path: UITests
         excludes:
           - TestPlans
+          - Transcripts
+          - "*.json"
     dependencies:
       - target: Dialed
+      - package: DialedDomain
 schemes:
   Dialed:
     build:
