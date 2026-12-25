@@ -198,7 +198,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       {
         name: "public_profile",
         about:
-          "true if anyone, signed in or not, can see your public runs on your profile.",
+          "true if anyone, logged in or not, can see your public runs on your profile.",
         value: (row) => row.profile?.publicProfile,
       },
       {
@@ -336,7 +336,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       {
         name: "audience",
         about:
-          "who can see this run's kit and verdict: public means anyone with the link, signed in or not, shared means any runner on dialed.run, private means other runners don't see it.",
+          "who can see this run's kit and verdict: public means anyone with the link, logged in or not, shared means any runner on dialed.run, private means other runners don't see it.",
         value: (entry) => entry.audience,
       },
       {
@@ -415,12 +415,12 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "color_name",
-        about: "the colour's name.",
+        about: "the color's name.",
         value: (garment) => garment.colorName,
       },
       {
         name: "color_hex",
-        about: "the colour, as a hex code.",
+        about: "the color, as a hex code.",
         value: (garment) => garment.colorHex,
       },
       {
@@ -540,7 +540,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "created_at",
-        about: "when you made it (UTC).",
+        about: "when you created it (UTC).",
         value: (token) => token.createdAt,
       },
       {

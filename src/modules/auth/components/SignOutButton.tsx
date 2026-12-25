@@ -12,7 +12,7 @@ import { signedInAs } from "../signed-in-as";
 
 /**
  * The row's two lines, for each of the two sign-outs (R55·182.2): Account's
- * "Every device", the last SIGN-IN row, and Settings' own, the index's last
+ * "Every device", the last LOG-IN row, and Settings' own, the index's last
  * row, alone in its group.
  */
 function rowLines(

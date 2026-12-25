@@ -329,7 +329,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
       ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
     ].at(-1);
     // Said with the site, as each lent word is (#1635 A32).
-    expect(said).toHaveTextContent(/^Some values are from janji\.com$/u);
+    expect(said).toHaveTextContent(/^Some details are from janji\.com$/u);
     expect(said?.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     expect(said?.previousElementSibling).toHaveTextContent(
       /^Gray details are from the page$/u,
@@ -352,7 +352,7 @@ describe("GarmentDetail: the shop page and its one line (round 43 #94-95)", () =
     const said = [
       ...document.querySelectorAll('[data-part="shop-page"] p .sr-only'),
     ].at(-1);
-    expect(said).toHaveTextContent(/^Some values are from the maker's page$/u);
+    expect(said).toHaveTextContent(/^Some details are from the maker's page$/u);
     expect(said?.previousElementSibling).toHaveTextContent(
       /^Gray details are from the page$/u,
     );

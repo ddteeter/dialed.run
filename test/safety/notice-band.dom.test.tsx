@@ -117,7 +117,7 @@ describe("ContentRemoved (SAF-8)", () => {
       />,
     );
     expect(band()).toHaveTextContent(
-      "Removed from the feedWe removed this entry from the feed after a copyright notice.",
+      "Removed from the feedWe removed this kit from the feed after a copyright notice.",
     );
     expect(band().children).toHaveLength(2);
   });

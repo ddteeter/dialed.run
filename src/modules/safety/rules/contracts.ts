@@ -437,7 +437,7 @@ function moderatorRemovedThing(subjectType: "entry" | "photo"): string {
 The thing a removal sentence names, as its author knows it.
 */
 function removedThing(subjectType: "entry" | "photo"): string {
-  return subjectType === "photo" ? "this photo" : "this entry from the feed";
+  return subjectType === "photo" ? "this photo" : "this kit from the feed";
 }
 
 /**

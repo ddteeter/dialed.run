@@ -96,7 +96,7 @@ export interface FeedProps {
     "units" | "announce" | "saying"
   >;
   /**
-  Arrived from an entry its owner just deleted: "Entry deleted." in the
+  Arrived from an entry its owner just deleted: "Kit deleted." in the
   screen's region (#1633 A3).
   */
   entryDeleted?: boolean | undefined;
@@ -343,7 +343,7 @@ function FollowingTab({
 }
 
 /**
- * What the screen opens saying ("Entry deleted.", #1633 A3), put in its
+ * What the screen opens saying ("Kit deleted.", #1633 A3), put in its
  * region once the region is on the page: one that mounts already saying
  * something is not heard. The reporters inside the screen say "" as they
  * mount; their effects run before this one, so none talks over it.

@@ -371,7 +371,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await scene(page, "Sign out everywhere");
   await page.goto("/account/sign-in");
   await hydrated(page);
-  // R55·182.2: the last SIGN-IN row, "Every device", its verb Log out, named for its scope (#1637 A8).
+  // R55·182.2: the last LOG-IN row, "Every device", its verb Log out, named for its scope (#1637 A8).
   await page.getByRole("button", { name: "Log out every device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   await page.goto("/call");

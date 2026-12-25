@@ -188,7 +188,7 @@ test("make a kit and a profile public, see them as a stranger, take the kit back
   const profileSwitch = page.getByRole("switch", { name: "Public profile" });
   await expect(profileSwitch).not.toBeChecked();
   await expect(profileSwitch).toHaveAccessibleDescription(
-    `Off. Anyone signed out who opens app.dialed.run/@${handle} sees nothing. Public runs still open from their own links.`,
+    `Off. Anyone logged out who opens app.dialed.run/@${handle} sees nothing. Public runs still open from their own links.`,
   );
   await scene(page, "On saves at once, and names the address");
   // `click`, not `check`: the switch is not optimistic (§4a).

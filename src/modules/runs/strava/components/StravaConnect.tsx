@@ -115,7 +115,7 @@ export function StravaConnect({
                 2026-11-14, on #704). */}
             <KeptOrStops word="Kept">
               {runCount === 1
-                ? "Your run, its outfit and verdict"
+                ? "Your run, its kit and verdict"
                 : `All ${String(runCount)} runs, their kits and verdicts`}
             </KeptOrStops>
             {/* Round 25: nothing ever arrived on its own — connecting turns

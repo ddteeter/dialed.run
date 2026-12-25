@@ -165,7 +165,7 @@ function sourceSaid(source = "the maker's page"): string {
 /**
  * Round 43 #94's one line under the link: what enrichment made of it, as
  * a bracketed statement and, where the round gives one, a clause after.
- * `hasLentWords` keeps "grey values are from the page" to when there are
+ * `hasLentWords` keeps "gray details are from the page" to when there are
  * grey values to speak of.
  */
 function outcomeParts(
@@ -186,7 +186,7 @@ function outcomeParts(
         clause: hasLentWords ? (
           <Spoken
             shown="Gray details are from the page"
-            said={`Some values are from ${sourceSaid(outcome.source)}`}
+            said={`Some details are from ${sourceSaid(outcome.source)}`}
           />
         ) : undefined,
       };

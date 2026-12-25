@@ -367,7 +367,7 @@ describe("the removal reasons (SAF-8's statement of reasons)", () => {
       "We removed this photo after a copyright notice.",
     );
     expect(removalNotice("entry", "takedown", "copyright")).toBe(
-      "We removed this entry from the feed after a copyright notice.",
+      "We removed this kit from the feed after a copyright notice.",
     );
     // A removal request's takedown carries `intimate` (design 136): no
     // copyright notice was ever sent, so the reason is the sentence.

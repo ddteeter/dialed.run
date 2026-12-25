@@ -530,7 +530,7 @@ describe("Sign out everywhere (ACC-7)", () => {
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton isEverywhere signOut={signOut} />);
 
-    // R55·182.2: the last SIGN-IN row, "Every device", its verb Log out,
+    // R55·182.2: the last LOG-IN row, "Every device", its verb Log out,
     // named for what it signs out (#1637 A8).
     const button = screen.getByRole("button", {
       name: "Log out every device",

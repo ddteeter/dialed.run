@@ -17,7 +17,7 @@ import { runsLabel } from "../../../lib/runs-label";
  * What a delete takes and what it leaves, as round 26 #3 lists them
  * under `IF YOU DELETE IT`. The band row is absent when the piece has no
  * record in any band — a run with no verdict, or no weather, is in none —
- * because "Its record in 0 temperature bands" is a cost of nothing. It is absent too
+ * because "Its record in 0 temperature ranges" is a cost of nothing. It is absent too
  * while the count is on its way, and when it could not be had: the sheet
  * never waits on it, and never fails for it (law 5).
  */
@@ -101,8 +101,8 @@ const DELETE_LOOK = SECONDARY_PILL;
 /**
  * The sheet's heading and first sentence. Round 26's offer of retiring is
  * made to a piece in use; one already retired is asked about the delete
- * alone and told why there is no other offer (#2292; those two are a
- * guess, pending the owner's answer).
+ * alone and told why there is no other offer (#2292; the owner's words,
+ * 2026-12-24).
  */
 function sheetWords(
   name: string,

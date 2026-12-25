@@ -199,7 +199,7 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
     ...(await cellsOf(page, "dialog[open] [data-part='sheet-header'] > div")),
     ...(await cellsOf(page, sheet)),
   ];
-  // Round 71 #424 names the bands: "Its record in 4 temperature bands",
+  // Round 71 #424 names the bands: "Its record in 4 temperature ranges",
   // where round 26 drew "… 4 bands". Every other word is the board's.
   // `cellsOf` reads both sides in capitals, so the words are matched so.
   const drawnRecord = "ITS RECORD IN 4 BANDS";
@@ -208,7 +208,7 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
     built.map((cell) => cell.replace(/ \[ [A-Z]+ \]$/u, "")),
   ).toStrictEqual(
     board.map((cell) =>
-      cell.replace(drawnRecord, "ITS RECORD IN 4 TEMPERATURE BANDS"),
+      cell.replace(drawnRecord, "ITS RECORD IN 4 TEMPERATURE RANGES"),
     ),
   );
 });

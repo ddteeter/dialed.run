@@ -868,7 +868,7 @@ export function AccountIndex({
     <div className="flex flex-col gap-6">
       {/* The nag sits at the top, as it does on Feed and You. */}
       {confirmBand}
-      <SettingsGroup title="Sign-in">
+      <SettingsGroup title="Log-in">
         <SettingsRow
           to="/account/$section"
           params={{ section: "email" }}
@@ -913,7 +913,7 @@ export function AccountIndex({
             )
           }
         />
-        {/* R55·182.2: Sign out everywhere is the last SIGN-IN row,
+        {/* R55·182.2: Sign out everywhere is the last LOG-IN row,
             "Every device". */}
         <li>{signOutEverywhere}</li>
       </SettingsGroup>

@@ -85,9 +85,9 @@ describe("AccountIndex (U1 Account)", () => {
     );
     expect(order[0]).toBe("the band");
     expect(order.slice(-3)).toStrictEqual(["everywhere", "export", "delete"]);
-    // R55·182.2: signing out everywhere is SIGN-IN's last row.
+    // R55·182.2: signing out everywhere is LOG-IN's last row.
     const signIn = screen
-      .getByRole("heading", { name: "Sign-in" })
+      .getByRole("heading", { name: "Log-in" })
       .closest("section");
     const rows = signIn?.querySelectorAll("li");
     expect(rows).toHaveLength(5);

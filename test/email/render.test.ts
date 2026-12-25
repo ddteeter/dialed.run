@@ -703,7 +703,7 @@ describe("emailContent", () => {
       },
       {
         subject: "Delete your closed dialed.run account",
-        body: "Your account @runner_1290 is closed. If you want it deleted too, use this link. Your runs, closet, kits and photos go 7 days after you confirm.",
+        body: "Your account @runner_1290 is closed. If you want it deleted too, use this link. Your runs, closet, kits, verdicts and photos go 7 days after you confirm.",
         button: {
           label: "Delete my account",
           href: `${ORIGIN}/account/deletion?token=t`,
@@ -720,7 +720,7 @@ describe("emailContent", () => {
       },
       {
         subject: "Delete your closed dialed.run account",
-        body: "Your account is closed. If you want it deleted too, use this link. Your runs, closet, kits and photos go 7 days after you confirm.",
+        body: "Your account is closed. If you want it deleted too, use this link. Your runs, closet, kits, verdicts and photos go 7 days after you confirm.",
         button: {
           label: "Delete my account",
           href: `${ORIGIN}/account/deletion?token=t`,
@@ -733,13 +733,13 @@ describe("emailContent", () => {
     [
       { kind: "api_token_link", url: `${ORIGIN}/account/tokens?link=t` },
       {
-        subject: "Your link to make a read token",
-        body: "You asked to make a read token. This link lets you make one, once, within the hour.",
+        subject: "Your link to create a read token",
+        body: "You asked to create a read token. This link lets you create one, once, within the hour.",
         button: {
-          label: "Make a read token",
+          label: "Create a read token",
           href: `${ORIGIN}/account/tokens?link=t`,
         },
-        foot: "If you didn't ask, ignore this email. No token is made without it.",
+        foot: "If you didn't ask, ignore this email. No token is created without it.",
         footer: LEGAL,
       },
     ],
@@ -759,14 +759,14 @@ describe("emailContent", () => {
         lines: [
           "Name: “Blog”",
           "Reads: Everything",
-          "Made: Fri Jan 15, 08:00 UTC",
+          "Created: Fri Jan 15, 08:00 UTC",
           "Expires: Never",
         ],
         button: {
           label: "This wasn’t me — revoke it",
           href: `${ORIGIN}/account/tokens?revoke=t1`,
         },
-        foot: "It asks before it revokes the token. Then sign out everywhere.",
+        foot: "It asks before it revokes the token. Then log out everywhere.",
         footer: LEGAL,
       },
     ],
@@ -775,7 +775,7 @@ describe("emailContent", () => {
       { kind: "account_closed_age", day: "Fri, Dec 4", handle: "runner_1290" },
       {
         subject: "Your dialed.run account is closed",
-        body: "We closed @runner_1290 because dialed.run is for runners 18 and over. Your runs, closet, kits and photos will be deleted on Fri, Dec 4.",
+        body: "We closed @runner_1290 because dialed.run is for runners 18 and over. Your runs, closet, kits, verdicts and photos will be deleted on Fri, Dec 4.",
         foot: "If we got your age wrong, reply to this email before then.",
         footer: LEGAL,
       },
@@ -784,7 +784,7 @@ describe("emailContent", () => {
       { kind: "account_closed_age", day: "Fri, Dec 4" },
       {
         subject: "Your dialed.run account is closed",
-        body: "We closed your account because dialed.run is for runners 18 and over. Your runs, closet, kits and photos will be deleted on Fri, Dec 4.",
+        body: "We closed your account because dialed.run is for runners 18 and over. Your runs, closet, kits, verdicts and photos will be deleted on Fri, Dec 4.",
         foot: "If we got your age wrong, reply to this email before then.",
         footer: LEGAL,
       },
@@ -793,7 +793,7 @@ describe("emailContent", () => {
       { kind: "export_ready", token: "0123456789abcdef0123456789abcdef" },
       {
         subject: "Your dialed.run export is ready",
-        body: "Your runs, closet, kits and photos are in one ZIP.",
+        body: "Your runs, closet, kits, verdicts and photos are in one ZIP.",
         button: {
           label: "Download export",
           href: `${ORIGIN}/account/export/0123456789abcdef0123456789abcdef`,
@@ -1065,10 +1065,10 @@ describe("renderEmail", () => {
       { origin: ORIGIN },
     );
     expect(made.html).toContain(
-      "<span>Name: “Build script”</span><span><br/>Reads: Everything</span><span><br/>Made: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
+      "<span>Name: “Build script”</span><span><br/>Reads: Everything</span><span><br/>Created: Fri Jan 15, 08:00 UTC</span><span><br/>Expires: Never</span></p>",
     );
     expect(made.text).toContain(
-      "do.\n\nName: “Build script”\nReads: Everything\nMade: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
+      "do.\n\nName: “Build script”\nReads: Everything\nCreated: Fri Jan 15, 08:00 UTC\nExpires: Never\n\n",
     );
   });
 

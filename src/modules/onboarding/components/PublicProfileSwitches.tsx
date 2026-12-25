@@ -41,7 +41,7 @@ export function publicProfileLine(isOn: boolean, handle: string): string {
   const address = `app.dialed.run/@${handle}`;
   return isOn
     ? `Anyone can see your public runs at ${address}. No account needed.`
-    : `Off. Anyone signed out who opens ${address} sees nothing. Public runs still open from their own links.`;
+    : `Off. Anyone logged out who opens ${address} sees nothing. Public runs still open from their own links.`;
 }
 
 /**

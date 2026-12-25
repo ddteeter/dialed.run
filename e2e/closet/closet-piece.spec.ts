@@ -92,7 +92,7 @@ test("§AG · what a piece is made of, from its product page, in grey", async ({
     // its dot said as a comma (#1639 A10).
     await expect(line.locator(".sr-only")).toHaveText([
       /^,\s*$/u,
-      "Some values are from patagonia.com",
+      "Some details are from patagonia.com",
     ]);
     // The fabric the page lent is grey; the runner's own weight stays ink.
     await expect(

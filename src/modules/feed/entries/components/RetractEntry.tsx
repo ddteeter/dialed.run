@@ -49,7 +49,7 @@ export function RetractEntry({
     >
       <div className="flex w-full flex-col items-start gap-1 border-t border-hairline pt-4">
         {/* Drawn, not heard: alone between two controls it was a
-            one-word fragment, and the button already says "this entry"
+            one-word fragment, and the button already says "this kit"
             (#1633 A16). */}
         <Mono step="xs" className="text-muted" isUnheard>
           Yours

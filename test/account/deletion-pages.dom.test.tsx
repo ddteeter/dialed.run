@@ -96,7 +96,7 @@ describe("DeleteAccount (U1's last row)", () => {
     await view;
     const row = document.querySelector("[data-part='delete-account']");
     expect(row).toHaveClass("border-t-2", "border-ink");
-    // R57·257: LEAVE heads the group, under the rule, as SIGN-IN heads
+    // R57·257: LEAVE heads the group, under the rule, as LOG-IN heads
     // its own, so a heading list reaches it.
     const leave = screen.getByRole("heading", { level: 2, name: "Leave" });
     expect(row?.firstElementChild).toBe(leave);

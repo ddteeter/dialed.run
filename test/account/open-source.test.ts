@@ -178,9 +178,9 @@ describe("licenceGroups", () => {
       "Projects under the SIL Open Font License 1.1",
       "Projects under the MIT License",
       "Projects under the Apache License 2.0",
-      // No full name on record: the short name, then "licence".
-      "Projects under the CC BY 4.0 licence",
-      "Projects under the Python-2.0 licence",
+      // No full name on record: the short name, then "license".
+      "Projects under the CC BY 4.0 license",
+      "Projects under the Python-2.0 license",
       "Projects under the Unlicense",
     ]);
   });

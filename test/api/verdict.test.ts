@@ -482,7 +482,7 @@ describe("GET /v1/runs/{runId}/removals", () => {
           id: kit,
           removed: "kit",
           sentence:
-            "We removed this entry from the feed after a copyright notice.",
+            "We removed this kit from the feed after a copyright notice.",
         },
       ],
     });

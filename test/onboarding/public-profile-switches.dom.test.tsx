@@ -52,7 +52,7 @@ async function renderWithRouter(element: ReactElement) {
 }
 
 const OFF_LINE =
-  "Off. Anyone signed out who opens app.dialed.run/@maya_runs sees nothing. Public runs still open from their own links.";
+  "Off. Anyone logged out who opens app.dialed.run/@maya_runs sees nothing. Public runs still open from their own links.";
 const ON_LINE =
   "Anyone can see your public runs at app.dialed.run/@maya_runs. No account needed.";
 const CLOSET_LINE =

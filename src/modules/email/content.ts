@@ -546,7 +546,7 @@ const CONTENT: {
       lines: [
         `Name: “${template.name}”`,
         `Reads: ${API_TOKEN_SCOPE_WORDS[template.scope].label}`,
-        `Made: ${template.createdAt}`,
+        `Created: ${template.createdAt}`,
         `Expires: ${template.expiresOn ?? "Never"}`,
       ],
       button: {
@@ -557,17 +557,17 @@ const CONTENT: {
       // 2026-12-13).
       foot:
         template.hasPassword === false
-          ? "It asks before it revokes the token. Then sign out everywhere."
+          ? "It asks before it revokes the token. Then log out everywhere."
           : "It asks before it revokes the token. Then change your password.",
     };
   },
   api_token_link: (template) => {
     // The owner's words (2026-12-13).
     return {
-      subject: "Your link to make a read token",
-      body: "You asked to make a read token. This link lets you make one, once, within the hour.",
-      button: { label: "Make a read token", href: template.url },
-      foot: "If you didn't ask, ignore this email. No token is made without it.",
+      subject: "Your link to create a read token",
+      body: "You asked to create a read token. This link lets you create one, once, within the hour.",
+      button: { label: "Create a read token", href: template.url },
+      foot: "If you didn't ask, ignore this email. No token is created without it.",
     };
   },
   deletion_scheduled: (template, { origin }) => {
@@ -597,7 +597,7 @@ const CONTENT: {
     // Round 64 #374.1. It doesn't say "you asked": the Desk sends it.
     return {
       subject: "Delete your closed dialed.run account",
-      body: `${closedAccount(template.handle)} is closed. If you want it deleted too, use this link. Your runs, closet, kits and photos go 7 days after you confirm.`,
+      body: `${closedAccount(template.handle)} is closed. If you want it deleted too, use this link. Your runs, closet, kits, verdicts and photos go 7 days after you confirm.`,
       button: { label: "Delete my account", href: template.url },
       foot: `The link works once, until ${template.until}. If you'd rather keep the account closed, ignore this email and nothing happens.`,
     };
@@ -606,7 +606,7 @@ const CONTENT: {
     // Round 64 #374.2: no rule, no reason and no link.
     return {
       subject: "Your dialed.run account is closed",
-      body: `We closed ${handleOr(template.handle, "your account")} because dialed.run is for runners 18 and over. Your runs, closet, kits and photos will be deleted on ${template.day}.`,
+      body: `We closed ${handleOr(template.handle, "your account")} because dialed.run is for runners 18 and over. Your runs, closet, kits, verdicts and photos will be deleted on ${template.day}.`,
       foot: "If we got your age wrong, reply to this email before then.",
     };
   },
@@ -616,7 +616,7 @@ const CONTENT: {
     // (design deltas item 57).
     return {
       subject: "Your dialed.run export is ready",
-      body: "Your runs, closet, kits and photos are in one ZIP.",
+      body: "Your runs, closet, kits, verdicts and photos are in one ZIP.",
       button: {
         label: "Download export",
         href: `${origin}/account/export/${template.token}`,

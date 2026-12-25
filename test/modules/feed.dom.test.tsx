@@ -372,7 +372,7 @@ describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
     ["Following, with posts", { items: [feedItem()], followeeCount: 1 }],
     ["Following, empty", { followeeCount: 1 }],
     ["Your conditions", { followeeCount: 0 }],
-  ])("says Entry deleted. in the one region of %s", async (_, shape) => {
+  ])("says Kit deleted. in the one region of %s", async (_, shape) => {
     await renderFeedScreen(feed({ ...shape, entryDeleted: true }));
     const [region, ...others] = screen.getAllByRole("status");
     expect(others).toHaveLength(0);

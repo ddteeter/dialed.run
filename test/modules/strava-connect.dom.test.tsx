@@ -85,7 +85,7 @@ function confirmBox(): HTMLElement {
 }
 
 describe("StravaConnect: one run (R2-RUNS-07)", () => {
-  it("keeps 'your run, its outfit and verdict', never 'All 1 runs'", async () => {
+  it("keeps 'your run, its kit and verdict', never 'All 1 runs'", async () => {
     const user = userEvent.setup();
     await renderInRouter(
       <StravaConnect
@@ -99,7 +99,7 @@ describe("StravaConnect: one run (R2-RUNS-07)", () => {
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     const first = confirmBox().querySelector(":scope dl > div");
-    expect(first).toHaveTextContent("KeptYour run, its outfit and verdict");
+    expect(first).toHaveTextContent("KeptYour run, its kit and verdict");
     expect(confirmBox()).not.toHaveTextContent(/All 1 run/u);
   });
 });
