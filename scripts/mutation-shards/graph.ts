@@ -113,12 +113,42 @@ function doesHideImports(path: string): boolean {
 }
 
 /**
+The `name: value` a value is written in, when its name is this one.
+*/
+function propertyNamed(
+  value: ts.Node,
+  name: string,
+): ts.PropertyAssignment | undefined {
+  const { parent } = value;
+  return ts.isPropertyAssignment(parent) &&
+    ts.isIdentifier(parent.name) &&
+    parent.name.text === name
+    ? parent
+    : undefined;
+}
+
+/**
+Whether a literal is in Vite's `watch: { ignored: […] }` list: a path the
+file says to leave alone, not one it reads. `vite.config.ts` lists `ios/`
+there, so every change to the iOS app ran every shard (#2252).
+*/
+function isIgnoredByWatch(literal: ts.Node): boolean {
+  if (!ts.isArrayLiteralExpression(literal.parent)) return false;
+  const ignored = propertyNamed(literal.parent, "ignored");
+  return (
+    ignored !== undefined &&
+    propertyNamed(ignored.parent, "watch") !== undefined
+  );
+}
+
+/**
 A file's string literals and the text pieces of its template literals:
 where a path it reads at runtime is named (design 360).
 */
 export function pathLiterals(path: string, text: string): string[] {
   return pickNodes(parse(path, text), (node) =>
-    ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)
+    (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) &&
+    !isIgnoredByWatch(node)
       ? node.text
       : undefined,
   );
