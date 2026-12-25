@@ -4,7 +4,7 @@ import {
   allowedPhotoTypes,
   photoAcceptAttribute,
   photoFormatWords,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
 } from "../../src/lib/photo-constraints";
 
 /**
@@ -14,17 +14,17 @@ import {
  */
 describe("photoFormatWords", () => {
   it("names every accepted type, in order, as a runner reads it", () => {
-    expect(photoFormatWords).toBe("JPG, PNG or WebP");
+    expect(photoFormatWords()).toBe("JPG, PNG or WebP");
   });
 
   it("covers the same types the input filters by", () => {
-    expect(photoAcceptAttribute).toBe(allowedPhotoTypes.join(","));
+    expect(photoAcceptAttribute()).toBe(allowedPhotoTypes.join(","));
   });
 });
 
-describe("PHOTOS_STILL_HELD", () => {
+describe("photosStillHeld", () => {
   it("says, in the owner's words, that the last ten photos are still being checked", () => {
-    expect(PHOTOS_STILL_HELD).toBe(
+    expect(photosStillHeld()).toBe(
       "Your last 10 photos are still being checked. You can add more once they're through.",
     );
   });

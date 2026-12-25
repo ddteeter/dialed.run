@@ -70,13 +70,15 @@ export function requestContext(pathname: string): RequestContext {
  * `NONCE_MAX` is one.
  */
 const NONCE_MAX = 64;
-const nonceContext = z.union([
-  z.object({ nonce: textUpTo(NONCE_MAX).min(1) }),
-  z.object({
-    hashedScripts: z.literal(true),
-    marker: textUpTo(NONCE_MAX).min(1),
-  }),
-]);
+function nonceContext() {
+  return z.union([
+    z.object({ nonce: textUpTo(NONCE_MAX).min(1) }),
+    z.object({
+      hashedScripts: z.literal(true),
+      marker: textUpTo(NONCE_MAX).min(1),
+    }),
+  ]);
+}
 
 /**
  * Which side of the build the router is being made on, from Vite's
@@ -125,7 +127,7 @@ export function routerSsr(
     // Outside a request: the redirect path above.
     return {};
   }
-  const parsed = nonceContext.safeParse(context);
+  const parsed = nonceContext().safeParse(context);
   if (parsed.success) {
     // An open-web page's marker goes where a nonce would (SA-L08).
     return {
