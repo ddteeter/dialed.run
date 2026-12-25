@@ -157,7 +157,7 @@ test("calibrate -> tap what you own -> now go run -> an honest ladder", async ({
   await page.getByRole("button", { name: /Everything else/ }).click();
   await page.getByRole("checkbox", { name: "Running socks" }).check();
 
-  // "Enough to start" is advice and appears at six. Next has been live
+  // "Enough to start" is advice and appears at three. Next has been live
   // since the first tap, which is why this is a caption and not a gate.
   // The drawn caption, not the status region's "Enough to start." (#1638
   // A60).

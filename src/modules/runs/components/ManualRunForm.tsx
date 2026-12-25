@@ -308,10 +308,7 @@ export function ManualRunForm({
         <SubmitButton
           // The dot is drawn, the comma said (#1639 A9).
           label={
-            <Spoken
-              shown="Next · pick the outfit"
-              said="Next, pick the outfit"
-            />
+            <Spoken shown="Next · pick your kit" said="Next, pick your kit" />
           }
           pendingLabel="Logging"
           pending={form.pending}

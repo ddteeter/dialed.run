@@ -141,7 +141,9 @@ describe("Feed: the tabs", () => {
     expect(await screen.findByText("Where do you run?")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Following" }));
-    expect(screen.getByText("Nobody you follow has posted yet.")).toBeVisible();
+    expect(
+      screen.getByText("The runners you follow haven’t shared a run yet."),
+    ).toBeVisible();
   });
 
   it("offers a way to find runners from the heading", async () => {
@@ -512,7 +514,7 @@ describe("Feed: Visual Crossing's credit is heard once (R-179)", () => {
 });
 
 describe("Feed: Following, empty", () => {
-  it("is drawn: the bracketed headline, the lead, and one primary to find a runner", async () => {
+  it("is drawn: the bracketed headline, its line, and one primary to find a runner", async () => {
     await renderFeedScreen(feed({ followeeCount: 1 }));
 
     const empty = document.querySelector(
@@ -520,7 +522,9 @@ describe("Feed: Following, empty", () => {
     );
     expect(empty).not.toBeNull();
     expect(screen.getByText("Nobody yet")).toBeVisible();
-    expect(screen.getByText("Nobody you follow has posted yet.")).toBeVisible();
+    expect(
+      screen.getByText("The runners you follow haven’t shared a run yet."),
+    ).toBeVisible();
     // The title row's link has the same name and place (#1128): this is
     // the empty state's own.
     if (!(empty instanceof HTMLElement)) throw new TypeError("no empty state");
@@ -544,8 +548,9 @@ describe("Feed: Following, empty", () => {
       screen.getByText("The runners you follow haven’t shared a run yet."),
     ).toBeVisible();
     expect(
-      screen.queryByText("Follow runners you already know by their username."),
+      screen.queryByText("Know a runner’s username? Find them and follow."),
     ).toBeNull();
+    expect(screen.queryByText("You don’t follow anyone yet.")).toBeNull();
   });
 
   it("points a runner who follows nobody at usernames they already know", async () => {
@@ -554,8 +559,9 @@ describe("Feed: Following, empty", () => {
     // No follows opens on Your conditions; Following is a tab away.
     await user.click(screen.getByRole("button", { name: "Following" }));
 
+    expect(screen.getByText("You don’t follow anyone yet.")).toBeVisible();
     expect(
-      screen.getByText("Follow runners you already know by their username."),
+      screen.getByText("Know a runner’s username? Find them and follow."),
     ).toBeVisible();
   });
 

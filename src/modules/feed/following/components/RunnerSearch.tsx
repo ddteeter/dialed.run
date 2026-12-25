@@ -207,8 +207,9 @@ export function RunnerSearch({
 }
 
 /**
- * "41 runs · since Oct 2026" (the mono step's CSS sets the caps), or the
- * count alone with none shared.
+ * "41 runs · since Oct 2026" (the mono step's CSS sets the caps), the
+ * count alone with no date, or "No shared runs yet" with none shared, as
+ * the profile says it (the owner, 2026-12-24).
  */
 /**
  * A phrase that never breaks inside: beside the Follow pill a phone's
@@ -220,6 +221,7 @@ function bound(phrase: string): string {
 }
 
 function sharedLine(result: SearchResult): string {
+  if (result.sharedRuns === 0) return "No shared runs yet";
   const runs = counted(result.sharedRuns, "run", "runs");
   if (result.sharedSince === undefined) return runs;
   const since = bound(`since ${monthYearLabel(result.sharedSince)}`);

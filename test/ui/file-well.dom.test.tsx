@@ -351,7 +351,8 @@ describe("FileWell: with a photo", () => {
 });
 
 describe("FileWell: a message the status region is saying (#1123)", () => {
-  const SENTENCE = "MORNING_RUN.GPX has no track in it. Export the run again.";
+  const SENTENCE =
+    "We couldn't find a run in this file. Export it again, or enter the run by hand.";
 
   it("hides the drawn message while it is heard, and the control still describes by it", () => {
     renderWell({ overrides: { error: SENTENCE, isErrorHeard: true } });

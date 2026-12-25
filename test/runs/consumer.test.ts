@@ -1364,7 +1364,7 @@ describe("what the consumer tells the runner", () => {
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("import_failed");
     expect(notification?.body).toMatch(/didn't work/);
-    expect(notification?.body).toMatch(/has no track in it/);
+    expect(notification?.body).toMatch(/couldn't find a run in this file/);
   });
 
   it("tells the runner again when a Desk Retry fails again, and once for a redelivered failure (#1198)", async () => {

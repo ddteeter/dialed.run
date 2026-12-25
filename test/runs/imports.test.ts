@@ -241,13 +241,15 @@ describe("getImportOutcome: what A1 draws in place", () => {
       userId,
       r2Key: `imports/${userId}/${importId}.gpx`,
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       createdAt: nowSeconds(),
     });
 
     expect(await getImportOutcome(db, userId, importId)).toStrictEqual({
       status: "failed",
-      failureReason: "This file has no track in it. Export the run again.",
+      failureReason:
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       run: undefined,
     });
   });

@@ -24,20 +24,22 @@ import { MoreDisclosure } from "./MoreDisclosure";
 /**
  * How many taps before the screen says the closet is worth something.
  *
- * Six, from design round 6: *"'Enough to start' appears at six and is
- * advice, not a gate."* Both halves are behaviour — the words appear at
- * six, and nothing about the submit changes there, because Next is live
- * from the first tap.
+ * Three, the owner's answer (2026-12-24), so setup says what How it
+ * works and the empty closet say. Design round 6 drew six, and the rest of
+ * its rule holds: *"'Enough to start' appears at six and is advice, not a
+ * gate."* Both halves are behaviour — the words appear at three, and
+ * nothing about the submit changes there, because Next is live from the
+ * first tap.
  */
-const ENOUGH_TO_START = 6;
+const ENOUGH_TO_START = 3;
 
 /**
-What the status region says when a tap reaches six: the drawn words, as a sentence.
+What the status region says when a tap reaches three: the drawn words, as a sentence.
 */
 const ENOUGH_SAID = "Enough to start.";
 
 /**
-Whether going from `before` ticked to `after` is the tap that reaches six.
+Whether going from `before` ticked to `after` is the tap that reaches three.
 */
 function isCrossingEnough(before: number, after: number): boolean {
   return before < ENOUGH_TO_START && after >= ENOUGH_TO_START;
@@ -189,7 +191,7 @@ export function TapListForm({
                 if (isCrossingEnough(ticked.size, next.size)) {
                   form.announce(ENOUGH_SAID);
                 } else if (next.size < ENOUGH_TO_START) {
-                  // Under six, the region no longer says it either. It can
+                  // Under three, the region no longer says it either. It can
                   // hold nothing else here: a tap clears a failed save's
                   // words, and a save that worked has moved on.
                   form.announce("");

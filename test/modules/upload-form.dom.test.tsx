@@ -911,7 +911,7 @@ describe("A1: sending and reading", () => {
 });
 
 describe("A1: a file that would not parse", () => {
-  it("names the file when it had no track in it", async () => {
+  it("says the file had no run in it, under the well that names it", async () => {
     const user = setupUser();
     await renderWithRouter(
       form({
@@ -926,13 +926,13 @@ describe("A1: a file that would not parse", () => {
 
     expect(
       await screen.findByText(
-        "MORNING_RUN.GPX has no track in it. Export the run again.",
+        "We couldn't find a run in this file. Export it again, or enter the run by hand.",
         ON_SCREEN,
       ),
     ).toBeVisible();
     expect(well()).toHaveAttribute("data-state", "error");
     expectHeardOnce(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
     // After the well it is about, not above the step (#1639 A11).
     expect(
@@ -2189,12 +2189,12 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
     await screen.findByText(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       ON_SCREEN,
     );
 
     expect(told()).toHaveTextContent(
-      /^MORNING_RUN\.GPX has no track in it\. Export the run again\.$/u,
+      /^We couldn't find a run in this file\. Export it again, or enter the run by hand\.$/u,
     );
   });
 
@@ -2211,12 +2211,12 @@ describe("A1 tells a screen reader each outcome, once (a11y audit M2)", () => {
 
     await user.upload(dropInput(), gpx("MORNING_RUN.GPX"));
     await screen.findByText(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
       ON_SCREEN,
     );
 
     expect(told()).toHaveTextContent(
-      /^MORNING_RUN\.GPX has no track in it\. Export the run again\.$/u,
+      /^We couldn't find a run in this file\. Export it again, or enter the run by hand\.$/u,
     );
   });
 

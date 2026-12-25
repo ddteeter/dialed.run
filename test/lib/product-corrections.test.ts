@@ -107,6 +107,19 @@ describe("WRONG?'s schema (R48·129)", () => {
     expect(messagesFor("gender", "Women's")?.[0]?.[0]).toBe("value");
     expect(messagesFor("weight", "medium")?.[0]?.[0]).toBe("value");
     expect(messagesFor("wind", "maybe")?.[0]?.[0]).toBe("value");
+    // A choice left unmade, in the sheet's words (the owner, 2026-12-24).
+    expect(messagesFor("weight", "")).toStrictEqual([
+      ["value", "Pick a weight."],
+    ]);
+    expect(messagesFor("fabric", "")).toStrictEqual([
+      ["value", "Pick a fabric."],
+    ]);
+    expect(messagesFor("wind", "")).toStrictEqual([
+      ["value", "Pick yes or no."],
+    ]);
+    expect(messagesFor("water", "")).toStrictEqual([
+      ["value", "Pick yes or no."],
+    ]);
     expect(messagesFor("link", "not a link")).toStrictEqual([
       ["value", "That isn't a link. Paste the address of the shop's page."],
     ]);

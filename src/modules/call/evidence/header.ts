@@ -3,8 +3,6 @@
  * the kit is introduced with: `WEAR THIS` when the Call is sure of the
  * runner here, `PROBABLY WEAR` when it leans on others (C1b, O5).
  */
-import type { TempUnit } from "../../../lib/contracts";
-import { bandForms } from "../../../lib/contracts/measures";
 import { CALL_VERDICT_THRESHOLD } from "../../../lib/contracts/profile";
 import type { CallResult, CohortRung } from "../contract";
 import type { Line } from "./lines";
@@ -51,30 +49,34 @@ function shareRungs(result: CallResult): CohortRung[] {
 }
 
 /**
- * A borrowed Call's body. Other runners are credited only when a cohort
- * share is behind a pick: the runner's climate when any share comes from
- * a zone rung, other runners when all are everyone's. With no share at
- * all the kit came from the closet's estimated ranges, and the body says
- * that and counts no runs (#2282, #2283).
+ * A borrowed Call's body, in the owner's words (2026-12-24, #2300). With a
+ * forecast it opens on the runner having no verdicts for an hour like
+ * this, and counts no runs: the Call's count (judged runs at effort, in
+ * the same rain) is not the one the runner sees elsewhere. Then where the
+ * kit came from (`borrowedFrom`). One form, drawn and said.
  */
-function borrowedBody(result: CallResult, unit: TempUnit): Line {
-  const rungs = shareRungs(result);
-  const hasBand = result.bandFloorC !== undefined;
-  if (rungs.length === 0) {
-    const from = words.borrowedFromCloset.text;
-    return plain(hasBand ? fill("borrowedNoVerdicts", { from }) : from);
-  }
+function borrowedBody(result: CallResult): Line {
+  const from = borrowedFrom(shareRungs(result));
+  return plain(
+    result.bandFloorC === undefined
+      ? from
+      : fill("borrowedNoVerdicts", { from }),
+  );
+}
+
+/**
+ * Where a borrowed Call's kit came from. Other runners are credited only
+ * when a cohort share is behind a pick: the runner's climate when any
+ * share comes from a zone rung, other runners when all are everyone's.
+ * With no share at all the kit came from the closet's estimated ranges
+ * (#2282, #2283).
+ */
+function borrowedFrom(rungs: readonly CohortRung[]): string {
+  if (rungs.length === 0) return words.borrowedFromCloset.text;
   const isAllEveryone = rungs.every((rung) => rung === "everyone");
-  const from = fill("borrowedFromRunners", {
+  return fill("borrowedFromRunners", {
     source: isAllEveryone ? words.sourceOthers.text : words.sourceClimate.text,
   });
-  if (result.bandFloorC === undefined) return plain(from);
-  const band = bandForms(result.bandFloorC, unit);
-  const runs = runsWord(result.personalRunsInBand);
-  return {
-    shown: fill("borrowedInBand", { runs, band: band.shown, from }),
-    said: fill("borrowedInBandSaid", { runs, band: band.said, from }),
-  };
 }
 
 function runsTitle(
@@ -95,7 +97,7 @@ function runsTitle(
  * The header for a result. Only the below-threshold header reads the
  * result's `verdictsSoFar`, the runner's count of verdicts.
  */
-export function callHeader(result: CallResult, unit: TempUnit): B2Header {
+export function callHeader(result: CallResult): B2Header {
   switch (result.confidence) {
     case "below-threshold": {
       return untilFirstCall(result.verdictsSoFar);
@@ -112,7 +114,7 @@ export function callHeader(result: CallResult, unit: TempUnit): B2Header {
       return {
         kind: "call",
         title: plain(words.borrowed.text),
-        body: borrowedBody(result, unit),
+        body: borrowedBody(result),
         verb: words.probablyWear.text,
       };
     }

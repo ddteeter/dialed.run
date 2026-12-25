@@ -126,38 +126,35 @@ export function checkUpload(file: { name: string; size: number }): UploadCheck {
 
 /**
  * A file that arrived and would not parse — round 22's third sentence,
- * *"unreadable → 'We couldn't read this file. Export it again.'"*.
+ * *"unreadable → 'We couldn't read this file. Export it again.'"*, with
+ * the owner's second way on (2026-12-24): another export is often the
+ * same file.
  */
 export const PARSE_FAILURE_MESSAGE =
-  "We couldn't read this file. Export it again.";
+  "We couldn't read this file. Export it again, or enter the run by hand.";
 
 /**
  * A file that parsed and held no run: no track points, no lap, no session.
- * Stored without the file's name, because the import row does not keep
- * one; the screen that has the name puts it back (`parseFailureSentence`).
+ * Stored and shown as it is: the owner's words (2026-12-24) say "this
+ * file" where round 22 drew the file's name, which the drop zone above
+ * the sentence already shows (design-deltas 464).
  */
 export const NO_TRACK_MESSAGE =
-  "This file has no track in it. Export the run again.";
+  "We couldn't find a run in this file. Export it again, or enter the run by hand.";
 
 /**
  * A file that read, and whose run starts more than a day ahead (#2293):
  * it was told "We couldn't read this file. Export it again.", and another
- * export carries the same date. A guess, pending the owner's answer.
+ * export carries the same date. The owner's words (2026-12-24).
  */
 export const STARTS_AHEAD_MESSAGE =
   "This run starts in the future. Enter it by hand instead.";
 
 /**
- * The sentence A1 shows for a failed parse. Round 22 names the file —
- * *"MORNING_RUN.GPX has no track in it. Export the run again."* — and only
- * the screen knows it, so the stored "This file" becomes its name here.
- * An import that failed with no reason recorded reads as unreadable.
+ * The sentence A1 shows for a failed parse: the reason the import row
+ * recorded, as it is. An import that failed with no reason recorded reads
+ * as unreadable.
  */
-export function parseFailureSentence(
-  reason: string | null,
-  filename: string,
-): string {
-  return reason === NO_TRACK_MESSAGE
-    ? `${filename} has no track in it. Export the run again.`
-    : (reason ?? PARSE_FAILURE_MESSAGE);
+export function parseFailureSentence(reason: string | null): string {
+  return reason ?? PARSE_FAILURE_MESSAGE;
 }

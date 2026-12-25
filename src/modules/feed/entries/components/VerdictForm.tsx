@@ -1013,7 +1013,6 @@ function VerdictRail({
         <BandRunsCard
           lead={() => "Before, in"}
           bandFloor={band.floor}
-          precipMm={conditions.precipMm}
           runs={band.runs}
           units={units}
         />

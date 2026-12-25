@@ -1302,7 +1302,9 @@ describe("RunnerSearch", () => {
         name: "Following",
       }),
     ).toHaveAccessibleDescription("@andy");
-    expect(ana).toHaveTextContent(/^A@ana0 runsFollow\[Following\]$/u);
+    expect(ana).toHaveTextContent(
+      /^A@anaNo shared runs yetFollow\[Following\]$/u,
+    );
     // R55·217: in a list, Follow is the hairline pill and Following muted
     // text, so the page's only pink is Log a run.
     expect(anaPill).toHaveClass(
@@ -1368,7 +1370,9 @@ describe("RunnerSearch", () => {
     expect(within(ro ?? document.body).getByText(/^1 run/u).textContent).toBe(
       "1 run\u{A0}· since\u{A0}Oct\u{A0}2026",
     );
-    expect(within(fresh ?? document.body).getByText("0 runs")).toBeVisible();
+    expect(
+      within(fresh ?? document.body).getByText("No shared runs yet"),
+    ).toBeVisible();
   });
 
   it("breathes its trailing label while a search is out, and only then", async () => {

@@ -28,7 +28,7 @@ import { NameRowForm, type NameRowFormProps } from "./NameRowForm";
  * absent — not empty. One flat list, closet order."*
  *
  * **Never a gate** (rule 04). The counter is a fraction, not a quota;
- * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because six
+ * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because three
  * taps is a real threshold for a first call — naming changes nothing about
  * whether the app works today.
  */

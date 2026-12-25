@@ -116,7 +116,7 @@ export function StravaConnect({
             <KeptOrStops word="Kept">
               {runCount === 1
                 ? "Your run, its outfit and verdict"
-                : `All ${String(runCount)} runs, their outfits and verdicts`}
+                : `All ${String(runCount)} runs, their kits and verdicts`}
             </KeptOrStops>
             {/* Round 25: nothing ever arrived on its own — connecting turns
                 on a reminder, so disconnecting turns off the reminder, and

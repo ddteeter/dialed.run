@@ -432,9 +432,12 @@ describe("runDraftSchema", () => {
         .success,
     ).toBe(true);
     expect(
-      runDraftSchema().safeParse({ ...runDraft, title: "a".repeat(121) })
-        .success,
-    ).toBe(false);
+      messagesFor(
+        runDraftSchema(),
+        { ...runDraft, title: "a".repeat(121) },
+        "title",
+      ),
+    ).toStrictEqual(["Keep the title to 120 characters."]);
   });
 
   it("takes the optional fields when they are given", () => {

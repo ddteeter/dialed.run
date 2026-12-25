@@ -131,24 +131,29 @@ export const CORRECTION_VALUE_MAX = 2048;
 
 /**
  * What each field's value must be, as the sheet's input of that type
- * offers it. Weight and fabric are the closet form's own enums.
+ * offers it. Weight and fabric are the closet form's own values, and a
+ * choice left unmade is asked for in the sheet's words (the owner,
+ * 2026-12-24). Built on call, so none of it runs at module load
+ * (design 283).
  */
-const correctionValueSchemas = {
-  name: textValue(CORRECTION_NAME_MAX, "name"),
-  gender: productGenderSchema,
-  weight: weightSchema,
-  fabric: fabricSchema,
-  wind: yesNoSchema,
-  water: yesNoSchema,
-  composition: textValue(CORRECTION_COMPOSITION_MAX, "composition"),
-  link: z
-    .string()
-    .max(
-      CORRECTION_VALUE_MAX,
-      `Keep the link to ${String(CORRECTION_VALUE_MAX)} characters.`,
-    )
-    .pipe(httpsUrlSchema),
-} satisfies Record<CorrectionField, z.ZodType<string>>;
+function correctionValueSchemas() {
+  return {
+    name: textValue(CORRECTION_NAME_MAX, "name"),
+    gender: productGenderSchema,
+    weight: z.enum(weightSchema.options, { error: "Pick a weight." }),
+    fabric: z.enum(fabricSchema.options, { error: "Pick a fabric." }),
+    wind: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
+    water: z.enum(yesNoSchema.options, { error: "Pick yes or no." }),
+    composition: textValue(CORRECTION_COMPOSITION_MAX, "composition"),
+    link: z
+      .string()
+      .max(
+        CORRECTION_VALUE_MAX,
+        `Keep the link to ${String(CORRECTION_VALUE_MAX)} characters.`,
+      )
+      .pipe(httpsUrlSchema),
+  } satisfies Record<CorrectionField, z.ZodType<string>>;
+}
 
 /**
  * The field as a sentence names it: "We fixed the {field} on {product}."
@@ -183,7 +188,7 @@ const correctionEntrySchema = z
     value: z.string(),
   })
   .transform((entry, context) => {
-    const parsed = correctionValueSchemas[entry.field].safeParse(entry.value);
+    const parsed = correctionValueSchemas()[entry.field].safeParse(entry.value);
     if (parsed.success) return { field: entry.field, value: parsed.data };
     for (const issue of parsed.error.issues) {
       context.addIssue({

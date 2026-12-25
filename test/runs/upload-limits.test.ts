@@ -105,25 +105,25 @@ describe("checkUpload", () => {
 });
 
 describe("the parse sentences", () => {
-  it("are round 22's words", () => {
+  it("are the owner's words (2026-12-24)", () => {
     expect(PARSE_FAILURE_MESSAGE).toBe(
-      "We couldn't read this file. Export it again.",
+      "We couldn't read this file. Export it again, or enter the run by hand.",
     );
     expect(NO_TRACK_MESSAGE).toBe(
-      "This file has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
   });
 });
 
 describe("parseFailureSentence", () => {
-  it("names the file when it had no track in it", () => {
-    expect(parseFailureSentence(NO_TRACK_MESSAGE, "MORNING_RUN.GPX")).toBe(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+  it("says a file with no track in it as it was stored, naming no file", () => {
+    expect(parseFailureSentence(NO_TRACK_MESSAGE)).toBe(
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
   });
 
   it("passes any other recorded reason through as it is", () => {
-    expect(parseFailureSentence(PARSE_FAILURE_MESSAGE, "run.fit")).toBe(
+    expect(parseFailureSentence(PARSE_FAILURE_MESSAGE)).toBe(
       PARSE_FAILURE_MESSAGE,
     );
   });
@@ -131,8 +131,6 @@ describe("parseFailureSentence", () => {
   it("calls a failure with no reason unreadable", () => {
     // SQL NULL, as the column holds a failure with no reason.
     const noReason = z.null().parse(JSON.parse("null"));
-    expect(parseFailureSentence(noReason, "run.fit")).toBe(
-      PARSE_FAILURE_MESSAGE,
-    );
+    expect(parseFailureSentence(noReason)).toBe(PARSE_FAILURE_MESSAGE);
   });
 });

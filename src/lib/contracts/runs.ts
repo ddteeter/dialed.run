@@ -74,7 +74,13 @@ export function runDraftSchema() {
     lng: longitudeSchema().optional(),
     indoor: z.boolean().default(false),
     effort: effortSchema.optional(),
-    title: z.string().min(1, "Give the run a title.").max(RUN_TITLE_MAX),
+    title: z
+      .string()
+      .min(1, "Give the run a title.")
+      .max(
+        RUN_TITLE_MAX,
+        `Keep the title to ${String(RUN_TITLE_MAX)} characters.`,
+      ),
     // Read from an uploaded file only (D-111). `durationS` is elapsed time and
     // keeps running through a pause; `movingS` is the time spent moving. An
     // indoor run and a manual one carry neither, and a file that cannot say

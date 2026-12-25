@@ -749,7 +749,9 @@ function GenericNudge({
       <Mono>
         {generic} of {visible.length}
       </Mono>{" "}
-      pieces are still generic. Name the ones you reach for.
+      {generic === 1
+        ? "pieces is still generic. Name it if you reach for it."
+        : "pieces are still generic. Name the ones you reach for."}
     </p>
   );
 }

@@ -918,7 +918,7 @@ function BacklogTable({
         <table className="block w-full border-collapse text-left desk:table">
           <thead className="hidden desk:table-header-group">
             <tr className="border-b border-hairline">
-              {["Date", "Run", "Conditions", "Outfit", "Did it work?"].map(
+              {["Date", "Run", "Conditions", "Kit", "Did it work?"].map(
                 (heading) => (
                   <th key={heading} scope="col" className="px-2 pb-2">
                     <Mono step="xs" className="text-muted">
@@ -1249,8 +1249,8 @@ const LEGEND: readonly {
   { keys: "↓", does: "skip", said: undefined },
   {
     keys: "Tab",
-    does: "outfit",
-    said: "Tab: to the row's outfit, Use and Pick.",
+    does: "kit",
+    said: "Tab: to the row's kit, Use and Pick.",
   },
 ];
 

@@ -2839,7 +2839,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
     );
 
     const card = within(railOf())
-      .getByRole("heading", { name: "Before, in 32 to 41 degrees, damp" })
+      .getByRole("heading", { name: "Before, in 32 to 41 degrees" })
       .closest("section");
     if (card === null) throw new Error("no history card");
     const rows = card.querySelectorAll("[data-part='band-run']");
@@ -2854,7 +2854,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
         (pill) => pill.textContent,
       ),
     ).toStrictEqual(["Harrier", "Bandit split"]);
-    // Each row's own sky, whatever the heading's.
+    // Each row's own sky; the heading names none (the owner, 2026-12-24).
     expect(rows[1]).toHaveTextContent("39° wet");
     expect(
       rows[1]?.querySelector("[data-part='verdict-badge']"),
@@ -2878,7 +2878,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
     );
     expect(
       within(railOf()).getByRole("heading", {
-        name: "Before, in 32 to 41 degrees, damp",
+        name: "Before, in 32 to 41 degrees",
       }),
     ).toBeInTheDocument();
     expect(railOf()).toHaveTextContent("No runs in these temps yet.");
@@ -2906,7 +2906,7 @@ describe("VerdictForm: the rail's band record and history (round 25)", () => {
     expect(railOf()).not.toHaveTextContent("Before, in");
   });
 
-  it("shows no history for a run with no conditions to name its sky", async () => {
+  it("shows no history for a run with no conditions", async () => {
     await renderWithRouter(
       form({ entry: { items: kit }, bandFloor: 0, bandRuns: earlier }),
     );

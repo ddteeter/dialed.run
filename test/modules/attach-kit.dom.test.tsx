@@ -549,12 +549,12 @@ describe("AttachKit: the rail's band history (round 25)", () => {
     await renderWithRouter(attach({ bandRunsFor }));
 
     const heading = await within(rail()).findByRole("heading", {
-      name: "Last 2 in 32 to 41 degrees, damp",
+      name: "Last 2 in 32 to 41 degrees",
     });
     // Feels 3°C: the 0–5° band.
     expect(bandRunsFor).toHaveBeenCalledWith({ data: { bandFloorC: 0 } });
     // Round 53 #162.3: the band is drawn as a range and said in words.
-    expect(within(heading).getByText("Last 2 in 32–41° damp")).toHaveAttribute(
+    expect(within(heading).getByText("Last 2 in 32–41°")).toHaveAttribute(
       "aria-hidden",
       "true",
     );
@@ -573,7 +573,7 @@ describe("AttachKit: the rail's band history (round 25)", () => {
 
     expect(
       await within(rail()).findByRole("heading", {
-        name: "In 32 to 41 degrees, damp",
+        name: "In 32 to 41 degrees",
       }),
     ).toBeInTheDocument();
     expect(rail()).toHaveTextContent("No runs in these temps yet.");
@@ -621,15 +621,15 @@ describe("AttachKit: the rail's band history (round 25)", () => {
     }
     await renderWithRouter(<Switching />);
     await within(rail()).findByRole("heading", {
-      name: "Last 2 in 32 to 41 degrees, damp",
+      name: "Last 2 in 32 to 41 degrees",
     });
 
     await user.click(screen.getByRole("button", { name: "Warmer run" }));
 
-    // Feels 12°C: the 10–15° band, and a dry sky.
+    // Feels 12°C: the 10–15° band.
     expect(
       await within(rail()).findByRole("heading", {
-        name: "Last 2 in 50 to 59 degrees, dry",
+        name: "Last 2 in 50 to 59 degrees",
       }),
     ).toBeInTheDocument();
     expect(bandRunsFor).toHaveBeenLastCalledWith({ data: { bandFloorC: 10 } });

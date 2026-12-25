@@ -358,7 +358,9 @@ function useNotice(notice: string, say: (status: string) => void): void {
  * Following with nothing on it (round 22, "E1v1 Following empty").
  *
  * Reached by switching tabs with no follows, or when follows exist and
- * none has shared: then the second line says so and *Find a runner* stays.
+ * none has shared: then the lead goes, one line says so and *Find a
+ * runner* stays (the owner, 2026-12-24, where the two lines repeated
+ * each other).
  * The foot link switches tabs; it is not a second primary.
  */
 function FollowingEmpty({
@@ -375,11 +377,13 @@ function FollowingEmpty({
       className="flex flex-col items-start gap-4 pt-8"
     >
       <BracketHeadline>Nobody yet</BracketHeadline>
-      <p className="m-0 text-lead">Nobody you follow has posted yet.</p>
+      {followsAnyone ? undefined : (
+        <p className="m-0 text-lead">You don’t follow anyone yet.</p>
+      )}
       <p className="m-0 text-body text-quiet">
         {followsAnyone
           ? "The runners you follow haven’t shared a run yet."
-          : "Follow runners you already know by their username."}
+          : "Know a runner’s username? Find them and follow."}
       </p>
       <Link
         data-part="primary-action"

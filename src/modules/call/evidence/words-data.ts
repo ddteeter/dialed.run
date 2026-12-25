@@ -89,28 +89,21 @@ export const words = {
   // C1b. The heading's tag (Round 63, 371), typed in sentence case and
   // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
   borrowed: { origin: "board", text: "Borrowed call" },
-  // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
-  // at 84°, not from you." A sentence names its band as feels-like
-  // (R65·378: "at feels 32–41°"), said as a measured line says "feels".
-  // `{from}` is the sentence that says where the kit came from, one of
-  // the two below.
-  borrowedInBand: {
-    origin: "guess",
-    text: "You've logged {runs} at feels {band}. {from}",
-  },
-  borrowedInBandSaid: {
-    origin: "said",
-    text: "You've logged {runs} at feels like {band}. {from}",
-  },
+  // C1b's "You've logged 0 runs above 72°. This comes from Denver runners
+  // at 84°, not from you." is not built: a borrowed Call with a forecast
+  // opens on `borrowedNoVerdicts` below, whoever it leans on (the owner,
+  // 2026-12-24, #2300). Where the kit came from, when a cohort share is
+  // behind a pick:
   borrowedFromRunners: {
     origin: "guess",
     text: "This comes from {source}, not from you.",
   },
-  // No cohort share behind any pick (#2282, #2283): the kit came from the
-  // closet's own estimated ranges, so no other runner is credited, and no
-  // count of runs is given, since the Call's count (judged runs at effort,
-  // in the same rain) is not the one the runner sees elsewhere. The
-  // owner's two sentences (2026-12-24), the second also said alone.
+  // No count of runs is given, since the Call's count (judged runs at
+  // effort, in the same rain) is not the one the runner sees elsewhere
+  // (#2282, #2283, #2300). `{from}` says where the kit came from: other
+  // runners, or with no cohort share behind any pick the closet's own
+  // estimated ranges, and then no other runner is credited. The owner's
+  // two sentences (2026-12-24), the second also said alone.
   borrowedNoVerdicts: {
     origin: "owner",
     text: "No verdicts from you yet for an hour like this. {from}",

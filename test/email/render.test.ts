@@ -856,7 +856,7 @@ describe("emailContent", () => {
     );
     expect(many.subject).toBe("Thu Sep 18 — 2 waiting, 2 photos need eyes");
     expect(many.body).toBe(
-      "2 waiting for a decision. The oldest has waited 1 hour. 2 photos the screener couldn't finish. It's hidden until someone looks. 3 bans this week.",
+      "2 waiting for a decision. The oldest has waited 1 hour. 2 photos the screener couldn't finish. They're hidden until someone looks. 3 bans this week.",
     );
     // Reports alone are still a day with something waiting.
     expect(

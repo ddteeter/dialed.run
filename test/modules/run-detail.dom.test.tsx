@@ -17,6 +17,7 @@ import {
   RUN_ID,
   SET_BY_YOU,
   renderWithRouter,
+  runConditions,
   runSummary,
 } from "./run-fixtures";
 
@@ -289,6 +290,21 @@ describe("R: the conditions row", () => {
     ).toBeVisible();
     // No correction note here: only A1's card can move the time.
     expect(block).not.toHaveTextContent("Never typed by hand");
+  });
+
+  it("names a wet reading rain, in the app's one set of sky words", async () => {
+    const wet = runSummary({ conditions: runConditions({ precipMm: 6 }) });
+    await renderWithRouter(detail(wet));
+
+    const block = region("conditions");
+    expect(within(block).getByText("rain")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(block).getByText("41 degrees Fahrenheit, rain")).toHaveClass(
+      "sr-only",
+    );
+    expect(block).not.toHaveTextContent("wet");
   });
 
   it("says set by you, and nothing it does not know, for a band chosen in R2b", async () => {

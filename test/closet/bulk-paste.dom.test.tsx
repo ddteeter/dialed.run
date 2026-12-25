@@ -173,6 +173,19 @@ describe("PasteBox", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
+  it("says no new drafts were added when every link was one already", async () => {
+    const paste = vi.fn(() => Promise.resolve(NOTHING_LEFT));
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
+    fireEvent.change(box(), { target: { value: "https://a.example/1" } });
+    await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
+    await waitFor(() => {
+      expect(box()).toHaveValue("");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^No new drafts added\.$/u,
+    );
+  });
+
   it("refuses a paste too long to read, on the box", async () => {
     const paste = vi.fn();
     render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);

@@ -106,8 +106,16 @@ test.describe("A1 · upload", () => {
 
     const message = page.locator("#drop-zone-message");
     await expect(message).toBeVisible({ timeout: 20_000 });
-    // The words are the board's, file name and all.
-    await expect(message).toHaveText((drawnMessageText ?? "").trim());
+    // The board's words but the sentence (design-deltas 464): the board
+    // names the file, and the owner's words say "this file" (2026-12-24).
+    // The board must still draw the old words, so this fails loudly once
+    // Design redraws it.
+    expect((drawnMessageText ?? "").trim()).toBe(
+      "MORNING_RUN.GPX has no track in it. Export the run again.",
+    );
+    await expect(message).toHaveText(
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
+    );
     const messageLook = await lookOf(page, "#drop-zone-message");
     expect(colorRole(messageLook.fill)).toBe(colorRole(drawnMessageLook.fill));
     // The drop zone still reads as the board's, and is marked as the

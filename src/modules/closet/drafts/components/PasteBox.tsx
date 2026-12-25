@@ -78,6 +78,17 @@ function LeftOver({
 }
 
 /**
+ * What the status says once a paste lands: the owner's "1 draft added."
+ * and "N drafts added." (2026-12-01), and for a paste that drafted
+ * nothing, every link already a draft, "No new drafts added."
+ * (2026-12-24), since "0 drafts added" sounds like a failure.
+ */
+function draftsAdded(drafted: number): string {
+  if (drafted === 0) return "No new drafts added.";
+  return drafted === 1 ? "1 draft added." : `${String(drafted)} drafts added.`;
+}
+
+/**
  * The bulk paste's entry (Design 390.4 4a; P2.5's lead, 390.5): the
  * "Product links" box and its button. A paste drafts what it can read;
  * every line it could not take stays in the box, under why, for the
@@ -113,10 +124,7 @@ export function PasteBox({
   const form = useFormSubmit({
     schema: pasteDraftsInput,
     action: (values) => paste(values),
-    successMessage: (done) =>
-      done.drafted === 1
-        ? "1 draft added."
-        : `${String(done.drafted)} drafts added.`,
+    successMessage: (done) => draftsAdded(done.drafted),
     onSuccess: async (done) => {
       rotate();
       setOutcome(done);

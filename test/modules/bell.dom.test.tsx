@@ -120,8 +120,9 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={5} verdictsWaiting={3} />,
     );
     expect(drawnText(bell())).toBe("3");
-    // Round 26 #9: "Notifications" and "Notifications, 3 new".
-    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
+    // Round 26 #9 named it "Notifications, 3 new"; the owner's words say
+    // what it counts (2026-12-24).
+    expect(bell()).toHaveAccessibleName("Notifications, 3 runs need a verdict");
     // Named by its words, not a label over the drawn number (WCAG 2.5.3).
     expect(bell()).not.toHaveAttribute("aria-label");
     expect(screen.getByText("3")).toHaveAttribute("aria-hidden", "true");
@@ -162,6 +163,7 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={0} verdictsWaiting={1} />,
     );
     expect(drawnText(bell())).toBe("1");
+    expect(bell()).toHaveAccessibleName("Notifications, 1 run needs a verdict");
   });
 
   it("counts up to nine, and caps past it: 9+ drawn, more than 9 said", async () => {
@@ -169,14 +171,16 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={0} verdictsWaiting={9} />,
     );
     expect(drawnText(bell())).toBe("9");
-    expect(bell()).toHaveAccessibleName("Notifications, 9 new");
+    expect(bell()).toHaveAccessibleName("Notifications, 9 runs need a verdict");
     unmount();
 
     await renderWithRouter(
       <NotificationBell unreadCount={0} verdictsWaiting={10} />,
     );
     expect(drawnText(bell())).toBe("9+");
-    expect(bell()).toHaveAccessibleName("Notifications, more than 9 new");
+    expect(bell()).toHaveAccessibleName(
+      "Notifications, more than 9 runs need a verdict",
+    );
   });
 
   it.each([
@@ -204,7 +208,7 @@ describe("NotificationBell", () => {
       <NotificationBell unreadCount={0} verdictsWaiting={3} />,
     );
     expect(bell()).not.toHaveAttribute("aria-current");
-    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
+    expect(bell()).toHaveAccessibleName("Notifications, 3 runs need a verdict");
   });
 
   it("draws the pack's bell glyph, never an emoji, and never animates", async () => {
@@ -238,7 +242,7 @@ describe("bellLoader", () => {
 
     expect(read).toHaveBeenCalledOnce();
     expect(drawnText(bell())).toBe("3");
-    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
+    expect(bell()).toHaveAccessibleName("Notifications, 3 runs need a verdict");
   });
 
   it("passes the unread count through on its own", async () => {

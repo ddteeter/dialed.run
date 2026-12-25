@@ -66,7 +66,7 @@ function whyNotIds(
 export function b2View(result: CallResult, options: B2Options): B2View {
   const { unit, names } = options;
   return {
-    header: callHeader(result, unit),
+    header: callHeader(result),
     pieces: result.kit.map((piece) => ({
       pieceId: piece.pieceId,
       name: names.get(piece.pieceId),

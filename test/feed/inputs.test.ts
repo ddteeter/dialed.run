@@ -63,13 +63,14 @@ describe("attachKitInput", () => {
         itemIds: ids,
       }).success,
     ).toBe(true);
-    expect(
-      attachKitInput.safeParse({
-        idempotencyKey: newUlid(),
-        runId: newUlid(),
-        itemIds: [...ids, newUlid()],
-      }).success,
-    ).toBe(false);
+    const over = attachKitInput.safeParse({
+      idempotencyKey: newUlid(),
+      runId: newUlid(),
+      itemIds: [...ids, newUlid()],
+    });
+    expect(over.error?.issues.map((issue) => issue.message)).toStrictEqual([
+      "Pick 40 pieces or fewer.",
+    ]);
   });
 
   it("needs law 8b's key, and a ULID for it (design 321, #1404)", () => {

@@ -334,6 +334,15 @@ function digestSubject(
 }
 
 /**
+ * What the digest says of the photos the screener could not finish: they
+ * wait hidden, said in the count's own number.
+ */
+function hiddenLine(unfinished: number): string {
+  if (unfinished === 0) return "";
+  return ` ${unfinished === 1 ? "It's" : "They're"} hidden until someone looks.`;
+}
+
+/**
  * D5's three numbers, each with its sentence — the same three the Desk's
  * Today shows, from the same read.
  */
@@ -345,7 +354,7 @@ function digestBody(
       ? ""
       : ` The oldest has waited ${counted(template.oldestHours, "hour", "hours")}.`;
   const unfinished = template.screenerUnfinished;
-  const hidden = unfinished === 0 ? "" : " It's hidden until someone looks.";
+  const hidden = hiddenLine(unfinished);
   const gaveUp = template.gaveUp ?? 0;
   // Operator Screens D6: "the digest adds one line only when the count is
   // above zero" — Today's three numbers stay three.

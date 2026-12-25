@@ -840,7 +840,6 @@ function AttachRail({
         <BandRunsCard
           lead={lastRunsLead}
           bandFloor={history.band.floor}
-          precipMm={history.band.precipMm}
           runs={history.runs}
           units={units}
         />
@@ -858,7 +857,6 @@ function lastRunsLead(count: number): string {
 
 interface RailBand {
   floor: number;
-  precipMm: number;
 }
 
 /**
@@ -873,7 +871,6 @@ function useBandRuns(
     { band: RailBand; runs: readonly BandRun[] } | undefined
   >();
   const feelsLikeC = conditions?.feelsLikeC;
-  const precipMm = conditions?.precipMm ?? 0;
   useEffect(() => {
     if (feelsLikeC === undefined) return;
     async function load(band: RailBand): Promise<void> {
@@ -884,8 +881,8 @@ function useBandRuns(
         // Law 5: the evidence is a courtesy; the rail keeps the run.
       }
     }
-    void load({ floor: bandFloorC(feelsLikeC), precipMm });
-  }, [bandRunsFor, feelsLikeC, precipMm]);
+    void load({ floor: bandFloorC(feelsLikeC) });
+  }, [bandRunsFor, feelsLikeC]);
   return history;
 }
 

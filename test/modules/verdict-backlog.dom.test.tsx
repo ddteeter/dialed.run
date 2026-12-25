@@ -216,7 +216,7 @@ describe("VerdictBacklog: what a row offers", () => {
       // Round 16: the header asks A3's question. It used to read
       // "Verdict · 1–5", and a reviewer could not tell what the digits were.
       // Round 55 · 236: the date has a column of its own.
-    ).toStrictEqual(["Date", "Run", "Conditions", "Outfit", "Did it work?"]);
+    ).toStrictEqual(["Date", "Run", "Conditions", "Kit", "Did it work?"]);
     expect(rowsOf()).toHaveLength(1);
     // One line per cell at the desk: dates and numbers never break.
     const cells = within(rowsOf()[0] ?? document.body).getAllByRole("cell");
@@ -1562,7 +1562,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     // Skip is a key, not a slot — there is no sixth button offering to do
     // nothing.
     expect(legend?.textContent).toContain("↓skip");
-    expect(legend?.textContent).toContain("Taboutfit");
+    expect(legend?.textContent).toContain("Tabkit");
   });
 
   it("says each key as a sentence, and hides the glyphs it draws", async () => {
@@ -1578,7 +1578,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
       "way cold → way warm",
       "save & next",
       "skip",
-      "outfit",
+      "kit",
     ]) {
       expect(screen.getByText(does)).toHaveAttribute("aria-hidden", "true");
     }
@@ -1589,7 +1589,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
       "Up and down arrows: move between rows. A run you move past waits for later.",
       "1 to 5: way cold to way warm.",
       "Enter: save and go to the next.",
-      "Tab: to the row's outfit, Use and Pick.",
+      "Tab: to the row's kit, Use and Pick.",
     ];
     const legend = screen.getByText("Keys").parentElement;
     expect(

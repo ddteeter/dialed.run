@@ -202,7 +202,7 @@ describe("StravaConnect: connected", () => {
       (line) => line.textContent,
     );
     expect(lines).toEqual([
-      "KeptAll 186 runs, their outfits and verdicts",
+      "KeptAll 186 runs, their kits and verdicts",
       "KeptAdding runs: upload any run’s file, as always",
       "StopsThe reminder after each run",
     ]);

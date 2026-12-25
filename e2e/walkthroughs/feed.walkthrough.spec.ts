@@ -45,9 +45,7 @@ test("the feed: find a runner, follow them, open their kit, mark it useful", asy
       say: "This is the feed, where runners share what they wore and how it went. I'll switch to Following: the runners I follow.",
     });
     await page.getByRole("button", { name: "Following" }).click();
-    await expect(
-      page.getByText("Nobody you follow has posted yet."),
-    ).toBeVisible();
+    await expect(page.getByText("You don’t follow anyone yet.")).toBeVisible();
     // The empty state's own way in: the desk bar's glyph and the title
     // row's link have the same name (#1128).
     const findARunner = page

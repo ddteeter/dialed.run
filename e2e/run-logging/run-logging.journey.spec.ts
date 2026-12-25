@@ -277,7 +277,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     const kitRail = page.locator('[data-part="rail"]');
     await expect(
       kitRail.getByRole("heading", {
-        name: /^In (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
+        name: /^In (minus )?\d+ to (minus )?\d+ degrees$/u,
       }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(kitRail).toContainText("No runs in these temps yet.");
@@ -351,7 +351,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     const verdictRail = page.locator('[data-part="rail"]');
     await expect(
       verdictRail.getByRole("heading", {
-        name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
+        name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees$/u,
       }),
     ).toBeVisible();
     await expect(verdictRail).toContainText("No runs in these temps yet.");
@@ -389,7 +389,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     await page
       .getByRole("spinbutton", { name: /^Distance in (kilometres|miles)$/u })
       .fill("6.5");
-    await page.getByRole("button", { name: "Next, pick the outfit" }).click();
+    await page.getByRole("button", { name: "Next, pick your kit" }).click();
     await page.waitForURL("**/feed/attach/**");
     await hydrated(page);
     await expect(
@@ -408,7 +408,9 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     // where it used to show only a dot.
     await expect(
       page
-        .getByRole("link", { name: /^Notifications, (\d+|more than 9) new$/u })
+        .getByRole("link", {
+          name: /^Notifications, (1 run needs|(\d+|more than 9) runs need) a verdict$/u,
+        })
         .first(),
     ).toHaveAttribute("data-state", "number");
   } finally {

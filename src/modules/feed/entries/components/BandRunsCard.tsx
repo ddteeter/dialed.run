@@ -17,15 +17,16 @@ import type { BandRun } from "../band-runs";
  * Read-only: *"Tapping a row does nothing, so 'That's it' stays the one
  * way to take a suggestion."* So the rows are text, not controls.
  *
- * The heading names the band and the run's own sky, as the board writes
- * it — `LAST 3 IN 38–46° DAMP` on A2, `BEFORE, IN 38–46° DAMP` on A3. With
+ * The heading names the band, as the board writes it less the sky —
+ * `LAST 3 IN 38–46° DAMP` on A2, `BEFORE, IN 38–46° DAMP` on A3: the rows
+ * match the temperature only, so the owner dropped the word (2026-12-24,
+ * design-deltas 464). Each row keeps its own sky. With
  * nothing in the band yet it says so in DS2's words for the same case,
  * which A3's history line already uses.
  */
 export function BandRunsCard({
   lead,
   bandFloor,
-  precipMm,
   runs,
   units,
 }: Readonly<{
@@ -34,10 +35,6 @@ export function BandRunsCard({
   */
   lead: (count: number) => string;
   bandFloor: number;
-  /**
-  The run's own precipitation, whose class the heading names.
-  */
-  precipMm: number;
   runs: readonly BandRun[];
   units: Units;
 }>): JSX.Element {
@@ -45,12 +42,7 @@ export function BandRunsCard({
   // read as a dash, a minus or nothing. A band is five degrees Celsius
   // wide from its floor, as `bandLabel` draws it.
   const band = measuredLine(
-    [
-      [
-        { kind: "range", minC: bandFloor, maxC: bandFloor + 5 },
-        { kind: "word", word: precipClassOf(precipMm) },
-      ],
-    ],
+    [[{ kind: "range", minC: bandFloor, maxC: bandFloor + 5 }]],
     units,
   );
   const opening = lead(runs.length);
