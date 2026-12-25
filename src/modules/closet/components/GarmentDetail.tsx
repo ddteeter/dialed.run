@@ -916,7 +916,7 @@ function ConfirmSheets({
           name={item.name}
           runCount={runCount}
           countBands={bandCount}
-          retire={retiring}
+          retire={item.retired ? undefined : retiring}
           remove={deleting}
           onClose={() => {
             setConfirming(undefined);

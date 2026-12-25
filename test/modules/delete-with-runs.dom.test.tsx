@@ -244,6 +244,45 @@ describe("DeleteWithRuns: the two actions", () => {
     expect(deleting.className).toBe(`target ${SECONDARY_PILL}`);
   });
 
+  it("offers a piece already retired the delete alone (#2292)", async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn(() => Promise.resolve());
+    sheet({ retire: undefined, remove: action({ run: remove }) });
+
+    expect(screen.queryByRole("button", { name: "Retire it" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Delete the Pegasus 40?" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "It's on 38 runs. It's already retired, so it's out of the picker.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Retir(e it instead|ing takes)/u)).toBeNull();
+    const deleting = screen.getByRole("button", {
+      name: "Delete it and its record",
+    });
+    expect(deleting.className).toBe(`target ${SECONDARY_PILL}`);
+    expect(deleting).not.toHaveAttribute("aria-disabled");
+
+    await user.click(deleting);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the delete off while it is in flight, with no retire beside it (#2292)", async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn(() => Promise.resolve());
+    sheet({
+      retire: undefined,
+      remove: action({ run: remove, pending: true }),
+    });
+
+    const deleting = screen.getByRole("button", { name: "Deleting" });
+    expect(deleting).toHaveAttribute("aria-disabled", "true");
+    await user.click(deleting);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("retires on Retire it and deletes on the hairline button", async () => {
     const user = userEvent.setup();
     const retire = vi.fn(() => Promise.resolve());

@@ -99,6 +99,29 @@ const RETIRE_LOOK = INK_PILL;
 const DELETE_LOOK = SECONDARY_PILL;
 
 /**
+ * The sheet's heading and first sentence. Round 26's offer of retiring is
+ * made to a piece in use; one already retired is asked about the delete
+ * alone and told why there is no other offer (#2292; those two are a
+ * guess, pending the owner's answer).
+ */
+function sheetWords(
+  name: string,
+  runCount: number,
+  isRetired: boolean,
+): { heading: string; lead: string } {
+  const on = `It's on ${runsLabel(runCount)}.`;
+  return isRetired
+    ? {
+        heading: `Delete the ${name}?`,
+        lead: `${on} It's already retired, so it's out of the picker.`,
+      }
+    : {
+        heading: `Delete the ${name}? Retire it instead.`,
+        lead: `${on} Retiring takes it out of the picker and keeps everything it taught you.`,
+      };
+}
+
+/**
  * Round 26 #3, "Y Delete with runs": deleting a piece that has runs asks
  * whether to retire it instead — **retire, don't delete**, said as the
  * sheet's shape. Retire it is the ink pill, the delete the hairline pill
@@ -132,16 +155,40 @@ export function DeleteWithRuns({
   Asked, on opening, how many 5 °C bands the piece has a record in.
   */
   countBands: BandCount;
-  retire: ControlAction<[]>;
+  /**
+   * Absent for a piece already retired (#2292): Retire it was the sheet's
+   * main button there too, and pressing it retired the piece again and
+   * left for the closet. The sheet then asks only about the delete
+   * (`sheetWords`).
+   */
+  retire: ControlAction<[]> | undefined;
   remove: ControlAction<[]>;
   onClose: () => void;
 }>): JSX.Element {
-  const heading = `Delete the ${name}? Retire it instead.`;
+  const { heading, lead } = sheetWords(name, runCount, retire === undefined);
   const bandCount = useBandCount(open, itemId, countBands);
+  const choices = [
+    ...(retire === undefined
+      ? []
+      : [
+          {
+            action: retire,
+            label: "Retire it",
+            pendingLabel: "Retiring",
+            look: RETIRE_LOOK,
+          },
+        ]),
+    {
+      action: remove,
+      label: "Delete it and its record",
+      pendingLabel: "Deleting",
+      look: DELETE_LOOK,
+    },
+  ];
   // One guard for both: a retire in flight is no moment to start a
   // delete, nor the other way round. Held off by `aria-disabled` and the
   // handler, never `disabled`, which drops focus and stops announcing.
-  const isBusy = retire.pending || remove.pending;
+  const isBusy = choices.some((choice) => choice.action.pending);
   // Cancel, once it exists and the sheet is open. Held as state so the
   // effect runs again when the button arrives: the sheet's own effect,
   // which opens the dialog, runs after this one on the first pass.
@@ -150,20 +197,6 @@ export function DeleteWithRuns({
     if (!open) return;
     cancel?.focus();
   }, [open, cancel]);
-  const choices = [
-    {
-      action: retire,
-      label: "Retire it",
-      pendingLabel: "Retiring",
-      look: RETIRE_LOOK,
-    },
-    {
-      action: remove,
-      label: "Delete it and its record",
-      pendingLabel: "Deleting",
-      look: DELETE_LOOK,
-    },
-  ];
 
   return (
     <Sheet open={open} onClose={onClose} label={heading}>
@@ -172,9 +205,7 @@ export function DeleteWithRuns({
         data-state="delete-with-runs"
         className="flex flex-col gap-4"
       >
-        <p className="m-0 text-body">
-          {`It's on ${runsLabel(runCount)}. Retiring takes it out of the picker and keeps everything it taught you.`}
-        </p>
+        <p className="m-0 text-body">{lead}</p>
         {/* C-15: one label column for GOES and STAYS, so every sentence
             starts at the same edge, and "This can't be undone." under the
             sentences rather than the labels. The rows are a subgrid of it. */}

@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { photoUrlFor, storedPhotoOf } from "../../src/modules/closet/photo-url";
+import {
+  oldPhotoLine,
+  photoUrlFor,
+  storedPhotoOf,
+} from "../../src/modules/closet/photo-url";
 import { wardrobeItem } from "../modules/closet-fixtures";
+
+describe("oldPhotoLine", () => {
+  it("says the old photo stays only for a piece that has one (#2292)", () => {
+    expect(
+      oldPhotoLine({
+        url: "/closet/photo/01ITEM/card?v=01V2",
+        photoKey: "items/01USER/01ITEM/01V2",
+      }),
+    ).toBe("Your old photo stays.");
+    expect(oldPhotoLine(undefined)).toBeUndefined();
+  });
+});
 
 describe("photoUrlFor", () => {
   it("points at the card size, carrying the photo's version", () => {

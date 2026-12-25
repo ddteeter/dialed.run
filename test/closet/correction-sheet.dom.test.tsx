@@ -265,6 +265,43 @@ describe("WRONG?'s sheet (R48·129)", () => {
     expect(fileCorrection).not.toHaveBeenCalled();
   });
 
+  it("dates a waiting correction on the runner's day, not UTC's (#2292)", async () => {
+    const user = userEvent.setup();
+    // 2026-11-07 01:30 UTC is still 6 Nov in Chicago.
+    const zone = vi
+      .spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions")
+      .mockReturnValue({
+        ...new Intl.DateTimeFormat().resolvedOptions(),
+        timeZone: "America/Chicago",
+      });
+    try {
+      renderSheet({
+        loadContext: vi
+          .fn<CorrectionSheetProps["loadContext"]>()
+          .mockResolvedValue({
+            ...CONTEXT,
+            waiting: [
+              {
+                field: "weight",
+                value: "light",
+                createdAt: Date.UTC(2026, 10, 7, 1, 30) / 1000,
+              },
+            ],
+          }),
+      });
+      await screen.findByText(kicker("Janji · AFO Middle Layer"));
+      await user.click(screen.getByRole("radio", { name: "Weight" }));
+
+      expect(
+        screen.getByText(
+          "You sent “Light” for weight on Nov 6. Sending again replaces it.",
+        ),
+      ).toBeVisible();
+    } finally {
+      zone.mockRestore();
+    }
+  });
+
   it("opens a field with one waiting prefilled, and says sending again replaces it (R48·129c)", async () => {
     const user = userEvent.setup();
     renderSheet({

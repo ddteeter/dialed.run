@@ -198,10 +198,14 @@ export function draftLink(
   viewer: ViewerZone,
   now = nowSeconds(),
 ): GarmentLink {
+  // Told on the link's own field, not under the band that says the link
+  // stays on the piece (#2292).
+  const denied = row.isLinkDenied === true ? { isDenied: true } : {};
   if (row.read === undefined) {
     return {
       state: "unread",
       values: {},
+      ...denied,
       ...(row.readsBackAt !== undefined && {
         readsBackAt: viewerClockDayLabel(row.readsBackAt, viewer, now),
       }),
@@ -211,6 +215,7 @@ export function draftLink(
     readId: row.read.id,
     state: row.read.state,
     values: row.values,
+    ...denied,
     ...(row.read.state === "pending" && { poll }),
   };
 }

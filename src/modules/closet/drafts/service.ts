@@ -287,6 +287,11 @@ export interface DraftRow {
    * when they come back (epoch seconds). It counts as NEEDS YOU.
    */
   readonly readsBackAt?: number;
+  /**
+   * The link is not allowed here, at paste or since (#2292): F's save
+   * refuses it, so F opens saying so on the link, as Edit does.
+   */
+  readonly isLinkDenied?: boolean;
 }
 
 /**
@@ -341,6 +346,7 @@ export async function listDrafts(
     url: draft.url,
     ...stateOf(draft.url, found.get(draft.readId), denied.has(draft.url)),
     ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
+    ...(denied.has(draft.url) && { isLinkDenied: true }),
   }));
 }
 

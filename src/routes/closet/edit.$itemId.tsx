@@ -6,6 +6,7 @@ import { GarmentForm } from "../../modules/closet/components/GarmentForm";
 import {
   formValuesFromItem,
   garmentLoader,
+  oldPhotoLine,
   productPlaceholders,
   storedLinkErrors,
   storedPhotoOf,
@@ -96,7 +97,7 @@ function EditGarmentPage() {
             <NoticeBand
               kicker="Photo not changed"
               message={refusal.reason}
-              detail="Your old photo stays."
+              detail={oldPhotoLine(storedPhotoOf(detail.item))}
             />
           ),
         }}

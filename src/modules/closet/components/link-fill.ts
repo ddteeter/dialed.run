@@ -6,6 +6,7 @@ import { READ_DEADLINE_S } from "../../../lib/contracts";
 import { garmentTypesFor } from "../../../lib/contracts/garment-fields";
 import type { LinkFill, ReadState } from "../../enrichment/link-reads";
 import type { GarmentFormValues } from "../form-schema";
+import { DENIED_LINK } from "../link-copy";
 
 /**
  * A pasted link's read, as F takes it (Design 390.2): what it filled when
@@ -26,11 +27,28 @@ export interface GarmentLink {
    * ("8:00 PM tomorrow"). F's band says it in place of the miss's.
    */
   readsBackAt?: string | undefined;
+  /**
+   * The link is not allowed here (round 43 #93). F opens with the save's
+   * own refusal on the link's field and without the miss band, whose
+   * sentence says the link stays on the piece (#2292).
+   */
+  isDenied?: boolean | undefined;
   poll?:
     | ((input: {
         data: { readId: string };
       }) => Promise<{ state: ReadState; values: LinkFill }>)
     | undefined;
+}
+
+/**
+ * The errors F opens with from its link: a link that is not allowed is
+ * told on its field in the save's words, as Edit tells a stored one
+ * (`storedLinkErrors`), and not left for the save to refuse (#2292).
+ */
+export function linkErrors(
+  link: GarmentLink | undefined,
+): { productUrl: string } | undefined {
+  return link?.isDenied === true ? { productUrl: DENIED_LINK } : undefined;
 }
 
 type FillKey = keyof LinkFill;
@@ -256,6 +274,7 @@ export function useGarmentValues(
   const isRelinkedNow = isRelinked(held);
   const state = useLinkRead(link, setHeld, isRelinkedNow);
   const isReading = state === "pending" && !isRelinkedNow;
+  const isDenied = link?.isDenied === true;
   return {
     values: held.values,
     /**
@@ -280,7 +299,8 @@ export function useGarmentValues(
       isMissed:
         (state === "missed" || state === "unread") &&
         !held.hasFilled &&
-        !isRelinkedNow,
+        !isRelinkedNow &&
+        !isDenied,
       /**
       When the runner's reads come back, if they are out of them.
       */

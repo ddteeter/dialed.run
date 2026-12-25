@@ -227,6 +227,29 @@ describe("draftLink", () => {
     });
   });
 
+  it("says so when a draft's link is not allowed, read or not (#2292)", () => {
+    expect(
+      draftLink({ ...row("needs-you"), isLinkDenied: true }, poll, CHICAGO),
+    ).toStrictEqual({ state: "unread", values: {}, isDenied: true });
+    const read = {
+      ...row("needs-you", { name: "Half" }),
+      read: { id: "r1", state: "filled" as const },
+    };
+    expect(
+      draftLink({ ...read, isLinkDenied: true }, poll, CHICAGO),
+    ).toStrictEqual({
+      readId: "r1",
+      state: "filled",
+      values: { name: "Half" },
+      isDenied: true,
+    });
+    expect(draftLink(read, poll, CHICAGO)).toStrictEqual({
+      readId: "r1",
+      state: "filled",
+      values: { name: "Half" },
+    });
+  });
+
   it("opens a NO READS LEFT draft under F's band, with when the reads come back on the runner's clock", () => {
     // 2026-12-02 14:00 UTC is 8:00 AM in Chicago; the reads come back at
     // 8:00 PM there, the same day.

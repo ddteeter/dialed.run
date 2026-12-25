@@ -52,6 +52,17 @@ export function storedPhotoOf(
       };
 }
 
+/**
+ * What Edit's band adds under a refused photo's reason (round 70, Design
+ * 407), only for a piece that has a photo to keep (#2292): a first photo
+ * refused was told its old photo stays, and there was none.
+ */
+export function oldPhotoLine(
+  stored: StoredPhoto | undefined,
+): string | undefined {
+  return stored === undefined ? undefined : "Your old photo stays.";
+}
+
 export interface StoredPhoto {
   url: string;
   photoKey: string;

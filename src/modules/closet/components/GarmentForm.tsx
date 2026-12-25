@@ -91,7 +91,12 @@ import {
   ReadingMark,
   ReadMissBand,
 } from "./FromLink";
-import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
+import {
+  linkErrors,
+  useGarmentValues,
+  type GarmentLink,
+  type LinkView,
+} from "./link-fill";
 import {
   garmentTypeLabels,
   garmentTypeSaid,
@@ -316,6 +321,16 @@ export interface GarmentFormProps {
 interface StoredGarment {
   readonly errors: FieldErrors;
   readonly placeholders: ProductPlaceholders;
+}
+
+/**
+What F opens saying on its fields: Edit's stored errors, or its link's.
+*/
+function openingErrors(
+  stored: StoredGarment | undefined,
+  link: GarmentLink | undefined,
+): FieldErrors | undefined {
+  return stored?.errors ?? linkErrors(link);
 }
 
 interface GarmentRail {
@@ -739,7 +754,7 @@ export function GarmentForm({
     action: save,
     successMessage,
     labels: LABELS,
-    initialErrors: stored?.errors,
+    initialErrors: openingErrors(stored, opening.link),
     onSuccess: async (saved) => {
       await well.finish(saved.id);
     },

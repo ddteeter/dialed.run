@@ -527,7 +527,20 @@ describe("listDrafts", () => {
         url,
         state: "needs-you",
         values: harrier,
+        isLinkDenied: true,
       },
+    ]);
+  });
+
+  it("marks an unread draft whose link is not allowed, and no other (#2292)", async () => {
+    const userId = newUlid();
+    const url = await deniedLink();
+    const deniedId = await seedDraft(userId, url, undefined);
+    const plainId = await seedDraft(userId, link("plain"), undefined, NOW + 1);
+    const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
+    expect(rows).toStrictEqual([
+      { id: deniedId, url, state: "needs-you", values: {}, isLinkDenied: true },
+      { id: plainId, url: link("plain"), state: "needs-you", values: {} },
     ]);
   });
 
