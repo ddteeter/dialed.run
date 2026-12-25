@@ -10,7 +10,7 @@ driver (design 371, B3) read one operation, `/v1/pieces`.
 
 ## Approach
 
-**Coverage is watched, not declared.** `test/acceptance/operation-coverage.test.ts`
+**Coverage is watched, not declared.** `acceptance/hosts/coverage/operations.host.ts`
 runs the HTTP hosts' specs on a transport that notes each operation that
 answered with a success. It fails an operation that is neither asked nor in
 `acceptance/operations-not-covered.ts`, a row there that a spec now asks, a row
@@ -64,7 +64,9 @@ cannot settle in as an answer.
 
 ## Test plan
 
-Vitest: the coverage test and its check's own cases (`worker`), and the specs on
-their hosts (`acceptance`). Taking away a spec that
+Vitest, in the `acceptance` project: the coverage check with its own cases, and the
+specs on their hosts. The check began in `test/`, where Stryker ran it, and every
+spec with it, for each mutant they reach; design 282 keeps the specs out of
+Stryker's run, so it moved to a host. Taking away a spec that
 alone asks an operation fails the coverage test; tried by hand for the first six
 new specs, not for the three in `specs/kit`.

@@ -1,6 +1,6 @@
 /**
  * The `/v1` operations no acceptance spec asks over HTTP, each with why
- * (design 395, API-06b). `test/acceptance/operation-coverage.test.ts`
+ * (design 395, API-06b). `acceptance/hosts/coverage/operations.host.ts`
  * fails an operation that is neither asked nor here, and a row here that
  * a spec now asks or that names no operation.
  *

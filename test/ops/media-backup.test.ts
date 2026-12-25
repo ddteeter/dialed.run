@@ -5,7 +5,7 @@ import { quarantineKeyFor } from "../../src/lib/entry-photo-key";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
-  BACKED_UP_PREFIXES,
+  backedUpPrefixes,
   backUpMedia,
   dropBackupCopies,
   GONE_PREFIX,
@@ -80,7 +80,7 @@ async function run(
 
 describe("what it backs up", () => {
   it("is the garment and entry photos, read from the key helpers", () => {
-    expect(BACKED_UP_PREFIXES).toStrictEqual(["items/", "entries/"]);
+    expect(backedUpPrefixes()).toStrictEqual(["items/", "entries/"]);
     expect(MAX_COPIES_PER_FIRING).toBe(1000);
     expect(GONE_PREFIX).toBe("gone/");
     expect(GONE_RETENTION_S).toBe(30 * 24 * 60 * 60);

@@ -220,7 +220,9 @@ export function imageDimensions(bytes: Uint8Array): Dimensions | undefined {
  * What a runner is told when the bytes are not an image the pipeline
  * reads, whatever type the upload claimed.
  */
-export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
+export function unreadablePhotoRefusal(): string {
+  return `Photo must be a ${photoFormatWords()}.`;
+}
 
 /**
  * Why these bytes may not be decoded, or undefined when they may: the
@@ -231,7 +233,7 @@ export const unreadablePhotoRefusal = `Photo must be a ${photoFormatWords}.`;
 export function photoRefusal(bytes: Uint8Array): string | undefined {
   const size = imageDimensions(bytes);
   if (size === undefined || size.width === 0 || size.height === 0) {
-    return unreadablePhotoRefusal;
+    return unreadablePhotoRefusal();
   }
   return size.width * size.height > maxDecodedPixels
     ? pixelBudgetRefusal

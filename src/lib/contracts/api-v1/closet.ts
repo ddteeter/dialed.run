@@ -341,7 +341,7 @@ export function closetQueryShape() {
 export function photoBytesSchema(
   mediaType: "image/webp" | "image/jpeg" = "image/webp",
 ) {
-  return z.string().max(maxPhotoBytes).meta({
+  return z.string().max(maxPhotoBytes()).meta({
     format: "binary",
     contentMediaType: mediaType,
   });
