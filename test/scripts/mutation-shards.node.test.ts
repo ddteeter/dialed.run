@@ -22,8 +22,13 @@ import {
   hasModuleGlob,
   pathLiterals,
   readGraph,
+  readPathLiterals,
 } from "../../scripts/mutation-shards/graph";
-import { type Named, namedPaths } from "../../scripts/mutation-shards/literals";
+import {
+  filesNaming,
+  type Named,
+  namedPaths,
+} from "../../scripts/mutation-shards/literals";
 import {
   type Change,
   type Graph,
@@ -489,6 +494,20 @@ describe("a docs-only PR (design 360)", () => {
       ),
     ).toStrictEqual(["../docs/a.md?raw", "", "/docs/b/", ".md", "docs/c.md"]);
   });
+
+  it("leaves out what a watch ignores, and nothing else named ignored (#2252)", () => {
+    expect(
+      pathLiterals(
+        "a.ts",
+        [
+          'const a = { watch: { ignored: ["**/x/**"], paths: ["docs/a/"] } };',
+          'const b = { ignored: ["docs/b/"] };',
+          'const c = { other: { ignored: ["docs/c/"] } };',
+          'const d = { watch: { ignored: "docs/d/" } };',
+        ].join("\n"),
+      ),
+    ).toStrictEqual(["docs/a/", "docs/b/", "docs/c/", "docs/d/"]);
+  });
 });
 
 describe("every shard runs", () => {
@@ -770,6 +789,12 @@ describe("this repository's graph", () => {
       ).toBe(true);
       expect(graph.unseen.has("test/architecture/audience-only.test.ts")).toBe(
         false,
+      );
+      // Assembled, so this file's own literals do not name it.
+      const swift = ["ios", "Packages", "Dependencies", "Package.swift"];
+      const named = namedPaths(readPathLiterals(graph));
+      expect(filesNaming(swift.join("/"), named)).not.toContain(
+        "vite.config.ts",
       );
     },
     CRUISE_MS,
