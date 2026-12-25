@@ -1,0 +1,2 @@
+scroll view, id: screen.placeholder
+text, dialed.run

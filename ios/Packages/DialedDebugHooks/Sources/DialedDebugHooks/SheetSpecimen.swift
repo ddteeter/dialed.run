@@ -55,7 +55,7 @@
     private var confirmation: Confirmation {
       Confirmation(
         "Discard this?", cost: "What it takes away.",
-        ButtonWords(.discard, working: .discard), ifItFails: .formNothingSaved,
+        ButtonWords(.action(.discard), working: .action(.discard)), ifItFails: .form(.nothingSaved),
         isPermanent: isPermanent
       )
     }
@@ -87,7 +87,7 @@
 
     private var leaving: SheetLeaving {
       switch open {
-      case .typed: .asks(.discardQuestion)
+      case .typed: .asks(.action(.discardQuestion))
       case .waiting: .waits
       case .ownButtons: .ownButtons
       case .fitted, .resizable, .receipt, nil: .free

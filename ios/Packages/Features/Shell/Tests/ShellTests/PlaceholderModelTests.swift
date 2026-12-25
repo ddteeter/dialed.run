@@ -11,7 +11,7 @@ struct PlaceholderModelTests {
   @Test func `it shows the placeholder screen and title`() {
     let model = PlaceholderModel(clock: FixedClock(start))
     #expect(model.screen == .placeholder)
-    #expect(model.title == .placeholderTitle)
+    #expect(model.title == .shell(.placeholderTitle))
     #expect(model.firstShown == nil)
   }
 
