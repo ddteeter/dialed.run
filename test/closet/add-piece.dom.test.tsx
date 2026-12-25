@@ -28,6 +28,9 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
   const save = vi.fn<AddPieceProps["form"]["save"]>(() =>
     Promise.resolve({ id: "01ITEM" }),
   );
+  const change = vi.fn<AddPieceProps["form"]["change"]>(() =>
+    Promise.resolve(),
+  );
   render(
     <AddPiece
       read={read}
@@ -39,6 +42,7 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
         back: <a href="#closet">Closet</a>,
         tempUnit: "c",
         save,
+        change,
         onSaved: () => Promise.resolve(),
         submitLabel: "Add to closet",
         pendingLabel: "Adding",
@@ -51,7 +55,7 @@ function renderAdd(read: Read, poll: Poll = vi.fn<Poll>()) {
       }}
     />,
   );
-  return { save };
+  return { save, change };
 }
 
 function reading(answer: LinkRead) {
@@ -331,6 +335,117 @@ describe("the add's key (#1409, design 325)", () => {
   });
 });
 
+const name = () => screen.findByLabelText("Model / name");
+const add = () => screen.getByRole("button", { name: "Add to closet" });
+
+/**
+F by hand as a half-zip named "Plain tee", and the first press made.
+*/
+async function pressedOnce(save: ReturnType<typeof renderAdd>["save"]) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Add by hand" }));
+  await user.type(await name(), "Plain tee");
+  await user.click(screen.getByRole("radio", { name: "Half-zip" }));
+  await user.click(add());
+  await waitFor(() => {
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+  await screen.findByRole("button", { name: "Try again" });
+  return user;
+}
+
+describe("an Add pressed again after one that got no answer (#2280)", () => {
+  const LOST = new TypeError("Failed to fetch");
+
+  it("follows the Add with an edit of the piece it answered, when the fields changed since", async () => {
+    const { save, change } = renderAdd(vi.fn<Read>());
+    save.mockRejectedValueOnce(LOST);
+    const user = await pressedOnce(save);
+
+    await user.type(await name(), " two");
+    await user.click(add());
+
+    await waitFor(() => {
+      expect(change).toHaveBeenCalledTimes(1);
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(change).toHaveBeenCalledWith(
+      "01ITEM",
+      expect.objectContaining({ name: "Plain tee two" }),
+    );
+    expect(change.mock.calls[0]?.[1]).toStrictEqual(save.mock.calls[1]?.[0]);
+  });
+
+  it("makes no edit when the same fields are sent again", async () => {
+    const { save, change } = renderAdd(vi.fn<Read>());
+    save.mockRejectedValueOnce(LOST);
+    const user = await pressedOnce(save);
+
+    await user.click(add());
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("makes no edit after an Add that was answered the first time", async () => {
+    const { save, change } = renderAdd(vi.fn<Read>());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add by hand" }));
+    await user.type(await name(), "Plain tee");
+    await user.click(screen.getByRole("radio", { name: "Half-zip" }));
+
+    await user.click(add());
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("edits when the fields are back at the first press's after another lost press sent others", async () => {
+    const { save, change } = renderAdd(vi.fn<Read>());
+    save.mockRejectedValueOnce(LOST).mockRejectedValueOnce(LOST);
+    const user = await pressedOnce(save);
+    await user.type(await name(), "!");
+    await user.click(add());
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    await user.type(await name(), "{Backspace}");
+    await user.click(add());
+
+    // Either lost press may be the one the key holds.
+    await waitFor(() => {
+      expect(change).toHaveBeenCalledWith(
+        "01ITEM",
+        expect.objectContaining({ name: "Plain tee" }),
+      );
+    });
+  });
+
+  it("says the save failed when the edit does, and edits again on the next press", async () => {
+    const { save, change } = renderAdd(vi.fn<Read>());
+    save.mockRejectedValueOnce(LOST);
+    change.mockRejectedValueOnce(LOST);
+    const user = await pressedOnce(save);
+    await user.type(await name(), " two");
+
+    await user.click(add());
+    await waitFor(() => {
+      expect(change).toHaveBeenCalledTimes(1);
+    });
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(change).toHaveBeenCalledTimes(2);
+    });
+    expect(save).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("F's selects after Add by hand, as a screen reader gets them", () => {
   /**
    * F renders on the client once the runner leaves the paste step, so no
@@ -383,6 +498,7 @@ function renderInSheet(isInSheet: boolean) {
           back: <a href="#closet">Closet</a>,
           tempUnit: "c",
           save: () => Promise.resolve({ id: "01ITEM" }),
+          change: () => Promise.resolve(),
           onSaved: () => Promise.resolve(),
           submitLabel: "Add to closet",
           pendingLabel: "Adding",

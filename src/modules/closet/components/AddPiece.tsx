@@ -15,6 +15,7 @@ import { nowSeconds } from "../../../lib/now";
 import type { LinkRead } from "../../enrichment/link-reads";
 import { pasteLinkSchema, type GarmentFormValues } from "../form-schema";
 import { DENIED_LINK } from "../link-copy";
+import { useFollowedAdd, type FollowedAdd } from "./add-save";
 import {
   FormHeading,
   GarmentForm,
@@ -56,6 +57,11 @@ export interface AddPieceProps {
       garment: Parameters<GarmentFormProps["save"]>[0],
       idempotencyKey: string,
     ) => ReturnType<GarmentFormProps["save"]>;
+    /**
+     * The edit that follows an Add the key had already answered (#2280),
+     * as the route wires `updateItemFn`.
+     */
+    change: FollowedAdd["change"];
   };
   /**
   The runner's clock, for when their reads come back.
@@ -81,7 +87,12 @@ export function AddPiece({
   several,
 }: Readonly<AddPieceProps>) {
   const [opened, setOpened] = useState<Opened | undefined>();
+  // Never rotated: one key a mount, resent by Try again (#1409).
   const { idempotencyKey } = useIdempotencyKey();
+  const save = useFollowedAdd({
+    add: (garment) => form.save(garment, idempotencyKey),
+    change: form.change,
+  });
   if (opened === undefined) {
     return (
       <LinkFirstStep
@@ -102,7 +113,7 @@ export function AddPiece({
   return (
     <GarmentForm
       {...form}
-      save={(garment) => form.save(garment, idempotencyKey)}
+      save={save}
       initial={opened.initial}
       link={opened.link}
     />

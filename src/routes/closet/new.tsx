@@ -8,6 +8,7 @@ import {
   closetNearbyFn,
   createItemFn,
   removePhotoFn,
+  updateItemFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
 import {
@@ -40,10 +41,6 @@ export const Route = createFileRoute("/closet/new")({
   component: NewGarmentPage,
 });
 
-async function handleBrandInput(prefix: string) {
-  await searchBrandsFn({ data: { prefix } });
-}
-
 function NewGarmentPage() {
   const navigate = useNavigate();
   const { nearby, units, bell, zone } = Route.useLoaderData();
@@ -63,15 +60,15 @@ function NewGarmentPage() {
           rail: { nearby, reread: closetNearbyFn },
           save: async (garment, idempotencyKey) =>
             createItemFn({ data: { garment, idempotencyKey } }),
+          change: (itemId, garment) =>
+            updateItemFn({ data: { itemId, garment } }),
           onSaved: async (created) => {
             await navigate({
               to: "/closet/$itemId",
               params: { itemId: created.id },
             });
           },
-          onBrandInput: (value) => {
-            void handleBrandInput(value);
-          },
+          searchBrands: searchBrandsFn,
           submitLabel: "Add to closet",
           pendingLabel: "Adding",
           successMessage: "Added to your closet.",

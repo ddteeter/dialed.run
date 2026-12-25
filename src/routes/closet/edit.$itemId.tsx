@@ -53,10 +53,6 @@ export const Route = createFileRoute("/closet/edit/$itemId")({
   component: EditGarmentPage,
 });
 
-async function handleBrandInput(prefix: string) {
-  await searchBrandsFn({ data: { prefix } });
-}
-
 function EditGarmentPage() {
   const { detail, units, bell, nearby } = Route.useLoaderData();
   const navigate = useNavigate();
@@ -87,9 +83,7 @@ function EditGarmentPage() {
             params: { itemId: detail.item.id },
           });
         }}
-        onBrandInput={(value) => {
-          void handleBrandInput(value);
-        }}
+        searchBrands={searchBrandsFn}
         submitLabel="Save"
         pendingLabel="Saving"
         successMessage="Changes saved."

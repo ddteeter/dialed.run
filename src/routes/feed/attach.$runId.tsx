@@ -5,6 +5,7 @@ import { AddPieceInSheet } from "../../modules/closet/components/AddPieceSheet";
 import {
   createItemFn,
   removePhotoFn,
+  updateItemFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
 import {
@@ -109,9 +110,9 @@ function AttachKitPage() {
               poll: linkReadQuery,
               save: async (garment, idempotencyKey) =>
                 createItemFn({ data: { garment, idempotencyKey } }),
-              onBrandInput: (prefix) => {
-                void searchBrandsFn({ data: { prefix } });
-              },
+              change: (itemId, garment) =>
+                updateItemFn({ data: { itemId, garment } }),
+              searchBrands: searchBrandsFn,
               photo: {
                 upload: uploadPhotoFn,
                 remove: removePhotoFn,

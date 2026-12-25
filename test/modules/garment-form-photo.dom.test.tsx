@@ -1001,6 +1001,59 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the stored photo when Remove was pressed before the refused pick (#2280)", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const { onSaved, save, removePhoto } = renderForm({
+      photo: {
+        stored: STORED,
+        refusedBand,
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent(
+        "Photo not changed: Photo file is empty.",
+      );
+    });
+
+    // The band says the old photo stays, and the well shows it.
+    await waitFor(() => {
+      expect(well().querySelector("img")).toHaveAttribute("src", STORED.url);
+    });
+    // The next Save leaves it on the piece.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(removePhoto).not.toHaveBeenCalled();
+  });
+
+  it("keeps a Remove pressed before a pick the connection lost, so the retry replaces the photo", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const upload = vi
+      .fn<Upload>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderForm({ photo: { stored: STORED, refusedBand, upload } });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.upload(fileInput(), png("kit.png"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent("Your connection dropped.");
+    });
+
+    // The picked file is still held, not the stored photo.
+    expect(well().querySelector("img")).toHaveAttribute("src", "blob:1");
+  });
+
   it("keeps a file the connection lost, and Save sends it again and moves on", async () => {
     const user = userEvent.setup();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
