@@ -8,6 +8,8 @@
   public enum StubScenario: String, Sendable {
     /// Nobody is signed in, and any address and password will do.
     case signedOut
+    /// The same, on a phone that never says the browser sheet's data is gone.
+    case websiteStaysShut
     case wrongPassword
     case accountClosed
     case signInOffline
@@ -33,7 +35,7 @@
 
     var startsSignedIn: Bool {
       switch self {
-      case .accountClosed, .signedOut, .signInOffline, .wrongPassword: false
+      case .accountClosed, .signedOut, .signInOffline, .websiteStaysShut, .wrongPassword: false
       default: true
       }
     }

@@ -60,7 +60,19 @@ struct CompositionRootTests {
       environment: ["DIALED_STUB_SCENARIO": "signedOut"], websiteData: data
     )
     await root.rootModel().askAgain()
+    while root.websiteDoor.state != .open {
+      await Task.yield()
+    }
     #expect(data.clears == 1)
+  }
+
+  @MainActor
+  @Test func `a sign-in screen does not wait for the browser sheet's data to go`() async {
+    let root = CompositionRoot(environment: ["DIALED_STUB_SCENARIO": "websiteStaysShut"])
+    let model = root.rootModel()
+    await model.askAgain()
+    #expect(model.screen == .logIn)
+    #expect(root.websiteDoor.state == .waiting)
   }
 
   @MainActor

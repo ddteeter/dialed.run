@@ -67,9 +67,21 @@
       return folder
     }
 
+    /// The browser sheet's data, when a scenario plays it.
+    public func websiteData() -> (any WebsiteData)? {
+      stubScenario == .websiteStaysShut ? NeverCleared() : nil
+    }
+
     /// The server's part, when a scenario plays it.
     public func services(_ sessions: SessionStore) -> (any AppServices)? {
       stubScenario.map { StubServices(scenario: $0, sessions: sessions) }
+    }
+  }
+
+  /// A clearing that never answers.
+  private struct NeverCleared: WebsiteData {
+    func clear() async {
+      try? await Task.sleep(for: .seconds(3600))
     }
   }
 
@@ -111,6 +123,10 @@
     }
 
     public func folder() -> URL? {
+      nil
+    }
+
+    public func websiteData() -> (any WebsiteData)? {
       nil
     }
 
