@@ -169,6 +169,7 @@ jobs:
       - name: Personal entitlements only
         run: ios/scripts/check-entitlements "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app" personal
       - name: Hosted and screen tiers
+        id: tiers
         run: |
           set -a
           . ios/toolchain.env
@@ -197,7 +198,7 @@ jobs:
       # can download this, so it stays safe only while this job is given no
       # secret and the screen tests run on stubbed data.
       - name: Keep the screen tests' report
-        if: failure()
+        if: failure() && steps.tiers.outcome == 'failure'
         uses: actions/upload-artifact@v7.0.2
         with:
           # The attempt, since a re-run cannot reuse a name.
