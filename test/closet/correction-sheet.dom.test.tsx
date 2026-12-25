@@ -21,6 +21,9 @@ import { labelIdFor } from "../../src/ui/form";
 import { UnconfirmedRefusalAnswer } from "../../src/ui/unconfirmed-refusal";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText } from "../modules/spoken-text";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * The product kicker, by its whole drawn text: its dot is a span of its
@@ -368,7 +371,7 @@ describe("WRONG?'s sheet, closer", () => {
     await user.click(screen.getByRole("radio", { name: "Wind" }));
     await user.click(screen.getByRole("radio", { name: "Yes" }));
     await user.click(screen.getByRole("button", { name: "Send correction" }));
-    expect(await screen.findByText("Correction sent.")).toBeInTheDocument();
+    await heard("Correction sent.");
     expect(
       await screen.findByRole("dialog", { name: "Thanks. We'll check it." }),
     ).toBeVisible();
