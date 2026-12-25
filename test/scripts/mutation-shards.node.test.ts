@@ -20,6 +20,7 @@ import {
 } from "../../scripts/mutation-shards/coverage";
 import { isDocsOnly } from "../../scripts/mutation-shards/docs";
 import {
+  doesRunEslint,
   filesLoaded,
   hasModuleGlob,
   localImports,
@@ -1147,7 +1148,7 @@ describe("the modules a file loads by glob (design 465)", () => {
     expect(
       modulesLoaded(
         FILE,
-        'import.meta.glob(["/src//modules/**/*.ts", "/test/../src/ui/*.tsx"]);',
+        'import.meta.glob(["/src//modules/**/*.ts", "../../src/ui/*.tsx"]);',
       ),
     ).toStrictEqual(["src/modules/**/*.ts", "src/ui/*.tsx"]);
   });
@@ -1181,6 +1182,9 @@ describe("the modules a file loads by glob (design 465)", () => {
     expect(
       modulesLoaded(FILE, "import(`${at}/a.mjs`); import(`${at}/b.ts`);"),
     ).toStrictEqual(["**/a.{mjs,mts}", "**/b.ts"]);
+    expect(
+      modulesLoaded(FILE, "import(`${at}/a.jsx`); import(`${at}/b.cjs`);"),
+    ).toStrictEqual(["**/a.{jsx,tsx}", "**/b.{cjs,cts}"]);
   });
 
   it("cannot be read from a path whose end is not a whole file name written out", () => {
@@ -1221,6 +1225,9 @@ describe("the modules a file loads by glob (design 465)", () => {
       "require(name);",
       "createRequire(import.meta.url)(name);",
       'import.meta.glob("/scripts/../../x/*.ts");',
+      'import.meta.glob("/test/../src/ui/*.tsx");',
+      'import.meta.glob("./{..,x}/*.test.ts");',
+      'import.meta.glob("./x/**/../*.test.ts");',
       'import.meta.glob("./{../../src/modules,x}/**/*.ts");',
     ]) {
       expect(modulesLoaded(FILE, text)).toBeUndefined();
@@ -1255,6 +1262,24 @@ function dependencyOf(
     valid: true,
   };
 }
+
+describe("a file that runs ESLint (design 465)", () => {
+  it("makes one, and is not one that only names it", () => {
+    const FILE = "test/x.node.test.ts";
+    for (const text of [
+      "const eslint = new ESLint({ cwd });",
+      "it('x', () => { lint(new ESLint()); });",
+    ]) {
+      expect(doesRunEslint(FILE, text)).toBe(true);
+    }
+    for (const text of [
+      'import { ESLint } from "eslint"; // new ESLint()',
+      "new Linter();",
+    ]) {
+      expect(doesRunEslint(FILE, text)).toBe(false);
+    }
+  });
+});
 
 describe("a file's imports as the resolver gives them", () => {
   it("are its local files, without the packages", () => {
@@ -1355,6 +1380,17 @@ describe("this repository's graph", () => {
         expect(reasonFor(file)).toBe(`${file} is what every shard runs on`);
       }
       expect(reasonFor("test/scripts/git-env.ts")).toBeUndefined();
+      // ESLint loads its config by itself, and that imports our rules. The
+      // config's own patterns name no file.
+      expect(
+        graph.imports.get("test/eslint/measures-door.node.test.ts"),
+      ).toContain("eslint.config.js");
+      expect(graph.imports.get("eslint.config.js")).toContain(
+        "eslint/measures-door.ts",
+      );
+      expect(filesNaming("test/scripts/git-env.ts", named)).not.toContain(
+        "eslint.config.js",
+      );
       // Every file says what it loads. One that does not is counted as
       // loading every helper, and keeps shards for each (#2315).
       expect(

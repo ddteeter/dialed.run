@@ -50,7 +50,13 @@ A file can load the helper through any chain of these:
   does whatever loads that file. A test that loads such a file also counts as
   importing every shard's files, for (c) and (d). That is an `import(…)` or a
   `require(…)` of a computed path, an import that does not resolve, vitest's
-  `importActual`, and a glob with a `base` or outside the graph's folders.
+  `importActual`, and a glob with a `base`, with a `..` past its opening, or
+  outside the graph's folders.
+
+**ESLint finds its config by itself.** Eleven tests make a `new ESLint(…)` and
+name no config, and `eslint.config.js` loads our rules. So a file that makes one
+counts as importing the config, and the config's imports are followed. The file
+patterns in it are not read as names: they say which rules a file gets.
 
 **A computed path can say enough** (#2315). When an `import(…)` is given a
 template that ends in a path written out to a code file's name
@@ -149,18 +155,23 @@ tests with no shard import, and a scope file that imports one. The last cases
 cruise this repository, and hold the setup files that vitest's real config names,
 and what they import, to every shard.
 
-**What else changes.** Asked of every tracked file on main, the picker answers
-differently for the helpers and fixtures, the files a helper names (iOS shell
-scripts, which ran every shard too), and these:
+**What else changes.** Asked of each of the 3,937 files on main at 0784e89a1, the
+picker's answer changes for these, and for no other:
 
-- the acceptance suite's code, `scripts/diagrams/syntax.ts`, which the picker
-  imports and its list left out, and 19 files outside `src/` that tests load: all
-  gain shards;
-- the tests that load modules by glob, when they change themselves:
-  `acceptance-sabotage` goes from 48 shards to 3, and `server-functions-are-glue`
-  from 46 to 43. They keep what their globs reach.
+| files                                                                                        | before (of 48) | after     |
+| -------------------------------------------------------------------------------------------- | -------------- | --------- |
+| 79 test helpers and fixtures                                                                 | 48             | 2 to 45   |
+| 35 files a helper names: iOS shell scripts and settings                                      | 48             | 2         |
+| 3 tests that load modules by glob, when they change themselves                               | 46 to 48       | 3 to 43   |
+| 34 of the acceptance suite's code                                                            | 2              | 3 to 48   |
+| 32 code files outside `src/`: lint rules and their config, scripts, `design/`, `e2e/`        | 2 to 3         | 10 to 48  |
+| 43 data files such code names: the iOS app's generated design files, `e2e/audit/data`'s rows | 2 to 3         | 11 and 12 |
 
-Every other file gets the answer it got. Against Vite's own graph: over the 12,932
+(2 is the shards with no report, which always run.) So an iOS change that
+regenerates the design output runs ten of the website's shards. A test reads those
+files, and it reaches the shards' static mutants.
+
+Against Vite's own graph: over the 12,932
 pairs of a shard and a test that Stryker ran for it in main's reports, the
 picker's graph reaches the shard from the test every time.
 

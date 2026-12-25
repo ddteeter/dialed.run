@@ -32,11 +32,17 @@ const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 // package (`zod`, `cloudflare:workers`) that does not resolve is not.
 const OURS = /^(?:\.{1,2}\/|[#@]\/)/u;
 
+/**
+The file ESLint loads by itself from the folder it runs in, with the rules it
+imports: no import of ours names it.
+*/
+const ESLINT_CONFIG = "eslint.config.js";
+
 const FOLDERS = ["src", "test", "e2e", "scripts", "acceptance"] as const;
 
 async function cruiseOurFiles(): Promise<readonly IModule[]> {
   const { output } = await cruise(
-    [...FOLDERS, "design/*.js", "vitest.config.ts"],
+    [...FOLDERS, "design/*.js", "vitest.config.ts", ESLINT_CONFIG],
     {
       doNotFollow: { path: "node_modules" },
       tsConfig: { fileName: "tsconfig.json" },
@@ -109,20 +115,15 @@ export function hasModuleGlob(path: string, text: string): boolean {
 
 /**
 A glob as a path from the repository's root, or undefined when it is not
-one: an alias, a brace with a `./` or a `../` in it, which cannot be joined
-to a folder, or a pattern that can match outside the folders the graph holds.
+one: an alias, a `.` or a `..` past its opening, or a pattern that can match outside the folders the graph holds.
 */
 function globFromRoot(path: string, pattern: string): string | undefined {
   const isRelative = /^\.{1,2}\//u.test(pattern);
   if (!isRelative && !pattern.startsWith("/")) return undefined;
-  if (
-    pattern
-      .split("{")
-      .slice(1)
-      .some((part) => part.includes("./"))
-  ) {
-    return undefined;
-  }
+  // Past its opening, a `..` cannot be joined: it may undo a `**` or sit in
+  // a brace.
+  const rest = pattern.replace(/^(?:\.{1,2}\/)+/u, "");
+  if (rest.includes("..") || rest.includes("./")) return undefined;
   const rooted = isRelative
     ? nodePath.join(nodePath.dirname(path), pattern)
     : nodePath.normalize(pattern.slice(1));
@@ -191,6 +192,7 @@ function globOfTail(tail: string): string {
   const withSources = tail
     .slice(1)
     .replace(/\.js$/u, ".{js,ts,tsx}")
+    .replace(/\.jsx$/u, ".{jsx,tsx}")
     .replace(/\.([cm])js$/u, ".{$1js,$1ts}");
   return `${ANYWHERE}${withSources}`;
 }
@@ -319,7 +321,8 @@ The literals of every code file in the graph, by file.
 export function readPathLiterals(graph: Graph): Map<string, string[]> {
   const literals = new Map<string, string[]>();
   for (const path of graph.imports.keys()) {
-    if (!CODE.test(path)) continue;
+    // ESLint's patterns say which rules a file gets. They read no file.
+    if (path === ESLINT_CONFIG || !CODE.test(path)) continue;
     literals.set(path, pathLiterals(path, readFileSync(path, "utf8")));
   }
   return literals;
@@ -363,6 +366,29 @@ export function filesLoaded(
     : files.filter((file) => globs.some((glob) => doesGlobMatch(file, glob)));
 }
 
+/**
+Whether a file runs ESLint: it makes a `new ESLint(…)`.
+*/
+export function doesRunEslint(path: string, text: string): boolean {
+  if (!text.includes("ESLint")) return false;
+  const file = parse(path, text);
+  const made = pickNodes(file, (node) =>
+    ts.isNewExpression(node) && node.expression.getText(file) === "ESLint"
+      ? node
+      : undefined,
+  );
+  return made.length > 0;
+}
+
+/**
+What a file loads with no import of its own to show for it.
+*/
+function implicitImports(path: string): string[] {
+  return CODE.test(path) && doesRunEslint(path, readFileSync(path, "utf8"))
+    ? [ESLINT_CONFIG]
+    : [];
+}
+
 export async function readGraph(): Promise<Graph> {
   const modules = await cruiseOurFiles();
   const imports = new Map<string, string[]>();
@@ -373,7 +399,7 @@ export async function readGraph(): Promise<Graph> {
     const { source } = module;
     if (source.startsWith("node_modules/")) continue;
     const local = localImports(module);
-    imports.set(source, local.imports);
+    imports.set(source, [...local.imports, ...implicitImports(source)]);
     files.push(source);
     const hidden = hiddenImports(source);
     if (local.isResolved && hidden?.length === 0) continue;
