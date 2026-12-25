@@ -44,13 +44,16 @@ struct AppPage {
   }
 
   /// iOS offers to save a password that signed someone in, over the page. It
-  /// may not, so this waits for the offer and asks nothing of it. A tap made
-  /// while the offer is still fading is lost, so it waits for that too.
+  /// may not, so this waits for the offer and asks nothing of it. A tap on the
+  /// offer as it arrives is lost, so it gets a second before each one. So is
+  /// a tap made while it is still fading, so this waits for that too.
   @discardableResult
   func refuseTheOfferToSave() -> Bool {
     let decline = button("Not Now")
     guard decline.waitForExistence(timeout: 5) else { return false }
-    decline.tap()
+    for _ in 0 ..< 5 where !decline.waitForNonExistence(timeout: 1) {
+      decline.tap()
+    }
     XCTAssertTrue(decline.waitForNonExistence(timeout: 5), "the offer to save, gone")
     return true
   }
@@ -71,6 +74,7 @@ struct AppPage {
     let email = website.textFields.matching(named("Email")).firstMatch
     let password = website.secureTextFields.matching(named("Password")).firstMatch
     XCTAssertTrue(email.waitForExistence(timeout: 30), "the website's Log in")
+    waitForThePageToAnswer(website)
     // The password goes first: the bar over the keyboard covers its field
     // once Email has the keyboard, and never reaches Email's.
     password.tap()
@@ -79,6 +83,21 @@ struct AppPage {
     email.typeText("\(account.email)\n")
     refuseTheOfferToSave()
     XCTAssertTrue(password.waitForNonExistence(timeout: 30), "still on Log in")
+  }
+
+  /// The page is drawn before its code runs, and a form sent in between
+  /// comes back empty. Show does nothing until then, so it is pressed until
+  /// it answers, and then pressed back.
+  private func waitForThePageToAnswer(_ website: XCUIElementQuery) {
+    let show = website.buttons.matching(named("Show")).firstMatch
+    let hide = website.buttons.matching(named("Hide")).firstMatch
+    for _ in 0 ..< 15 where !hide.exists {
+      show.tap()
+      _ = hide.waitForExistence(timeout: 2)
+    }
+    XCTAssertTrue(hide.exists, "the website's Log in, answering")
+    hide.tap()
+    XCTAssertTrue(show.waitForExistence(timeout: 5), "the password, hidden again")
   }
 
   private func named(_ label: String) -> NSPredicate {

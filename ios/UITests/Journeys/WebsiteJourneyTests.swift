@@ -5,6 +5,8 @@ import XCTest
 final class WebsiteJourneyTests: XCTestCase {
   @MainActor
   func testTheWebsiteAsksEachRunnerToLogInThenGoesToItsPage() async throws {
+    // The first page a new Worker serves is slow.
+    executionTimeAllowance = 240
     let seed = try SeedClient()
     let first = try await seed.account(journey: "website-one")
     let second = try await seed.account(journey: "website-two")
