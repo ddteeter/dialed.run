@@ -24,6 +24,7 @@ import {
   useFormSubmit,
 } from "../../../ui";
 import type { FieldProps } from "../../../ui";
+import { useLoadedState } from "../../../ui/loaded-state";
 import { calibrationInput } from "../inputs";
 import { chipPlaceName } from "../../../lib/place-name";
 import type { Calibration } from "../inputs";
@@ -134,13 +135,15 @@ export function CalibrateForm({
   onSaved,
 }: CalibrateFormProps): JSX.Element {
   // The saved answer and place in settings; none on O1.
-  const [thermalLevel, setThermalLevel] = useState(
+  // Each follows what the page loads (#2285): a page kept from an
+  // earlier visit shows first, and what is saved now arrives after it.
+  const [thermalLevel, setThermalLevel] = useLoadedState(
     start.thermalLevel?.toString(),
   );
   const [typed, setTyped] = useState("");
-  const [place, setPlace] = useState(start.place);
-  const [tempUnit, setTempUnit] = useState<TempUnit>(start.units.temp);
-  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(
+  const [place, setPlace] = useLoadedState(start.place);
+  const [tempUnit, setTempUnit] = useLoadedState<TempUnit>(start.units.temp);
+  const [distanceUnit, setDistanceUnit] = useLoadedState<DistanceUnit>(
     start.units.distance,
   );
 

@@ -75,6 +75,26 @@ function row(name: RegExp) {
   return screen.getByRole("link", { name });
 }
 
+/**
+The units form under a page whose loader reads again, in metric.
+*/
+function ReloadedUnits() {
+  const [current, setCurrent] = useState(ANSWERED);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCurrent({ ...ANSWERED, tempUnit: "c", distanceUnit: "km" });
+        }}
+      >
+        read again
+      </button>
+      <UnitsForm current={current} saveUnits={vi.fn()} />
+    </>
+  );
+}
+
 describe("the index (U1/N)", () => {
   it("says Strava is connected on the Connections row once it is (R58·296)", async () => {
     await renderWithRouter(
@@ -783,6 +803,17 @@ describe("the sub-pages", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Units saved.");
     });
+  });
+
+  it("show the units the page loads when it reads again (#2285)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<ReloadedUnits />);
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+
+    expect(screen.getByRole("radio", { name: "Celsius" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "kilometres" })).toBeChecked();
   });
 
   it("hold Privacy's three groups, the switches outside the form and after it (round 38 #61c, round 41 #86b)", async () => {

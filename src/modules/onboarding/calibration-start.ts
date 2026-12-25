@@ -58,6 +58,17 @@ export function typedCity(typed: string): string | undefined {
 }
 
 /**
+ * Which place a place is, whichever object holds it: the page read again
+ * hands the saved place over in a new one, and it is still the saved
+ * place (#2285). A found city carries a stamp and a saved one none, so
+ * sending the saved place back as a change would be refused, or rewrite
+ * its coordinates.
+ */
+function placeKey(place: Place | undefined): string {
+  return JSON.stringify([place?.label, place?.lat, place?.lng]);
+}
+
+/**
  * What the form sends.
  *
  * **O1 sends every answer**, the units included: a new runner's units are
@@ -82,7 +93,9 @@ export function calibrationPayload(
   };
   const thermalLevel = Number(answers.thermalLevel);
   if (start.from === "profile") {
-    const isPlaceKept = place === start.place && typedCity(typed) === undefined;
+    const isPlaceKept =
+      placeKey(place) === placeKey(start.place) &&
+      typedCity(typed) === undefined;
     return {
       thermalLevel,
       ...(!isPlaceKept && placeFields),

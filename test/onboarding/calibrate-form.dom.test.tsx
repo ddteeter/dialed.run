@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CalibrateForm } from "../../src/modules/onboarding/components/CalibrateForm";
@@ -749,6 +750,113 @@ describe("from settings", () => {
     ).toHaveTextContent("+4°");
     expect(saveButton()).toBeVisible();
     expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+  });
+
+  /**
+   * Settings › How you run on `SAVED`, with a button that reads the page
+   * again: `next` in a new object, as a loader hands it over.
+   */
+  function renderReloading(next: CalibrationStart) {
+    const save = vi.fn((input: { data: Calibration }) =>
+      Promise.resolve(input),
+    );
+    function Reloaded() {
+      const [start, setStart] = useState(SAVED);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setStart(next);
+            }}
+          >
+            read again
+          </button>
+          <CalibrateForm
+            start={start}
+            locate={() => Promise.resolve(undefined)}
+            lookUpCity={() => Promise.resolve({ kind: "unavailable" })}
+            saveCalibration={save}
+            onSaved={vi.fn()}
+          />
+        </>
+      );
+    }
+    render(<Reloaded />);
+    return { save, user: userEvent.setup() };
+  }
+
+  it("shows what the page loads when it reads again (#2285)", async () => {
+    const { user } = renderReloading({
+      from: "profile",
+      units: { temp: "f", distance: "mi" },
+      thermalLevel: -1,
+      place: { label: "Bend, OR, United States", lat: 44.06, lng: -121.31 },
+    });
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+
+    expect(screen.getByLabelText(/^Run a little cold/u)).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "miles" })).toBeChecked();
+    expect(document.querySelector("[data-part='city-chip']")).toHaveTextContent(
+      "Bend, OR, United States",
+    );
+  });
+
+  it("still sends only the answer once the page has read the same place again (#2285)", async () => {
+    const { user, save } = renderReloading({
+      ...SAVED,
+      place: { label: "Duluth, MN, United States", lat: 46.79, lng: -92.1 },
+    });
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({ data: { thermalLevel: 1 } });
+  });
+
+  it("sends only a changed answer once the page has read the same place again (#2284)", async () => {
+    const { user, save } = renderReloading({
+      ...SAVED,
+      place: { label: "Duluth, MN, United States", lat: 46.79, lng: -92.1 },
+    });
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+    await user.click(screen.getByLabelText(/^Run a little warm/u));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({ data: { thermalLevel: -1 } });
+  });
+
+  it("sends only a changed answer once the page has read newer units (#2284)", async () => {
+    // Units saved elsewhere since this page was kept: sending the form's
+    // first ones back as a change would undo that save.
+    const { user, save } = renderReloading({
+      ...SAVED,
+      units: { temp: "f", distance: "mi" },
+    });
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+    await user.click(screen.getByLabelText(/^Run a little warm/u));
+    await user.click(saveButton());
+
+    expect(save).toHaveBeenCalledWith({ data: { thermalLevel: -1 } });
+  });
+
+  it("keeps an answer the runner has changed when the page reads another field again (#2285)", async () => {
+    const { user, save } = renderReloading({
+      ...SAVED,
+      units: { temp: "f", distance: "mi" },
+    });
+
+    await user.click(screen.getByLabelText(/^Run a little warm/u));
+    await user.click(screen.getByRole("button", { name: "read again" }));
+
+    expect(screen.getByLabelText(/^Run a little warm/u)).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
+    await user.click(saveButton());
+    expect(save).toHaveBeenCalledWith({ data: { thermalLevel: -1 } });
   });
 
   it("sends only the answer when nothing else changed, so the saved units and place stay", async () => {

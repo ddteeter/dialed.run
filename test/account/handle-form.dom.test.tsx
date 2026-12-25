@@ -446,6 +446,18 @@ describe("the press (#1408)", () => {
   });
 });
 
+describe("Settings › Username, read again (#2285)", () => {
+  it("shows the handle the page loads when it reads again", () => {
+    const claim = vi.fn<Claim>();
+    const view = render(settingsForm(claim, "alpha"));
+    expect(field()).toHaveValue("alpha");
+
+    view.rerender(settingsForm(claim, "delta"));
+
+    expect(field()).toHaveValue("delta");
+  });
+});
+
 describe("O0's head", () => {
   it("puts the step kicker over the question, and the form under it", () => {
     render(

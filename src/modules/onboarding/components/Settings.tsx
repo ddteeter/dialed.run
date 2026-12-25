@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
@@ -26,6 +26,7 @@ import {
   useFormSubmit,
   useTappedSlow,
 } from "../../../ui";
+import { useLoadedState } from "../../../ui/loaded-state";
 import {
   PUBLIC_DEFAULT_NEEDS_PROFILE,
   sharingInput,
@@ -475,7 +476,7 @@ function SectionForm<TSchema extends z.ZodType>({
   onStatus?: ((status: string) => void) | undefined;
   children: (fields: SectionFields<z.output<TSchema>>) => ReactNode;
 }>): JSX.Element {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useLoadedState(initial);
   const form = useFormSubmit({
     carry: "settings",
     schema,

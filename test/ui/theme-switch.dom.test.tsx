@@ -35,6 +35,16 @@ const band = () =>
   document.querySelector<HTMLElement>("[data-part='control-failure']");
 
 describe("ThemeSwitch", () => {
+  it("checks the choice the page loads when it reads again (#2285)", () => {
+    const save = vi.fn(() => Promise.resolve());
+    const view = render(<ThemeSwitch initial="dark" save={save} />);
+    expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+
+    view.rerender(<ThemeSwitch initial="light" save={save} />);
+
+    expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
+  });
+
   it("offers SYSTEM / LIGHT / DARK, in that order, with the account's choice checked", () => {
     const { group, radio } = setUp(
       "dark",
