@@ -155,10 +155,10 @@ views {
         **Before the write-back, and safe to repeat,** all but the `name_taken` log, which each read that finds the name taken writes again. The write-back marks the product `done`, so it goes last. A delivery that fails here leaves the product `pending`, and the next one does it all again.
       '''
     }
-    // source: src/modules/enrichment/consume.ts extractFrom, processEnrichJob; src/modules/products/apply-extraction.ts applyExtraction, ExtractionConflictError (the ledger guard; it sets extractionStatus done)
+    // source: src/modules/enrichment/consume.ts extractFrom, processEnrichJob; src/modules/products/apply-extraction.ts applyExtraction, ExtractionConflictError (the ledger guard, asRead; it sets extractionStatus done)
     cf.app.enrichment.consumer -> cf.coreDb 'writes the specs back: pending to done' {
       notes '''
-        **Guard: the ledger.** The update only lands if the product\'s extraction ledger is the one this job read. Every write of the ledger also marks the product `done`, so a job that lost the race throws, and its retry finds the product `done` and reads no page.
+        **Guard: the ledger, and each field it changes.** The update only lands if the product\'s extraction ledger, and every field about to change, are as this job read them. A job that lost the race throws, and is retried. Every write of the ledger also marks the product `done`, so after another read\'s write the retry finds it `done` and reads no page. The Desk\'s Apply writes a field and not the ledger, so after one the retry reads the page again and keeps what the Desk wrote.
 
         **What a runner entered is the floor.** Enrichment fills a field only where nobody else has written it.
       '''
