@@ -18,7 +18,10 @@ import type { ExtractedProduct } from "../../src/lib/contracts";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import { primaryDb } from "../../src/lib/sql/d1-session";
-import { handleEnrichmentBatch } from "../../src/modules/enrichment/consume";
+import {
+  handleEnrichmentBatch,
+  handleEnrichmentDlqBatch,
+} from "../../src/modules/enrichment/consume";
 import { enqueueEnrichment } from "../../src/modules/enrichment/enqueue";
 import {
   readProductLink,
@@ -1249,7 +1252,9 @@ describe("the read-link job", () => {
     expect(product.type).toBeNull();
     expect(product.layer).toBeNull();
     expect(product.fabric).toBeNull();
-    expect(product.extractionStatus).toBe("none");
+    // Nothing of the read is applied, and the product is handed to its
+    // own enrichment instead (#2278).
+    expect(product.extractionStatus).toBe("pending");
   });
 });
 
@@ -2697,3 +2702,175 @@ describe("a read finds the existing product its page is (design 364 §5)", () =>
       .where(eq(brandDomains.domain, "brand.example"));
   });
 });
+
+/**
+ * A save that named its product while its link's read ran: the product's
+ * source is the link, the read names the product, and nothing of the
+ * product's own was asked (`enqueueEnrichment`).
+ */
+async function savedMidRead(read: Partial<typeof linkReads.$inferInsert> = {}) {
+  const link = aLink();
+  const productId = await aProduct({ sourceUrl: link });
+  const readId = await insertRead({ url: link, productId, ...read });
+  return { productId, readId };
+}
+
+function queueSpy() {
+  return vi.spyOn(env.ENRICHMENT_QUEUE, "send").mockResolvedValue({
+    metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } },
+  });
+}
+
+describe("a read that ends with nothing for the product a save named (#2278)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("asks the product's own enrichment when the read fails", async () => {
+    const { productId, readId } = await savedMidRead();
+    const send = queueSpy();
+
+    await consume(readId, serving("gone", 404));
+
+    expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    // `pending` is the durable half: the sweep sends what a send could not.
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "enrich", productId }),
+    );
+  });
+
+  it("asks it when the read lands past its deadline, and applies nothing of the read", async () => {
+    const { productId, readId } = await savedMidRead({
+      claimedAt: nowSeconds() - READ_DEADLINE_S,
+    });
+    const send = queueSpy();
+
+    await consume(readId, serving(PAGE));
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+    const product = await productRow(productId);
+    expect(product.extractionStatus).toBe("pending");
+    expect(product.fabric).toBeNull();
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "enrich", productId }),
+    );
+  });
+
+  it("asks nothing of a product the read filled inside its deadline", async () => {
+    const { productId, readId } = await savedMidRead();
+    const send = queueSpy();
+
+    await consume(readId, serving(PAGE));
+
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "done",
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("asks on a redelivery of a read that failed, for a delivery that ended before it could", async () => {
+    const { productId, readId } = await savedMidRead({
+      status: "failed",
+      tries: 1,
+    });
+    const send = queueSpy();
+    const fetchImpl = serving(PAGE);
+
+    await consume(readId, fetchImpl);
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("asks on a redelivery of a read that finished past its deadline", async () => {
+    const { productId, readId } = await savedMidRead();
+    await consume(readId, serving(PAGE));
+    await db()
+      .update(products)
+      .set({ extractionStatus: "none" })
+      .where(eq(products.id, productId));
+    await db()
+      .update(linkReads)
+      .set({ claimedAt: nowSeconds() - READ_DEADLINE_S })
+      .where(eq(linkReads.id, readId));
+    const send = queueSpy();
+
+    await consume(readId, serving(PAGE));
+
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("asks when a read gives up in the dead-letter queue", async () => {
+    const { productId, readId } = await savedMidRead();
+    const send = queueSpy();
+    const message = fakeMessage("m1", { type: "read-link", readId });
+
+    await handleEnrichmentDlqBatch(
+      batchOf("dialed-enrichment-dlq", [message]),
+      consumerDeps(serving(PAGE)),
+      3,
+    );
+
+    expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("asks when the sweep gives up on a read a day old, through the sweep's own queue", async () => {
+    const { productId, readId } = await savedMidRead({
+      claimedAt: nowSeconds() - DAY_S - 60,
+    });
+    const { sent, queue } = keepingQueue();
+
+    await redispatchStalledReads(db(), [], {
+      queue,
+      captureException: vi.fn(),
+    });
+
+    expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "pending",
+    });
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: "enrich", productId }),
+    );
+  });
+
+  it("leaves a product that was read already as it is", async () => {
+    const { productId, readId } = await savedMidRead();
+    await db()
+      .update(products)
+      .set({ extractionStatus: "done" })
+      .where(eq(products.id, productId));
+    const send = queueSpy();
+
+    await consume(readId, serving("gone", 404));
+
+    expect(await productRow(productId)).toMatchObject({
+      extractionStatus: "done",
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for a failed read no save named", async () => {
+    const readId = await insertRead();
+    const send = queueSpy();
+
+    await consume(readId, serving("gone", 404));
+
+    expect(await readRow(readId)).toMatchObject({ status: "failed" });
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+

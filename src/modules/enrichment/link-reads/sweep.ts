@@ -6,6 +6,7 @@ import { nowSeconds } from "../../../lib/now";
 import { stalledPending } from "../../../lib/sql/keyed-read";
 import { redispatchEach } from "../../../lib/sql/queue-batch";
 import { abandonedBefore } from "../abandon";
+import { requestEnrichment } from "../request";
 import type { ReadLinkDeps } from "./reads";
 
 type Db = ReturnType<typeof drizzle>;
@@ -27,7 +28,7 @@ export async function redispatchStalledReads(
   deps: Pick<ReadLinkDeps, "queue" | "captureException">,
   now = nowSeconds(),
 ): Promise<void> {
-  await abandonStalledReads(db, now);
+  await abandonStalledReads(db, now, deps);
   const stalled = await stalledPending(
     db,
     {
@@ -57,13 +58,25 @@ export async function redispatchStalledReads(
  * the next paste of the link claims it afresh (`readProductLink`) instead
  * of waiting on a read nothing is running. Nothing else waits on it, so
  * nothing is listed.
+ *
+ * A product a save named while it ran is handed to its own enrichment,
+ * as the consumer hands on one whose read failed (#2278): `String(null)`
+ * is no product's id, so a read no save named claims nothing.
  */
-async function abandonStalledReads(db: Db, now: number): Promise<void> {
+async function abandonStalledReads(
+  db: Db,
+  now: number,
+  deps: Pick<ReadLinkDeps, "queue" | "captureException">,
+): Promise<void> {
   const dayAgo = abandonedBefore(now);
-  await db
+  const abandoned = await db
     .update(linkReads)
     .set({ status: "failed" })
     .where(
       and(eq(linkReads.status, "pending"), lt(linkReads.claimedAt, dayAgo)),
-    );
+    )
+    .returning({ productId: linkReads.productId });
+  for (const { productId } of abandoned) {
+    await requestEnrichment(db, String(productId), deps);
+  }
 }
