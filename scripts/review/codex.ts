@@ -11,7 +11,13 @@
  * they describe the gap.
  */
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -152,10 +158,10 @@ if (options.check) {
     "/",
     "-",
   );
-  const out = path.join(
-    tmpdir(),
-    `second-review-${branch}-${String(Date.now())}.md`,
-  );
+  // A folder of its own, which only this account can open: a name in the
+  // shared temp folder could be taken by another program first.
+  const folder = mkdtempSync(path.join(tmpdir(), "second-review-"));
+  const out = path.join(folder, `${branch}.md`);
   const instructions = readFileSync(
     path.join(root, "scripts/review/codex-prompt.md"),
     "utf8",
