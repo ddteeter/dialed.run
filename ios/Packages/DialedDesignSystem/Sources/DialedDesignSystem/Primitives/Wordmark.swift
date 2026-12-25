@@ -10,12 +10,12 @@ public struct Wordmark: View {
   public var body: some View {
     Text(lockup)
       .lettered(.title, .ink)
-      .accessibilityLabel(Text(verbatim: CopyKey.placeholderTitle.text))
+      .accessibilityLabel(Text(verbatim: CopyKey.shell(.placeholderTitle).text))
   }
 
   private var lockup: LocalizedStringKey {
-    let name = Text(verbatim: CopyKey.brandName.text)
-    let suffix = Text(verbatim: CopyKey.brandSuffix.text).foregroundStyle(.role(.muted))
+    let name = Text(verbatim: CopyKey.shell(.brandName).text)
+    let suffix = Text(verbatim: CopyKey.shell(.brandSuffix).text).foregroundStyle(.role(.muted))
     return "\(bracket("["))\(name)\(suffix)\(bracket("]"))"
   }
 

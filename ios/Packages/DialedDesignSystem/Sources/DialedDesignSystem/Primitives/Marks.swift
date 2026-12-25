@@ -81,7 +81,7 @@ private extension CoverageMark.Size {
 }
 
 /// The system's one hatch, drawn from the top left corner.
-private nonisolated struct Hatch: Shape {
+nonisolated struct Hatch: Shape {
   func path(in rect: CGRect) -> Path {
     Path { path in
       for reach in Stripes.reaches(across: rect.width, down: rect.height) {

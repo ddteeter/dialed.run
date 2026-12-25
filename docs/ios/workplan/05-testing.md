@@ -136,7 +136,7 @@ The audit finds less at the largest size, so it runs at the default size only. T
 
 Token contrast is the contract, tested on macOS from the web's token source (`07-design.md`).
 
-**The baseline.** A clean stock `Form` raises `Contrast nearly passed` and `Dynamic Type font sizes are partially unsupported`, often with no element. Fix at the source first; gate runs use a freshly erased device. What remains goes in `a11y-audit-baseline.json`, keyed on screen, state, audit type, description and label (or `null`), with an exact `count` (one more fails, one fewer fails until lowered), a `component`, a `reason` and an `issue`. Only those two descriptions are eligible. The file is a `sanctionedFiles` entry in `guardrails.config.json`: a lane may lower or delete, never add or raise. Quarantine never covers an audit, target, transcript or coverage failure.
+**The baseline.** A clean stock `Form` raises `Contrast nearly passed` and `Dynamic Type font sizes are partially unsupported`, often with no element. Fix at the source first; gate runs use a freshly erased device. What remains goes in `a11y-audit-baseline.json`, keyed on screen, state, audit type, description and label (or `null`), with an exact `count` (one more fails, one fewer fails until lowered), a `component`, a `reason` and an `issue`. Only those two descriptions are eligible. The file is on the list in `protected-paths.yml`, so any change to it needs the owner's label (owner, 2026-12-23; a `sanctionedFiles` entry would not have stopped an edit). The wordmark's label, "dialed.run", which the audit calls not human-readable, is allowed in `checkScreen` itself, for that finding and that exact label only (owner, 2026-12-23). Quarantine never covers an audit, target, transcript or coverage failure.
 
 ### 6. The agent loop
 
@@ -292,7 +292,7 @@ On main, the vitest `acceptance` project runs `acceptance/hosts/**/*.host.ts` in
   - Time settle with and without `-disableAnimations`, and confirm the flag hides no planted defect.
   - An unvisited `ScreenID` fails the teardown; a baseline count one too high fails.
 - **Done when**: the defect table is reproduced in `docs/ios/testing.md` with this harness's verdict per row, and the checks above pass.
-- **Stop and ask**: the owner adds the `sanctionedFiles` entry for `a11y-audit-baseline.json` in `guardrails.config.json` (a forbidden-zone file). Stop if a clean stock screen cannot pass without a baseline entry outside the two eligible descriptions.
+- **Stop and ask**: `a11y-audit-baseline.json` goes on the list in `protected-paths.yml` (granted by the owner, 2026-12-23). Stop if a clean stock screen cannot pass without a baseline entry outside the two eligible descriptions.
 
 ### TEST-06 Accessibility rules on design-system primitives
 

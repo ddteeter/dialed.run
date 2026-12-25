@@ -6,6 +6,8 @@
  * - element queries live in `UITests/Support/`, where the page objects and
  *   the harness are;
  * - nothing sleeps;
+ * - Apple's audit is asked for in `Support/Audit.swift` alone, which asks for
+ *   contrast first;
  * - no static text or other element is tapped, so tappable text with no
  *   button trait is a failure and not a pass;
  * - every test plan has a time allowance;
@@ -24,11 +26,6 @@ import { codeOnly, withoutComments } from "./source-text";
 
 const UITESTS = `${IOS}/UITests`;
 const SUPPORT = `${UITESTS}/Support/`;
-
-/**
-The skeleton's one screen test, from before the page objects. TEST-05 (#1927) replaces it and takes this away.
-*/
-const BEFORE_PAGE_OBJECTS = `${UITESTS}/PlaceholderScreenTests.swift`;
 
 const ELEMENT_QUERIES = [
   "buttons",
@@ -63,6 +60,8 @@ const QUERY = new RegExp(
   "u",
 );
 const SLEEP = /\bu?sleep\(|\bTask\.sleep\b|\bThread\.sleep\b/u;
+const APPLES_AUDIT = /\bperformAccessibilityAudit\b/u;
+const AUDIT_FILE = `${SUPPORT}Audit.swift`;
 const TEXT_QUERY = /\.(?:staticTexts|otherElements)\b/u;
 const TAP = /\.(?:tap|doubleTap|press)\(/u;
 
@@ -86,6 +85,9 @@ function testProblems(file: SourceFile): readonly string[] {
       ? [`${file.path} queries elements outside Support/`]
       : []),
     ...(SLEEP.test(code) ? [`${file.path} sleeps`] : []),
+    ...(APPLES_AUDIT.test(code) && file.path !== AUDIT_FILE
+      ? [`${file.path} asks for Apple's audit itself, not app.audit(for:)`]
+      : []),
     ...(code.split("\n").some((line) => doesTapText(line))
       ? [`${file.path} taps a static text or other element`]
       : []),
@@ -161,6 +163,14 @@ describe("the rules themselves", () => {
     ]);
   });
 
+  it("keeps Apple's audit in one file", () => {
+    const code = "try app.performAccessibilityAudit(for: .contrast)";
+    expect(testProblems(swift(code, SCREEN_TEST))).toStrictEqual([
+      `${SCREEN_TEST} asks for Apple's audit itself, not app.audit(for:)`,
+    ]);
+    expect(testProblems(swift(code, AUDIT_FILE))).toStrictEqual([]);
+  });
+
   it("refuses a tap on text, even in a page object", () => {
     const file = `${SUPPORT}Screens/FeedScreen.swift`;
     const message = `${file} taps a static text or other element`;
@@ -233,21 +243,7 @@ describe("ios/UITests", () => {
   });
 
   it("queries, waits and taps as the rules say", () => {
-    expect(
-      tests
-        .filter((file) => file.path !== BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([]);
-  });
-
-  it("still needs its one exception", () => {
-    expect(
-      tests
-        .filter((file) => file.path === BEFORE_PAGE_OBJECTS)
-        .flatMap((file) => testProblems(file)),
-    ).toStrictEqual([
-      `${BEFORE_PAGE_OBJECTS} queries elements outside Support/`,
-    ]);
+    expect(tests.flatMap((file) => testProblems(file))).toStrictEqual([]);
   });
 
   it("gives every plan a time allowance", () => {

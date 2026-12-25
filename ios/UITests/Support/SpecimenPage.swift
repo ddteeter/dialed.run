@@ -57,6 +57,10 @@ struct SpecimenPage {
     app.switches[label]
   }
 
+  func image(_ label: String) -> XCUIElement {
+    app.images[label].firstMatch
+  }
+
   func tab(_ label: String) -> XCUIElement {
     app.tabBars.buttons[label]
   }

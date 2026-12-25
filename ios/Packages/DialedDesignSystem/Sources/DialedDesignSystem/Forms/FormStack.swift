@@ -43,7 +43,7 @@ public struct FormStack<Field: FormFieldName, Content: View>: View {
   /// opens every failure: signing in saves nothing, so it says its own.
   public init(
     _ form: Binding<FormModel<Field>>, _ words: ButtonWords, _ tone: ButtonTone = .action,
-    ifItFails kicker: CopyKey = .formNothingSaved, submit: @escaping () -> Void,
+    ifItFails kicker: CopyKey = .form(.nothingSaved), submit: @escaping () -> Void,
     @ViewBuilder content: @escaping (FormScope<Field>) -> Content
   ) {
     _form = form
@@ -101,7 +101,7 @@ struct ErrorSummary<Field: FormFieldName>: View {
     VStack(alignment: .leading, spacing: Space.step2) {
       VStack(alignment: .leading, spacing: Space.step2) {
         MonoText(Forms(kicker.text), .extraSmall)
-        Text(verbatim: CopyKey.formManyFixes.text(form.summary.count))
+        Text(verbatim: CopyKey.form(.manyFixes).text(form.summary.count))
           .lettered(TypeStep.body, .ink)
       }
       .accessibilityElement(children: .combine)
@@ -132,8 +132,8 @@ struct ErrorSummary<Field: FormFieldName>: View {
 private extension FormStatus {
   func sentence(after kicker: CopyKey) -> String {
     switch self {
-    case .oneFieldNeedsAFix: "\(kicker.text). \(CopyKey.formOneFix.text)"
-    case let .fieldsNeedAFix(count): "\(kicker.text). \(CopyKey.formManyFixes.text(count))"
+    case .oneFieldNeedsAFix: "\(kicker.text). \(CopyKey.form(.oneFix).text)"
+    case let .fieldsNeedAFix(count): "\(kicker.text). \(CopyKey.form(.manyFixes).text(count))"
     case let .failed(cause): "\(kicker.text). \(cause)"
     case let .succeeded(sentence): sentence
     }

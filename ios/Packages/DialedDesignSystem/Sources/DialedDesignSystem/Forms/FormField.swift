@@ -50,7 +50,7 @@ public struct SecureFormField<Field: FormFieldName>: View {
         .autocorrectionDisabled()
         .modifier(Typed(field: field, scope: scope, hint: hint))
       Button { isShown.toggle() } label: {
-        Text(verbatim: (isShown ? CopyKey.formHide : .formShow).text)
+        Text(verbatim: (isShown ? CopyKey.form(.hide) : .form(.show)).text)
           .lettered(TypeStep.small, .ink, .semibold)
           .frame(minWidth: Height.target, minHeight: Height.target)
           .contentShape(.rect)

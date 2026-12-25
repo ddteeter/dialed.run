@@ -21,10 +21,15 @@
       "skippedTests": [
         "ColorSpecimenTests",
         "FormSpecimenTests",
+        "HarnessRuleTests",
+        "HarnessScreenTests",
         "IconSpecimenTests",
         "MotionSpecimenTests",
+        "PhotoSpecimenTests",
         "PlaceholderScreenTests",
+        "PlantedFailureScreenTests",
         "PrimitiveSpecimenTests",
+        "ProbeTests",
         "SheetSpecimenTests",
         "ShellSpecimenTests",
         "TypeSpecimenTests"

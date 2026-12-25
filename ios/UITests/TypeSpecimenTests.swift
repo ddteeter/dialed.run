@@ -18,7 +18,7 @@ final class TypeSpecimenTests: XCTestCase {
       let app = launchSpecimen("type", theme).app
       var fixedSize: Set<String> = []
       var clipped: Set<String> = []
-      try app.performAccessibilityAudit(for: [.dynamicType, .textClipped]) { issue in
+      try app.audit(for: [.dynamicType, .textClipped]) { issue in
         let step = String(issue.element?.label.split(separator: " ").first ?? "no element")
         if issue.auditType == .textClipped {
           clipped.insert(step)

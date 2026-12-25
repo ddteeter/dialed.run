@@ -7,6 +7,6 @@ struct AppTabTests {
   }
 
   @Test func `the button beside the bar is named for what it does`() {
-    #expect(CopyKey.logARun.text == "Log a run")
+    #expect(CopyKey.action(.logARun).text == "Log a run")
   }
 }

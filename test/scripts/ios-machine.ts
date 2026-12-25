@@ -109,6 +109,10 @@ cat "$MACHINE/xcode-log" 2>/dev/null
 app="$IOS_DIR/.derived/dd/Build/Products/Debug-iphonesimulator/Dialed.app"
 mkdir -p "$app"
 cat "$MACHINE/built-plist" >"$app/Info.plist" 2>/dev/null || cp "$IOS_DIR/Config/Debug-Info.plist" "$app/Info.plist"
+# The picture a probe's "open" check takes.
+if [ -e "$MACHINE/probe-shots" ] && [ -n "\${TEST_RUNNER_DIALED_CHECKS_DIR:-}" ]; then
+  echo "SHOT $TEST_RUNNER_DIALED_CHECKS_DIR/open.png" >"$TEST_RUNNER_DIALED_CHECKS_DIR/probe.txt"
+fi
 exit "$(cat "$MACHINE/xcode-exit" 2>/dev/null || echo 0)"
 `;
 

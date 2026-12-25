@@ -12,7 +12,7 @@ struct LogRunButton: View {
     Button(action: action) {
       HStack(spacing: Space.step2) {
         Icon(.add)
-        Text(verbatim: CopyKey.logARun.text)
+        Text(verbatim: CopyKey.action(.logARun).text)
       }
       // The system's font, as on the bar below it: 17 points, semibold.
       .font(.headline)
@@ -25,7 +25,7 @@ struct LogRunButton: View {
     // The bar caps its words at the largest text sizes, as it does a tab's, so
     // touching and holding shows them large, as it does a tab's.
     .accessibilityShowsLargeContentViewer {
-      Text(verbatim: CopyKey.logARun.text)
+      Text(verbatim: CopyKey.action(.logARun).text)
     }
   }
 }
