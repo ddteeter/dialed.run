@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ENTRY_PHOTO_ROOT,
+  entryPhotoRoot,
   entryPhotoIdOf,
   entryPhotoKeyFor,
   entryPhotoPrefix,
@@ -17,8 +17,8 @@ describe("the entry photo key convention", () => {
   });
 
   it("builds every prefix on one root, entries/ (design 186's backup copies it)", () => {
-    expect(ENTRY_PHOTO_ROOT).toBe("entries/");
-    expect(entryPhotoPrefix("u1").startsWith(ENTRY_PHOTO_ROOT)).toBe(true);
+    expect(entryPhotoRoot()).toBe("entries/");
+    expect(entryPhotoPrefix("u1").startsWith(entryPhotoRoot())).toBe(true);
   });
 
   it("gives the runner's whole prefix when no entry is named", () => {

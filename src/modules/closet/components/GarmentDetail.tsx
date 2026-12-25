@@ -48,7 +48,7 @@ import { BackToCloset } from "./BackToCloset";
 import { DeleteWithRuns, type BandCount } from "./DeleteWithRuns";
 import { GarmentConfirm, type ConfirmKind } from "./GarmentConfirm";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
-import { GARMENT_PHOTO_COPY } from "./photo-pick";
+import { garmentPhotoCopy } from "./photo-pick";
 import type { LinkOutcome } from "../garment-link";
 import type { getItemDetailWithPairs } from "../ops/reads";
 import type { EffectiveAttributes, WardrobeItemRow } from "../service";
@@ -703,10 +703,10 @@ function GarmentPhoto({
     <div className="flex flex-col gap-2">
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={upload.pending || photo.photo.stepping}
         inputRef={photo.photo.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         error={photo.photoError}
         preview={{ src: stored.url, alt: label }}
         onRemove={() => {

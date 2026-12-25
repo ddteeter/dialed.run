@@ -61,11 +61,11 @@ describe("photo constraints", () => {
   });
 
   it("offers the same list to an <input accept>", () => {
-    expect(photoAcceptAttribute.split(",")).toEqual([...allowedPhotoTypes]);
+    expect(photoAcceptAttribute().split(",")).toEqual([...allowedPhotoTypes]);
   });
 
   it("states the limits the server enforces", () => {
-    expect(maxPhotoBytes).toBe(10 * 1024 * 1024);
+    expect(maxPhotoBytes()).toBe(10 * 1024 * 1024);
     expect(maxPhotosPerEntry).toBe(4);
   });
 });
