@@ -209,6 +209,12 @@ interface Overrides {
   attachKit?: (input: {
     data: { runId: string; itemIds: string[]; idempotencyKey: string };
   }) => Promise<{ entryId: string }>;
+  piecesFor?: (input: {
+    data: { entryId: string };
+  }) => Promise<{ revision: number } | undefined>;
+  changePieces?: (input: {
+    data: { entryId: string; itemIds: string[]; seenRevision: number };
+  }) => Promise<unknown>;
   uploadPhoto?: (input: {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
@@ -268,6 +274,10 @@ function attach(overrides: Overrides = {}) {
       attachKit={
         overrides.attachKit ?? (() => Promise.resolve({ entryId: "01NEW" }))
       }
+      piecesFor={
+        overrides.piecesFor ?? (() => Promise.resolve({ revision: 0 }))
+      }
+      changePieces={overrides.changePieces ?? (() => Promise.resolve())}
       uploadPhoto={
         overrides.uploadPhoto ?? (() => Promise.resolve({ key: "k" }))
       }
@@ -292,6 +302,12 @@ function region(slot: string): HTMLElement {
 function addBox(): HTMLElement {
   return region("add-photo");
 }
+
+/**
+ * The photo row's drawn message, by its id: a query for a sentence the
+ * screen may also say elsewhere names where it is drawn.
+ */
+const ROW = { selector: "#photo-row-message" };
 
 function photoInput(): HTMLInputElement {
   const input = document.querySelector<HTMLInputElement>(
@@ -705,6 +721,8 @@ describe("AttachKit: most likely", () => {
             prefillFor={prefillFor}
             bandRunsFor={() => Promise.resolve([])}
             attachKit={() => Promise.resolve({ entryId: "01NEW" })}
+            piecesFor={() => Promise.resolve({ revision: 0 })}
+            changePieces={() => Promise.resolve()}
             uploadPhoto={() => Promise.resolve({ key: "k" })}
             renderAddPiece={noAdd}
             renderPhotoStep={keepAsPicked}
@@ -2729,6 +2747,8 @@ describe("AttachKit: A2b at the desk is a push (Round 54 · 164.3)", () => {
           prefillFor={() => Promise.resolve(undefined)}
           bandRunsFor={() => Promise.resolve([])}
           attachKit={() => Promise.resolve({ entryId: "01NEW" })}
+          piecesFor={() => Promise.resolve({ revision: 0 })}
+          changePieces={() => Promise.resolve()}
           uploadPhoto={() => Promise.resolve({ key: "k" })}
           renderAddPiece={noAdd}
           renderPhotoStep={keepAsPicked}
@@ -3382,5 +3402,336 @@ describe("AttachKit: A2b says what it shows (#1634 A44)", () => {
     expect(within(page).getByRole("status")).toHaveTextContent(
       /^Showing 3 of 3$/u,
     );
+  });
+});
+
+/**
+ * An upload that fails `times` times and then lands: each failure keeps
+ * the runner on A2, over a kit that is already attached.
+ */
+function failingUpload(times: number) {
+  const uploadPhoto = vi.fn<
+    (input: { data: FormData }) => Promise<{ key: string }>
+  >(() => Promise.resolve({ key: "k" }));
+  for (let failed = 0; failed < times; failed += 1) {
+    uploadPhoto.mockRejectedValueOnce(new Error("R2 hiccup"));
+  }
+  return uploadPhoto;
+}
+
+function kitSaves() {
+  return {
+    attachKit: vi.fn<
+      (input: {
+        data: { runId: string; itemIds: string[]; idempotencyKey: string };
+      }) => Promise<{ entryId: string }>
+    >(() => Promise.resolve({ entryId: "01NEW" })),
+    piecesFor: vi.fn<
+      (input: {
+        data: { entryId: string };
+      }) => Promise<{ revision: number } | undefined>
+    >(() => Promise.resolve({ revision: 4 })),
+    changePieces: vi.fn<
+      (input: {
+        data: { entryId: string; itemIds: string[]; seenRevision: number };
+      }) => Promise<unknown>
+    >(() => Promise.resolve()),
+  };
+}
+
+/**
+ * A photo held, the Houdini picked and Next pressed, with the upload
+ * failing: the kit is attached, and the runner is still on A2.
+ */
+async function attachedWithAnUnsentPhoto(
+  user: ReturnType<typeof userEvent.setup>,
+  saves: ReturnType<typeof kitSaves>,
+  failures = 1,
+) {
+  const uploadPhoto = failingUpload(failures);
+  const rendered = await renderWithRouter(attach({ ...saves, uploadPhoto }));
+  await user.upload(photoInput(), jpeg());
+  await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+  await user.click(primary());
+  await screen.findByText(/The photo didn't upload/u, ROW);
+  return { ...rendered, uploadPhoto };
+}
+
+describe("AttachKit: pieces changed once the kit is attached (#2274)", () => {
+  it("saves a piece added after the attach as a change to the kit, then goes on", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    // The entry's revision as it stands, read as the press is made.
+    expect(saves.piecesFor).toHaveBeenCalledExactlyOnceWith({
+      data: { entryId: "01NEW" },
+    });
+    expect(saves.changePieces).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        entryId: "01NEW",
+        itemIds: [HOUDINI, HARRIER],
+        seenRevision: 4,
+      },
+    });
+    expect(saves.attachKit).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a piece taken off after the attach", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const rendered = await renderWithRouter(
+      attach({ ...saves, uploadPhoto: failingUpload(1) }),
+    );
+    await user.upload(photoInput(), jpeg());
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+    await screen.findByText(/The photo didn't upload/u, ROW);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(rendered.router.state.location.pathname).toBe(
+        "/feed/verdict/01NEW",
+      );
+    });
+    expect(saves.changePieces).toHaveBeenCalledExactlyOnceWith({
+      data: { entryId: "01NEW", itemIds: [HOUDINI], seenRevision: 4 },
+    });
+  });
+
+  it("saves one piece swapped for another, the count unchanged", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).toHaveBeenCalledExactlyOnceWith({
+      data: { entryId: "01NEW", itemIds: [HARRIER], seenRevision: 4 },
+    });
+  });
+
+  it("changes nothing for the kit as attached, picked in another order", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const rendered = await renderWithRouter(
+      attach({ ...saves, uploadPhoto: failingUpload(1) }),
+    );
+    await user.upload(photoInput(), jpeg());
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+    await screen.findByText(/The photo didn't upload/u, ROW);
+
+    // Off and on again: the same two pieces, the other way round.
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(rendered.router.state.location.pathname).toBe(
+        "/feed/verdict/01NEW",
+      );
+    });
+    expect(saves.piecesFor).not.toHaveBeenCalled();
+    expect(saves.changePieces).not.toHaveBeenCalled();
+  });
+
+  it("saves a change once: the next Next over the same picks only sends the photo", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await attachedWithAnUnsentPhoto(user, saves, 2);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+    await waitFor(() => {
+      expect(saves.changePieces).toHaveBeenCalledTimes(1);
+    });
+    await screen.findByText(/The photo didn't upload/u, ROW);
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.piecesFor).toHaveBeenCalledTimes(1);
+    expect(saves.changePieces).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the changed kit to the rule a new one is: at least one piece", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+
+    expect(await screen.findByText("Pick at least one piece.")).toBeVisible();
+    expect(saves.piecesFor).not.toHaveBeenCalled();
+    expect(saves.changePieces).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("says Saving, not Attaching, while the change is on its way", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const landing = Promise.withResolvers<undefined>();
+    saves.changePieces.mockReturnValueOnce(landing.promise);
+    const { router, uploadPhoto } = await attachedWithAnUnsentPhoto(
+      user,
+      saves,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    const button = await screen.findByRole("button", { name: "Saving" });
+    expectBusy(button);
+    expect(screen.queryByRole("button", { name: "Attaching" })).toBeNull();
+    // A press while it waits does nothing, even over the kit as attached:
+    // going on now would leave the change to land behind the runner.
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(button);
+    expect(uploadPhoto).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe("/");
+    landing.resolve(undefined);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the suggested kit as picked once That’s it sends it, so Next only sends the photo again", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await renderWithRouter(
+      attach({
+        ...saves,
+        uploadPhoto: failingUpload(1),
+        prefillFor: () => Promise.resolve(candidate()),
+      }),
+    );
+    await user.upload(photoInput(), jpeg());
+    await user.click(await screen.findByRole("button", { name: "That’s it" }));
+    await screen.findByText(/The photo didn't upload/u, ROW);
+    for (const name of ["Patagonia Houdini", "Tights"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    }
+
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(screen.queryByText("Pick at least one piece.")).toBeNull();
+    expect(saves.changePieces).not.toHaveBeenCalled();
+  });
+
+  it("says the change was not saved, never that nothing attached, and tries it again", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.changePieces.mockRejectedValueOnce(new Error("D1 unavailable"));
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    const band = await screen.findByText("Not saved");
+    expect(band.closest("[data-part='failure-band']")).not.toBeNull();
+    expect(screen.queryByText("Nothing attached")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Not saved. Our end failed.",
+    );
+    expect(router.state.location.pathname).toBe("/");
+    expectAvailable(primary());
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).toHaveBeenLastCalledWith({
+      data: {
+        entryId: "01NEW",
+        itemIds: [HOUDINI, HARRIER],
+        seenRevision: 4,
+      },
+    });
+    expect(saves.attachKit).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes on with nothing to change when the entry is gone since", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.piecesFor.mockResolvedValueOnce(undefined);
+    const { router } = await attachedWithAnUnsentPhoto(user, saves);
+
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.changePieces).not.toHaveBeenCalled();
+  });
+
+  it("saves the picks as they stand when an attach whose answer was lost had other pieces", async () => {
+    // The first press may have landed before the connection dropped. The
+    // second, under the same key, is answered with the entry that one
+    // made and writes nothing, so the pieces picked since are a change.
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    saves.attachKit.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { router } = await renderWithRouter(attach(saves));
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await screen.findByText("Nothing attached");
+    await user.click(screen.getByRole("button", { name: "Harrier" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.attachKit).toHaveBeenCalledTimes(2);
+    expect(saves.changePieces).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        entryId: "01NEW",
+        itemIds: [HOUDINI, HARRIER],
+        seenRevision: 4,
+      },
+    });
+    expect(screen.queryByText("Nothing attached")).toBeNull();
+  });
+
+  it("changes nothing after a first attach that lands", async () => {
+    const user = userEvent.setup();
+    const saves = kitSaves();
+    const { router } = await renderWithRouter(attach(saves));
+
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(saves.piecesFor).not.toHaveBeenCalled();
+    expect(saves.changePieces).not.toHaveBeenCalled();
   });
 });

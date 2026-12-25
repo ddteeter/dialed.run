@@ -205,6 +205,16 @@ interface AttachKitProps {
   attachKit: (input: {
     data: { runId: string; itemIds: string[]; idempotencyKey: string };
   }) => Promise<{ entryId: string }>;
+  /**
+   * The entry's revision as it stands, for pieces changed once the kit is
+   * attached (#2274): Change pieces' own read, and its save below.
+   */
+  piecesFor: (input: {
+    data: { entryId: string };
+  }) => Promise<{ revision: number } | undefined>;
+  changePieces: (input: {
+    data: { entryId: string; itemIds: string[]; seenRevision: number };
+  }) => Promise<unknown>;
   uploadPhoto: (input: {
     data: FormData;
   }) => Promise<{ key: string } | { refusal: string }>;
@@ -430,8 +440,115 @@ function LandingWeather(props: Readonly<AttachKitProps>): JSX.Element {
   return <AttachKitScreen {...props} context={context} />;
 }
 
+/**
+ * Whether the picks are the kit the entry may hold, in whatever order
+ * they were pressed. Neither list names a piece twice.
+ */
+function isKept(
+  kept: readonly string[] | undefined,
+  picked: readonly string[],
+): boolean {
+  const held = new Set(kept);
+  return (
+    held.size === picked.length && picked.every((itemId) => held.has(itemId))
+  );
+}
+
+/**
+ * The attach, and the pieces changed after it (#2274).
+ *
+ * The runner can still be on A2 once the entry exists: a photo did not
+ * go up, or the attach landed and its answer was lost. Attaching again
+ * is answered with that entry and the kit it already has (law 8b), so
+ * pieces picked since are a change to it, saved as Change pieces saves
+ * one, held to the entry's revision as it stands (design 321). Its
+ * failure is its own: the kit is attached, so the band says "Not saved".
+ */
+function useKitSave(
+  {
+    runId,
+    attachKit,
+    piecesFor,
+    changePieces,
+  }: Pick<AttachKitProps, "runId" | "attachKit" | "piecesFor" | "changePieces">,
+  onward: (entryId: string) => Promise<void>,
+) {
+  // The entry the attach made, once it has.
+  const [attached, setAttached] = useState<string | undefined>();
+  // Law 8b's key for the attach, minted as A2 mounts and resent on every
+  // retry (design 321, #1404): its row outlives the entry, so a late
+  // duplicate after a Retract makes nothing.
+  const [attachKey] = useState(newUlid);
+  // The pieces the entry may hold: the first press's, since that one may
+  // have landed whatever came back, and then the ones last saved.
+  const kept = useRef<readonly string[] | undefined>(undefined);
+
+  const change = useControlAction({
+    kicker: "Not saved",
+    action: async (entryId: string, itemIds: string[]) => {
+      const kit = await piecesFor({ data: { entryId } });
+      // Gone since (a Retract in another tab): nothing to change, and
+      // the entry's own page says so.
+      if (kit !== undefined) {
+        await changePieces({
+          data: { entryId, itemIds, seenRevision: kit.revision },
+        });
+      }
+      kept.current = itemIds;
+    },
+    onSuccess: (entryId) => onward(entryId),
+  });
+
+  /**
+  The kit as picked, onto the entry if it is not that already, then on.
+  */
+  async function settle(entryId: string, itemIds: string[]): Promise<void> {
+    if (isKept(kept.current, itemIds)) {
+      await onward(entryId);
+      return;
+    }
+    await change.run(entryId, itemIds);
+  }
+
+  const attach = useControlAction({
+    kicker: "Nothing attached",
+    // The picks are what a terms refusal loses (D-102).
+    isSave: true,
+    action: async (itemIds: string[]) => {
+      kept.current ??= itemIds;
+      // The entry, and only the entry: this is what "Nothing attached" is
+      // about. The photo belongs to an entry and there is none until this
+      // returns, so it goes after, and its failure is its own.
+      const { entryId } = await attachKit({
+        data: { runId, itemIds, idempotencyKey: attachKey },
+      });
+      setAttached(entryId);
+      await settle(entryId, itemIds);
+    },
+  });
+
+  // One of the two has failed, never both: the change runs only once the
+  // attach has landed.
+  const failed = attach.failure === undefined ? change : attach;
+  return {
+    pending: attach.pending || change.pending,
+    pendingLabel: change.pending ? "Saving" : "Attaching",
+    status: failed.status,
+    band: {
+      failure: failed.failure,
+      onRetry: failed.retry,
+      retryRef: failed.retryRef,
+    },
+    send: (itemIds: string[]): void => {
+      void (attached === undefined
+        ? attach.run(itemIds)
+        : settle(attached, itemIds));
+    },
+  };
+}
+
 function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
-  const { runId, units, context, run, attachKit } = props;
+  const { runId, units, context, run } = props;
   const navigate = useNavigate();
   const suggestion = useSuggestion(
     props.prefillFor,
@@ -453,15 +570,6 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
       suggestionSaid(found, { conditions: context.conditions, units, names }),
     setSaid,
   );
-  // The entry the attach made, once it has. From then on Next only sends
-  // the photo and goes on: attaching again would be answered with this same
-  // entry and the kit it already has.
-  const [attached, setAttached] = useState<string | undefined>();
-  // Law 8b's key for the attach, minted as A2 mounts and resent on every
-  // retry (design 321, #1404): its row outlives the entry, so a late
-  // duplicate after a Retract makes nothing.
-  const [attachKey] = useState(newUlid);
-
   /**
    * The held photo, sent to the entry the attach made — then on to A3.
    * A failed upload goes nowhere; see `useHeldPhoto`'s `didSend`.
@@ -471,35 +579,16 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
     await navigate({ to: "/feed/verdict/$entryId", params: { entryId } });
   }
 
-  const attach = useControlAction({
-    kicker: "Nothing attached",
-    // The picks are what a terms refusal loses (D-102).
-    isSave: true,
-    action: async (itemIds: string[]) => {
-      // The entry, and only the entry: this is what "Nothing attached" is
-      // about. The photo belongs to an entry and there is none until this
-      // returns, so it goes after, and its failure is its own.
-      const { entryId } = await attachKit({
-        data: { runId, itemIds, idempotencyKey: attachKey },
-      });
-      setAttached(entryId);
-      await sendPhotoThenGo(entryId);
-    },
-  });
-
-  const kit = useKitChoice((itemIds) => {
-    void attach.run(itemIds);
-  });
+  const saves = useKitSave(props, sendPhotoThenGo);
+  const kit = useKitChoice(saves.send);
 
   /**
    * Send this kit, or say why not. The rule is the schema's; the sentence
-   * lands on the picker, where the fix is.
+   * lands on the picker, where the fix is. Nothing while a save or a
+   * photo is on its way: the press that started it is still the answer.
    */
   function next(itemIds: readonly string[]): void {
-    if (attached !== undefined) {
-      if (!held.isSendingPhoto) void sendPhotoThenGo(attached);
-      return;
-    }
+    if (saves.pending || held.isSendingPhoto) return;
     kit.send(itemIds);
   }
 
@@ -513,7 +602,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const pushedGroup = context.groups.find(
     (group) => group.group === props.pushed,
   );
-  const status = attach.status === "" ? said : attach.status;
+  const status = saves.status === "" ? said : saves.status;
 
   return (
     <FlowStep step={LOG_FLOW.attach}>
@@ -562,7 +651,12 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               conditions={conditions}
               units={units}
               names={names}
-              onAccept={next}
+              onAccept={(itemIds) => {
+                // The picker shows the kit that was sent, so pieces
+                // changed after it are a change to that kit (#2274).
+                setSelected(new Set(itemIds));
+                next(itemIds);
+              }}
               onChange={(itemIds) => {
                 setSelected(new Set(itemIds));
                 setIsCardOpen(false);
@@ -609,7 +703,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               <button
                 type="button"
                 data-slot="primary-action"
-                {...inFlight(attach.pending)}
+                {...inFlight(saves.pending)}
                 onClick={() => {
                   next([...selected]);
                 }}
@@ -617,15 +711,11 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
               >
                 <PendingLabel
                   label="Next — did it work?"
-                  pendingLabel="Attaching"
-                  pending={attach.pending}
+                  pendingLabel={saves.pendingLabel}
+                  pending={saves.pending}
                 />
               </button>
-              <ControlFailureBand
-                failure={attach.failure}
-                onRetry={attach.retry}
-                retryRef={attach.retryRef}
-              />
+              <ControlFailureBand {...saves.band} />
               {/* Under a full-width NEXT on a phone it is centred, as drawn;
                   from 720 NEXT hugs the column's left and this sits under
                   it (R58·293; GUESS, design 241: the phone keeps its

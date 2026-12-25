@@ -22,6 +22,8 @@ import {
   attachContextQuery,
   attachKitAction,
   bandRunsQuery,
+  changePiecesAction,
+  piecesContextQuery,
   prefillForRunQuery,
   uploadPhotoAction,
   viewerUnitsQuery,
@@ -92,6 +94,8 @@ function AttachKitPage() {
         prefillFor={prefillForRunQuery}
         bandRunsFor={bandRunsQuery}
         attachKit={attachKitAction}
+        piecesFor={piecesContextQuery}
+        changePieces={changePiecesAction}
         uploadPhoto={uploadPhotoAction}
         renderPhotoStep={photoBlurStep}
         // F in a sheet, for an empty closet (Round 22 Coverage, #1106).
