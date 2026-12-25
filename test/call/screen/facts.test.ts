@@ -93,7 +93,8 @@ describe("the screen's facts", () => {
       {
         pieceId: "shorts",
         question: "Why not the shorts?",
-        answer: "The Winter tights ranked higher on your runs in this band.",
+        answer:
+          "The Winter tights ranked higher on estimated range. No verdicts here yet.",
       },
       {
         pieceId: "vest",

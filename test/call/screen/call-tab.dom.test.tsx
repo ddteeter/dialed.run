@@ -269,6 +269,31 @@ describe("over the threshold", () => {
     expect(screen.getByRole("radio", { name: "Workout" })).toBeChecked();
   });
 
+  it("keeps the focus on the effort pressed when its answer lands (#2283)", () => {
+    const { rerender } = render(
+      <CallTab tab={callTabView({ effort: "steady" })} onAsk={vi.fn()} />,
+    );
+    const race = screen.getByRole("radio", { name: "Race" });
+    race.focus();
+    fireEvent.click(race);
+
+    rerender(<CallTab tab={callTabView({ effort: "race" })} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("radio", { name: "Race" })).toBe(race);
+    expect(race).toHaveFocus();
+    expect(race).toBeChecked();
+  });
+
+  it("keeps a pick the loader has not answered through another render", () => {
+    const asked = callTabView({ effort: "steady" });
+    const { rerender } = render(<CallTab tab={asked} onAsk={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
+    rerender(<CallTab tab={{ ...asked }} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("radio", { name: "Race" })).toBeChecked();
+  });
+
   it("keeps a sheet opened before an answer lands open when it does", () => {
     const { rerender } = render(
       <CallTab tab={callTabView({ at: "06:15" })} onAsk={vi.fn()} />,

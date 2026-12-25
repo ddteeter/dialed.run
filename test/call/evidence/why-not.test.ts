@@ -103,7 +103,8 @@ describe("whyNot", () => {
     );
     expect(answer).toEqual({
       question: "Why not the tee?",
-      answer: "The half-zip ranked higher on your runs in this band.",
+      answer:
+        "The half-zip ranked higher on estimated range. No verdicts here yet.",
     });
   });
 
@@ -120,7 +121,9 @@ describe("whyNot", () => {
     expect(
       whyNot(result({ kit: [top], ranking: [top, tee] }), "tee", runner)
         ?.answer,
-    ).toBe("The half-zip ranked higher on your runs in this band.");
+    ).toBe(
+      "The half-zip ranked higher on estimated range. No verdicts here yet.",
+    );
   });
 
   it("answers a left-out group's piece (the vest)", () => {
@@ -153,6 +156,35 @@ describe("whyNot", () => {
     expect(whyNot(call(vest), "vest", runner)?.answer).toBe(
       "Your runs in this band don't call for the vest.",
     );
+  });
+
+  describe("an answer cites only runs there are (#2283)", () => {
+    const vest = piece("vest", "outer", [record("vest", 3, 3, 10)], 1);
+    const tee = piece("tee", "tops", [record("tee", 2, 5)], 1);
+
+    it("says nothing calls for a left-out piece yet, with no run in the band", () => {
+      const borrowed = { ...call(vest), personalRunsInBand: 0 };
+      expect(whyNot(borrowed, "vest", runner)?.answer).toBe(
+        "Nothing in your runs calls for the vest yet.",
+      );
+      expect(
+        whyNot({ ...borrowed, personalRunsInBand: 1 }, "vest", runner)?.answer,
+      ).toBe("Your runs in this band don't call for the vest.");
+    });
+
+    it("says the same with no forecast, whatever the count", () => {
+      const noForecast = { ...call(vest), bandFloorC: undefined };
+      expect(whyNot(noForecast, "vest", runner)?.answer).toBe(
+        "Nothing in your runs calls for the vest yet.",
+      );
+    });
+
+    it("says the chosen piece ranked higher across all runs, with no forecast", () => {
+      const noForecast = { ...call(tee), bandFloorC: undefined };
+      expect(whyNot(noForecast, "tee", runner)?.answer).toBe(
+        "The half-zip ranked higher across all your runs.",
+      );
+    });
   });
 
   it("has no answer when the chosen piece has no name", () => {

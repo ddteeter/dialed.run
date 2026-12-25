@@ -75,7 +75,7 @@ export function callPort(userId: string, forecast: ForecastFetch): CallPort {
       };
     },
     verdictsToGo: async () => {
-      const { view } = await callTabNow(userId, {});
+      const { view } = await callTabNow(userId, {}, undefined);
       return view.header.kind === "count" ? view.header.remaining : undefined;
     },
   };

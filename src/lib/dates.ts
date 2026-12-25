@@ -320,12 +320,33 @@ function minutesOf(hhmm: string): number {
  *
  * An absolute epoch, not a shift, so sending it twice is sending the same
  * fact twice: a retry after a lost response moves the run to the time
- * picked, where a shift would have moved it by that much again. The
- * arithmetic is still a difference between two times on one clock, so it
- * needs no zone rules to be right. The day does not change — a run that
- * started on another day is another run.
+ * picked, where a shift would have moved it by that much again. The day
+ * does not change — a run that started on another day is another run.
+ *
+ * **Two steps along the clock, not one** (#2283): a step is a difference
+ * between two times on one clock, and on a day the clocks change the
+ * start's offset may not be the picked time's, so the first step can land
+ * an hour out; the second, from there, is on the picked time's own
+ * offset. A time the clocks skip that day reads on neither step, and is
+ * the later of the two: 02:30 on a morning the clocks go from 02:00 to
+ * 03:00 is 03:30, as a clock set to it would show.
  */
 export function startAtTimeOfDay(
+  epochSeconds: number,
+  timeZone: string | undefined,
+  hhmm: string,
+): number {
+  const first = alongTheClock(epochSeconds, timeZone, hhmm);
+  const second = alongTheClock(first, timeZone, hhmm);
+  const isRead = minutesOf(timeOfDay(second, timeZone)) === minutesOf(hhmm);
+  return isRead ? second : Math.max(first, second);
+}
+
+/**
+ * `epochSeconds` moved by the difference between `hhmm` and the time it
+ * reads now: the picked time, when both are on one offset.
+ */
+function alongTheClock(
   epochSeconds: number,
   timeZone: string | undefined,
   hhmm: string,

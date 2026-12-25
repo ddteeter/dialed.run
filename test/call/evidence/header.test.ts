@@ -177,12 +177,74 @@ describe("callHeader", () => {
       confidence: "borrowed",
       bandFloorC: undefined,
       personalRunsInBand: 0,
+      kit: [piece("singlet", "tops", [{ ...zoneShare, rung: "everyone" }])],
     });
     expect(callHeader(borrowed, "f")).toMatchObject({
       body: {
         shown: "This comes from other runners, not from you.",
         said: "This comes from other runners, not from you.",
       },
+    });
+  });
+
+  describe("a borrowed call no cohort share is behind (#2282)", () => {
+    const estimate = {
+      kind: "estimate",
+      pieceId: "singlet",
+      range: { lowC: 20 },
+    } as const;
+    const own = {
+      kind: "personal-piece",
+      pieceId: "cap",
+      bandFloorC: 10,
+      dialed: 1,
+      of: 1,
+    } as const;
+    const fromCloset = result({
+      confidence: "borrowed",
+      bandFloorC: 25,
+      personalRunsInBand: 0,
+      kit: [
+        piece("singlet", "tops", [estimate]),
+        piece("cap", "hands_head", [own]),
+      ],
+    });
+
+    it("credits the closet's estimated ranges, no other runner, and counts no runs (#2283)", () => {
+      const body = {
+        shown:
+          "No verdicts from you yet for an hour like this. This comes from your closet's estimated ranges, not your runs.",
+        said: "No verdicts from you yet for an hour like this. This comes from your closet's estimated ranges, not your runs.",
+      };
+      expect(callHeader(fromCloset, "c")).toMatchObject({ body });
+      expect(callHeader(fromCloset, "f")).toMatchObject({ body });
+    });
+
+    it("says the same of a kit with no evidence at all, and with no forecast", () => {
+      const bare = { ...fromCloset, bandFloorC: undefined, kit: [] };
+      expect(callHeader(bare, "c")).toMatchObject({
+        body: {
+          shown:
+            "This comes from your closet's estimated ranges, not your runs.",
+          said: "This comes from your closet's estimated ranges, not your runs.",
+        },
+      });
+    });
+
+    it("credits runners once any one pick has a share behind it", () => {
+      const mixed = {
+        ...fromCloset,
+        kit: [
+          ...fromCloset.kit,
+          piece("shorts", "bottoms", [{ ...zoneShare, rung: "everyone" }]),
+        ],
+      };
+      expect(callHeader(mixed, "c")).toMatchObject({
+        body: {
+          shown:
+            "You've logged 0 runs at feels 25–30°. This comes from other runners, not from you.",
+        },
+      });
     });
   });
 });

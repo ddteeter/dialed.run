@@ -110,11 +110,7 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
         <span aria-hidden="true">▾</span>
       </button>
       <div className="flex flex-col gap-2">
-        {/* Keyed by the effort answered, so an answer replaces a pick
-            still showing. Only the segment: the header stays, and a
-            sheet opened before an answer lands stays open. */}
         <EffortSegment
-          key={props.effort}
           effort={props.effort}
           onPick={(effort) => {
             props.onAsk({ effort });
@@ -143,15 +139,20 @@ export function CallHeader(props: Readonly<CallHeaderProps>): JSX.Element {
  * drawn: the board draws none.
  *
  * The pick shows at once, before the loader answers: a radio that does
- * not move when pressed tells a screen reader nothing happened. The
- * header keys the segment by the effort answered, so the answer
- * replaces this.
+ * not move when pressed tells a screen reader nothing happened. A new
+ * answer replaces the pick, in the segment as it stands: mounting it
+ * again would take the focus off the radio just pressed (#2283).
  */
 function EffortSegment({
   effort,
   onPick,
 }: Readonly<{ effort: Effort; onPick: (effort: Effort) => void }>) {
   const [picked, setPicked] = useState(effort);
+  const [answered, setAnswered] = useState(effort);
+  if (effort !== answered) {
+    setAnswered(effort);
+    setPicked(effort);
+  }
   return (
     <div data-part="effort">
       <ChoiceList

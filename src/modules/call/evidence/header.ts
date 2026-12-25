@@ -6,7 +6,7 @@
 import type { TempUnit } from "../../../lib/contracts";
 import { bandForms } from "../../../lib/contracts/measures";
 import { CALL_VERDICT_THRESHOLD } from "../../../lib/contracts/profile";
-import type { CallResult } from "../contract";
+import type { CallResult, CohortRung } from "../contract";
 import type { Line } from "./lines";
 import { runsWord } from "./lines";
 import { fill } from "./words";
@@ -41,28 +41,39 @@ function untilFirstCall(verdictsSoFar: number): B2Header {
 }
 
 /**
- * Whose runs a borrowed Call leans on: the runner's climate when any of
- * the kit's cohort shares comes from a zone rung, other runners otherwise.
- */
-function borrowedSource(result: CallResult): string {
-  const isFromZone = result.kit.some((piece) =>
-    piece.evidence.some(
-      (fact) => fact.kind === "cohort-share" && fact.rung !== "everyone",
-    ),
-  );
-  return isFromZone ? words.sourceClimate.text : words.sourceOthers.text;
+The rungs of the cohort shares behind a kit's picks, one per share.
+*/
+function shareRungs(result: CallResult): CohortRung[] {
+  return result.kit
+    .flatMap((piece) => piece.evidence)
+    .filter((fact) => fact.kind === "cohort-share")
+    .map((fact) => fact.rung);
 }
 
+/**
+ * A borrowed Call's body. Other runners are credited only when a cohort
+ * share is behind a pick: the runner's climate when any share comes from
+ * a zone rung, other runners when all are everyone's. With no share at
+ * all the kit came from the closet's estimated ranges, and the body says
+ * that and counts no runs (#2282, #2283).
+ */
 function borrowedBody(result: CallResult, unit: TempUnit): Line {
-  const source = borrowedSource(result);
-  if (result.bandFloorC === undefined) {
-    return plain(fill("borrowedNoBand", { source }));
+  const rungs = shareRungs(result);
+  const hasBand = result.bandFloorC !== undefined;
+  if (rungs.length === 0) {
+    const from = words.borrowedFromCloset.text;
+    return plain(hasBand ? fill("borrowedNoVerdicts", { from }) : from);
   }
+  const isAllEveryone = rungs.every((rung) => rung === "everyone");
+  const from = fill("borrowedFromRunners", {
+    source: isAllEveryone ? words.sourceOthers.text : words.sourceClimate.text,
+  });
+  if (result.bandFloorC === undefined) return plain(from);
   const band = bandForms(result.bandFloorC, unit);
   const runs = runsWord(result.personalRunsInBand);
   return {
-    shown: fill("borrowedInBand", { runs, band: band.shown, source }),
-    said: fill("borrowedInBandSaid", { runs, band: band.said, source }),
+    shown: fill("borrowedInBand", { runs, band: band.shown, from }),
+    said: fill("borrowedInBandSaid", { runs, band: band.said, from }),
   };
 }
 

@@ -495,7 +495,7 @@ describe("C0a, a Call with no forecast", () => {
   it("draws NO FORECAST and its note over a header with a body, and no borrowed field", () => {
     // No scorer sends this: with no forecast confidenceOf answers
     // `probable`, never `borrowed`. The header would still carry a body
-    // (borrowedNoBand), and no forecast is what the screen draws.
+    // (where the kit came from), and no forecast is what the screen draws.
     const call: CallResult = { ...noForecastCall(), confidence: "borrowed" };
     const { view } = draw(call);
     expect(view.header.kind === "call" && view.header.body).toBeTruthy();

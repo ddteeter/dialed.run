@@ -24,4 +24,4 @@ export { followRowsNaming, followRowsOpeningWith } from "./follow-rows";
 // the place's alone, for a time the Desk writes about a runner (#1110).
 export { homeZoneOnly, viewerZone } from "./viewer-zone";
 // The request's device zone, which the Worker entry scopes (#1110).
-export { inDeviceZone } from "./device-zone";
+export { inDeviceZone, requestDeviceZone } from "./device-zone";

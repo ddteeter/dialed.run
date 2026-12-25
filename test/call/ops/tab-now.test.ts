@@ -40,7 +40,7 @@ it("is the Call for the hour ahead of now, with the provider's forecast for it",
   pinNow(NOW);
   const provider = mockVisualCrossing();
 
-  const tab = await callTabNow(userId, {});
+  const tab = await callTabNow(userId, {}, undefined);
 
   expect(tab).toMatchObject({ state: "call", day: "tomorrow", at: "15:30" });
   expect(tab.state === "call" && tab.reading).toBeDefined();

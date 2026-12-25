@@ -92,10 +92,9 @@ function startOn(
   timeZone: string | undefined,
 ): number {
   const anchor = day === "today" ? now : tomorrowFrom(now, timeZone);
-  // Twice: `startAtTimeOfDay` moves along one clock, and on the night the
-  // clocks change the anchor's offset is not the morning's, so the first
-  // step lands an hour out; the second, from there, is on the right one.
-  return startAtTimeOfDay(startAtTimeOfDay(anchor, timeZone, at), timeZone, at);
+  // On the night the clocks change the anchor's offset is not the
+  // morning's, which `startAtTimeOfDay` allows for.
+  return startAtTimeOfDay(anchor, timeZone, at);
 }
 
 function hourOf(day: CallDay, at: string, startAt: number): CallHour {

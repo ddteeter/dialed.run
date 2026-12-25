@@ -51,6 +51,12 @@ export interface CallTabDeps {
   Where a failure is reported, with the runner and never a body (law 7).
   */
   report: typeof captureException;
+  /**
+   * The zone of the device asking, or none (#2283): the clock a runner
+   * with no saved place reads the Call's hour on, as on their other
+   * screens (`viewerZone`). The app's `/v1/call` sends none.
+   */
+  deviceZone: string | undefined;
 }
 
 /**
@@ -131,8 +137,11 @@ export async function callTab(
     };
   }
 
+  // The saved place's zone, else the device's, else the latest run's.
   const { homeZone } = homeZoneOf(
-    profile?.timeZone ?? (await runnerTimeZone(coreDb(), userId)),
+    profile?.timeZone ??
+      deps.deviceZone ??
+      (await runnerTimeZone(coreDb(), userId)),
   );
   const usual = usualStart(
     half.history.map((run) => run.startedAt),

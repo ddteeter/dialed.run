@@ -22,7 +22,7 @@ describe("words", () => {
       "skipPiece",
       "probable",
       "borrowedInBand",
-      "borrowedNoBand",
+      "borrowedFromRunners",
       "sourceOthers",
       "bestGuessBody",
       "moreVerdictOne",
@@ -31,9 +31,13 @@ describe("words", () => {
 
   it("lists the owner's wording", () => {
     expect(keysBy("owner")).toEqual([
+      "borrowedNoVerdicts",
+      "borrowedFromCloset",
       "answerFlagged",
       "answerLeftOut",
+      "answerLeftOutNoRuns",
       "answerRanked",
+      "answerRankedNoForecast",
       "answerDialedOnly",
       "answerDialedBoth",
     ]);

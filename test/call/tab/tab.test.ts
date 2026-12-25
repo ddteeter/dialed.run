@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { runConditions, userProfiles } from "../../../src/db/schema-core";
@@ -61,6 +61,7 @@ function depsWith(fetch: ForecastFetch) {
     now: NOW,
     forecast: vi.fn(fetch),
     report: vi.fn<CallTabDeps["report"]>(),
+    deviceZone: undefined,
   };
   return deps satisfies CallTabDeps;
 }
@@ -251,6 +252,33 @@ describe("above the threshold", () => {
       isUtc: false,
       unit: "c",
     });
+  });
+
+  it("reads the device's clock for a runner with no saved zone (#2283)", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: sql`NULL` })
+      .where(eq(userProfiles.userId, userId));
+    const deps = { ...forecasting(), deviceZone: "America/Denver" };
+
+    // 15:33 UTC is 09:33 in Denver (MDT).
+    expect(await callTab(userId, {}, deps)).toMatchObject({
+      state: "call",
+      at: "09:30",
+      isUtc: false,
+    });
+  });
+
+  it("reads the saved zone over the device's", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+    const deps = { ...forecasting(), deviceZone: "America/Denver" };
+
+    expect(await callTab(userId, {}, deps)).toMatchObject({ at: "10:30" });
   });
 
   it("is the Call in UTC, with no forecast, for a runner with no profile row", async () => {

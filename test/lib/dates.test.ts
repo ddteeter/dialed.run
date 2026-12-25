@@ -282,6 +282,36 @@ describe("startAtTimeOfDay", () => {
     const once = startAtTimeOfDay(LATE_ON_THE_21ST, "America/Chicago", "07:00");
     expect(startAtTimeOfDay(once, "America/Chicago", "07:00")).toBe(once);
   });
+
+  describe("on a day the clocks change (#2283)", () => {
+    // New York, 2026-03-08: 02:00 EST becomes 03:00 EDT.
+    const zone = "America/New_York";
+    const HALF_ONE_EST = Date.UTC(2026, 2, 8, 6, 30) / 1000;
+    const NOON_EDT = Date.UTC(2026, 2, 8, 16, 0) / 1000;
+    const SEVEN_EDT = Date.UTC(2026, 2, 8, 11, 0) / 1000;
+    const HALF_THREE_EDT = Date.UTC(2026, 2, 8, 7, 30) / 1000;
+
+    it("reads the picked time across the change, from either side of it", () => {
+      expect(timeOfDay(HALF_ONE_EST, zone)).toBe("01:30");
+      expect(startAtTimeOfDay(HALF_ONE_EST, zone, "07:00")).toBe(SEVEN_EDT);
+      expect(timeOfDay(SEVEN_EDT, zone)).toBe("07:00");
+      expect(startAtTimeOfDay(NOON_EDT, zone, "01:30")).toBe(HALF_ONE_EST);
+    });
+
+    it("puts a time the clocks skip where a clock set to it would read, from either side", () => {
+      expect(startAtTimeOfDay(HALF_ONE_EST, zone, "02:30")).toBe(
+        HALF_THREE_EDT,
+      );
+      expect(startAtTimeOfDay(NOON_EDT, zone, "02:30")).toBe(HALF_THREE_EDT);
+      expect(timeOfDay(HALF_THREE_EDT, zone)).toBe("03:30");
+    });
+
+    it("gives a skipped time the same start however often it is asked", () => {
+      expect(startAtTimeOfDay(HALF_THREE_EDT, zone, "02:30")).toBe(
+        HALF_THREE_EDT,
+      );
+    });
+  });
 });
 
 /**
