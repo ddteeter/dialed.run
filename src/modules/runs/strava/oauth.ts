@@ -133,16 +133,17 @@ export function stravaCallbackOutcome(callback: {
   if (callback.error !== undefined) {
     return { ok: false, reason: "Strava connection was cancelled." };
   }
-  // The nonce check is `state !== expectedState`, and `expectedState ===
-  // undefined` is the case it cannot make on its own: with no cookie and
-  // no `state` on the callback, undefined equals undefined and a forged
-  // link would pass. A separate `state === undefined` arm would be
-  // redundant — an absent state can never equal a present cookie. An empty
-  // value is an absent one, on either side.
-  const { expectedState: expected = "", code = "", state } = callback;
-  return expected === "" || code === "" || state !== expected
-    ? { ok: false, reason: "That connection link expired. Try again." }
-    : { ok: true, code };
+  // The nonce check is `state === expectedState`, and a state that is
+  // there is the case it cannot make on its own: with no cookie and no
+  // `state` on the callback, undefined equals undefined and a forged link
+  // would pass. A cookie of its own needs no check, since an absent one
+  // never equals a state that is there. An empty value is an absent one,
+  // on either side.
+  const { expectedState, code = "", state } = callback;
+  const isOurs = state !== undefined && state !== "" && state === expectedState;
+  return isOurs && code !== ""
+    ? { ok: true, code }
+    : { ok: false, reason: "That connection link expired. Try again." };
 }
 
 /**

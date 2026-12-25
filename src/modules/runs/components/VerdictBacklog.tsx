@@ -400,9 +400,9 @@ interface RowMarks {
   */
   readonly verdicts: ReadonlyMap<string, VerdictValue>;
   /**
-  The verdict last stored for each row.
+  The verdict last stored for each row. Asked of no row, it has none.
   */
-  readonly stored: ReadonlyMap<string, VerdictValue>;
+  readonly stored: ReadonlyMap<string | undefined, VerdictValue>;
 }
 
 /**
@@ -443,16 +443,17 @@ function useRowMarks() {
  * on the last row there is.
  */
 function useSelectedRow(rows: readonly BacklogRow[], marks: RowMarks) {
-  const [on, setOn] = useState({ index: 0, runId: rows[0]?.runId });
+  const runIds = rows.map((row) => row.runId);
+  const [on, setOn] = useState({ index: 0, runId: runIds[0] });
   function hereNow(): number {
     const index = rows.findIndex((row) => row.runId === on.runId);
     if (index !== -1) return index;
-    return on.runId !== undefined && marks.stored.has(on.runId)
+    return marks.stored.has(on.runId)
       ? rows.findIndex((row) => !isSaved(marks, row))
       : Math.min(on.index, rows.length - 1);
   }
   function select(index: number): void {
-    setOn({ index, runId: rows[index]?.runId });
+    setOn({ index, runId: runIds[index] });
   }
   /**
   Moves on from `row`, unless the table is on another by now.
@@ -460,7 +461,7 @@ function useSelectedRow(rows: readonly BacklogRow[], marks: RowMarks) {
   function moveOnFrom(row: BacklogRow): void {
     const next = rowAfterMove(rows.indexOf(row), 1, rows.length);
     setOn((now) =>
-      now.runId === row.runId ? { index: next, runId: rows[next]?.runId } : now,
+      now.runId === row.runId ? { index: next, runId: runIds[next] } : now,
     );
   }
   return { here: hereNow(), select, moveOnFrom };
@@ -860,7 +861,8 @@ function BacklogTable({
   // After the render, since the row the keys reached may be one that was
   // still behind Show more.
   useEffect(() => {
-    if (keyMove !== undefined) hereRow.current?.focus();
+    const reached = keyMove === undefined ? undefined : hereRow.current;
+    reached?.focus();
   }, [keyMove]);
   return (
     <>

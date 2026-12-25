@@ -403,6 +403,34 @@ describe("AlreadyInCloset", () => {
     ).toStrictEqual(["Zip one", "Zip two", "Tee one", "Tee two"]);
   });
 
+  it("lists a retired piece last wherever it was given (#2245)", () => {
+    const retired = itemView({
+      item: wardrobeItem({
+        id: "Zip one",
+        name: "Zip one",
+        type: "halfZip",
+        retired: true,
+      }),
+    });
+    render(
+      <AlreadyInCloset
+        tempUnit="c"
+        category="top"
+        type="halfZip"
+        group="tops"
+        pieces={[
+          retired,
+          typedPiece("Tee one", "tee"),
+          typedPiece("Zip two", "halfZip"),
+        ]}
+        typed={NOTHING_TYPED}
+      />,
+    );
+    expect(
+      rows().map((row) => within(row).getByText(/^(Tee|Zip) /).textContent),
+    ).toStrictEqual(["Zip two", "Tee one", "Zip one"]);
+  });
+
   it("lists every piece in use before a retired one of the picked type (#2245)", () => {
     const retiredZip = itemView({
       item: wardrobeItem({

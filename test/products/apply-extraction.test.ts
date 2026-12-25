@@ -410,6 +410,19 @@ describe("applyExtraction: the row changing underneath", () => {
     expect(ledger).toMatchObject({ written: { weight: row.weight } });
   });
 
+  it("throws for the second of two runs that write different columns, so the ledger loses neither", async () => {
+    // No column is shared, so only the ledger shows the second its read is
+    // old; written over, it would forget what the first one wrote.
+    const id = await freshProduct();
+    const results = await Promise.allSettled([
+      applyExtraction(db(), id, { weight: "light" }, "og"),
+      applyExtraction(db(), id, { fabric: "merino" }, "text"),
+    ]);
+    const refused = results.filter((result) => result.status === "rejected");
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toBeInstanceOf(ExtractionConflictError);
+  });
+
   it.each([
     ["a blank a person filled", {}, "heavy"],
     ["its own value a person changed", { weight: "mid" }, "heavy"],

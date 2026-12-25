@@ -15,7 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { defaultUnits } from "../../src/lib/contracts";
 import type { BacklogRow, Conditions } from "../../src/lib/contracts";
@@ -631,6 +631,31 @@ describe("VerdictBacklog: a table read again shorter (design 321)", () => {
     expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
   });
 
+  it("goes back to the first row to do when the saved row it is on leaves", async () => {
+    await renderReadAgain(
+      <ReadAgain
+        first={[row(), row({ runId: "01RUN5" }), third]}
+        reread={[row(), third]}
+        saveRow={vi.fn().mockResolvedValue({ entryId: "01NEW", revision: 0 })}
+      />,
+    );
+    fireEvent.click(useIn(1));
+    here().focus();
+    const user = userEvent.setup();
+    await user.keyboard("{ArrowDown}3{Enter}");
+    await waitFor(() => {
+      expect(rowsOf()[2]).toHaveFocus();
+    });
+    await user.keyboard("{ArrowUp}");
+    expect(rowsOf()[1]).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+    // Not the row now where it was: that would skip the first one to do.
+    expect(rowsOf()).toHaveLength(2);
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+  });
+
   it("counts only the rows it lists, and starts at the first to do once the saved ones leave", async () => {
     const saveRow = vi
       .fn()
@@ -872,6 +897,12 @@ describe("VerdictBacklog: Enter on a control inside the row (#2241)", () => {
 });
 
 describe("VerdictBacklog: focus goes where the keys go (#2242)", () => {
+  it("takes no focus as it loads, before a key has moved it", async () => {
+    await renderTable([row(), bare]);
+    expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
+    expect(document.body).toHaveFocus();
+  });
+
   it("moves focus with the arrows, so Tab goes into the row they reached", async () => {
     await renderTable([bare, row({ runId: "01RUN3", suggestion: undefined })]);
     const user = userEvent.setup();
@@ -1958,6 +1989,12 @@ describe("VerdictBacklog: keys it does not claim", () => {
     // is not handling, or Tab stops reaching the outfit cell, which is the
     // one navigation the contract names by key.
     await renderTable([row(), bare]);
+    // React reports what a handler throws here, not to the test.
+    const thrown = vi.fn();
+    globalThis.addEventListener("error", thrown);
+    onTestFinished(() => {
+      globalThis.removeEventListener("error", thrown);
+    });
 
     const tab = new KeyboardEvent("keydown", {
       key: "Tab",
@@ -1966,6 +2003,7 @@ describe("VerdictBacklog: keys it does not claim", () => {
     });
     fireEvent(here(), tab);
     expect(tab.defaultPrevented).toBe(false);
+    expect(thrown).not.toHaveBeenCalled();
     // …and nothing moved.
     expect(rowsOf()[0]).toHaveAttribute("aria-current", "true");
 

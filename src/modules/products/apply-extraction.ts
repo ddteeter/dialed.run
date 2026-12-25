@@ -277,14 +277,17 @@ function lastWritten(row: ProductRow): Ledger["written"] {
  * ledger takes the same path as one with a bad ledger.
  */
 export function hasWrittenSpecs(extracted: string | null): boolean {
-  return Object.keys(readLedger(extracted)?.written ?? {}).length > 0;
+  return Object.keys(readLedger(extracted).written ?? {}).length > 0;
 }
 
-function readLedger(extracted: string | null): Ledger | undefined {
+/**
+What a ledger says, or nothing of one that cannot be read.
+*/
+function readLedger(extracted: string | null): Partial<Ledger> {
   try {
-    return ledgerSchema().safeParse(JSON.parse(String(extracted))).data;
+    return ledgerSchema().safeParse(JSON.parse(String(extracted))).data ?? {};
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -295,7 +298,7 @@ function readLedger(extracted: string | null): Ledger | undefined {
  * named. Reads as `hasWrittenSpecs` does, and never throws.
  */
 export function ledgerPage(extracted: string | null): string | undefined {
-  return readLedger(extracted)?.page;
+  return readLedger(extracted).page;
 }
 
 export async function applyExtraction(

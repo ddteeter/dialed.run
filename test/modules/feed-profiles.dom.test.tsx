@@ -272,6 +272,13 @@ describe("OwnProfile (G): an unconfirmed runner (round 26 #11; FEED-11)", () => 
 });
 
 describe("OwnProfile (G): day one", () => {
+  it("has nothing to say before anything has happened", async () => {
+    await renderFeedScreen(
+      <OwnProfile confirmBand={undefined} profile={ownProfile()} />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
   it("shows its counts at zero, never hidden, in ink (R55·209d)", async () => {
     await renderFeedScreen(
       <OwnProfile confirmBand={undefined} profile={ownProfile()} />,
