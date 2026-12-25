@@ -109,15 +109,23 @@ export function hasModuleGlob(path: string, text: string): boolean {
 
 /**
 A glob as a path from the repository's root, or undefined when it is not
-one: an alias, or a pattern that can match outside the folders the graph
-holds.
+one: an alias, a brace with a `./` or a `../` in it, which cannot be joined
+to a folder, or a pattern that can match outside the folders the graph holds.
 */
 function globFromRoot(path: string, pattern: string): string | undefined {
   const isRelative = /^\.{1,2}\//u.test(pattern);
   if (!isRelative && !pattern.startsWith("/")) return undefined;
+  if (
+    pattern
+      .split("{")
+      .slice(1)
+      .some((part) => part.includes("./"))
+  ) {
+    return undefined;
+  }
   const rooted = isRelative
     ? nodePath.join(nodePath.dirname(path), pattern)
-    : pattern.slice(1);
+    : nodePath.normalize(pattern.slice(1));
   return FOLDERS.some((folder) => rooted.startsWith(`${folder}/`))
     ? rooted
     : undefined;
@@ -154,17 +162,38 @@ function isUnreadLoader(node: ts.Node, file: ts.SourceFile): boolean {
 }
 
 /**
-The end of a template that is a path written out to its file name:
-`/design/tokens.js`. It opens with a `/`, so the first name in it is whole.
+Whether the end of a template is a path written out to a code file's name,
+as `/design/tokens.js` is. It has to open with a `/`, so that the first name
+in it is whole, and to go down only.
 */
-const WRITTEN_TAIL =
-  /^(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)*\/[\w-][\w.-]*\.[A-Za-z]+$/u;
+function isWrittenOut(tail: string): boolean {
+  const [opening, ...names] = tail.split("/");
+  const last = names.at(-1) ?? "";
+  return (
+    opening === "" &&
+    names.every((name) => /^[\w.-]+$/u.test(name) && !/^\.+$/u.test(name)) &&
+    CODE.test(last) &&
+    !last.startsWith(".")
+  );
+}
 
 /**
 How the glob for such a path opens. No glob a file writes opens so:
 `globFromRoot` places each one under a folder.
 */
 const ANYWHERE = "**/";
+
+/**
+A written end as a glob. A `.js` is the TypeScript file of that name too,
+which is what Vite loads when there is no such `.js`.
+*/
+function globOfTail(tail: string): string {
+  const withSources = tail
+    .slice(1)
+    .replace(/\.js$/u, ".{js,ts,tsx}")
+    .replace(/\.([cm])js$/u, ".{$1js,$1ts}");
+  return `${ANYWHERE}${withSources}`;
+}
 
 /**
 What an `import(…)` of a computed path can load: every file whose path ends
@@ -186,8 +215,8 @@ function importedByPath(node: ts.Node): string[] | undefined {
     target !== undefined && ts.isTemplateExpression(target)
       ? target.templateSpans.at(-1)?.literal.text
       : undefined;
-  return tail !== undefined && WRITTEN_TAIL.test(tail)
-    ? [`${ANYWHERE}${tail.slice(1)}`]
+  return tail !== undefined && isWrittenOut(tail)
+    ? [globOfTail(tail)]
     : undefined;
 }
 
@@ -230,7 +259,7 @@ A word every load the resolver cannot see has: read before the file is
 parsed, since most files have none.
 */
 const SUSPECT =
-  /import\(|import\.meta\.glob|require\(|createRequire|importActual|importMock|importOriginal/u;
+  /\b(?:import|require)\s*\(|import\.meta\.glob|createRequire|importActual|importMock|importOriginal/u;
 
 /**
 What a file's own syntax hides from the resolver: `[]` when nothing, the

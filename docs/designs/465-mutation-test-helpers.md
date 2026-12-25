@@ -23,6 +23,11 @@ suite's drivers and specs, and a change to one kept no shard before. A host
 (`*.host.ts`) keeps none, because Stryker's run leaves that project out (design
 282).
 
+And for code outside `src/` that no shard mutates and a test loads: a lint rule, a
+script, a design token. A `lib/nav-types` test reads its table out of
+`design/motion.js`, and a change to that file kept no shard before. A file of this
+kind that no test loads still keeps none.
+
 A file can load the helper through any chain of these:
 
 - an import, as dependency-cruiser resolves it;
@@ -48,15 +53,15 @@ A file can load the helper through any chain of these:
   `importActual`, and a glob with a `base` or outside the graph's folders.
 
 **A computed path can say enough** (#2315). When an `import(…)` is given a
-template that ends in a path written out to its file name
+template that ends in a path written out to a code file's name
 (`${at}/design/tokens.js`), what it loads is some file whose path ends so. Every
 file the graph holds with that end counts as loaded, two folders' files of one
-name alike. An end that is a bare extension, a folder, part of a name or has a
-`..` in it says nothing, and one that no file in the graph has names a file whose
-own imports were never read: each still counts as loading anything.
-
-A doc or another data file that a helper names (f) now counts as a change to
-the helper, so it follows the same rule.
+name alike, and for a `.js` the TypeScript file of that name too. An end that is a
+bare extension, a folder, part of a name or has a `..` in it says nothing, and one
+that no file in the graph has names a file whose own imports were never read:
+each still counts as loading anything. What this cannot see is a file outside the
+graph's folders that shares its end with one inside them. Only the iOS design
+generator writes such paths today, and each names one file.
 
 ## Why it is safe
 
@@ -79,7 +84,14 @@ change:
   The picker reads one main run's reports, so a test that began to cover a shard
   since then is not in them either.
 
-Main's run after the merge finds both. It is not seeded, and it runs every shard.
+**The gap in `src/`.** A changed file of `src/` that no shard mutates (a route,
+`src/db`, `src/env`, `src/server.ts`) keeps the shards of the scope files that
+import it, as before, and not those of the tests that load it. Nearly every test
+loads these, so asking them would keep about 43 shards for each route change, and
+by the first point above those shards would re-test almost nothing. #2324
+watches it.
+
+Main's run after the merge finds all three. It is not seeded, and it runs every shard.
 
 ## What it saves
 
@@ -137,30 +149,36 @@ tests with no shard import, and a scope file that imports one. The last cases
 cruise this repository, and hold the setup files that vitest's real config names,
 and what they import, to every shard.
 
-**What else changes.** Asked of every one of the 3,937 files on main, the picker
-answers differently for the 79 helpers and fixtures, the 35 files a helper names
-(iOS shell scripts, which ran every shard too), and these:
+**What else changes.** Asked of every tracked file on main, the picker answers
+differently for the helpers and fixtures, the files a helper names (iOS shell
+scripts, which ran every shard too), and these:
 
-- the acceptance suite's code, and `scripts/diagrams/syntax.ts`, which the picker
-  imports and its list left out: both gain shards;
-- the three tests that load modules by glob, when they change themselves:
-  `acceptance-sabotage` goes from 48 shards to 3, `operation-coverage` and
-  `server-functions-are-glue` from 46 to 43. They keep what their globs reach.
+- the acceptance suite's code, `scripts/diagrams/syntax.ts`, which the picker
+  imports and its list left out, and 19 files outside `src/` that tests load: all
+  gain shards;
+- the tests that load modules by glob, when they change themselves:
+  `acceptance-sabotage` goes from 48 shards to 3, and `server-functions-are-glue`
+  from 46 to 43. They keep what their globs reach.
 
-Every other file gets the answer it got.
+Every other file gets the answer it got. Against Vite's own graph: over the 12,932
+pairs of a shard and a test that Stryker ran for it in main's reports, the
+picker's graph reaches the shard from the test every time.
 
 **The proof on recorded kills** (`scripts/mutation-picker-proof.ts`, run by hand).
-Main's cold run records which test killed each mutant. If a changed helper can
-alter that kill, the killing test loads the helper, so the picker has to keep the
-mutant's shard. The script asks it of every test helper and every recorded kill,
-and works out what a test loads with TypeScript's own resolver, not the picker's
-graph, so a hole in that graph would show.
+Main's cold run records which test killed each mutant. If a changed file can
+alter that kill, the killing test loads the file, so the picker has to keep the
+mutant's shard. The script asks it of every recorded kill and every file outside
+`src/` that the killing test imports and no shard mutates. It works out what a
+test imports with TypeScript's own resolver, not the picker's graph, so an import
+missing from that graph would show. It does not read globs, paths in literals or
+computed imports, which the tests above cover.
 
-On main's run 51730423854, over 46 shards and 72 helpers, it checked 98,455 pairs
-of a helper and a kill by a test that loads it. The picker keeps the shard for
-every one. With the picker broken on purpose, following only direct imports, 64
-pairs fall outside the shards it keeps, so the script does see a hole. Two test
-files deleted since that run are not checked.
+On main's run 51730423854, over 46 shards and 106 files, it checked 110,089 pairs
+of a file and a kill by a test that loads it. The picker keeps the shard for every
+one. Two controls show it can fail: with the picker following only direct imports,
+64 pairs fall outside the shards it keeps (asked of helpers alone), and with the
+rule for code outside `src/` taken out, 25 do. Three test files gone since that
+run are not checked.
 
 **The backtest** (design 360's, a one-off script) covers less than it did for
 design 360. For three pairs of consecutive main runs, the rule is asked of the

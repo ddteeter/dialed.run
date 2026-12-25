@@ -666,6 +666,34 @@ describe("changed code of the acceptance suite (design 465)", () => {
   });
 });
 
+describe("changed code outside src/ that no shard mutates (design 465)", () => {
+  const RULE = "eslint/rule.ts";
+  const imports = {
+    ...IMPORTS,
+    [RULE]: [],
+    "scripts/unused.ts": [],
+    "src/db/schema.ts": [],
+    "test/y/service.test.ts": [
+      "src/modules/y/service.ts",
+      RULE,
+      "src/db/schema.ts",
+    ],
+  };
+  const graph: Graph = { ...graphOf(), imports: edgesOf(imports) };
+
+  it("keeps the shards of the tests that load it", () => {
+    expect(keptFor(RULE, { graph })).toStrictEqual(["modules/y (ts)"]);
+  });
+
+  it("keeps none when no test loads it", () => {
+    expect(keptFor("scripts/unused.ts", { graph })).toStrictEqual([]);
+  });
+
+  it("keeps none for a file of src/, which nearly every test loads: main's run measures it", () => {
+    expect(keptFor("src/db/schema.ts", { graph })).toStrictEqual([]);
+  });
+});
+
 describe("the log's line for a changed helper (design 465)", () => {
   it("says how many tests can load it, for support files alone", () => {
     expect(
@@ -1116,6 +1144,12 @@ describe("the modules a file loads by glob (design 465)", () => {
         'import.meta.glob("../../acceptance/specs/**/*.accept.ts"); import.meta.glob(["/src/**/*.ts", "!/src/x/**"]);',
       ),
     ).toStrictEqual(["acceptance/specs/**/*.accept.ts", "src/**/*.ts"]);
+    expect(
+      modulesLoaded(
+        FILE,
+        'import.meta.glob(["/src//modules/**/*.ts", "/test/../src/ui/*.tsx"]);',
+      ),
+    ).toStrictEqual(["src/modules/**/*.ts", "src/ui/*.tsx"]);
   });
 
   it("are none for a file that hides nothing", () => {
@@ -1130,15 +1164,23 @@ describe("the modules a file loads by glob (design 465)", () => {
   it("are every file a computed path's written end can name", () => {
     const globs =
       modulesLoaded(FILE, "await import(`${at}/design/tokens.js`);") ?? [];
-    expect(globs).toStrictEqual(["**/design/tokens.js"]);
+    expect(globs).toStrictEqual(["**/design/tokens.{js,ts,tsx}"]);
     // Nothing says which folder the path opens with, so two files with the
     // same end both count, and one whose name only ends the same does not.
-    const same = ["design/tokens.js", "test/copy/design/tokens.js"];
+    // A `.js` can be the TypeScript file of that name.
+    const same = [
+      "design/tokens.js",
+      "test/copy/design/tokens.js",
+      "scripts/design/tokens.ts",
+    ];
     const others = ["test/redesign/tokens.js", "design/old-tokens.js"];
     expect(filesLoaded(globs, [...same, ...others])).toStrictEqual(same);
     // An end no file here has names one the graph does not hold.
     expect(filesLoaded(globs, others)).toBeUndefined();
     expect(filesLoaded(["src/none/*.ts"], others)).toStrictEqual([]);
+    expect(
+      modulesLoaded(FILE, "import(`${at}/a.mjs`); import(`${at}/b.ts`);"),
+    ).toStrictEqual(["**/a.{mjs,mts}", "**/b.ts"]);
   });
 
   it("cannot be read from a path whose end is not a whole file name written out", () => {
@@ -1153,6 +1195,8 @@ describe("the modules a file loads by glob (design 465)", () => {
       "`${at}/../design/tokens.js`",
       "`${at}/design/tokens.js?v=${version}`",
       "`${at}/design/*.js`",
+      "`${at}/design/tokens.json`",
+      "`${at}/feed.server`",
       '`${at}` + "/design/tokens.js"',
     ]) {
       expect(modulesLoaded(FILE, `await import(${target});`)).toBeUndefined();
@@ -1176,6 +1220,8 @@ describe("the modules a file loads by glob (design 465)", () => {
       'vi.mock(import("./a"), async (importOriginal) => importOriginal());',
       "require(name);",
       "createRequire(import.meta.url)(name);",
+      'import.meta.glob("/scripts/../../x/*.ts");',
+      'import.meta.glob("./{../../src/modules,x}/**/*.ts");',
     ]) {
       expect(modulesLoaded(FILE, text)).toBeUndefined();
     }

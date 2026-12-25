@@ -461,7 +461,8 @@ function ownersOf(
 }
 
 /**
-(g): the shards of every test that can load a changed helper, asked of each
+(g): the shards of every test that can load a changed helper, or other code
+outside `src/` that no shard mutates (a script, a lint rule, a design token), asked of each
 as a changed test, and of every scope file that can.
 */
 function helperReasons(helper: string, context: Context): Reason[] {
@@ -481,7 +482,12 @@ function reasonsFor(change: Change, context: Context): Reason[] {
   const owners = ownersOf(shards, path, what);
   if (TEST.test(path)) return [...owners, ...testReasons(change, context)];
   if (change.deleted || owners.length > 0) return owners;
-  return importedBy(shards, graph, importers, path);
+  const imported = importedBy(shards, graph, importers, path);
+  // Code of `src/` that no shard mutates (a route, the schema) is loaded by
+  // most tests: asking them would keep nearly every shard for each change.
+  return path.startsWith("src/") || !CODE.test(path)
+    ? imported
+    : [...imported, ...helperReasons(path, context)];
 }
 
 /**

@@ -5,12 +5,16 @@
  *   tsx scripts/mutation-picker-proof.ts <reports>
  *
  * Main's cold run records which test killed each mutant. If a changed
- * helper can alter that kill, the test loads the helper, so the picker has
- * to keep the mutant's shard. This asks it of every test helper and every
- * recorded kill, and fails when a shard is missing.
+ * file can alter that kill, the test loads the file, so the picker has to
+ * keep the mutant's shard. This asks it of every recorded kill and every
+ * file the killing test imports that no shard mutates, and fails when a
+ * shard is missing.
  *
- * Which helpers a test loads is worked out here with TypeScript's own
- * resolver, not with the picker's graph, so a hole in that graph shows.
+ * What a test imports is worked out here with TypeScript's own resolver,
+ * not with the picker's graph, so an import missing from that graph shows.
+ * It does not read what a test loads by glob, by a path in a literal or by
+ * a computed import. Files under `src/` are left out, as the picker leaves
+ * them out (design 465, "The gap in src/").
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,7 +30,12 @@ import {
 } from "./mutation-shards/coverage";
 import { readGraph, readPathLiterals } from "./mutation-shards/graph";
 import { namedPaths } from "./mutation-shards/literals";
-import { keptShards, selectShards, shardsOf } from "./mutation-shards/select";
+import {
+  isInScope,
+  keptShards,
+  selectShards,
+  shardsOf,
+} from "./mutation-shards/select";
 
 const root = process.cwd();
 const { options } = ts.parseJsonConfigFileContent(
@@ -37,14 +46,25 @@ const { options } = ts.parseJsonConfigFileContent(
 );
 
 /**
-The files a file imports, as TypeScript resolves them, from the root.
+The files a file imports as it runs, as TypeScript resolves them, from the
+root. Read from the compiled text, which has no type-only import left.
 */
 function importsOf(file: string): string[] {
-  if (!/\.tsx?$/u.test(file)) return [];
-  const { importedFiles } = ts.preProcessFile(readFileSync(file, "utf8"));
+  if (!/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(file)) return [];
+  const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: options,
+    fileName: file,
+  });
+  const { importedFiles } = ts.preProcessFile(outputText);
   return importedFiles
     .map(({ fileName }) =>
-      ts.resolveModuleName(fileName, path.resolve(file), options, ts.sys),
+      ts.resolveModuleName(
+        // `./motion.js?raw` reads the file's text: still that file.
+        fileName.split("?", 1).join(""),
+        path.resolve(file),
+        options,
+        ts.sys,
+      ),
     )
     .map(({ resolvedModule }) => resolvedModule)
     .filter(
@@ -84,7 +104,7 @@ const imports = new Map<string, readonly string[]>();
 const keptFor = new Map<string, ReadonlySet<string>>();
 
 /**
-The test helpers a test loads, through any chain.
+The files a test loads, through any chain, that no shard mutates.
 */
 function helpersOf(test: string): string[] {
   const loaded = reachBy([test], (file) => {
@@ -93,12 +113,15 @@ function helpersOf(test: string): string[] {
     return found;
   });
   return [...loaded].filter(
-    (file) => file.startsWith("test/") && file !== test,
+    (file) =>
+      file !== test &&
+      !file.startsWith("src/") &&
+      shards.every((shard) => !isInScope(shard, file)),
   );
 }
 
 /**
-The shards the picker keeps when only this helper changed.
+The shards the picker keeps when only this file changed.
 */
 function shardsKept(helper: string): ReadonlySet<string> {
   const known = keptFor.get(helper);
@@ -131,7 +154,7 @@ for (const { name, slug } of reported) {
   }
 }
 console.log(
-  `${String(keptFor.size)} helpers in ${String(coverage.size)} shards: ${String(pairs)} pairs of a helper and a kill by a test that loads it, ${String(missed.length)} outside the shards the picker keeps.`,
+  `${String(keptFor.size)} files in ${String(coverage.size)} shards: ${String(pairs)} pairs of a file and a kill by a test that loads it, ${String(missed.length)} outside the shards the picker keeps.`,
 );
 if (gone.size > 0)
   console.log(`Not checked, gone since: ${[...gone].join(", ")}.`);
