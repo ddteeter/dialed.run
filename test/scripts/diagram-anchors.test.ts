@@ -61,17 +61,19 @@ describe("storyOf", () => {
     ]);
   });
 
-  it("reads each cite's path, symbols and note from the line above", () => {
+  it("reads each cite's path, names and note from the line above", () => {
     expect(STORIES[0]?.steps.map((step) => step.cites)).toStrictEqual([
       [
         {
           path: "src/a.ts",
-          symbols: ["f", "g"],
-          note: "a note, with a comma; and a semicolon",
+          names: [
+            { symbol: "f" },
+            { symbol: "g", note: "a note, with a comma; and a semicolon" },
+          ],
         },
-        { path: "wrangler.jsonc", symbols: ["queues.consumers"] },
+        { path: "wrangler.jsonc", names: [{ symbol: "queues.consumers" }] },
       ],
-      [{ path: "src/a.ts", symbols: ["f"] }],
+      [{ path: "src/a.ts", names: [{ symbol: "f" }] }],
       undefined,
     ]);
   });
@@ -88,11 +90,11 @@ describe("storyOf", () => {
     expect(
       oneStep("// source: src/a.ts f (a (nested) note)")[0]?.steps[0]?.cites,
     ).toStrictEqual([
-      { path: "src/a.ts", symbols: ["f"], note: "a (nested) note" },
+      { path: "src/a.ts", names: [{ symbol: "f", note: "a (nested) note" }] },
     ]);
     expect(
       oneStep("// source: src/a.ts (the give-up)")[0]?.steps[0]?.cites,
-    ).toStrictEqual([{ path: "src/a.ts", symbols: [], note: "the give-up" }]);
+    ).toStrictEqual([{ path: "src/a.ts", names: [] }]);
   });
 });
 
