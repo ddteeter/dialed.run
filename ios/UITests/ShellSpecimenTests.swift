@@ -27,7 +27,7 @@ final class ShellSpecimenTests: XCTestCase {
   func testLogARunAnswersATapAtItsEnd() {
     let page = launchShell()
     page.button("Log a run").coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-    XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: .change))
   }
 
   @MainActor
@@ -35,9 +35,9 @@ final class ShellSpecimenTests: XCTestCase {
     let page = launchShell()
     page.tab("Closet").tap()
     page.button("Log a run").tap()
-    XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.barButton("Cancel").waitForExistence(timeout: .change))
     page.barButton("Cancel").tap()
-    XCTAssertTrue(page.tab("Closet").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.tab("Closet").waitForExistence(timeout: .change))
     XCTAssertTrue(page.tab("Closet").isSelected)
   }
 
@@ -45,7 +45,7 @@ final class ShellSpecimenTests: XCTestCase {
   func testAPushedScreenHasTheSystemsTitleAndBack() {
     let page = launchShell()
     page.button("A pushed screen").tap()
-    XCTAssertTrue(page.barTitle("Run").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.barTitle("Run").waitForExistence(timeout: .change))
     XCTAssertTrue(page.tab("Feed").exists)
   }
 
@@ -57,7 +57,7 @@ final class ShellSpecimenTests: XCTestCase {
       let page = launchShell(theme)
       page.button("A pushed screen").tap()
       let block = page.text("Under the bar")
-      XCTAssertTrue(block.waitForExistence(timeout: 5))
+      XCTAssertTrue(block.waitForExistence(timeout: .change))
       let title = page.barTitleText("Run")
       let atRest = title.screenshot().pngRepresentation
       let start = block.frame.minY
@@ -90,7 +90,7 @@ final class ShellSpecimenTests: XCTestCase {
     app.launchEnvironment["DIALED_SPECIMEN"] = "shell"
     app.launch()
     let page = SpecimenPage(app: app)
-    XCTAssertTrue(page.tab("Feed").waitForExistence(timeout: 10))
+    XCTAssertTrue(page.tab("Feed").waitForExistence(timeout: .change))
     keepScreenshot(of: app, "shell \(theme == .dark ? "dark" : "light") \(size)")
     return page
   }

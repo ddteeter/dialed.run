@@ -15,7 +15,7 @@ final class FormSpecimenTests: XCTestCase {
     _ sentences: String, on page: SpecimenPage, line: UInt = #line
   ) {
     let heard = page.text("form.heard")
-    let isSaid = heard.wait(for: \.label, toEqual: "Heard: \(sentences)", timeout: 2)
+    let isSaid = heard.wait(for: \.label, toEqual: "Heard: \(sentences)", timeout: .change)
     XCTAssertTrue(isSaid, heard.label, line: line)
   }
 
@@ -30,6 +30,18 @@ final class FormSpecimenTests: XCTestCase {
     keepScreenshot(of: page.app, "one fix")
   }
 
+  /// A failure says what the field holds, since only a change of its text takes
+  /// its message away (#2327).
+  @MainActor
+  private func assertStays(
+    _ message: String, under field: String, on page: SpecimenPage, line: UInt = #line
+  ) {
+    expectToStay(
+      page.text(message), message,
+      state: { "\(field) holds \(page.field(field).value as? String ?? "nothing")" }, line: line
+    )
+  }
+
   /// Focus coming back to a marked field is no edit, though the field writes
   /// its text again.
   @MainActor
@@ -41,9 +53,9 @@ final class FormSpecimenTests: XCTestCase {
     page.button("Save").tap()
     assertHeard("Nothing saved. One field needs a fix.", on: page)
     XCTAssertTrue(page.takesKeyboard(page.field("Email")))
-    XCTAssertFalse(page.text("Check the email.").waitForNonExistence(timeout: 2))
+    assertStays("Check the email.", under: "Email", on: page)
     page.field("Email").typeText("c")
-    XCTAssertTrue(page.text("Check the email.").waitForNonExistence(timeout: 2))
+    XCTAssertTrue(page.text("Check the email.").waitForNonExistence(timeout: .change))
   }
 
   /// The same where Return sends the form and the keyboard was already there.
@@ -54,9 +66,9 @@ final class FormSpecimenTests: XCTestCase {
     page.field("Note").tap()
     page.field("Note").typeText("ab\n")
     assertHeard("Nothing saved. One field needs a fix.", on: page)
-    XCTAssertFalse(page.text("Check the note.").waitForNonExistence(timeout: 2))
+    assertStays("Check the note.", under: "Note", on: page)
     page.field("Note").typeText("c")
-    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: 2))
+    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -68,7 +80,7 @@ final class FormSpecimenTests: XCTestCase {
     page.button("Note — Check the note.").tap()
     XCTAssertTrue(page.takesKeyboard(page.field("Note")))
     page.field("Note").typeText("a")
-    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: 2))
+    XCTAssertTrue(page.text("Check the note.").waitForNonExistence(timeout: .change))
     XCTAssertFalse(page.button("Note — Check the note.").exists)
     XCTAssertTrue(page.text("Check the email.").exists)
   }
@@ -104,7 +116,7 @@ final class FormSpecimenTests: XCTestCase {
     page.secureField("Password").typeText("b\n")
     XCTAssertTrue(page.takesKeyboard(page.field("Note")))
     page.field("Note").typeText("c\n")
-    XCTAssertTrue(page.text("Submits 1").waitForExistence(timeout: 2))
+    XCTAssertTrue(page.text("Submits 1").waitForExistence(timeout: .change))
   }
 
   @MainActor
@@ -115,7 +127,7 @@ final class FormSpecimenTests: XCTestCase {
     let resting = page.button("Save").frame
     submit("Held", on: page)
     let button = page.button("Saving")
-    XCTAssertTrue(button.waitForExistence(timeout: 2))
+    XCTAssertTrue(button.waitForExistence(timeout: .change))
     XCTAssertEqual(button.frame.size, resting.size)
     XCTAssertTrue(button.isEnabled)
     button.tap()
@@ -140,10 +152,10 @@ final class FormSpecimenTests: XCTestCase {
   func testAPickIsSaidAsSelected() {
     let page = launchSpecimen("form", .light)
     page.button("Navy").tap()
-    XCTAssertTrue(page.button("Navy").wait(for: \.isSelected, toEqual: true, timeout: 2))
+    XCTAssertTrue(page.button("Navy").wait(for: \.isSelected, toEqual: true, timeout: .change))
     XCTAssertFalse(page.button("Black").isSelected)
     page.button("Kilometers").tap()
-    XCTAssertTrue(page.button("Kilometers").wait(for: \.isSelected, toEqual: true, timeout: 2))
+    XCTAssertTrue(page.button("Kilometers").wait(for: \.isSelected, toEqual: true, timeout: .change))
     XCTAssertFalse(page.button("Miles").isSelected)
   }
 

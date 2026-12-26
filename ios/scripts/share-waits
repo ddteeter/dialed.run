@@ -1,0 +1,83 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Gives the UI tests' short waits the shared limit in UITests/Support/Waits.swift.
+# Run it again after a merge brings tests in: a second run changes nothing.
+#   share-waits           rewrites them, then lists each wait it left alone
+#   share-waits --check   rewrites nothing, and exits 1 where it would
+# It takes a wait for something to come, or to go, that an XCTAssertTrue
+# depends on. It leaves these for a person:
+#   - any other wait: its limit may be spent on a pass, as when something stays
+#   - a wait longer than the shared one
+#   - signing in and out, where a longer wait would hide a slow screen
+set -eu
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+cd "$IOS_DIR"
+
+show() {
+  jq -r '"\(.file):\(.range.start.line + 1): \(.lines | gsub("^ +"; ""))"'
+}
+
+rules=$(mktemp -d)
+trap 'rm -rf "$rules"' EXIT
+
+# The wait is all that is asserted: each `inside` is the node straight above.
+cat >"$rules/share.yml" <<'YML'
+id: share
+language: swift
+rule:
+  kind: integer_literal
+  regex: ^([1-9]|1[0-4])$
+  inside:
+    kind: value_argument
+    has: { field: name, regex: ^timeout$ }
+    inside:
+      kind: value_arguments
+      inside:
+        kind: call_suffix
+        inside:
+          kind: call_expression
+          has:
+            kind: navigation_expression
+            has: { field: suffix, regex: ^\.(waitForExistence|waitForNonExistence|wait)$ }
+          inside:
+            kind: value_argument
+            inside:
+              kind: value_arguments
+              inside:
+                kind: call_suffix
+                inside:
+                  kind: call_expression
+                  has: { kind: simple_identifier, regex: ^XCTAssertTrue$ }
+  not:
+    inside:
+      stopBy: end
+      kind: function_declaration
+      has:
+        field: name
+        regex: ^(testSigning|testARunnerSignsIn|refuseTheOfferToSave|declineToSaveThePassword|waitForThePageToAnswer)
+fix: .change
+YML
+
+cat >"$rules/left.yml" <<'YML'
+id: left
+language: swift
+rule:
+  kind: value_argument
+  all:
+    - has: { field: name, regex: ^timeout$ }
+    - not: { regex: '\.(change|hold)$' }
+YML
+
+ast-grep scan --rule "$rules/share.yml" --json=stream UITests >"$rules/found"
+count=$(wc -l <"$rules/found" | tr -d ' ')
+if [ "${1:-}" = --check ]; then
+  show <"$rules/found"
+  echo "share-waits: $count to change"
+  [ "$count" = 0 ]
+  exit
+fi
+[ "$count" = 0 ] || ast-grep scan --rule "$rules/share.yml" --update-all UITests >/dev/null
+echo "share-waits: changed $count; left alone, for a person to read:"
+ast-grep scan --rule "$rules/left.yml" --json=stream UITests |
+  show

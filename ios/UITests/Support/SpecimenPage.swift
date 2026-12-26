@@ -50,15 +50,17 @@ struct SpecimenPage {
     let focused = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
     )
-    return XCTWaiter().wait(for: [focused], timeout: 3) == .completed
+    return XCTWaiter().wait(for: [focused], timeout: .change) == .completed
   }
 
   func toggle(_ label: String) -> XCUIElement {
     app.switches[label]
   }
 
-  func image(_ label: String) -> XCUIElement {
-    app.images[label].firstMatch
+  /// A whole photo that has loaded. One still loading has the same label.
+  func shownPhoto(_ label: String) -> XCUIElement {
+    app.images.matching(identifier: "photo.shown")
+      .matching(NSPredicate(format: "label == %@", label)).firstMatch
   }
 
   func tab(_ label: String) -> XCUIElement {
@@ -85,7 +87,7 @@ struct SpecimenPage {
   /// Opens one of the sheet specimen's sheets, and waits for its content.
   func open(_ sheet: String) {
     button(sheet).tap()
-    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
+    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: .change), sheet)
   }
 
   /// Drags the page by an element on it, and stops there: no flick.

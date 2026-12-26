@@ -67,9 +67,9 @@ final class ClosetScreenTests: XCTestCase {
     let reason = page.text(containing: "Your connection dropped.")
     expect(reason, "the reason")
     XCUIDevice.shared.press(.home)
-    XCTAssertTrue(page.app.wait(for: .runningBackground, timeout: 10), "in the background")
+    XCTAssertTrue(page.app.wait(for: .runningBackground, timeout: .homeScreen), "in the background")
     page.app.activate()
-    XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "the reason, gone")
+    XCTAssertTrue(reason.waitForNonExistence(timeout: .change), "the reason, gone")
   }
 
   @MainActor

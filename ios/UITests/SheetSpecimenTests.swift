@@ -7,10 +7,10 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Fitted")
     page.button("Close").tap()
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
     page.open("Fitted")
     page.swipeSheetAway("Fitted")
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -27,13 +27,13 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Typed")
     page.button("Close").tap()
-    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: .change))
     keepScreenshot(of: page.app, "sheets asking after Close")
     page.button("Keep editing").tap()
-    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: .change))
     page.button("Close").tap()
     page.button("Discard").tap()
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -41,10 +41,10 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Typed")
     page.swipeSheetAway("Typed", XCUIGestureVelocity(2000))
-    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: .change))
     keepScreenshot(of: page.app, "sheets asking after a flick")
     page.button("Keep editing").tap()
-    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep editing").waitForNonExistence(timeout: .change))
     XCTAssertTrue(page.button("Close").isHittable)
   }
 
@@ -53,7 +53,7 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Typed")
     page.swipeSheetAway("Typed")
-    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("Discard what you typed?").waitForExistence(timeout: .change))
   }
 
   /// A swipe that is asked about must not stop SwiftUI hearing of later ones.
@@ -62,12 +62,12 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Typed")
     page.swipeSheetAway("Typed", XCUIGestureVelocity(2000))
-    XCTAssertTrue(page.button("Discard").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.button("Discard").waitForExistence(timeout: .change))
     page.button("Discard").tap()
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
     page.open("Fitted")
     page.swipeSheetAway("Fitted")
-    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change))
     page.open("Resizable")
     XCTAssertTrue(page.button("Close").isHittable)
   }
@@ -85,22 +85,22 @@ final class SheetSpecimenTests: XCTestCase {
   func testAConfirmKeepsItsFailureAndItsRetry() {
     let page = launchSheets()
     page.button("Confirm").tap()
-    XCTAssertTrue(page.button("Keep it").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep it").waitForExistence(timeout: .change))
     page.button("Discard").tap()
-    XCTAssertTrue(page.text("You are offline.").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("You are offline.").waitForExistence(timeout: .change))
     keepScreenshot(of: page.app, "sheets confirm failed")
     page.button("Try again").tap()
-    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
   func testAPermanentConfirmCanBeLeft() {
     let page = launchSheets()
     page.button("Permanent").tap()
-    XCTAssertTrue(page.button("Keep it").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep it").waitForExistence(timeout: .change))
     keepScreenshot(of: page.app, "sheets permanent")
     page.button("Keep it").tap()
-    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Keep it").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -108,19 +108,19 @@ final class SheetSpecimenTests: XCTestCase {
     let page = launchSheets()
     page.open("Receipt")
     page.button("Send").tap()
-    XCTAssertTrue(page.text("Thanks for telling us.").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.text("Thanks for telling us.").waitForExistence(timeout: .change))
     page.button("Done").tap()
-    XCTAssertTrue(page.button("Done").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Done").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
   func testAPrimerHasOneWayOn() {
     let page = launchSheets()
     page.button("Primer").tap()
-    XCTAssertTrue(page.button("Continue").waitForExistence(timeout: 5))
+    XCTAssertTrue(page.button("Continue").waitForExistence(timeout: .change))
     XCTAssertFalse(page.button("Close").exists)
     page.button("Continue").tap()
-    XCTAssertTrue(page.button("Continue").waitForNonExistence(timeout: 5))
+    XCTAssertTrue(page.button("Continue").waitForNonExistence(timeout: .change))
   }
 
   @MainActor
@@ -129,7 +129,7 @@ final class SheetSpecimenTests: XCTestCase {
     app.launchEnvironment["DIALED_SPECIMEN"] = "sheets"
     app.launch()
     let page = SpecimenPage(app: app)
-    XCTAssertTrue(page.button("Fitted").waitForExistence(timeout: 10))
+    XCTAssertTrue(page.button("Fitted").waitForExistence(timeout: .change))
     keepScreenshot(of: app, "sheets")
     return page
   }

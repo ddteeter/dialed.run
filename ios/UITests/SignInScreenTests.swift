@@ -7,7 +7,7 @@ final class SignInScreenTests: XCTestCase {
     let page = launchStubbed("signedOut", on: "logIn")
     keepScreenshot(of: page.app, "log in")
     signIn(page)
-    expect(page.screen("closet"), "the closet")
+    expect(page.screen("closet"), "the closet", within: .session)
     XCTAssertFalse(page.screen("logIn").exists)
   }
 
@@ -16,9 +16,9 @@ final class SignInScreenTests: XCTestCase {
     let page = launchStubbed("wrongPassword", on: "logIn")
     signIn(page)
     let reason = page.text(containing: "That password doesn't match this email.")
-    expect(reason, "the reason")
+    expect(reason, "the reason", within: .session)
     // Focus goes back to the password a moment later, and the reason stays.
-    XCTAssertFalse(reason.waitForNonExistence(timeout: 2), "the reason went")
+    expectToStay(reason, "the reason")
     XCTAssertEqual(page.field("Email").value as? String, "runner@example.com")
     keepScreenshot(of: page.app, "wrong password")
   }
@@ -36,7 +36,7 @@ final class SignInScreenTests: XCTestCase {
     page.button("Try again").tap()
     expect(waiting, "the wait, again")
     page.closeTheWebsite()
-    XCTAssertTrue(waiting.waitForNonExistence(timeout: 5), "the sheet, put away")
+    XCTAssertTrue(waiting.waitForNonExistence(timeout: .change), "the sheet, put away")
     XCTAssertTrue(page.screen("logIn").isHittable, "log in")
   }
 
@@ -70,14 +70,16 @@ final class SignInScreenTests: XCTestCase {
     XCTAssertTrue(page.reach(again), "Try again")
     keepScreenshot(of: page.app, "website, late, dark, largest text")
     page.closeTheWebsite()
-    XCTAssertTrue(again.waitForNonExistence(timeout: 5), "the sheet, put away")
+    XCTAssertTrue(again.waitForNonExistence(timeout: .change), "the sheet, put away")
   }
 
   @MainActor
   func testEmptyFieldsAreAskedFor() {
     let page = launchStubbed("signedOut", on: "logIn")
     page.button("Log in").tap()
-    expect(page.text(containing: "Enter your email address."), "the email's message")
+    expect(
+      page.text(containing: "Enter your email address."), "the email's message", within: .session
+    )
     expect(page.text(containing: "Enter your password."), "the password's message")
   }
 
@@ -85,7 +87,7 @@ final class SignInScreenTests: XCTestCase {
   func testNoConnectionSaysNothingWasSignedIn() {
     let page = launchStubbed("signInOffline", on: "logIn", .dark)
     signIn(page)
-    expect(page.text(containing: "Your connection dropped."), "the reason")
+    expect(page.text(containing: "Your connection dropped."), "the reason", within: .session)
     keepScreenshot(of: page.app, "sign-in with no connection")
   }
 
@@ -93,7 +95,7 @@ final class SignInScreenTests: XCTestCase {
   func testAClosedAccountSaysWhy() {
     let page = launchStubbed("accountClosed", on: "logIn")
     signIn(page)
-    expect(page.heading("Account closed"), "the notice")
+    expect(page.heading("Account closed"), "the notice", within: .session)
     keepScreenshot(of: page.app, "closed account")
   }
 
