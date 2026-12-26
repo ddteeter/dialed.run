@@ -24,6 +24,56 @@ final class SignInScreenTests: XCTestCase {
   }
 
   @MainActor
+  func testAPageThatMayNotOpenYetSaysSo() {
+    let page = launchStubbed("websiteStaysShut", on: "logIn")
+    page.button("Create an account, opens the web").tap()
+    let waiting = page.text(containing: "Getting the website ready.")
+    expect(waiting, "the wait")
+    keepScreenshot(of: page.app, "website, waiting")
+    let late = page.text(containing: "The website isn't ready yet.")
+    XCTAssertTrue(late.waitForExistence(timeout: 20), "the wait, too long")
+    keepScreenshot(of: page.app, "website, late")
+    page.button("Try again").tap()
+    expect(waiting, "the wait, again")
+    page.closeTheWebsite()
+    XCTAssertTrue(waiting.waitForNonExistence(timeout: 5), "the sheet, put away")
+    XCTAssertTrue(page.screen("logIn").isHittable, "log in")
+  }
+
+  @MainActor
+  func testAPageThatWaitedOpensByItself() {
+    let page = launchStubbed("websiteOpensLate", on: "logIn")
+    page.button("Privacy policy, opens the web").tap()
+    let waiting = page.text(containing: "Getting the website ready.")
+    expect(waiting, "the wait")
+    let late = page.text(containing: "The website isn't ready yet.")
+    XCTAssertTrue(late.waitForExistence(timeout: 20), "the wait, too long")
+    XCTAssertTrue(late.waitForNonExistence(timeout: 20), "the page did not open")
+    XCTAssertFalse(waiting.exists, "it waits again")
+    page.closeTheWebsite()
+    keepScreenshot(of: page.app, "log in, after the page")
+    XCTAssertTrue(page.button("Privacy policy, opens the web").isHittable, "log in")
+  }
+
+  @MainActor
+  func testAPageThatMayNotOpenYetSaysSoInDarkAtTheLargestText() {
+    let page = launchStubbed(
+      "websiteStaysShut", on: "logIn", .dark, size: "UICTContentSizeCategoryAccessibilityXXXL"
+    )
+    let link = page.button("Privacy policy, opens the web")
+    XCTAssertTrue(page.reach(link), "Privacy policy")
+    link.tap()
+    expect(page.text(containing: "Getting the website ready."), "the wait")
+    keepScreenshot(of: page.app, "website, waiting, dark, largest text")
+    let again = page.button("Try again")
+    XCTAssertTrue(again.waitForExistence(timeout: 20), "the wait, too long")
+    XCTAssertTrue(page.reach(again), "Try again")
+    keepScreenshot(of: page.app, "website, late, dark, largest text")
+    page.closeTheWebsite()
+    XCTAssertTrue(again.waitForNonExistence(timeout: 5), "the sheet, put away")
+  }
+
+  @MainActor
   func testEmptyFieldsAreAskedFor() {
     let page = launchStubbed("signedOut", on: "logIn")
     page.button("Log in").tap()

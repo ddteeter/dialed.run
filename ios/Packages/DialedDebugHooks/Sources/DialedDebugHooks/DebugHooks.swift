@@ -67,9 +67,27 @@
       return folder
     }
 
+    /// The browser sheet's data, when a scenario plays it.
+    public func websiteData() -> (any WebsiteData)? {
+      switch stubScenario {
+      case .websiteOpensLate: SlowlyCleared(time: .seconds(12))
+      case .websiteStaysShut: SlowlyCleared(time: .seconds(3600))
+      default: nil
+      }
+    }
+
     /// The server's part, when a scenario plays it.
     public func services(_ sessions: SessionStore) -> (any AppServices)? {
       stubScenario.map { StubServices(scenario: $0, sessions: sessions) }
+    }
+  }
+
+  /// A clearing that takes as long as it is told to.
+  private struct SlowlyCleared: WebsiteData {
+    let time: Duration
+
+    func clear() async {
+      try? await Task.sleep(for: time)
     }
   }
 
@@ -111,6 +129,10 @@
     }
 
     public func folder() -> URL? {
+      nil
+    }
+
+    public func websiteData() -> (any WebsiteData)? {
       nil
     }
 
