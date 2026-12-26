@@ -332,18 +332,21 @@ describe("readXml: its budgets", () => {
       },
       value: () => 0,
     };
+    // One read answers all three: each costs seconds (#2028).
+    const tally: ParseTally = {};
     let refusal: unknown;
     try {
-      readXml(bytesOf(over), "xml", collector, {});
+      readXml(bytesOf(over), "xml", collector, tally);
     } catch (error) {
       refusal = error;
     }
     expect(refusal).toBeInstanceOf(RunParseError);
-    expect(failureOf(over).reason).toBe(
+    expect(refusal).toHaveProperty(
+      "reason",
       "xml: more than 2000000 tags and attributes",
     );
     expect(opened).toStrictEqual([]);
-    expect(tallyOf(over)).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
+    expect(tally).toStrictEqual({ nodes: MAX_XML_NODES + 1 });
   });
 
   it("reads a document nested to the depth budget, and refuses one deeper", () => {
