@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import type { IDependency } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -19,7 +20,11 @@ import {
 } from "../../scripts/mutation-shards/coverage";
 import { isDocsOnly } from "../../scripts/mutation-shards/docs";
 import {
+  doesRunEslint,
+  filesLoaded,
   hasModuleGlob,
+  localImports,
+  modulesLoaded,
   pathLiterals,
   readGraph,
   readPathLiterals,
@@ -31,6 +36,7 @@ import {
 } from "../../scripts/mutation-shards/literals";
 import {
   type Change,
+  describeHelpers,
   type Graph,
   isInScope,
   type ShardCoverage,
@@ -84,8 +90,16 @@ const COVERAGE: Record<string, string[]> = {
   "ui (tsx)": ["test/ui/button.dom.test.tsx"],
 };
 
+function edgesOf(files: Record<string, string[]>): Graph["imports"] {
+  return new Map(Object.entries(files));
+}
+
 function graphOf(unseen: readonly string[] = []): Graph {
-  return { imports: new Map(Object.entries(IMPORTS)), unseen: new Set(unseen) };
+  return {
+    imports: edgesOf(IMPORTS),
+    unseen: new Set(unseen),
+    globbed: new Map(),
+  };
 }
 
 /**
@@ -117,7 +131,7 @@ function coverageOf(
   );
 }
 
-const NAMED: Named = new Map();
+const NAMED: Named = namedPaths(new Map());
 
 function changed(...paths: string[]): Change[] {
   return paths.map((file) => ({ path: file, deleted: false }));
@@ -137,15 +151,19 @@ function keptNames(
   return keptShards(SHARDS, selection).map((shard) => shard.name);
 }
 
-function everyShardReason(changes: readonly Change[], named = NAMED) {
-  const selection = selectShards(
-    SHARDS,
-    changes,
-    graphOf(),
-    coverageOf(),
-    named,
-  );
+function everyShardReason(
+  changes: readonly Change[],
+  { graph = graphOf(), named = NAMED }: Inputs = {},
+) {
+  const selection = selectShards(SHARDS, changes, graph, coverageOf(), named);
   return selection.kind === "all" ? selection.reason : undefined;
+}
+
+/**
+What `files` name, as `namedPaths` reads their literals.
+*/
+function namedBy(files: Record<string, string[]>): Named {
+  return namedPaths(new Map(Object.entries(files)));
 }
 
 describe("a PR's shards", () => {
@@ -286,6 +304,40 @@ describe("a shard with a static mutant (design 360)", () => {
     ).toStrictEqual(["lib/a (ts)", "modules/y (ts)"]);
   });
 
+  it("is kept for a changed test that loads a file nothing can read, wherever that is in the chain", () => {
+    const button = "test/ui/button.dom.test.tsx";
+    const imports = {
+      ...IMPORTS,
+      [button]: ["src/ui/Button.tsx", "scripts/read.ts"],
+      "scripts/read.ts": ["scripts/loader.ts"],
+      "scripts/loader.ts": [],
+    };
+    const graph: Graph = {
+      ...graphOf(["scripts/loader.ts"]),
+      imports: edgesOf(imports),
+    };
+    expect(
+      keptNames(changed(button), { graph, coverage: STATIC }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
+    // One whose globs say what it loads reaches those files and no others.
+    const loading = (file: string): Graph => ({
+      ...graph,
+      globbed: new Map([["scripts/loader.ts", [file]]]),
+    });
+    expect(
+      keptNames(changed(button), {
+        graph: loading("src/ui/Button.tsx"),
+        coverage: STATIC,
+      }),
+    ).toStrictEqual(["ui (tsx)"]);
+    expect(
+      keptNames(changed(button), {
+        graph: loading("src/lib/a.ts"),
+        coverage: STATIC,
+      }),
+    ).toStrictEqual(["lib/a (ts)", "ui (tsx)"]);
+  });
+
   it("is not kept for that test when it has no static mutant", () => {
     expect(keptNames(changed("test/y/service.test.ts"))).toStrictEqual([
       "modules/y (ts)",
@@ -399,16 +451,260 @@ describe("a changed file a literal names (design 360)", () => {
     });
   });
 
-  it("runs every shard when a test helper names it", () => {
-    expect(everyShardReason(changed("fixtures/data.json"), named)).toBe(
-      "test/support.ts supports the tests, outside the import graph",
-    );
+  it("counts as a change to the test helper that names it, so to the tests that load it (design 465)", () => {
+    expect(keptNames(changed("fixtures/data.json"), { named })).toStrictEqual([
+      "lib/a (ts)",
+      "modules/x (ts)",
+    ]);
   });
 
   it("is not asked of code, which is read by import", () => {
     expect(keptNames(changed("src/ui/Button.tsx"), { named })).toStrictEqual([
       "ui (tsx)",
     ]);
+  });
+});
+
+/**
+The shards a change to one file keeps.
+*/
+function keptFor(file: string, inputs?: Inputs): string[] {
+  return keptNames(changed(file), inputs);
+}
+
+describe("a changed test helper (design 465)", () => {
+  /**
+  y's service test imports a helper that imports a second one; a script in
+  no scope imports that second one too.
+  */
+  const imports = {
+    ...IMPORTS,
+    "test/y/rows.ts": ["test/y/clock.ts"],
+    "test/y/clock.ts": [],
+    "test/y/service.test.ts": ["src/modules/y/service.ts", "test/y/rows.ts"],
+    "scripts/report.ts": ["test/y/clock.ts"],
+    "test/scripts/report.node.test.ts": [],
+  };
+  const graph: Graph = {
+    ...graphOf(),
+    imports: edgesOf(imports),
+  };
+
+  it("keeps the shards of the tests that import it, through any chain, and no others", () => {
+    for (const helper of ["test/y/rows.ts", "test/y/clock.ts"]) {
+      expect(keptFor(helper, { graph })).toStrictEqual(["modules/y (ts)"]);
+    }
+  });
+
+  it("says which test, and which helper", () => {
+    expect(
+      selectShards(
+        SHARDS,
+        changed("test/support.ts"),
+        graphOf(),
+        coverageOf(),
+        NAMED,
+      ),
+    ).toStrictEqual({
+      kind: "some",
+      kept: new Map([
+        [
+          "lib/a (ts)",
+          "test/x/service.test.ts, which can load test/support.ts, covers its mutants",
+        ],
+        [
+          "modules/x (ts)",
+          "test/x/service.test.ts, which can load test/support.ts, covers its mutants",
+        ],
+      ]),
+    });
+  });
+
+  it("keeps a static shard those tests reach, as a changed test does", () => {
+    expect(
+      keptFor("test/y/rows.ts", {
+        graph,
+        coverage: coverageOf([], ["lib/a (ts)", "ui (tsx)"]),
+      }),
+    ).toStrictEqual(["lib/a (ts)", "modules/y (ts)"]);
+  });
+
+  it("keeps none when only tests no shard runs import it", () => {
+    const script = {
+      ...imports,
+      "test/scripts/machine.ts": [],
+      "test/scripts/report.node.test.ts": ["test/scripts/machine.ts"],
+    };
+    expect(
+      keptFor("test/scripts/machine.ts", {
+        graph: { ...graph, imports: edgesOf(script) },
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it("keeps the shard of a scope file that imports it", () => {
+    const inScope = {
+      ...imports,
+      "src/ui/Button.tsx": ["test/scripts/machine.ts"],
+      "test/scripts/machine.ts": [],
+    };
+    expect(
+      selectShards(
+        SHARDS,
+        changed("test/scripts/machine.ts"),
+        { ...graph, imports: edgesOf(inScope) },
+        coverageOf(),
+        NAMED,
+      ),
+    ).toStrictEqual({
+      kind: "some",
+      kept: new Map([
+        ["ui (tsx)", "src/ui/Button.tsx can load test/scripts/machine.ts"],
+      ]),
+    });
+  });
+
+  it("follows a path a literal names: a test that spawns a script that imports it", () => {
+    const named = namedBy({
+      "test/ui/button.dom.test.tsx": ["scripts/report.ts"],
+    });
+    expect(keptFor("test/y/clock.ts", { graph, named })).toStrictEqual([
+      "modules/y (ts)",
+      "ui (tsx)",
+    ]);
+  });
+
+  it("does not follow the files that name a test, as a changed test does not", () => {
+    const named = namedBy({
+      "test/ui/button.dom.test.tsx": ["test/y/service.test.ts"],
+    });
+    expect(keptFor("test/y/rows.ts", { graph, named })).toStrictEqual([
+      "modules/y (ts)",
+    ]);
+  });
+
+  it("follows a glob to the files it loads, and past them", () => {
+    const button = "test/ui/button.dom.test.tsx";
+    const loads = (files: string[]): Graph => ({
+      imports: graph.imports,
+      unseen: new Set([button]),
+      globbed: new Map([[button, files]]),
+    });
+    expect(
+      keptFor("test/y/clock.ts", {
+        graph: loads(["scripts/report.ts"]),
+      }),
+    ).toStrictEqual(["modules/y (ts)", "ui (tsx)"]);
+    expect(
+      keptFor("test/y/clock.ts", { graph: loads(["src/lib/b.ts"]) }),
+    ).toStrictEqual(["modules/y (ts)"]);
+  });
+
+  it("may be loaded by any file whose imports nothing can show, and by what loads that", () => {
+    const button = "test/ui/button.dom.test.tsx";
+    expect(
+      keptFor("test/y/clock.ts", {
+        graph: { ...graph, unseen: new Set([button]) },
+      }),
+    ).toStrictEqual(["modules/y (ts)", "ui (tsx)"]);
+    const behind = {
+      ...imports,
+      "scripts/loader.ts": [],
+      [button]: ["src/ui/Button.tsx", "scripts/loader.ts"],
+    };
+    expect(
+      keptFor("test/y/clock.ts", {
+        graph: {
+          ...graph,
+          imports: edgesOf(behind),
+          unseen: new Set(["scripts/loader.ts"]),
+        },
+      }),
+    ).toStrictEqual(["modules/y (ts)", "ui (tsx)"]);
+  });
+});
+
+describe("changed code of the acceptance suite (design 465)", () => {
+  const DRIVER = "acceptance/drivers/http.ts";
+  const HOST = "acceptance/hosts/http/feed.host.ts";
+  const imports = {
+    ...IMPORTS,
+    [DRIVER]: [],
+    [HOST]: [DRIVER],
+    "acceptance/dsl/steps.ts": [],
+    "test/y/service.test.ts": ["src/modules/y/service.ts", DRIVER],
+  };
+  const graph: Graph = { ...graphOf(), imports: edgesOf(imports) };
+
+  it("keeps the shards of the tests that load it, though the config names every host", () => {
+    const named = namedBy({ "vitest.config.ts": ["acceptance/hosts/**/*.ts"] });
+    expect(keptFor(DRIVER, { graph, named })).toStrictEqual(["modules/y (ts)"]);
+  });
+
+  it("keeps none for a host, which Stryker's run leaves out", () => {
+    expect(keptFor(HOST, { graph })).toStrictEqual([]);
+  });
+
+  it("keeps every shard when it was deleted, or nothing imports it", () => {
+    expect(everyShardReason([{ path: DRIVER, deleted: true }])).toBe(
+      `${DRIVER} was deleted, so the graph cannot say what loaded it`,
+    );
+    expect(everyShardReason(changed("acceptance/drivers/new.ts"))).toBe(
+      "acceptance/drivers/new.ts supports the tests, and nothing in the graph imports it",
+    );
+  });
+
+  it("keeps a mutated file's own shard, and none for its docs", () => {
+    const shards = shardsOf(["acceptance/dsl/steps.ts", "src/lib/a.ts"]);
+    const kept = (file: string) =>
+      keptShards(
+        shards,
+        selectShards(shards, changed(file), graph, coverageOf(), NAMED),
+      ).map((shard) => shard.name);
+    const unread = "acceptance/dsl/steps (ts)";
+    expect(kept("acceptance/dsl/steps.ts")).toStrictEqual([unread]);
+    expect(keptFor("acceptance/README.md", { graph })).toStrictEqual([]);
+  });
+});
+
+describe("changed code outside src/ that no shard mutates (design 465)", () => {
+  const RULE = "eslint/rule.ts";
+  const imports = {
+    ...IMPORTS,
+    [RULE]: [],
+    "scripts/unused.ts": [],
+    "src/db/schema.ts": [],
+    "test/y/service.test.ts": [
+      "src/modules/y/service.ts",
+      RULE,
+      "src/db/schema.ts",
+    ],
+  };
+  const graph: Graph = { ...graphOf(), imports: edgesOf(imports) };
+
+  it("keeps the shards of the tests that load it", () => {
+    expect(keptFor(RULE, { graph })).toStrictEqual(["modules/y (ts)"]);
+  });
+
+  it("keeps none when no test loads it", () => {
+    expect(keptFor("scripts/unused.ts", { graph })).toStrictEqual([]);
+  });
+
+  it("keeps none for a file of src/, which nearly every test loads: main's run measures it", () => {
+    expect(keptFor("src/db/schema.ts", { graph })).toStrictEqual([]);
+  });
+});
+
+describe("the log's line for a changed helper (design 465)", () => {
+  it("says how many tests can load it, for support files alone", () => {
+    expect(
+      describeHelpers(
+        SHARDS,
+        changed("test/support.ts", "src/lib/a.ts", "test/lib/a.test.ts"),
+        graphOf(),
+        NAMED,
+      ),
+    ).toStrictEqual(["test/support.ts: 1 tests can load it."]);
   });
 });
 
@@ -423,6 +719,7 @@ describe("a docs-only PR (design 360)", () => {
       ["src/modules/x/terms.ts", ["docs/legal/terms.md"]],
     ]),
     unseen: new Set(),
+    globbed: new Map(),
   };
   const LITERALS = namedPaths(
     new Map([
@@ -536,14 +833,79 @@ describe("every shard runs", () => {
     }
   });
 
-  it("when a test's support changes: a helper, a setup file, a fixture", () => {
-    for (const file of [
-      "test/support.ts",
-      "test/dom-setup.ts",
-      "test/fixtures/sample-photo.bin",
-    ]) {
-      expect(everyShardReason(changed(file))).toBe(
-        `${file} supports the tests, outside the import graph`,
+  it("when a fixture changes, imported or not", () => {
+    const fixture = "test/fixtures/rows.json";
+    const imports = {
+      ...IMPORTS,
+      [fixture]: [],
+      "test/lib/a.test.ts": ["src/lib/a.ts", fixture],
+    };
+    const graph = { ...graphOf(), imports: edgesOf(imports) };
+    for (const file of [fixture, "test/fixtures/sample-photo.bin"]) {
+      expect(everyShardReason(changed(file), { graph })).toBe(
+        `${file} supports the tests, and is not code`,
+      );
+    }
+  });
+
+  it("when a test helper changes that nothing in the graph imports, or that is gone", () => {
+    expect(everyShardReason(changed("test/unknown.ts"))).toBe(
+      "test/unknown.ts supports the tests, and nothing in the graph imports it",
+    );
+    expect(everyShardReason([{ path: "test/support.ts", deleted: true }])).toBe(
+      "test/support.ts was deleted, so the graph cannot say what loaded it",
+    );
+  });
+
+  it("when the selector's own imports change, wherever they are", () => {
+    const imports = {
+      ...IMPORTS,
+      "scripts/mutation-shards.ts": ["scripts/mutation-shards/graph.ts"],
+      "scripts/mutation-shards/graph.ts": ["scripts/diagrams/syntax.ts"],
+      "scripts/diagrams/syntax.ts": [],
+      "scripts/diagrams/draw.ts": ["scripts/diagrams/syntax.ts"],
+    };
+    const graph = { ...graphOf(), imports: edgesOf(imports) };
+    expect(
+      everyShardReason(changed("scripts/diagrams/syntax.ts"), { graph }),
+    ).toBe("scripts/diagrams/syntax.ts is what every shard runs on");
+    expect(
+      everyShardReason(changed("scripts/diagrams/draw.ts"), { graph }),
+    ).toBeUndefined();
+  });
+
+  it("when a helper changes that a support file imports, and nothing imports that one", () => {
+    const imports = {
+      ...IMPORTS,
+      // A setup file whose path a config puts together, say.
+      "test/setup-two.ts": ["test/clock.ts"],
+      "test/clock.ts": [],
+      // A test that imports it too does not place it.
+      "test/lib/a.test.ts": ["src/lib/a.ts", "test/clock.ts"],
+    };
+    expect(
+      everyShardReason(changed("test/clock.ts"), {
+        graph: { ...graphOf(), imports: edgesOf(imports) },
+      }),
+    ).toBe(
+      "test/setup-two.ts, which loads test/clock.ts, supports the tests, and nothing in the graph imports it",
+    );
+  });
+
+  it("when a setup file changes, or a helper one of them imports", () => {
+    const imports = {
+      ...IMPORTS,
+      "vitest.config.ts": [],
+      "test/dom-setup.ts": ["test/platform.ts"],
+      "test/platform.ts": [],
+      // A test that imports it too does not place it.
+      "test/lib/a.test.ts": ["src/lib/a.ts", "test/platform.ts"],
+    };
+    const graph = { ...graphOf(), imports: edgesOf(imports) };
+    const named = namedBy({ "vitest.config.ts": ["test/dom-setup.ts"] });
+    for (const file of ["test/dom-setup.ts", "test/platform.ts"]) {
+      expect(everyShardReason(changed(file), { graph, named })).toBe(
+        `vitest.config.ts loads ${file}`,
       );
     }
   });
@@ -718,6 +1080,7 @@ describe("a path git would print quoted", () => {
     const graph: Graph = {
       imports: new Map([...Object.entries(IMPORTS), [file, []]]),
       unseen: new Set(),
+      globbed: new Map(),
     };
     expect(keptNames(changed(file), { graph })).toStrictEqual([
       "modules/x (ts)",
@@ -772,6 +1135,201 @@ machine. A test's own limit is longer, so a stuck child is what ends it.
 */
 const CLI_MS = 240_000;
 
+describe("the modules a file loads by glob (design 465)", () => {
+  const FILE = "test/architecture/x.test.ts";
+
+  it("are its patterns, from the repository's root", () => {
+    expect(
+      modulesLoaded(
+        FILE,
+        'import.meta.glob("../../acceptance/specs/**/*.accept.ts"); import.meta.glob(["/src/**/*.ts", "!/src/x/**"]);',
+      ),
+    ).toStrictEqual(["acceptance/specs/**/*.accept.ts", "src/**/*.ts"]);
+    expect(
+      modulesLoaded(
+        FILE,
+        'import.meta.glob(["/src//modules/**/*.ts", "../../src/ui/*.tsx"]);',
+      ),
+    ).toStrictEqual(["src/modules/**/*.ts", "src/ui/*.tsx"]);
+  });
+
+  it("are none for a file that hides nothing", () => {
+    expect(
+      modulesLoaded(
+        FILE,
+        'await import("./a"); import.meta.glob("../../src/*.ts", { query: "?raw" });',
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it("are every file a computed path's written end can name", () => {
+    const globs =
+      modulesLoaded(FILE, "await import(`${at}/design/tokens.js`);") ?? [];
+    expect(globs).toStrictEqual(["**/design/tokens.{js,ts,tsx}"]);
+    // Nothing says which folder the path opens with, so two files with the
+    // same end both count, and one whose name only ends the same does not.
+    // A `.js` can be the TypeScript file of that name.
+    const same = [
+      "design/tokens.js",
+      "test/copy/design/tokens.js",
+      "scripts/design/tokens.ts",
+    ];
+    const others = ["test/redesign/tokens.js", "design/old-tokens.js"];
+    expect(filesLoaded(globs, [...same, ...others])).toStrictEqual(same);
+    // An end no file here has names one the graph does not hold.
+    expect(filesLoaded(globs, others)).toBeUndefined();
+    expect(filesLoaded(["src/none/*.ts"], others)).toStrictEqual([]);
+    expect(
+      modulesLoaded(FILE, "import(`${at}/a.mjs`); import(`${at}/b.ts`);"),
+    ).toStrictEqual(["**/a.{mjs,mts}", "**/b.ts"]);
+    expect(
+      modulesLoaded(FILE, "import(`${at}/a.jsx`); import(`${at}/b.cjs`);"),
+    ).toStrictEqual(["**/a.{jsx,tsx}", "**/b.{cjs,cts}"]);
+  });
+
+  it("cannot be read from a path whose end is not a whole file name written out", () => {
+    for (const target of [
+      "`${at}/${name}`",
+      "`${at}/design/${name}.js`",
+      "`${at}.js`",
+      "`${at}/.js`",
+      "`${at}/design/`",
+      "`${at}/design`",
+      "`${at}tokens.js`",
+      "`${at}/../design/tokens.js`",
+      "`${at}/design/tokens.js?v=${version}`",
+      "`${at}/design/*.js`",
+      "`${at}/design/tokens.json`",
+      "`${at}/feed.server`",
+      '`${at}` + "/design/tokens.js"',
+    ]) {
+      expect(modulesLoaded(FILE, `await import(${target});`)).toBeUndefined();
+    }
+    expect(
+      modulesLoaded(FILE, "import(`${at}/design/tokens.js`); import(url);"),
+    ).toBeUndefined();
+  });
+
+  it("cannot be read from a computed path, an alias, or a glob outside the graph's folders", () => {
+    for (const text of [
+      "await import(url);",
+      "import.meta.glob(PATTERN);",
+      'import.meta.glob(["../../src/*.ts", PATTERN]);',
+      'import.meta.glob("#/lib/*.ts");',
+      'import.meta.glob("../../design/*.js");',
+      'import.meta.glob("../../*/x.ts");',
+      'import.meta.glob("../../src/*.ts"); await import(url);',
+      'import.meta.glob("./*.ts", { base: "../../src" });',
+      'await vi.importActual("./a");',
+      'vi.mock(import("./a"), async (importOriginal) => importOriginal());',
+      "require(name);",
+      "createRequire(import.meta.url)(name);",
+      'import.meta.glob("/scripts/../../x/*.ts");',
+      'import.meta.glob("/test/../src/ui/*.tsx");',
+      'import.meta.glob("./{..,x}/*.test.ts");',
+      'import.meta.glob("./x/**/../*.test.ts");',
+      'import.meta.glob("./{../../src/modules,x}/**/*.ts");',
+    ]) {
+      expect(modulesLoaded(FILE, text)).toBeUndefined();
+    }
+  });
+});
+
+/**
+A dependency as dependency-cruiser reports one, with every field it types.
+Only the module, what it resolved to and whether it did vary here; the rest
+are the values of a plain import.
+*/
+function dependencyOf(
+  module: string,
+  resolved: string,
+  isResolved: boolean,
+): IDependency {
+  return {
+    circular: false,
+    coreModule: false,
+    couldNotResolve: !isResolved,
+    dependencyTypes: [],
+    dynamic: false,
+    exoticallyRequired: false,
+    followable: isResolved,
+    instability: 0,
+    module,
+    moduleSystem: "es6",
+    mimeType: "",
+    protocol: "file:",
+    resolved,
+    valid: true,
+  };
+}
+
+describe("a file that runs ESLint (design 465)", () => {
+  it("makes one, and is not one that only names it", () => {
+    const FILE = "test/x.node.test.ts";
+    for (const text of [
+      "const eslint = new ESLint({ cwd });",
+      "it('x', () => { lint(new ESLint()); });",
+    ]) {
+      expect(doesRunEslint(FILE, text)).toBe(true);
+    }
+    for (const text of [
+      'import { ESLint } from "eslint"; // new ESLint()',
+      "new Linter();",
+    ]) {
+      expect(doesRunEslint(FILE, text)).toBe(false);
+    }
+  });
+});
+
+describe("a file's imports as the resolver gives them", () => {
+  it("are its local files, without the packages", () => {
+    expect(
+      localImports({
+        dependencies: [
+          dependencyOf("./a", "src/a.ts", true),
+          dependencyOf("zod", "node_modules/zod/index.js", true),
+        ],
+      }),
+    ).toStrictEqual({ imports: ["src/a.ts"], isResolved: true });
+  });
+
+  it("are not all there when one of ours did not resolve, and are when a package did not", () => {
+    for (const module of ["./gone", "../gone", "#/gone", "@/gone"]) {
+      expect(
+        localImports({
+          dependencies: [dependencyOf(module, module, false)],
+        }),
+      ).toStrictEqual({ imports: [], isResolved: false });
+    }
+    expect(
+      localImports({
+        dependencies: [
+          dependencyOf("cloudflare:workers", "cloudflare:workers", false),
+        ],
+      }),
+    ).toStrictEqual({ imports: [], isResolved: true });
+  });
+});
+
+describe("a relative path in a literal (design 465)", () => {
+  it("names the file from the folder it is written in, and from the root", () => {
+    const named = namedBy({
+      "test/y/service.test.ts": ["./rows.ts", "../x.ts?raw", "./cases/"],
+    });
+    for (const file of [
+      "test/y/rows.ts",
+      "rows.ts",
+      "test/x.ts",
+      "test/y/cases/a.json",
+    ]) {
+      expect(filesNaming(file, named)).toStrictEqual([
+        "test/y/service.test.ts",
+      ]);
+    }
+    expect(filesNaming("test/z/rows.ts", named)).toStrictEqual([]);
+  });
+});
+
 describe("this repository's graph", () => {
   it(
     "resolves aliases, leaves packages out, and marks what it cannot see",
@@ -790,12 +1348,54 @@ describe("this repository's graph", () => {
       expect(graph.unseen.has("test/architecture/audience-only.test.ts")).toBe(
         false,
       );
+      // It loads the acceptance specs by glob, and the graph holds them.
+      const specs = graph.globbed.get(
+        "test/architecture/acceptance-sabotage.test.ts",
+      );
+      expect(specs?.length).toBeGreaterThan(0);
+      expect(
+        specs?.filter((file) => !file.startsWith("acceptance/specs/")),
+      ).toStrictEqual([]);
       // Assembled, so this file's own literals do not name it.
       const swift = ["ios", "Packages", "Dependencies", "Package.swift"];
       const named = namedPaths(readPathLiterals(graph));
       expect(filesNaming(swift.join("/"), named)).not.toContain(
         "vite.config.ts",
       );
+      // The real config names the setup files, and one imports the other two.
+      const reasonFor = (file: string) =>
+        everyShardReason(changed(file), { graph, named });
+      for (const file of [
+        "test/apply-migrations.ts",
+        "test/dom-setup.ts",
+        "test/platform/strict-r2.ts",
+        "test/platform/refuse-network.ts",
+      ]) {
+        expect(reasonFor(file)).toBe(`vitest.config.ts loads ${file}`);
+      }
+      for (const file of [
+        "scripts/diagrams/syntax.ts",
+        "scripts/lib/reach.ts",
+      ]) {
+        expect(reasonFor(file)).toBe(`${file} is what every shard runs on`);
+      }
+      expect(reasonFor("test/scripts/git-env.ts")).toBeUndefined();
+      // ESLint loads its config by itself, and that imports our rules. The
+      // config's own patterns name no file.
+      expect(
+        graph.imports.get("test/eslint/measures-door.node.test.ts"),
+      ).toContain("eslint.config.js");
+      expect(graph.imports.get("eslint.config.js")).toContain(
+        "eslint/measures-door.ts",
+      );
+      expect(filesNaming("test/scripts/git-env.ts", named)).not.toContain(
+        "eslint.config.js",
+      );
+      // Every file says what it loads. One that does not is counted as
+      // loading every helper, and keeps shards for each (#2315).
+      expect(
+        [...graph.unseen].filter((file) => !graph.globbed.has(file)),
+      ).toStrictEqual([]);
     },
     CRUISE_MS,
   );

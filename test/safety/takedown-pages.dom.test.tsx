@@ -30,6 +30,9 @@ import type {
 import type { TurnstileApi } from "../../src/ui/Turnstile";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * `/takedown` and Review's removal requests (design 136, D-117), with
@@ -202,7 +205,7 @@ describe("/takedown", () => {
     await waitFor(() => {
       expect(request).toHaveBeenCalledOnce();
     });
-    expect(await screen.findByText("Request sent.")).toBeInTheDocument();
+    await heard("Request sent.");
     const receipt = await waitFor(() => {
       const found = part("receipt");
       expect(found).not.toBeNull();
@@ -891,9 +894,8 @@ describe("Review · removal requests", () => {
           name: "Take it down",
         }),
       );
-      // Each row's answer is read while its row is there: a decided row
-      // leaves the list once its answer has been said.
-      expect(await screen.findByText(said)).toBeInTheDocument();
+      // Each row's own answer: a decided row leaves the list once it is said.
+      await heard(said, first);
       expect(screen.queryByText("Removed.")).toBeNull();
       const other = within(second ?? document.body);
       await user.click(other.getByRole("button", { name: "Decline" }));
@@ -902,7 +904,7 @@ describe("Review · removal requests", () => {
       await waitFor(() => {
         expect(decide).toHaveBeenCalledTimes(2);
       });
-      expect(await other.findByText(said)).toBeInTheDocument();
+      await heard(said, second);
       expect(screen.queryByText("Declined.")).toBeNull();
       await waitFor(() => {
         expect(onChanged).toHaveBeenCalledTimes(2);
@@ -936,7 +938,7 @@ describe("Review · removal requests", () => {
         name: "Take it down",
       }),
     );
-    expect(await screen.findByText("Removed.")).toBeInTheDocument();
+    await heard("Removed.");
     await waitFor(() => {
       expect(
         document.querySelectorAll("[data-part='removal-request']"),
@@ -1013,7 +1015,7 @@ describe("Review · removal requests", () => {
       within(band ?? document.body).getByRole("button", { name: "Try again" }),
     );
 
-    expect(await screen.findByText("Removed.")).toBeInTheDocument();
+    await heard("Removed.");
     const keys = decide.mock.calls.map(([{ data }]) =>
       data.outcome === "removed" ? data.idempotencyKey : undefined,
     );
@@ -1247,7 +1249,7 @@ describe("Review · removal requests", () => {
 
     await user.type(screen.getByLabelText("Why not"), "shoes");
     await user.click(screen.getByRole("button", { name: "Decline" }));
-    expect(await screen.findByText("Declined.")).toBeInTheDocument();
+    await heard("Declined.");
     await waitFor(() => {
       expect(part("removal-request")).toBeNull();
     });
@@ -1403,9 +1405,7 @@ describe("Review · removal requests", () => {
         name: "Block and decline all",
       }),
     );
-    expect(
-      await screen.findByText("Someone already decided this request."),
-    ).toBeInTheDocument();
+    await heard("Someone already decided this request.");
     await waitFor(() => {
       expect(part("removal-request")).toBeNull();
     });
@@ -1484,9 +1484,7 @@ describe("Review · removal requests", () => {
     const submit = row.getByRole("button", { name: "Block and decline all" });
     expect(submit).toHaveAttribute("type", "submit");
     await user.click(submit);
-    expect(
-      await screen.findByText("Blocked. 2 requests declined."),
-    ).toBeInTheDocument();
+    await heard("Blocked. 2 requests declined.");
     await waitFor(() => {
       expect(
         document.querySelectorAll("[data-part='removal-request']"),
@@ -1761,9 +1759,7 @@ describe("Review · removal requests", () => {
     await user.click(
       row.getByRole("button", { name: "Block and decline all" }),
     );
-    expect(
-      await screen.findByText("Blocked. 1 request declined."),
-    ).toBeInTheDocument();
+    await heard("Blocked. 1 request declined.");
     await waitFor(() => {
       expect(part("removal-request")).toHaveFocus();
     });
@@ -2001,9 +1997,7 @@ describe("Review · removal requests, past the page", () => {
       row.getByRole("button", { name: "Block and decline all" }),
     );
 
-    expect(
-      await screen.findByText("Blocked. 1 request declined."),
-    ).toBeInTheDocument();
+    await heard("Blocked. 1 request declined.");
     await waitFor(() => {
       expect(rows()).toHaveLength(1);
     });
@@ -2047,9 +2041,7 @@ describe("Review · removal requests, past the page", () => {
       screen.getByRole("button", { name: "Block and decline all" }),
     );
 
-    expect(
-      await screen.findByText("That request is no longer open."),
-    ).toBeInTheDocument();
+    await heard("That request is no longer open.");
     await waitFor(() => {
       expect(onChanged).toHaveBeenCalledOnce();
     });

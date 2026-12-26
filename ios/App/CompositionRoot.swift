@@ -2,6 +2,7 @@ import DialedAdapters
 import DialedAPI
 import DialedClosetStore
 import DialedDebugHooks
+import DialedDesignCore
 import DialedDomain
 import DialedMedia
 import DialedPlatform
@@ -19,7 +20,8 @@ struct CompositionRoot {
   let website: URL
   /// The API, which is on a host of its own (D-252).
   let api: URL
-  let websiteData: any WebsiteData
+  /// Shut until what the last runner left in the browser sheet is gone.
+  let websiteDoor: WebsiteDoor
   let sessions: SessionStore
   let services: any AppServices
   let closet: any ClosetStore
@@ -35,7 +37,6 @@ struct CompositionRoot {
   init(
     environment: [String: String], websiteData: any WebsiteData = SystemWebsiteData()
   ) {
-    self.websiteData = websiteData
     debug = DialedDebugHooks.configure(environment)
     // A lane's own Worker is both.
     website = debug.apiBaseURL ?? Self.production
@@ -47,6 +48,8 @@ struct CompositionRoot {
     let kept = folder ?? URL.applicationSupportDirectory.appending(path: "Runner")
     closet = PhoneClosetStore(source: services, file: kept.appending(path: "closet"), clock: clock)
     gateMemory = kept.appending(path: "gate")
+    let browser = debug.websiteData() ?? websiteData
+    websiteDoor = WebsiteDoor(note: kept.appending(path: "website")) { await browser.clear() }
     photos = PhotoLoader(
       source: services, folder: (folder ?? .cachesDirectory).appending(path: "Photos"),
       clock: clock
