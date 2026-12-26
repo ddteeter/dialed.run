@@ -20,6 +20,7 @@
  * Pure: the imports in, the number and the imports to cut out.
  */
 import { owningUnit, type ImportEdge } from "../diagrams/structure";
+import { reachBy } from "../lib/reach";
 
 const MODULES_ROOT = "src/modules/";
 const FUNCTIONS_FILE = "/functions.ts";
@@ -160,17 +161,7 @@ function graphOf(pairs: ReadonlyMap<string, readonly ImportEdge[]>): Graph {
 }
 
 function reachable(graph: Graph, start: string): Set<string> {
-  const seen = new Set([start]);
-  const queue = [start];
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    const out = graph.get(next) ?? new Map<string, number>();
-    for (const to of out.keys()) {
-      if (seen.has(to)) continue;
-      seen.add(to);
-      queue.push(to);
-    }
-  }
-  return seen;
+  return reachBy([start], (next) => graph.get(next)?.keys() ?? []);
 }
 
 function byName(a: string, b: string): number {

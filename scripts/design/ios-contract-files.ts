@@ -24,14 +24,28 @@ export function readJson(file: string): unknown {
 }
 
 /**
- * A contract file's exports. `design/` is untyped and the typechecker does
- * not read it, so what comes back is `unknown` until `buildContract` has
- * parsed it.
+ * What each contract script under `root` exports. `design/` is untyped and
+ * the typechecker does not read it, so what comes back is `unknown` until
+ * `buildContract` has parsed it.
+ *
+ * Each path ends written out, so the Mutation shard picker can tell that
+ * these load `design/` and no test helper (design 465, #2315).
  */
-async function exportsOf(root: string, file: string): Promise<unknown> {
-  const url = pathToFileURL(path.resolve(root, file)).href;
-  const loaded: unknown = await import(/* @vite-ignore */ url);
-  return loaded;
+async function exportsOf(root: string): Promise<{
+  readonly tokens: unknown;
+  readonly motion: unknown;
+  readonly icons: unknown;
+  readonly ios: unknown;
+}> {
+  const at = pathToFileURL(path.resolve(root)).href;
+  const loaded: readonly unknown[] = await Promise.all([
+    import(/* @vite-ignore */ `${at}/design/tokens.js`),
+    import(/* @vite-ignore */ `${at}/design/motion.js`),
+    import(/* @vite-ignore */ `${at}/design/icons.js`),
+    import(/* @vite-ignore */ `${at}/design/ios.js`),
+  ]);
+  const [tokens, motion, icons, ios] = loaded;
+  return { tokens, motion, icons, ios };
 }
 
 /**
@@ -59,10 +73,7 @@ export async function readContract(
       inputs.map((file) => [file, sha256(text(file))]),
     ),
     ...buildContract({
-      tokens: await exportsOf(root, TOKENS),
-      motion: await exportsOf(root, MOTION),
-      icons: await exportsOf(root, ICONS),
-      ios: await exportsOf(root, IOS),
+      ...(await exportsOf(root)),
       t1: parseT1(text(THEME)),
       provisional: readJson(path.join(root, PROVISIONAL)),
     }),
