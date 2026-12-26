@@ -44,15 +44,21 @@ file explains them and does not restate them.
    and its sources. It is advisory. Read the sources before trusting it.
    It runs Claude Code's `opus` alias on the Claude Code version the
    workflow pins, so a new Opus model arrives with a reviewed bump of that
-   pin. A claude-code-action bump moves the Bun and Claude Code versions
-   and their SHA-256 sums in `dependabot-pr.yml` and `a11y-review.yml`:
-   `npm run pins:claude-code` rewrites them (each sum from one source,
+   pin. Two things name the pins. `dependabot-pr.yml`'s Claude Code follows
+   the Agent SDK version in `scripts/dependabot-review/package.json`;
+   `a11y-review.yml`'s Claude Code and Bun follow its claude-code-action
+   tag. The two can differ. After either moves, `npm run pins:claude-code`
+   rewrites the versions and their SHA-256 sums (each sum from one source,
    checked against a second), and the `Claude Code pins` job in
-   `supply-chain.yml` fails a PR that touches a workflow while they differ
-   (`npm run pins:claude-code:check`). The review
+   `supply-chain.yml` fails a PR that touches a workflow or that folder
+   while they differ (`npm run pins:claude-code:check`). Dependabot does
+   not watch that folder, so the SDK moves by hand: set the exact version
+   in its package.json, run `npm install --package-lock-only` there, then
+   the pin script. The review
    runs once, when the PR opens; a push to the branch does not rerun it.
    A review that failed (before the key existed, say) needs its failed
-   job re-run.
+   job re-run. One that fails within 2 seconds at $0 was refused by the
+   API: check billing in the Claude Console, then the key.
 
 The checks that carry an unattended merge are the required set:
 `Lint, typecheck, test, build`, `e2e`, `e2e (build)`, `guardrails`,
@@ -189,7 +195,8 @@ PR that adds the workflows has merged:
 6. **Settings → Actions → General**:
    - Require approval for all external contributors' fork PRs.
    - Allow GitHub's actions, verified creators' actions, and these:
-     `anthropics/claude-code-action@*`, `step-security/harden-runner@*`,
+     `anthropics/claude-code-action@*` (`a11y-review.yml` alone uses it),
+     `step-security/harden-runner@*`,
      `dependabot/fetch-metadata@*`, and `oven-sh/setup-bun@*`, which
      claude-code-action runs inside itself. An action an allowed action
      calls must be allowed too; when bumping it, read the `uses:` list
@@ -236,7 +243,8 @@ are never set.
 
 **No PR code runs where a secret is.** `pull_request_target` and
 `workflow_run` run main's copy of the workflow with this repo's secrets, so
-those jobs check out nothing but main, run no npm, and treat what they are
+those jobs check out nothing but main, run no npm but the review's one
+install of main's own locked Agent SDK, and treat what they are
 handed as data. The PR's code runs only in CI's `pull_request` jobs, which
 Dependabot runs with a read-only token and no secrets.
 
@@ -264,17 +272,21 @@ succeeds, and limits what one can do:
   structured output, handed as a job output to a separate job, with no
   model, that posts it.
 - **No outbound network but a short list**: `harden-runner` blocks
-  everything except the hosts the action installs from and Claude reads
+  everything except the hosts the job installs from and Claude reads
   from (GitHub and the npm registry), none of which shows a stranger what
   was requested. `harden-runner` itself fails open, so the job proves the
   fence before the key reaches any step, and again just before Claude
   runs: two hosts off the list must be unreachable and `sudo` gone, or the
   job stops (SA-L20).
-- **Checked programs, the workflow's settings only**: the job fetches the
-  Bun and Claude Code the action runs, checks each against a SHA-256 in
-  the workflow, and hands them to the action. Claude starts with
-  `--setting-sources user`, so only the settings the workflow writes are
-  loaded.
+- **Checked programs, the script's settings only**: the job installs the
+  Agent SDK from the lockfile in `scripts/dependabot-review/`, with no
+  install script and before any step has the key. It fetches Claude Code,
+  checks it against a SHA-256 in the workflow, and the script starts that
+  one. The repository's own Claude settings are not loaded (setting
+  sources: `user` only), so the Read rules in `options.ts` are the ones
+  that hold.
+- **The key and nothing else**: the script gives Claude an environment of
+  its own, with the key and no GitHub token.
 - **Narrow tools**: Read, Grep and Glob over the repo; web reads from
   GitHub and the npm registry only, releases included. No shell at all:
   a command runs with the process's environment, where the key is
@@ -288,11 +300,20 @@ succeeds, and limits what one can do:
   summary itself, escaped, and labels the comment advisory.
 - **Main only**: the job checks out main, so no file a PR controls
   (`.claude/`, `CLAUDE.md`, hooks) is in its workspace.
-- `show_full_output` stays off, since these logs are public. No workflow
+- The logs are public, so the script prints the model and the result's
+  numbers, never a message or an error's text. No workflow
   in this repo triggers on comments, so nobody can summon Claude.
 
 What an injection can still do is write a misleading verdict on a PR that
 you merge yourself. No automation reads the verdict.
+
+The review calls the Agent SDK itself, rather than claude-code-action.
+Anthropic's page on
+[API credits for subscribers](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)
+lists "the Claude Agent SDK" under what they cover and "Claude Code" under
+what they don't, and the action sets its runs' entrypoint to
+`claude-code-github-action`. `a11y-review.yml` still uses the action, so the action stays
+on the allowed list (§Setup).
 
 **What auto-merge does and doesn't change.** The real risk is a
 compromised release that survives the cooldown: it would merge, deploy,
@@ -353,7 +374,8 @@ lockfile and `actionlint`:
 - **Dependency review** (`supply-chain.yml`) fails a PR that adds a
   dependency with a known vulnerability, or with a licence that is not on
   the workflow's list of licences an AGPL-3.0 work can combine with. A new
-  licence is the owner's call; `@garmin/fitsdk` is exempted by name.
+  licence is the owner's call, and so is each package the workflow exempts
+  by name.
 
 **The workflow lockfile** (D-182, #601). Every `uses:` names a full version
 tag (`actions/checkout@v7.0.1`, never `@v7` or a commit), and

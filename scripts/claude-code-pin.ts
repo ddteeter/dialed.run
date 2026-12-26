@@ -1,9 +1,15 @@
 /**
- * The Claude Code and Bun pins that `.github/workflows/dependabot-pr.yml`
- * and `.github/workflows/a11y-review.yml` hold by hand: BUN_VERSION,
- * BUN_SHA256, CLAUDE_CODE_VERSION and CLAUDE_CODE_SHA256. They are the
- * versions the `anthropics/claude-code-action` tag in those workflows
- * names, with each sum taken from one source and checked against a second.
+ * The Claude Code and Bun pins that the two Claude review workflows hold
+ * by hand, each a version and its SHA-256:
+ *
+ * - `.github/workflows/dependabot-pr.yml` holds CLAUDE_CODE_VERSION and
+ *   CLAUDE_CODE_SHA256. They follow the `@anthropic-ai/claude-agent-sdk`
+ *   version in `scripts/dependabot-review/package.json`.
+ * - `.github/workflows/a11y-review.yml` holds those and BUN_VERSION and
+ *   BUN_SHA256. They follow its `anthropics/claude-code-action` tag.
+ *
+ * So the two Claude Code pins can differ. Each sum is taken from one
+ * source and checked against a second.
  *
  *   npm run pins:claude-code:check   exits 1 and prints the expected values
  *                                    when a workflow's pins differ
@@ -11,9 +17,9 @@
  *
  * Where each value comes from:
  *
- * - The action's `bun.lock` at its tag names the exact
- *   `@anthropic-ai/claude-agent-sdk`; that version's npm entry has
- *   `claudeCodeVersion`. The action's `action.yml` has `bun-version`.
+ * - An SDK version's npm entry has `claudeCodeVersion`. The action's
+ *   `bun.lock` at its tag names its exact SDK, and its `action.yml` has
+ *   `bun-version`.
  * - Claude Code's sum is the `linux-x64` checksum in its release
  *   `manifest.json`, checked against the sha256 of `package/claude` in the
  *   npm tarball of `@anthropic-ai/claude-code-linux-x64`.
@@ -30,24 +36,28 @@ import { gunzipSync } from "node:zlib";
 
 import { z } from "zod";
 
-export const WORKFLOWS = [
-  ".github/workflows/dependabot-pr.yml",
-  ".github/workflows/a11y-review.yml",
-] as const;
+const SDK_WORKFLOW = ".github/workflows/dependabot-pr.yml";
+const ACTION_WORKFLOW = ".github/workflows/a11y-review.yml";
+const SDK_FOLDER = "scripts/dependabot-review";
+const SDK_NAME = "@anthropic-ai/claude-agent-sdk";
 
-export interface Pins {
-  readonly BUN_VERSION: string;
-  readonly BUN_SHA256: string;
-  readonly CLAUDE_CODE_VERSION: string;
-  readonly CLAUDE_CODE_SHA256: string;
-}
+const CLAUDE_KEYS = ["CLAUDE_CODE_VERSION", "CLAUDE_CODE_SHA256"] as const;
+const BUN_KEYS = ["BUN_VERSION", "BUN_SHA256"] as const;
 
-const PIN_KEYS = [
-  "BUN_VERSION",
-  "BUN_SHA256",
-  "CLAUDE_CODE_VERSION",
-  "CLAUDE_CODE_SHA256",
-] as const;
+/**
+The pins each workflow holds, by what they follow.
+*/
+export const SDK_KEYS = CLAUDE_KEYS;
+export const ACTION_KEYS = [...BUN_KEYS, ...CLAUDE_KEYS] as const;
+
+type Key = (typeof ACTION_KEYS)[number];
+type ClaudePins = Readonly<Record<(typeof CLAUDE_KEYS)[number], string>>;
+type BunPins = Readonly<Record<(typeof BUN_KEYS)[number], string>>;
+
+/**
+A workflow's pins, in the order it lists them.
+*/
+export type Pins = ReadonlyMap<Key, string>;
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -91,38 +101,51 @@ function pinPattern(key: string): RegExp {
 }
 
 /**
-The four pins a workflow holds. Each must appear on exactly the lines the
-workflow keeps them, and the same wherever it repeats.
+The pins a workflow holds under `keys`. Each must appear, and be the same
+wherever it repeats.
 */
-export function readPins(workflow: string): Pins {
-  const found = new Map<string, string>();
-  for (const key of PIN_KEYS) {
-    found.set(key, exactlyOne(pinValues(workflow, key), key));
+export function readPins(workflow: string, keys: readonly Key[]): Pins {
+  const pins = new Map<Key, string>();
+  for (const key of keys) {
+    pins.set(key, exactlyOne(pinValues(workflow, key), key));
   }
-  const get = (key: (typeof PIN_KEYS)[number]): string => found.get(key) ?? "";
-  return {
-    BUN_VERSION: get("BUN_VERSION"),
-    BUN_SHA256: get("BUN_SHA256"),
-    CLAUDE_CODE_VERSION: get("CLAUDE_CODE_VERSION"),
-    CLAUDE_CODE_SHA256: get("CLAUDE_CODE_SHA256"),
-  };
+  return pins;
 }
 
 /**
-A workflow with its four pins set, and the "claude-code-action vX names"
-comment (where there is one) naming `tag`. No other line changes.
+A workflow with `pins` set. No other line changes.
 */
-export function writePins(workflow: string, pins: Pins, tag: string): string {
+export function writePins(workflow: string, pins: Pins): string {
   let text = workflow;
-  for (const key of PIN_KEYS) {
+  for (const [key, value] of pins) {
     text = text.replace(
       pinPattern(key),
-      (_line, head: string) => `${head}${pins[key]}`,
+      (_line, head: string) => `${head}${value}`,
     );
   }
-  return text.replaceAll(
-    /(claude-code-action )v[^\s,.]+(?:\.[^\s,.]+)*( names)/g,
-    (_text, head: string, tail: string) => `${head}${tag}${tail}`,
+  return text;
+}
+
+const exactSchema = z.string().regex(SEMVER);
+const sdkManifestSchema = z.object({
+  dependencies: z.object({ [SDK_NAME]: exactSchema }),
+});
+const lockedSchema = z.object({ version: z.string() });
+const sdkLockSchema = z.object({
+  packages: z.object({ [`node_modules/${SDK_NAME}`]: lockedSchema }),
+});
+
+/**
+The exact SDK version the Dependabot review's package names, which its
+lockfile must hold too.
+*/
+export function sdkVersionFromPackage(manifest: string, lock: string): string {
+  const { dependencies } = sdkManifestSchema.parse(JSON.parse(manifest));
+  const { packages } = sdkLockSchema.parse(JSON.parse(lock));
+  return agree(
+    `${SDK_FOLDER}'s ${SDK_NAME}`,
+    ["package.json", dependencies[SDK_NAME]],
+    ["package-lock.json", packages[`node_modules/${SDK_NAME}`].version],
   );
 }
 
@@ -273,78 +296,92 @@ async function get(
   return response;
 }
 
-/**
-Everything `tag` names, from the sources above. Both pairs of sums are
-cross-checked.
-*/
-export async function resolvePins(
-  tag: string,
-  fetcher: Fetcher,
-): Promise<Pins> {
-  const getJson = async (url: string): Promise<unknown> => {
-    const response = await get(fetcher, url);
-    return response.json();
-  };
-  const getText = async (url: string): Promise<string> => {
-    const response = await get(fetcher, url);
-    return response.text();
-  };
-  const raw = `https://raw.githubusercontent.com/anthropics/claude-code-action/${tag}`;
-  const sdk = sdkVersionFromBunLock(await getText(`${raw}/bun.lock`));
-  const claudeVersion = claudeCodeVersionFromSdkEntry(
-    await getJson(
-      `https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/${sdk}`,
-    ),
-  );
-  const bunVersion = bunVersionFromActionYml(
-    await getText(`${raw}/action.yml`),
-  );
+async function getJson(fetcher: Fetcher, url: string): Promise<unknown> {
+  const response = await get(fetcher, url);
+  return response.json();
+}
 
+// fallow-ignore-next-line code-duplication -- a four-line fetch helper; it rhymes with the conformance suite's wordsOf, a Playwright read of a page's text, only in the shape of a small async function
+async function getText(fetcher: Fetcher, url: string): Promise<string> {
+  const response = await get(fetcher, url);
+  return response.text();
+}
+
+/**
+The Claude Code an SDK version is built for, and its cross-checked sum.
+*/
+export async function resolveClaudePins(
+  sdk: string,
+  fetcher: Fetcher,
+): Promise<ClaudePins> {
+  const version = claudeCodeVersionFromSdkEntry(
+    await getJson(fetcher, `https://registry.npmjs.org/${SDK_NAME}/${sdk}`),
+  );
   const manifestSum = checksumFromManifest(
     await getJson(
-      `https://downloads.claude.ai/claude-code-releases/${claudeVersion}/manifest.json`,
+      fetcher,
+      `https://downloads.claude.ai/claude-code-releases/${version}/manifest.json`,
     ),
   );
   const tarballUrl = tarballUrlFromVersion(
     await getJson(
-      `https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/${claudeVersion}`,
+      fetcher,
+      `https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/${version}`,
     ),
   );
   const tarballResponse = await get(fetcher, tarballUrl, 300_000);
   const tgz = new Uint8Array(await tarballResponse.arrayBuffer());
-  const claudeSum = agree(
-    `Claude Code ${claudeVersion} sum`,
+  const sum = agree(
+    `Claude Code ${version} sum`,
     ["manifest.json", manifestSum],
     ["the npm tarball", sha256Hex(fileFromTgz(tgz, "package/claude"))],
   );
+  return { CLAUDE_CODE_VERSION: version, CLAUDE_CODE_SHA256: sum };
+}
 
-  const release = `bun-v${bunVersion}`;
+async function resolveBunPins(
+  version: string,
+  fetcher: Fetcher,
+): Promise<BunPins> {
+  const release = `bun-v${version}`;
   const bunZip = "bun-linux-x64.zip";
   const shasums = sumFromShasums(
     await getText(
+      fetcher,
       `https://github.com/oven-sh/bun/releases/download/${release}/SHASUMS256.txt`,
     ),
     bunZip,
   );
-  const bunSum = agree(
-    `Bun ${bunVersion} sum`,
-    ["SHASUMS256.txt", shasums],
-    [
-      "the release asset digest",
-      digestFromRelease(
-        await getJson(
-          `https://api.github.com/repos/oven-sh/bun/releases/tags/${release}`,
-        ),
-        bunZip,
-      ),
-    ],
+  const digest = digestFromRelease(
+    await getJson(
+      fetcher,
+      `https://api.github.com/repos/oven-sh/bun/releases/tags/${release}`,
+    ),
+    bunZip,
   );
+  const sum = agree(
+    `Bun ${version} sum`,
+    ["SHASUMS256.txt", shasums],
+    ["the release asset digest", digest],
+  );
+  return { BUN_VERSION: version, BUN_SHA256: sum };
+}
 
+/**
+Everything the action's `tag` names: its Bun, and its SDK's Claude Code.
+*/
+export async function resolveActionPins(
+  tag: string,
+  fetcher: Fetcher,
+): Promise<BunPins & ClaudePins> {
+  const raw = `https://raw.githubusercontent.com/anthropics/claude-code-action/${tag}`;
+  const sdk = sdkVersionFromBunLock(await getText(fetcher, `${raw}/bun.lock`));
+  const bun = bunVersionFromActionYml(
+    await getText(fetcher, `${raw}/action.yml`),
+  );
   return {
-    BUN_VERSION: bunVersion,
-    BUN_SHA256: bunSum,
-    CLAUDE_CODE_VERSION: claudeVersion,
-    CLAUDE_CODE_SHA256: claudeSum,
+    ...(await resolveBunPins(bun, fetcher)),
+    ...(await resolveClaudePins(sdk, fetcher)),
   };
 }
 
@@ -356,9 +393,53 @@ export function differences(
   held: Pins,
   expected: Pins,
 ): string[] {
-  return PIN_KEYS.filter((key) => held[key] !== expected[key]).map(
-    (key) => `${file}: ${key} is ${held[key]}, expected ${expected[key]}`,
+  return [...expected]
+    .filter(([key, value]) => held.get(key) !== value)
+    .map(
+      ([key, value]) =>
+        `${file}: ${key} is ${String(held.get(key))}, expected ${value}`,
+    );
+}
+
+/**
+One workflow, the pins it must hold, and what names them.
+*/
+export interface Target {
+  readonly file: string;
+  readonly source: string;
+  readonly text: string;
+  readonly expected: Pins;
+}
+
+/**
+Both workflows with their expected pins. `read` gives a file's text.
+*/
+export async function resolveTargets(
+  read: (file: string) => string,
+  fetcher: Fetcher,
+): Promise<Target[]> {
+  const sdk = sdkVersionFromPackage(
+    read(`${SDK_FOLDER}/package.json`),
+    read(`${SDK_FOLDER}/package-lock.json`),
   );
+  const sdkPins = await resolveClaudePins(sdk, fetcher);
+  const action = read(ACTION_WORKFLOW);
+  const tag = readActionTag(action);
+  const actionPins = await resolveActionPins(tag, fetcher);
+  return [
+    {
+      file: SDK_WORKFLOW,
+      source: `claude-agent-sdk ${sdk}`,
+      text: read(SDK_WORKFLOW),
+      expected: new Map(SDK_KEYS.map((key) => [key, sdkPins[key]])),
+    },
+    {
+      file: ACTION_WORKFLOW,
+      source: `claude-code-action ${tag}`,
+      text: action,
+      expected: new Map(ACTION_KEYS.map((key) => [key, actionPins[key]])),
+    },
+  ];
 }
 
 async function main(): Promise<void> {
@@ -366,40 +447,35 @@ async function main(): Promise<void> {
   if (mode !== "--check" && mode !== "--write") {
     throw new Error("usage: claude-code-pin.ts --check | --write");
   }
-  const texts = WORKFLOWS.map((file) => ({
-    file,
-    text: readFileSync(file, "utf8"),
-  }));
-  const tags = new Set(texts.map(({ text }) => readActionTag(text)));
-  const [tag, ...others] = [...tags];
-  if (tag === undefined || others.length > 0) {
-    throw new Error(
-      `the workflows name different claude-code-action tags: ${[...tags].join(", ")}`,
-    );
-  }
-  const expected = await resolvePins(tag, fetch);
-  if (mode === "--write") {
-    for (const { file, text } of texts) {
-      writeFileSync(file, writePins(text, expected, tag));
-    }
-    process.stdout.write(
-      `Pins now follow claude-code-action ${tag}: Claude Code ${expected.CLAUDE_CODE_VERSION}, Bun ${expected.BUN_VERSION}.\n`,
-    );
-    return;
-  }
-  const wrong = texts.flatMap(({ file, text }) =>
-    differences(file, readPins(text), expected),
+  const targets = await resolveTargets(
+    (file) => readFileSync(file, "utf8"),
+    fetch,
   );
-  if (wrong.length > 0) {
-    const lines = wrong.map((l) => `  ${l}`).join("\n");
-    process.stdout.write(
-      `The pins differ from what claude-code-action ${tag} names:\n${lines}\n` +
-        "Run `npm run pins:claude-code` and push.\n",
+  const wrong: string[] = [];
+  for (const { file, source, text, expected } of targets) {
+    const named = `${file} follows ${source}: ${Array.from(expected, ([, pin]) => pin).join(" ")}\n`;
+    if (mode === "--write") {
+      writeFileSync(file, writePins(text, expected));
+      process.stdout.write(named);
+      continue;
+    }
+    const lines = differences(
+      file,
+      readPins(
+        text,
+        Array.from(expected, ([key]) => key),
+      ),
+      expected,
     );
-    process.exitCode = 1;
-    return;
+    if (lines.length === 0) process.stdout.write(named);
+    wrong.push(...lines.map((line) => `${line} (${source})`));
   }
-  process.stdout.write(`Pins match claude-code-action ${tag}.\n`);
+  if (wrong.length === 0) return;
+  process.stdout.write(
+    `Pins that differ from their source:\n  ${wrong.join("\n  ")}\n` +
+      "Run `npm run pins:claude-code` and push.\n",
+  );
+  process.exitCode = 1;
 }
 
 if (import.meta.main) await main();

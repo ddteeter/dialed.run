@@ -1,7 +1,7 @@
 /**
  * The "Screen the review" step of both Claude reviews, run from the
  * workflow file (`./workflow-step.ts`) against an execution file shaped
- * like the one claude-code-action writes: the run's messages, the last
+ * like the one each run writes: the run's messages, the last
  * `result` holding the structured output.
  */
 import { readFileSync } from "node:fs";
