@@ -20,8 +20,8 @@ import { newUlid } from "../../../lib/ids";
 import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
 } from "../../../lib/photo-constraints";
 import { photoRefusal, withReleased } from "../../../lib/photo-pipeline";
@@ -33,8 +33,8 @@ import { keyRow, keyedTarget } from "../../ops/create-keys";
 import { guarded, runGuarded } from "../../../lib/sql/batch-guard";
 import { ownEntry } from "./entries";
 import {
-  ENTRY_PHOTO_ROOT,
-  QUARANTINE_ROOT,
+  entryPhotoRoot,
+  quarantineRoot,
   entryPhotoIdOf,
   entryPhotoKeyFor,
 } from "../../../lib/entry-photo-key";
@@ -149,13 +149,13 @@ export async function uploadPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(input.userId))) {
-    throw new InvalidPhotoError(PHOTOS_STILL_HELD);
+    throw new InvalidPhotoError(photosStillHeld());
   }
   // One of the runner's day's photo uploads (SA-M14): after the repeat
   // check, so a retry of one submission is not counted again, and before
   // anything is decoded or stored.
   const claim = await claimLimit(database, "photo-runner", input.userId);
-  if (!claim.isAllowed) throw new InvalidPhotoError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) throw new InvalidPhotoError(photoLimitReached());
 
   // R2 then the row, which cannot be atomic (law 8c). Deliberately left as
   // two writes: a failure between them is visible — the upload errors and
@@ -234,10 +234,7 @@ export async function uploadPhotoAnswer(
   try {
     return { key: await uploadPhoto(input) };
   } catch (error: unknown) {
-    if (
-      error instanceof InvalidPhotoError &&
-      UPLOAD_REFUSALS.has(error.message)
-    ) {
+    if (error instanceof InvalidPhotoError && isUploadRefusal(error.message)) {
       return { refusal: error.message };
     }
     throw error;
@@ -245,12 +242,11 @@ export async function uploadPhotoAnswer(
 }
 
 /**
-The refusals the photo row says in its own words.
+Whether this is a refusal the photo row says in its own words.
 */
-const UPLOAD_REFUSALS: ReadonlySet<string> = new Set([
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
-]);
+function isUploadRefusal(message: string): boolean {
+  return [photoLimitReached(), photosStillHeld()].includes(message);
+}
 
 /**
  * The photo's row, written only while the kit has room (SA-M14) and the
@@ -414,7 +410,7 @@ function refusalOf(refused: Refused): Error {
   if (refused === "gone") return new NotFoundError("entry not found");
   return refused === "full"
     ? kitIsFull()
-    : new InvalidPhotoError(PHOTOS_STILL_HELD);
+    : new InvalidPhotoError(photosStillHeld());
 }
 
 /**
@@ -646,16 +642,12 @@ export async function reviewerPhotoResponse(
 }
 
 /**
-The roots of every key Review shows a reviewer.
+Whether this is a key under one of the roots Review shows a reviewer.
 */
-const REVIEWABLE_ROOTS = [
-  ENTRY_PHOTO_ROOT,
-  GARMENT_PHOTO_ROOT,
-  QUARANTINE_ROOT,
-];
-
 function isReviewablePhotoKey(key: string): boolean {
-  return REVIEWABLE_ROOTS.some((root) => key.startsWith(root));
+  return [entryPhotoRoot(), GARMENT_PHOTO_ROOT, quarantineRoot()].some((root) =>
+    key.startsWith(root),
+  );
 }
 
 /**

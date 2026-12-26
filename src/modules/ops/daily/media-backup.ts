@@ -32,7 +32,7 @@
  */
 import { counted } from "../../../lib/counted";
 import { env } from "../../../env";
-import { ENTRY_PHOTO_ROOT } from "../../../lib/entry-photo-key";
+import { entryPhotoRoot } from "../../../lib/entry-photo-key";
 import { GARMENT_PHOTO_ROOT } from "../../../lib/garment-photo-key";
 import { deleteKeys } from "../../../lib/sql/r2-delete";
 
@@ -43,10 +43,9 @@ type Backup = Pick<R2Bucket, "list" | "get" | "put" | "delete">;
  * The prefixes copied: the roots the key helpers write under, so a renamed
  * root cannot leave the backup copying nothing.
  */
-export const BACKED_UP_PREFIXES: readonly string[] = [
-  GARMENT_PHOTO_ROOT,
-  ENTRY_PHOTO_ROOT,
-];
+export function backedUpPrefixes(): readonly string[] {
+  return [GARMENT_PHOTO_ROOT, entryPhotoRoot()];
+}
 
 /**
 Where a backup object goes once its source is gone.
@@ -359,7 +358,7 @@ export async function backUpMedia(
     maxCopies: options.maxCopies ?? MAX_COPIES_PER_FIRING,
     isQuarantined: (key) => scopes.some((scope) => isCoveredBy(key, scope)),
   };
-  const prefixes = options.prefixes ?? BACKED_UP_PREFIXES;
+  const prefixes = options.prefixes ?? backedUpPrefixes();
   for (const prefix of prefixes) await backUpPrefix(firing, prefix);
   await expireGone(firing, options.now);
   const { owed, failed } = firing.tally;

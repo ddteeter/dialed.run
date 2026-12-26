@@ -1625,7 +1625,7 @@ describe("W3 waits for the runner (round 28 #5)", () => {
     const input = screen.getByLabelText("Pick another");
     expect(input).toBe(picker());
     expect(input).toHaveAttribute("type", "file");
-    expect(input).toHaveAttribute("accept", photoAcceptAttribute);
+    expect(input).toHaveAttribute("accept", photoAcceptAttribute());
   });
 
   it("draws Use this photo as the ink pill and Pick another as the hairline secondary, both 48 (R54·167.1)", () => {
