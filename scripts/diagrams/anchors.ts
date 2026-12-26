@@ -2,26 +2,30 @@
  * The stories' source comments (design 229, step 3). Every step of a
  * dynamic view carries, on the line above it,
  *
- *     // source: <path> <symbol>[, <symbol>…] [(<note>)][; <path> …]
+ *     // source: <path> <symbol> [(<note>)][, <symbol> [(<note>)]…][; <path> …]
  *
  * `anchorProblems` fails a step with no comment, a path that is not a file
  * and a symbol the file does not contain; `staleStories` lists the views
- * that cite a file a branch changed. The note in parentheses is prose for
- * the reader and is not checked, so a name that must keep resolving goes
- * before it, as a symbol.
+ * that cite a file a branch changed. A note in parentheses is prose for
+ * the reader about the symbol before it and is not checked, so a name that
+ * must keep resolving goes outside it, as a symbol.
  *
  * Pure: the files arrive as text, and where each step is comes from
  * LikeC4's parse tree (`scripts/diagrams/model.ts`). Nothing here reads
  * `.c4` syntax; it reads only the comment's own form.
  */
 
-export interface Cite {
-  readonly path: string;
-  readonly symbols: readonly string[];
+export interface CitedName {
+  readonly symbol: string;
   /**
-  The note in parentheses, when there is one: prose, not checked.
+  The note in parentheses after it, when there is one: prose, not checked.
   */
   readonly note?: string;
+}
+
+export interface Cite {
+  readonly path: string;
+  readonly names: readonly CitedName[];
 }
 
 export interface Step {
@@ -64,20 +68,35 @@ function splitOutsideParens(text: string, separator: string): string[] {
 }
 
 /**
- * `src/a.ts f, g (a note)` → its path, its symbols and its note.
+ * `f (a note)` → its symbol, which is all the text outside parentheses,
+ * and its note. Text whose parentheses do not pair is all symbol, so it
+ * fails as one rather than hiding the names after the open parenthesis.
+ */
+function nameOf(text: string): CitedName {
+  let depth = 0;
+  let symbol = "";
+  let note = "";
+  for (const char of text) {
+    if (char === "(") depth += 1;
+    if (depth === 0) symbol += char;
+    else note += char;
+    if (char === ")") depth -= 1;
+  }
+  if (depth !== 0) return { symbol: text };
+  symbol = symbol.replaceAll(/\s+/gu, " ").trim();
+  note = note.slice(1, -1).trim();
+  return note === "" ? { symbol } : { symbol, note };
+}
+
+/**
+ * `src/a.ts f (a note), g` → its path and its names, each with its note.
  */
 function citeOf(text: string): Cite {
-  const open = text.indexOf("(");
-  const named = (open === -1 ? text : text.slice(0, open)).trim();
-  const [path = "", ...rest] = named.split(" ");
-  const symbols = rest
-    .join(" ")
-    .split(",")
-    .map((symbol) => symbol.trim())
-    .filter((symbol) => symbol !== "");
-  const note =
-    open === -1 ? "" : text.slice(open + 1, text.lastIndexOf(")")).trim();
-  return note === "" ? { path, symbols } : { path, symbols, note };
+  const [path = "", ...rest] = text.split(" ");
+  const names = splitOutsideParens(rest.join(" "), ",")
+    .map((name) => nameOf(name))
+    .filter((name) => name.symbol !== "");
+  return { path, names };
 }
 
 function citesOf(comment: string): Cite[] {
@@ -135,8 +154,9 @@ function citeProblems(
 ): string[] {
   const text = files.get(cite.path);
   if (text === undefined) return [`${cite.path} is not a file`];
-  if (cite.symbols.length === 0) return [`${cite.path} names no symbol`];
-  return cite.symbols
+  if (cite.names.length === 0) return [`${cite.path} names no symbol`];
+  return cite.names
+    .map((name) => name.symbol)
     .filter((symbol) => !SYMBOL.test(symbol) || !hasSymbol(text, symbol))
     .map((symbol) =>
       SYMBOL.test(symbol)

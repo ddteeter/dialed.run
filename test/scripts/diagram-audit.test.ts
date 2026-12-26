@@ -84,9 +84,12 @@ const STORY: Story = {
   view: "aStory",
   file: "flows/a.c4",
   steps: [
-    { line: 3, cites: [{ path: "src/a.ts", symbols: ["f"] }] },
+    { line: 3, cites: [{ path: "src/a.ts", names: [{ symbol: "f" }] }] },
     { line: 5, cites: undefined },
-    { line: 7, cites: [{ path: "src/b.ts", symbols: ["g", "h"] }] },
+    {
+      line: 7,
+      cites: [{ path: "src/b.ts", names: [{ symbol: "g" }, { symbol: "h" }] }],
+    },
   ],
 };
 
@@ -114,13 +117,13 @@ describe("joinSteps", () => {
     expect(
       steps.map((step) => [step.id, step.label, step.cites, step.frames]),
     ).toStrictEqual([
-      ["s1", "one", [{ path: "src/a.ts", symbols: ["f"] }], []],
+      ["s1", "one", [{ path: "src/a.ts", names: [{ symbol: "f" }] }], []],
       ["s2", "two", undefined, []],
       ["s3", "three", undefined, []],
       [
         "s4",
         "four",
-        [{ path: "src/b.ts", symbols: ["g", "h"] }],
+        [{ path: "src/b.ts", names: [{ symbol: "g" }, { symbol: "h" }] }],
         ["opt 'later'"],
       ],
     ]);
@@ -167,8 +170,11 @@ const VIEWS: AuditView[] = [
         ...edge("s1", "asks for it", { source: "runner", target: "cf.app.a" }),
         frames: [],
         cites: [
-          { path: "src/a.ts", symbols: ["f", "g"], note: "the key lookup" },
-          { path: "wrangler.jsonc", symbols: ["queues.consumers"] },
+          {
+            path: "src/a.ts",
+            names: [{ symbol: "f" }, { symbol: "g", note: "the key lookup" }],
+          },
+          { path: "wrangler.jsonc", names: [{ symbol: "queues.consumers" }] },
         ],
       },
       {
@@ -198,7 +204,12 @@ const VIEWS: AuditView[] = [
       {
         ...edge("s1", "re-drives it", { kind: "recovery" }),
         frames: [],
-        cites: [{ path: "src/c.ts", symbols: ["redrive"] }],
+        cites: [
+          {
+            path: "src/c.ts",
+            names: [{ symbol: "redrive", note: "hourly" }, { symbol: "claim" }],
+          },
+        ],
       },
     ],
     elements: [
@@ -214,7 +225,7 @@ const VIEWS: AuditView[] = [
       {
         ...edge("s1", "attaches", { source: "cf.app.a", target: "w" }),
         frames: [],
-        cites: [{ path: "src/w.ts", symbols: ["attach"] }],
+        cites: [{ path: "src/w.ts", names: [{ symbol: "attach" }] }],
       },
     ],
     elements: [],
@@ -245,7 +256,7 @@ describe("storyText", () => {
         "## aRecovery: When it is lost",
         "",
         "1. a -[recovery]-> b: re-drives it",
-        "   source: src/c.ts redrive",
+        "   source: src/c.ts redrive (hourly), claim",
         "",
         "## The elements, as these views describe them",
         "",

@@ -86,13 +86,13 @@ describe("storiesIn", () => {
       stories.map((story) => story.steps.map((step) => step.cites)),
     ).toStrictEqual([
       [
-        [{ path: "src/a.ts", symbols: ["f"] }],
-        [{ path: "src/a.ts", symbols: ["g"] }],
+        [{ path: "src/a.ts", names: [{ symbol: "f" }] }],
+        [{ path: "src/a.ts", names: [{ symbol: "g" }] }],
         undefined,
         undefined,
         undefined,
       ],
-      [[{ path: "src/b.ts", symbols: ["h"] }]],
+      [[{ path: "src/b.ts", names: [{ symbol: "h" }] }]],
     ]);
   });
 
@@ -226,7 +226,9 @@ describe("auditViewsIn", () => {
         steps: view.steps.map((step) => [
           `${step.source} -${step.kind}-> ${step.target}`,
           step.frames,
-          step.cites?.map((cite) => cite.symbols.join(",")),
+          step.cites?.map((cite) =>
+            cite.names.map((name) => name.symbol).join(","),
+          ),
         ]),
       })),
     ).toStrictEqual([

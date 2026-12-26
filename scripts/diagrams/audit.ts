@@ -166,10 +166,16 @@ function citeText(cites: readonly Cite[] | undefined): string {
   if (cites === undefined) return "(no source comment)";
   return cites
     .map((cite) => {
-      const named = `${cite.path} ${cite.symbols.join(", ")}`;
-      return cite.note === undefined ? named : `${named} (${cite.note})`;
+      const names = cite.names.map(({ symbol, note }) =>
+        note === undefined ? symbol : `${symbol} (${note})`,
+      );
+      return `${cite.path} ${names.join(", ")}`;
     })
     .join("; ");
+}
+
+function withoutNotes({ path, names }: Cite): Cite {
+  return { path, names: names.map(({ symbol }) => ({ symbol })) };
 }
 
 function indented(text: string, by: string): string[] {
@@ -270,7 +276,7 @@ export function briefText(
     ...starts.flatMap(({ title, first }, index) => [
       `${String(index + 1)}. ${title}`,
       `   It starts with: ${first.source} ${arrowOf(first.kind)} ${first.target}: ${first.label}`,
-      `   In the code: ${citeText(first.cites?.map(({ path, symbols }) => ({ path, symbols })))}`,
+      `   In the code: ${citeText(first.cites?.map((cite) => withoutNotes(cite)))}`,
     ]),
     "",
     "Elements of the model, by id. Name a step's two ends with these; when nothing fits, say so:",
