@@ -159,7 +159,7 @@ views {
       notes '''
         **Guard: the file check.** A file that is not GPX, TCX or FIT, is empty, or is over its format\'s cap is refused before anything is stored. The cap is 10 MB for a FIT file and 25 MB for a GPX or a TCX.
 
-        The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "Our end failed. Nothing changed."
+        The form has already refused such a file, by the same rule, with the sentence the runner reads. One that gets past the form is refused here by an error, and the runner reads "We had a problem on our end. Nothing changed."
 
         **Guard: the idempotency key, once more.** The key is looked for again just before the file is stored, so a repeat whose first import has landed by then stores nothing and answers that import.
 

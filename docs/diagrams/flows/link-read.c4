@@ -23,12 +23,12 @@ views {
         A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
       '''
     }
-    // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productHitsOf, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
+    // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productHitsOf, isSetAside, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
     cf.app.enrichment.readLink -> cf.coreDb 'looks for the link\'s read' {
       notes '''
         **Guard: one read a link.** The link is unique on `link_reads`, so every runner who pastes it shares one read.
 
-        A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
+        A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. So does the read of a link whose page its product read and set aside as another product\'s; a link whose page would not come still fills from the product. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
 
         One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it.
 
