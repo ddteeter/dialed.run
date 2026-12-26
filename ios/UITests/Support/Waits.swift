@@ -11,6 +11,9 @@ extension TimeInterval {
   /// For signing in and out. It is short on purpose: a longer one would hide a
   /// screen that is slow for a runner.
   static let session: TimeInterval = 5
+  /// For the Home Screen to take over. That is up to iOS, not the app, and a
+  /// busy machine has taken 16 seconds.
+  static let homeScreen: TimeInterval = 60
 }
 
 @MainActor

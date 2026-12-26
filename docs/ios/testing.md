@@ -51,12 +51,13 @@ ignores a test's own switch to dark until that is done (#2194).
 
 ### Waits
 
-`UITests/Support/Waits.swift` has the three limits, and a test names one:
+`UITests/Support/Waits.swift` has the four limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.
 - `.hold`, 2 s, for what should stay. Use `expectToStay`, which first waits for
   it to be there.
 - `.session`, 5 s, for signing in and out, so that a slow one still fails.
+- `.homeScreen`, 60 s, for the Home Screen to take over, which is up to iOS.
 
 After a merge that brings screen tests in, run `ios/scripts/share-waits` and
 read what it lists.
