@@ -44,7 +44,8 @@ final class PhotoSpecimenTests: XCTestCase {
     open(page)
     // On the photo and not the window, whose top is the header: a finger that
     // starts there is no part of the pinch.
-    let photo = page.image("Photo 1 of 3")
+    let photo = page.shownPhoto("Photo 1 of 3")
+    XCTAssertTrue(photo.waitForExistence(timeout: .change), "the photo, loaded")
     photo.pinch(withScale: 3, velocity: 3)
     page.window.swipeDown()
     expectToStay(page.button("Close"), "the zoomed photo's Close")

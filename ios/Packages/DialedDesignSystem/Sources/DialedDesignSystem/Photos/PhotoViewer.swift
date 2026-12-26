@@ -109,6 +109,8 @@ private struct WholePhoto: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(phase.isFailed ? place.failed : place.words)
     .accessibilityAddTraits(.isImage)
+    // Nothing is said while it loads, so this is how a test knows it has.
+    .accessibilityIdentifier("photo.shown", isEnabled: phase.isShown)
     .loading(photo, into: $phase)
   }
 }
@@ -133,6 +135,7 @@ private struct ZoomingImage: UIViewRepresentable {
 private final class ZoomView: UIScrollView, UIScrollViewDelegate {
   let picture = UIImageView()
   private let zoomed: (Bool) -> Void
+  private var isZoomed = false
 
   init(zoomed: @escaping (Bool) -> Void) {
     self.zoomed = zoomed
@@ -143,6 +146,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     showsVerticalScrollIndicator = false
     showsHorizontalScrollIndicator = false
     addSubview(picture)
+    pinchGestureRecognizer?.addTarget(self, action: #selector(tellIfZoomed))
   }
 
   required init?(coder _: NSCoder) {
@@ -174,7 +178,24 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     picture
   }
 
-  func scrollViewDidEndZooming(_: UIScrollView, with _: UIView?, atScale scale: CGFloat) {
-    zoomed(scale > minimumZoomScale)
+  func scrollViewDidZoom(_: UIScrollView) {
+    tellIfZoomed()
+  }
+
+  func scrollViewDidEndZooming(_: UIScrollView, with _: UIView?, atScale _: CGFloat) {
+    tellIfZoomed()
+  }
+
+  /// The end of a zoom comes after its bounce, which is too late to say so: a
+  /// pull made during the bounce would be taken by what was true before it.
+  @objc private func tellIfZoomed() {
+    let pinch = pinchGestureRecognizer?.state
+    let counts = PhotoZoom.counts(
+      at: zoomScale, over: minimumZoomScale, before: isZoomed,
+      isPinching: pinch == .began || pinch == .changed
+    )
+    guard counts != isZoomed else { return }
+    isZoomed = counts
+    zoomed(counts)
   }
 }

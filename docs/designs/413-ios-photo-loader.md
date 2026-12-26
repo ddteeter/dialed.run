@@ -59,7 +59,9 @@ loader.
   shown.
 - `PhotoViewer`: the whole screen (R56·249.1), with pinch to zoom and a pull
   down to close (iOS-2 item 20). Zoomed in, a drag moves the photo and neither
-  turns the page nor closes. A slot at its foot takes what can be done with the
+  turns the page nor closes. It counts as zoomed from the moment it grows, and
+  stops when the fingers let go of one that shrank back: neither waits for the
+  bounce. A slot at its foot takes what can be done with the
   photo. The photo does not fly from its thumbnail.
 
 ## Contract touches
@@ -72,7 +74,7 @@ loader.
 - `PhotoLoaderTests` (macOS), on a real folder: each row of the table, on both
   sides of the hour; a clock that moved back; no signal; everything forgotten,
   also while a photo is on its way; the backup mark; a full disk.
-- `PhotoPlaceTests` and `PullToCloseTests` (macOS); `PhotoSpecimenTests`
+- `PhotoPlaceTests`, `PullToCloseTests` and `PhotoZoomTests` (macOS); `PhotoSpecimenTests`
   (simulator): each photo's name, one that fails, turning, zooming and closing.
 - A journey that shows a seeded piece's photo comes with the closet screen.
 

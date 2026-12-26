@@ -57,8 +57,10 @@ struct SpecimenPage {
     app.switches[label]
   }
 
-  func image(_ label: String) -> XCUIElement {
-    app.images[label].firstMatch
+  /// A whole photo that has loaded. One still loading has the same label.
+  func shownPhoto(_ label: String) -> XCUIElement {
+    app.images.matching(identifier: "photo.shown")
+      .matching(NSPredicate(format: "label == %@", label)).firstMatch
   }
 
   func tab(_ label: String) -> XCUIElement {

@@ -27,6 +27,14 @@ enum PhotoPhase {
   /// It could not be fetched, or was not a picture. Which one is not said.
   case failed
 
+  var isShown: Bool {
+    if case .shown = self {
+      true
+    } else {
+      false
+    }
+  }
+
   var isFailed: Bool {
     if case .failed = self {
       true
