@@ -13,6 +13,7 @@ struct CopyKeyTests {
     PhotoCopy.allCases.map(CopyKey.photo),
     RunsCopy.allCases.map(CopyKey.runs),
     ShellCopy.allCases.map(CopyKey.shell),
+    WebCopy.allCases.map(CopyKey.web),
     YouCopy.allCases.map(CopyKey.you)
   ]
 
