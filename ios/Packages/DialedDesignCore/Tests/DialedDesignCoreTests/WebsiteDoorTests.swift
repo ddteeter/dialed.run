@@ -144,6 +144,21 @@ final class WebsiteDoorTests {
     #expect(door.state == .open)
   }
 
+  @Test func `a clearing from before a page closed opens nothing`() async throws {
+    let door = door()
+    door.forget()
+    try await clearings.arrives(1)
+    door.pageOpened()
+    door.pageClosed()
+    try await clearings.arrives(2)
+    clearings.finish(0)
+    await settle()
+    #expect(door.state == .waiting)
+    clearings.finish(1)
+    await settle()
+    #expect(door.state == .open)
+  }
+
   @Test func `closing a page while signed in clears nothing`() async {
     let door = door()
     door.pageOpened()

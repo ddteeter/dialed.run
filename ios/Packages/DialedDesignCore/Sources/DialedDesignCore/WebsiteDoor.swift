@@ -28,9 +28,9 @@ public final class WebsiteDoor {
   @ObservationIgnored private let clear: @MainActor () async -> Void
   @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
   @ObservationIgnored private var openPages = 0
-  /// Numbers the sign-outs. A clearing that began before the last one says
-  /// nothing about it.
-  @ObservationIgnored private var signOuts = 0
+  /// Numbers what has to be cleared: each sign-out, and each page that closed
+  /// after one. A clearing that began before the last of them does not count.
+  @ObservationIgnored private var leavings = 0
   @ObservationIgnored private var waits = 0
 
   public init(
@@ -48,7 +48,7 @@ public final class WebsiteDoor {
 
   /// Someone else may use the phone now. It returns at once.
   public func forget() {
-    signOuts += 1
+    leavings += 1
     try? FileManager.default.createDirectory(
       at: note.deletingLastPathComponent(), withIntermediateDirectories: true
     )
@@ -69,6 +69,7 @@ public final class WebsiteDoor {
   public func pageClosed() {
     openPages -= 1
     if state != .open {
+      leavings += 1
       wait()
     }
   }
@@ -84,10 +85,10 @@ public final class WebsiteDoor {
       state = .late
     }
     guard openPages == 0 else { return }
-    let signOut = signOuts
+    let leaving = leavings
     Task {
       await clear()
-      guard signOut == signOuts else { return }
+      guard leaving == leavings else { return }
       try? FileManager.default.removeItem(at: note)
       state = .open
     }
