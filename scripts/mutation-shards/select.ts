@@ -11,7 +11,9 @@
  * one of its files; or (e) a changed file outside every scope is
  * imported, through any chain, by a file in its scope. (f) A changed file
  * that is not code and that a string literal names counts as a change to
- * the file that names it. (a) and (b) are what the shard's `--incremental`
+ * the file that names it. (g) A changed file under `test/` that is code and
+ * not a test counts as a change to every test that can load it (design
+ * 465). (a) and (b) are what the shard's `--incremental`
  * run re-tests; (c) is the module-load code per-test coverage cannot
  * place; (d) is a test newer than the report; (e) is the import a report
  * cannot see. A shard with no report to read is kept. Every shard is kept
@@ -23,9 +25,8 @@
  * in `graph.ts`, the coverage in `coverage.ts`, and the CLI is
  * `scripts/mutation-shards.ts`.
  */
-import nodePath from "node:path";
-
-import { filesNaming, type Named } from "./literals";
+import { reachBy, reversed } from "../lib/reach";
+import { doesGlobMatch, filesNaming, type Named } from "./literals";
 
 export interface Shard {
   /**
@@ -77,9 +78,8 @@ export function isInScope(shard: Shard, file: string): boolean {
   const paths = shard.mutate.split(",");
   const negated = paths.filter((path) => path.startsWith("!"));
   return (
-    paths.some(
-      (path) => !path.startsWith("!") && nodePath.matchesGlob(file, path),
-    ) && negated.every((path) => !nodePath.matchesGlob(file, path.slice(1)))
+    paths.some((path) => !path.startsWith("!") && doesGlobMatch(file, path)) &&
+    negated.every((path) => !doesGlobMatch(file, path.slice(1)))
   );
 }
 
@@ -94,6 +94,11 @@ export interface Graph {
   `import.meta.glob` that loads modules rather than reading text.
   */
   readonly unseen: ReadonlySet<string>;
+  /**
+  The files an unseen file loads by glob, when its globs say which. An
+  unseen file missing from this may load any file.
+  */
+  readonly globbed: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface Change {
@@ -104,6 +109,11 @@ export interface Change {
   changed because that file did (f).
   */
   readonly reads?: string;
+  /**
+  The changed test helper this test can load: it counts as changed because
+  the helper did (g).
+  */
+  readonly loads?: string;
 }
 
 /**
@@ -150,8 +160,8 @@ export type Selection =
 /**
 What every shard runs on: the toolchain, the test harness and its setup,
 the databases the worker tests migrate, the selector and the scripts that
-find its reports. A change to
-any of them keeps every shard.
+find its reports. A change to any of them keeps every shard. What the
+selector imports from elsewhere (`PICKER`) is read from the graph.
 
 Of the workflows, only `mutation.yml` runs Stryker, so only it (and any
 local action under `.github/actions/` it could call) is on the list. A
@@ -182,7 +192,23 @@ const EVERY_SHARD: readonly RegExp[] = [
   /^scripts\/main-mutation-(?:reports|runs)\.sh$/u,
 ];
 
+/**
+The selector's CLI: every file it imports, through any chain, decides which
+shards run.
+*/
+const PICKER = "scripts/mutation-shards.ts";
+
+/**
+What names the files every test runs on, such as vitest's setup files.
+*/
+const TEST_CONFIG = /^vite(?:st)?[^/]*\.config[^/]*$/u;
+
 const TEST = /^test\/.*\.test\.tsx?$/u;
+/**
+The acceptance suite's test files. Stryker's run leaves that project out
+(design 282), so a changed one keeps no shard.
+*/
+const HOST = /^acceptance\/hosts\/.*\.host\.ts$/u;
 const CRUISED = /^(?:src|test|e2e|scripts)\//u;
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/u;
 
@@ -193,32 +219,7 @@ function reach(
   starts: Iterable<string>,
   edges: ReadonlyMap<string, readonly string[]>,
 ): Set<string> {
-  const seen = new Set(starts);
-  const queue = [...seen];
-  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    const nexts = edges.get(file) ?? [];
-    for (const next of nexts) {
-      if (seen.has(next)) {
-        continue;
-      }
-
-      seen.add(next);
-      queue.push(next);
-    }
-  }
-  return seen;
-}
-
-function importersOf(graph: Graph): Map<string, string[]> {
-  const importers = new Map<string, string[]>();
-  for (const [file, imports] of graph.imports) {
-    for (const imported of imports) {
-      const known = importers.get(imported);
-      if (known === undefined) importers.set(imported, [file]);
-      else known.push(file);
-    }
-  }
-  return importers;
+  return reachBy(starts, (file) => edges.get(file) ?? []);
 }
 
 /**
@@ -247,19 +248,92 @@ from it had no report to read.
 export type Coverage = ReadonlyMap<string, ShardCoverage>;
 
 /**
+Whether a file is run by the test runner itself, so nothing loads it.
+*/
+function isRunFile(path: string): boolean {
+  return TEST.test(path) || HOST.test(path);
+}
+
+/**
+Whether a changed file helps the tests and is not one: a helper, a setup
+file, a fixture, or the acceptance suite's code, which tests load too. The
+part of that code a shard mutates is the shard's own.
+*/
+function isSupport(path: string, shards: readonly Shard[]): boolean {
+  return (
+    !isRunFile(path) &&
+    (path.startsWith("test/") ||
+      (path.startsWith("acceptance/") &&
+        CODE.test(path) &&
+        shards.every((shard) => !isInScope(shard, path))))
+  );
+}
+
+/**
+ * Every file that can load this one, through any chain: by an import, by a
+ * glob, or by a path a literal names, as a config names its setup files, a
+ * test spawns a script and a test reads a folder's text. A file whose
+ * imports nothing can show may load it, and so may what loads that.
+ */
+function loadersOf(path: string, context: LoadContext): Set<string> {
+  const { graph, loaders, named } = context;
+  const unplaced = [...graph.unseen].filter((file) =>
+    isUnreadable(file, graph),
+  );
+  return reachBy([path, ...unplaced], (file) => {
+    // A test's own readers scan its text: what they check of it is not a
+    // mutant's result, and a changed test does not ask them either. The
+    // config names every host, and would answer for all they load.
+    const namers = isRunFile(file) ? [] : filesNaming(file, named);
+    return [...(loaders.get(file) ?? []), ...namers];
+  });
+}
+
+/**
+Why a changed support file keeps every shard, or undefined when the graph
+can say which tests load it (g).
+*/
+function whyUnplaced(change: Change, context: Context): string | undefined {
+  const { path } = change;
+  if (!CODE.test(path)) return `${path} supports the tests, and is not code`;
+  if (change.deleted) {
+    return `${path} was deleted, so the graph cannot say what loaded it`;
+  }
+  const loaders = [...loadersOf(path, context)];
+  const config = loaders.find((file) => TEST_CONFIG.test(file));
+  if (config !== undefined) return `${config} loads ${path}`;
+  // Something loads each support file, and when the graph cannot say what
+  // for one, it cannot for what that one imports.
+  const root = loaders.find(
+    (file) =>
+      CODE.test(file) &&
+      isSupport(file, context.shards) &&
+      !context.loaders.has(file),
+  );
+  if (root === undefined) return undefined;
+  const what = root === path ? path : `${root}, which loads ${path},`;
+  return `${what} supports the tests, and nothing in the graph imports it`;
+}
+
+/**
 Why every shard runs for this change, or undefined when the graph and the
 reports can say which do.
 */
-function everyShardBecause(change: Change, graph: Graph): string | undefined {
+function everyShardBecause(
+  change: Change,
+  context: Context,
+): string | undefined {
   const { path } = change;
+  const { graph } = context;
   if (path.startsWith('"')) return `${path} is a path git quoted`;
-  if (EVERY_SHARD.some((pattern) => pattern.test(path))) {
+  if (
+    EVERY_SHARD.some((pattern) => pattern.test(path)) ||
+    reach([PICKER], graph.imports).has(path)
+  ) {
     return `${path} is what every shard runs on`;
   }
   if (TEST.test(path)) return undefined;
-  if (path.startsWith("test/")) {
-    return `${path} supports the tests, outside the import graph`;
-  }
+  if (isSupport(path, context.shards)) return whyUnplaced(change, context);
   const isUnread =
     !change.deleted && CRUISED.test(path) && !graph.imports.has(path);
   return isUnread && (path.startsWith("src/") || CODE.test(path))
@@ -269,22 +343,55 @@ function everyShardBecause(change: Change, graph: Graph): string | undefined {
 
 type Reason = readonly [Shard, string];
 
-interface Context {
-  readonly shards: readonly Shard[];
+interface LoadContext {
   readonly graph: Graph;
+  /**
+  Each file, with the files that import it or load it by glob.
+  */
+  readonly loaders: ReadonlyMap<string, readonly string[]>;
+  readonly named: Named;
+}
+
+interface Context extends LoadContext {
+  readonly shards: readonly Shard[];
   readonly coverage: Coverage;
   readonly importers: ReadonlyMap<string, readonly string[]>;
+  /**
+  What each test asked about so far loads: a test is asked once a shard.
+  */
+  readonly reached: Map<string, readonly string[]>;
+}
+
+/**
+Whether nothing shows what a file loads.
+*/
+function isUnreadable(file: string, graph: Graph): boolean {
+  return graph.unseen.has(file) && !graph.globbed.has(file);
+}
+
+/**
+Every file a test loads, through any chain of imports and globs.
+*/
+function loadedBy(test: string, graph: Graph): string[] {
+  return [
+    ...reachBy([test], (file) => [
+      ...(graph.imports.get(file) ?? []),
+      ...(graph.globbed.get(file) ?? []),
+    ]),
+  ];
 }
 
 /**
 Whether a test imports one of the shard's files, through any chain. A
-test whose imports the graph cannot see in full may import any of them.
+test whose imports nothing can read may import any of them, and so may one
+that loads such a file. One that loads by glob reaches what its globs match.
 */
 function doesImportInto(test: string, shard: Shard, context: Context): boolean {
-  const { graph } = context;
-  return (
-    graph.unseen.has(test) ||
-    [...reach([test], graph.imports)].some((file) => isInScope(shard, file))
+  const { graph, reached } = context;
+  const loaded = reached.get(test) ?? loadedBy(test, graph);
+  reached.set(test, loaded);
+  return loaded.some(
+    (file) => isUnreadable(file, graph) || isInScope(shard, file),
   );
 }
 
@@ -300,9 +407,10 @@ function whyTestKeeps(
   context: Context,
 ): string | undefined {
   const report = context.coverage.get(shard.name);
-  const { path } = change;
+  const { path, loads } = change;
   if (report === undefined) return undefined;
-  if (report.tests.has(path)) return `${path} covers its mutants`;
+  const test = loads === undefined ? path : `${path}, which can load ${loads},`;
+  if (report.tests.has(path)) return `${test} covers its mutants`;
   if (change.deleted) {
     return report.hasStatic
       ? `${path} was deleted, and it has a static mutant`
@@ -312,8 +420,8 @@ function whyTestKeeps(
   if (isKnown && !report.hasStatic) return undefined;
   if (!doesImportInto(path, shard, context)) return undefined;
   return report.hasStatic
-    ? `${path} imports its files, and it has a static mutant`
-    : `${path} imports its files, and its report does not know it`;
+    ? `${test} imports its files, and it has a static mutant`
+    : `${test} imports its files, and its report does not know it`;
 }
 
 function testReasons(change: Change, context: Context): Reason[] {
@@ -335,23 +443,51 @@ function importedBy(
 ): Reason[] {
   const dependents = [...reach([path, ...graph.unseen], importers)];
   return dependents.flatMap((file) =>
-    shards
-      .filter((shard) => isInScope(shard, file))
-      .map((shard): Reason => [shard, `${file} imports ${path}`]),
+    ownersOf(shards, file, `${file} imports ${path}`),
+  );
+}
+
+/**
+The shards whose scope holds this file, each with the reason it is kept.
+*/
+function ownersOf(
+  shards: readonly Shard[],
+  file: string,
+  why: string,
+): Reason[] {
+  return shards
+    .filter((shard) => isInScope(shard, file))
+    .map((shard): Reason => [shard, why]);
+}
+
+/**
+(g): the shards of every test that can load a changed helper, or other code
+outside `src/` that no shard mutates (a script, a lint rule, a design token), asked of each
+as a changed test, and of every scope file that can.
+*/
+function helperReasons(helper: string, context: Context): Reason[] {
+  return [...loadersOf(helper, context)].flatMap((path) =>
+    TEST.test(path)
+      ? testReasons({ path, deleted: false, loads: helper }, context)
+      : ownersOf(context.shards, path, `${path} can load ${helper}`),
   );
 }
 
 function reasonsFor(change: Change, context: Context): Reason[] {
   const { shards, graph, importers } = context;
   const { path, reads } = change;
+  if (isSupport(path, shards)) return helperReasons(path, context);
   const what =
     reads === undefined ? `${path} changed` : `${path} reads ${reads}`;
-  const owners = shards
-    .filter((shard) => isInScope(shard, path))
-    .map((shard): Reason => [shard, what]);
+  const owners = ownersOf(shards, path, what);
   if (TEST.test(path)) return [...owners, ...testReasons(change, context)];
   if (change.deleted || owners.length > 0) return owners;
-  return importedBy(shards, graph, importers, path);
+  const imported = importedBy(shards, graph, importers, path);
+  // Code of `src/` that no shard mutates (a route, the schema) is loaded by
+  // most tests: asking them would keep nearly every shard for each change.
+  return path.startsWith("src/") || !CODE.test(path)
+    ? imported
+    : [...imported, ...helperReasons(path, context)];
 }
 
 /**
@@ -373,6 +509,36 @@ function withReaders(changes: readonly Change[], named: Named): Change[] {
   );
 }
 
+function loadContext(graph: Graph, named: Named): LoadContext {
+  return {
+    graph,
+    loaders: reversed([...graph.imports, ...graph.globbed]),
+    named,
+  };
+}
+
+/**
+One line for each changed support file the selector placed: how many tests
+it was asked of. A helper that kept no shard would otherwise leave no trace
+in the job's log.
+*/
+export function describeHelpers(
+  shards: readonly Shard[],
+  changes: readonly Change[],
+  graph: Graph,
+  named: Named,
+): string[] {
+  const context = loadContext(graph, named);
+  return changes
+    .filter(({ path }) => isSupport(path, shards))
+    .map(({ path }) => {
+      const tests = [...loadersOf(path, context)].filter((file) =>
+        TEST.test(file),
+      );
+      return `${path}: ${String(tests.length)} tests can load it.`;
+    });
+}
+
 export function selectShards(
   shards: readonly Shard[],
   ownChanges: readonly Change[],
@@ -381,15 +547,21 @@ export function selectShards(
   named: Named,
 ): Selection {
   const changes = withReaders(ownChanges, named);
+  const context = {
+    shards,
+    coverage,
+    importers: reversed(graph.imports),
+    reached: new Map<string, readonly string[]>(),
+    ...loadContext(graph, named),
+  };
   for (const change of changes) {
-    const reason = everyShardBecause(change, graph);
+    const reason = everyShardBecause(change, context);
     if (reason !== undefined) return { kind: "all", reason };
   }
   const kept = new Map<string, string>();
   for (const shard of shards) {
     if (!coverage.has(shard.name)) kept.set(shard.name, "no report to read");
   }
-  const context = { shards, graph, coverage, importers: importersOf(graph) };
   for (const change of changes) {
     for (const [shard, why] of reasonsFor(change, context)) {
       if (!kept.has(shard.name)) kept.set(shard.name, why);

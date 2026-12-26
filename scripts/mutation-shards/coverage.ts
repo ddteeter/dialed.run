@@ -28,10 +28,23 @@ const sourceSchema = z.object({ mutants: z.array(mutantSchema) });
 const testSchema = z.object({ id: z.string() });
 const testFileSchema = z.object({ tests: z.array(testSchema) });
 
-const reportSchema = z.object({
+export const reportSchema = z.object({
   files: z.record(z.string(), sourceSchema),
   testFiles: z.record(z.string(), testFileSchema),
 });
+
+/**
+The test file each test id in a report belongs to.
+*/
+export function testFileOf(
+  testFiles: Record<string, { tests: { id: string }[] }>,
+): Map<string, string> {
+  const fileOf = new Map<string, string>();
+  for (const [file, { tests }] of Object.entries(testFiles)) {
+    for (const { id } of tests) fileOf.set(id, file);
+  }
+  return fileOf;
+}
 
 /**
 What a report says about a shard's tests, or undefined when it is not a
@@ -40,10 +53,7 @@ report.
 export function shardCoverage(report: unknown): ShardCoverage | undefined {
   const parsed = reportSchema.safeParse(report);
   if (!parsed.success) return undefined;
-  const fileOf = new Map<string, string>();
-  for (const [file, { tests }] of Object.entries(parsed.data.testFiles)) {
-    for (const { id } of tests) fileOf.set(id, file);
-  }
+  const fileOf = testFileOf(parsed.data.testFiles);
   const tests = new Set<string>();
   let hasStatic = false;
   for (const { mutants } of Object.values(parsed.data.files)) {
