@@ -14,10 +14,9 @@ extension XCTestCase {
     let app = XCUIApplication()
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] + arguments
     app.launchEnvironment["DIALED_SPECIMEN"] = specimen
-    app.launch()
     let page = SpecimenPage(app: app)
     let name = "\(specimen).\(theme == .dark ? "dark" : "light")"
-    XCTAssertTrue(page.content(name).waitForExistence(timeout: .change), name)
+    launch(app, until: page.content(name), name)
     keepScreenshot(of: app, "\(name) \(size)")
     return page
   }

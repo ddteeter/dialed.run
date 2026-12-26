@@ -46,8 +46,8 @@ final class HarnessScreenTests: XCTestCase {
 
   @MainActor
   private func reading(of defect: String) throws -> ScreenReading {
-    let app = RunOptions.current.launch(scenario: "a11y-defects.\(defect)")
-    app.waitForScreen("harness")
+    let app = RunOptions.current.app(scenario: "a11y-defects.\(defect)")
+    launch(app, until: AppPage(app: app).screen("harness"), "harness")
     let reading = try ScreenReading.of(app, screen: "harness", isLargest: RunOptions.current.isLargest)
     app.terminate()
     return reading

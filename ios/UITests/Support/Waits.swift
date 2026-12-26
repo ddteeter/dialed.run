@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 /// How long a test waits. XCUITest looks about once a second, and a busy
@@ -14,6 +15,9 @@ extension TimeInterval {
   /// For the Home Screen to take over. That is up to iOS, not the app, and a
   /// busy machine has taken 16 seconds.
   static let homeScreen: TimeInterval = 60
+  /// For the first screen after a launch, and nothing else: a new simulator has
+  /// taken 27 seconds. `launch(_:until:_:)` logs how long each one took.
+  static let launch: TimeInterval = 60
 }
 
 @MainActor
@@ -32,5 +36,23 @@ extension XCTestCase {
       let now = element.exists ? "and is back" : "and is gone"
       XCTFail("\(what) went, \(now). \(state())", file: file, line: line)
     }
+  }
+
+  /// Launches the app and waits for its first screen. How long that took goes to
+  /// the test's log, as a warning if the screen was slower than `.change`: CI
+  /// shows a warning on a pass too.
+  func launch(_ app: XCUIApplication, until screen: XCUIElement, _ what: String) {
+    let clock = ContinuousClock()
+    let launch = clock.measure { app.launch() }
+    var hasCome = false
+    let wait = clock.measure { hasCome = screen.waitForExistence(timeout: .launch) }
+    let isSlow = wait > .seconds(TimeInterval.change)
+    let line = """
+    \(isSlow ? "warning: " : "")the launch took \(launch.components.seconds) s, \
+    then "\(what)" \(wait.components.seconds) s: \(name)
+
+    """
+    FileHandle.standardError.write(Data(line.utf8))
+    XCTAssertTrue(hasCome, what)
   }
 }

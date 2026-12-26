@@ -127,9 +127,8 @@ final class SheetSpecimenTests: XCTestCase {
   private func launchSheets() -> SpecimenPage {
     let app = XCUIApplication()
     app.launchEnvironment["DIALED_SPECIMEN"] = "sheets"
-    app.launch()
     let page = SpecimenPage(app: app)
-    XCTAssertTrue(page.button("Fitted").waitForExistence(timeout: .change))
+    launch(app, until: page.button("Fitted"), "sheets")
     keepScreenshot(of: app, "sheets")
     return page
   }

@@ -51,13 +51,17 @@ ignores a test's own switch to dark until that is done (#2194).
 
 ### Waits
 
-`UITests/Support/Waits.swift` has the four limits, and a test names one:
+`UITests/Support/Waits.swift` has the five limits, and a test names one:
 
 - `.change`, 15 s, for what should come or go. It ends as soon as that is so.
 - `.hold`, 2 s, for what should stay. Use `expectToStay`, which first waits for
   it to be there.
 - `.session`, 5 s, for signing in and out, so that a slow one still fails.
 - `.homeScreen`, 60 s, for the Home Screen to take over, which is up to iOS.
+- `.launch`, 60 s, for the first screen after a launch, and nothing else. Launch
+  with `launchStubbed`, `launchSpecimen` or `launch(_:until:_:)`, which use it.
+  The test log says how long each launch took. A first screen that takes over
+  15 s is a warning there, which CI shows even when the test passes.
 
 After a merge that brings screen tests in, run `ios/scripts/share-waits` and
 read what it lists.
@@ -185,8 +189,8 @@ A test reaches the app through a page object in `ios/UITests/Support/Screens/`,
 which waits for its screen, and calls `checkScreen(app, .<screen>, state: "…")`
 on arrival and after each action that changes what is shown:
 
-- `RunOptions.current.launch(scenario:)` launches the app at the size and
-  appearance the run asked for.
+- `RunOptions.current.app(scenario:)` gives the app at the size and appearance
+  the run asked for, and `launch(_:until:_:)` launches it.
 - A new state needs its transcript: run it once with `--record`, read the file
   under `ios/UITests/Transcripts/`, and commit it.
 - A new test class outside `UITests/Journeys/` goes in `Journeys.xctestplan`'s
