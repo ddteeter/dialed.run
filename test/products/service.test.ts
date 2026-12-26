@@ -795,13 +795,9 @@ describe("prefix autocomplete is an index range", () => {
 describe("suggestions typed rows cannot crowd out (design 232)", () => {
   it("offers a seeded brand ahead of typed brands that sort before it", async () => {
     const client = db();
-    const stem = `Zeta${newUlid()}`;
-    await client.insert(brands).values({
-      id: newUlid(),
-      name: stem,
-      normalized: normalizeIdentity(stem),
-      seeded: true,
-    });
+    // A brand the migration seeded, never one inserted here: the curated-seed
+    // tests count every seeded row, whatever order the file runs in (#1874).
+    const stem = "Goodr";
     for (let n = 0; n < 8; n += 1) {
       await createOrGetBrand(client, `${stem.toUpperCase()} ${String(n)}`);
     }
