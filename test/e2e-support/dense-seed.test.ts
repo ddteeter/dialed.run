@@ -278,7 +278,7 @@ describe("buildDenseSeed", () => {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("");
     expect(hex).toBe(
-      "b16221216944d0f0c3ae6e0c5f343cacaf6da0f390703f4b429160c071d9a20e",
+      "43fbe4c1febe4f234f27170b0e386cad28217b95d4d3b2a4df87442ba91cc71f",
     );
   });
 

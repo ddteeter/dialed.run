@@ -1249,7 +1249,7 @@ describe("Decline (R48·130)", () => {
     expect(declined).toMatchObject({
       status: "declined",
       decidedBy: "op",
-      reason: "The maker's page says otherwise",
+      reason: "The brand's page says otherwise",
     });
     const boRows = await rowsOf(bo.userId);
     expect(boRows[0]?.status).toBe("waiting");
@@ -1258,7 +1258,7 @@ describe("Decline (R48·130)", () => {
       kind: "correction_declined",
       subjectId: declined?.id,
       linkId: ada.garmentId,
-      body: "We kept the weight on AFO Middle Layer as it is.\nThe maker's page says otherwise",
+      body: "We kept the weight on AFO Middle Layer as it is.\nThe brand's page says otherwise",
     });
     expect(await bellOf(bo.userId)).toHaveLength(0);
   });

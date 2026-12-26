@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { JSX, ReactNode } from "react";
 import type { z } from "zod";
 
@@ -26,6 +26,7 @@ import {
   useFormSubmit,
   useTappedSlow,
 } from "../../../ui";
+import { useLoadedState } from "../../../ui/loaded-state";
 import {
   PUBLIC_DEFAULT_NEEDS_PROFILE,
   sharingInput,
@@ -475,7 +476,7 @@ function SectionForm<TSchema extends z.ZodType>({
   onStatus?: ((status: string) => void) | undefined;
   children: (fields: SectionFields<z.output<TSchema>>) => ReactNode;
 }>): JSX.Element {
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useLoadedState(initial);
   const form = useFormSubmit({
     carry: "settings",
     schema,
@@ -814,7 +815,7 @@ export function NotificationSettings({
       </NotificationKind>
       <NotificationKind
         title="Account and security"
-        when="Confirming your email, password and email changes."
+        when="Confirming your email, resetting your password, and changes to your account."
       >
         <FixedEmail text="Always sent" />
       </NotificationKind>
@@ -867,7 +868,7 @@ export function AccountIndex({
     <div className="flex flex-col gap-6">
       {/* The nag sits at the top, as it does on Feed and You. */}
       {confirmBand}
-      <SettingsGroup title="Sign-in">
+      <SettingsGroup title="Log-in">
         <SettingsRow
           to="/account/$section"
           params={{ section: "email" }}
@@ -912,7 +913,7 @@ export function AccountIndex({
             )
           }
         />
-        {/* R55·182.2: Sign out everywhere is the last SIGN-IN row,
+        {/* R55·182.2: Sign out everywhere is the last LOG-IN row,
             "Every device". */}
         <li>{signOutEverywhere}</li>
       </SettingsGroup>

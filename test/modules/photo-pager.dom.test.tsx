@@ -426,7 +426,7 @@ describe("PhotoPager: after an owner's delete (#1633 A3)", () => {
       expect(screen.queryByRole("group", { name: "Photos" })).toBeNull();
     });
     expect(onPhotoDeleted).toHaveBeenCalledOnce();
-    expect(screen.queryByText(/Photo still on/u)).toBeNull();
+    expect(screen.queryByText(/Photo not removed/u)).toBeNull();
     // The page is still there: looking for a photo that is not, nothing
     // threw and took it down.
     await new Promise((resolve) => setTimeout(resolve, 0));

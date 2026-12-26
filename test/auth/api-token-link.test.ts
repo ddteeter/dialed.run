@@ -156,18 +156,20 @@ describe("sendTokenLink", () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]).toMatchObject({
       to: email,
-      subject: "Your link to make a read token",
+      subject: "Your link to create a read token",
     });
     const text = (mail.sent[0]?.text ?? "").replaceAll(/\s+/gu, " ");
     expect(text).toContain(
-      "You asked to make a read token. This link lets you make one, once, within the hour.",
+      "You asked to create a read token. This link lets you create one, once, within the hour.",
     );
     expect(text).toContain(
-      "If you didn't ask, ignore this email. No token is made without it.",
+      "If you didn't ask, ignore this email. No token is created without it.",
     );
     const link = linkIn(mail);
     expect(link).toMatch(new RegExp(String.raw`^token\.${userId}\.`, "u"));
-    expect(text).toContain(`Make a read token [${tokenLinkUrl(ORIGIN, link)}]`);
+    expect(text).toContain(
+      `Create a read token [${tokenLinkUrl(ORIGIN, link)}]`,
+    );
     const [count] = await db
       .select({ count: rateLimits.count })
       .from(rateLimits)
@@ -306,7 +308,7 @@ describe("createApiToken with the emailed link", () => {
     await fx.settled();
     expect(mail.sent[0]).toMatchObject({ to: email });
     expect((mail.sent[0]?.text ?? "").replaceAll(/\s+/gu, " ")).toContain(
-      "It asks before it revokes the token. Then sign out everywhere.",
+      "It asks before it revokes the token. Then log out everywhere.",
     );
   });
 

@@ -135,6 +135,8 @@ async function renderTableWatching(
 }
 
 const rowsOf = () => screen.getAllByRole("row").slice(1);
+const first = () => rowsOf()[0] ?? document.body;
+const refusal = () => document.querySelector("[data-part='row-refusal']");
 
 /**
 A ULID, as `newUlid` mints one.
@@ -203,6 +205,24 @@ function deferred(): {
   return Promise.withResolvers<unknown>();
 }
 
+describe("VerdictBacklog: a row refused for want of a kit", () => {
+  it("draws its sentence under an id of its own run, so two rows never share one", async () => {
+    await renderTable([row({ suggestion: undefined }), bare]);
+
+    // Enter on the second row, which has no kit and no suggestion.
+    fireEvent.keyDown(rowsOf()[0] ?? document.body, { key: "ArrowDown" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    const sentence = await screen.findAllByText(
+      "Pick a kit for this run first.",
+    );
+    expect(sentence.length).toBeGreaterThan(0);
+    const message = document.querySelector("#backlog-01RUN2-message");
+    expect(message).toHaveTextContent("Pick a kit for this run first.");
+    expect(message?.closest("[data-part='row-refusal']")).toBe(refusal());
+  });
+});
+
 describe("VerdictBacklog: what a row offers", () => {
   it("lays A3's three inputs flat, and is a real table while it does it", async () => {
     await renderTable([row()]);
@@ -214,7 +234,7 @@ describe("VerdictBacklog: what a row offers", () => {
       // Round 16: the header asks A3's question. It used to read
       // "Verdict · 1–5", and a reviewer could not tell what the digits were.
       // Round 55 · 236: the date has a column of its own.
-    ).toStrictEqual(["Date", "Run", "Conditions", "Outfit", "Did it work?"]);
+    ).toStrictEqual(["Date", "Run", "Conditions", "Kit", "Did it work?"]);
     expect(rowsOf()).toHaveLength(1);
     // One line per cell at the desk: dates and numbers never break.
     const cells = within(rowsOf()[0] ?? document.body).getAllByRole("cell");
@@ -877,7 +897,7 @@ describe("VerdictBacklog: Enter on a control inside the row (#2241)", () => {
     expect(fireEvent.keyDown(control(), { key: "Enter" })).toBe(true);
 
     expect(saveRow).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).not.toHaveTextContent("Pick an outfit");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Pick a kit");
   });
 
   it("still saves nothing when the row has all it needs", async () => {
@@ -1052,9 +1072,7 @@ describe("VerdictBacklog: saving", () => {
     fireEvent.keyDown(here(), { key: "Enter" });
 
     await waitFor(() => {
-      expect(screen.getByRole("status").textContent).toContain(
-        "Pick an outfit",
-      );
+      expect(screen.getByRole("status").textContent).toContain("Pick a kit");
     });
     expect(saveRow).not.toHaveBeenCalled();
   });
@@ -1083,7 +1101,7 @@ describe("VerdictBacklog: saving", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toContain(
-        "Could not save",
+        "We couldn't save",
       );
     });
     expect(rowsOf()[0]).not.toHaveAttribute("data-saved");
@@ -1129,7 +1147,9 @@ describe("VerdictBacklog: saving", () => {
     expect(band?.querySelector("td")).toHaveAttribute("colspan", "5");
     expect(band).toHaveTextContent("Not logged");
     expect(band).not.toHaveTextContent("Nothing saved");
-    expect(band).toHaveTextContent("Our end failed. Nothing changed.");
+    expect(band).toHaveTextContent(
+      "We had a problem on our end. Nothing changed.",
+    );
     expect(band?.querySelector("[data-part='failure-band']")).not.toBeNull();
     // Under its card below the desk, under its row from it up.
     expect(band).toHaveClass("block", "desk:table-row");
@@ -1560,7 +1580,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
     // Skip is a key, not a slot — there is no sixth button offering to do
     // nothing.
     expect(legend?.textContent).toContain("↓skip");
-    expect(legend?.textContent).toContain("Taboutfit");
+    expect(legend?.textContent).toContain("Tabkit");
   });
 
   it("says each key as a sentence, and hides the glyphs it draws", async () => {
@@ -1576,7 +1596,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
       "way cold → way warm",
       "save & next",
       "skip",
-      "outfit",
+      "kit",
     ]) {
       expect(screen.getByText(does)).toHaveAttribute("aria-hidden", "true");
     }
@@ -1587,7 +1607,7 @@ describe("VerdictBacklog: what each state is drawn as", () => {
       "Up and down arrows: move between rows. A run you move past waits for later.",
       "1 to 5: way cold to way warm.",
       "Enter: save and go to the next.",
-      "Tab: to the row's outfit, Use and Pick.",
+      "Tab: to the row's kit, Use and Pick.",
     ];
     const legend = screen.getByText("Keys").parentElement;
     expect(
@@ -1815,7 +1835,7 @@ describe("VerdictBacklog: all logged (Round 55 · 237)", () => {
     });
     expect(
       document.querySelector("[data-slot='row-failure']"),
-    ).toHaveTextContent("Our end failed. Nothing changed.");
+    ).toHaveTextContent("We had a problem on our end. Nothing changed.");
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
@@ -1862,6 +1882,35 @@ describe("VerdictBacklog: below the desk, one card per run (Round 55 · 236)", (
     }
     // Nothing to skip to: every run is on the page.
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+  });
+
+  it("draws why Log it did nothing on the card with no outfit, until one is taken (#2293)", async () => {
+    const saveRow = await renderTable([row(), bare]);
+
+    fireEvent.click(within(first()).getByRole("button", { name: "Dialed" }));
+    expect(refusal()).toBeNull();
+    fireEvent.click(within(first()).getByRole("button", { name: "Log it" }));
+
+    expect(saveRow).not.toHaveBeenCalled();
+    expect(refusal()).toHaveTextContent(/^Pick a kit for this run first\.$/u);
+    expect(refusal()).toHaveClass("desk:hidden");
+    // On the card it was pressed on, and no other.
+    expect(first().contains(refusal())).toBe(true);
+    expect(document.querySelectorAll("[data-part='row-refusal']")).toHaveLength(
+      1,
+    );
+    // Heard once: the status region is saying it.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Pick a kit for this run first.",
+    );
+    expect(refusal()?.firstElementChild).toHaveAttribute("aria-hidden", "true");
+
+    // The region moves on: the drawn copy is a reader's again.
+    fireEvent.keyDown(first(), { key: "4" });
+    expect(refusal()?.firstElementChild).not.toHaveAttribute("aria-hidden");
+
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    expect(refusal()).toBeNull();
   });
 
   it("shows LOG IT on a card only once a verdict is picked", async () => {

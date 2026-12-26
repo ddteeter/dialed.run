@@ -100,6 +100,7 @@ export const PLACES: Readonly<Record<string, Place>> = {
   "closet/functions.ts addFromTapListFn": "pending",
   "closet/functions.ts closetNearbyFn": "pending",
   "closet/functions.ts deleteItemFn": "pending",
+  "closet/functions.ts draftCountFn": "pending",
   "closet/functions.ts getDraftFn": "pending",
   "closet/functions.ts listDraftsFn": "pending",
   "closet/functions.ts pasteDraftsFn": "pending",

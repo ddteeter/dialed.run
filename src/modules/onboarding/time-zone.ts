@@ -227,7 +227,8 @@ const ZONE_RUNS = 5;
 /**
  * The runner's time zone, for their day and their clock: the profile's
  * zone, else the zone of their latest located run whose observation named
- * one, else UTC. Always an IANA name `Intl` accepts.
+ * one, else none, which is not UTC: a caller that names a day may not
+ * guess one, and one that reckons in UTC says so.
  *
  * The profile's zone is read first and is the only read for a runner who
  * has one. The run fallback covers a runner with no place saved, or one
@@ -236,7 +237,7 @@ const ZONE_RUNS = 5;
 export async function runnerTimeZone(
   db: DrizzleD1Database,
   userId: string,
-): Promise<string> {
+): Promise<string | undefined> {
   const profiles = await db
     .select({ timeZone: userProfiles.timeZone })
     .from(userProfiles)
@@ -256,10 +257,11 @@ export async function runnerTimeZone(
     .limit(ZONE_RUNS);
   const ids = located.map((run) => ulidSchema.parse(run.id));
   const observed = await observationsForRuns(ids);
-  const fromRuns = ids
-    // run-zone -- the runner's own zone, worked out from their latest
-    // located run: a place to live in, not the day of any one run
-    .map((id) => observed.get(id)?.timeZone)
-    .find((zone) => zone !== undefined);
-  return fromRuns ?? "UTC";
+  return (
+    ids
+      // run-zone -- the runner's own zone, worked out from their latest
+      // located run: a place to live in, not the day of any one run
+      .map((id) => observed.get(id)?.timeZone)
+      .find((zone) => zone !== undefined)
+  );
 }

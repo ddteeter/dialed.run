@@ -233,7 +233,8 @@ function DraftsList({
       />
       {rows.some((row) => row.state === "reading") && (
         <p className="m-0 text-small text-quiet">
-          Drafts still reading stay here, and keep reading if you leave.
+          Drafts we&rsquo;re still reading stay here, and we&rsquo;ll keep going
+          if you leave.
         </p>
       )}
     </section>
@@ -314,7 +315,7 @@ function WaitingReads({
   if (now < waiting.until) {
     return (
       <p className="m-0 text-small" data-part="reads-back">
-        You can read these at {viewerClockDayLabel(waiting.until, viewer, now)},
+        You can try these at {viewerClockDayLabel(waiting.until, viewer, now)},
         or add them by hand.
       </p>
     );

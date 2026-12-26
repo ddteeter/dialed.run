@@ -46,7 +46,7 @@ paragraph
 #% polyester
 end of paragraph
 paragraph
-As labelled by
+As labeled by
 Janji
 end of paragraph
 button, Wrong? Suggest a correction, Janji AFO Middle Layer #, has popup dialog

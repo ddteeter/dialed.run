@@ -451,7 +451,7 @@ export function Invite() {
       <h2 className="m-0 font-display text-title">Wear what worked.</h2>
       <p className="m-0 text-body">
         dialed.run keeps what you wore on each run and how it felt, then tells
-        you what to wear when that weather comes round again.
+        you what to wear when that weather comes around again.
       </p>
       <a href={MARKETING_INVITE_URL} className={INVITE_PILL_CLASS}>
         Request access

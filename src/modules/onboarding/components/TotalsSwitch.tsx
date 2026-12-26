@@ -19,7 +19,7 @@ import { SavedSwitchRow } from "./saved-switch";
  */
 export const TOTALS_LABEL = "Count my runs in anonymous totals";
 export const TOTALS_ON =
-  "Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
+  "Shared and private runs add their weather, month, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.";
 export const TOTALS_OFF =
   "Off. Your runs leave the guides at the next rebuild, within a month. They leave Same conditions now, and it still works for you. Reports already published stay as they are.";
 
@@ -31,7 +31,7 @@ export const TOTALS_OFF =
  * confirm sheet (owner, 2026-10-11).
  */
 export const TOTALS_ON_UNCONFIRMED =
-  "Once you confirm your email, your runs add their temperature, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.";
+  "Once you confirm your email, your runs add their weather, month, kit and verdict to the guides and reports, and shared runs count in Same conditions. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.";
 export const TOTALS_OFF_UNCONFIRMED =
   "Off. Your runs won't count, even after you confirm your email.";
 

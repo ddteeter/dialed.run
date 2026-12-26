@@ -173,7 +173,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     await page.goto(`/feed/entry/${sharedEntryId}`);
     await hydrated(page);
     await scene(page, "A report hides a kit at once, and its author is told");
-    await page.getByRole("button", { name: "Report this entry" }).click();
+    await page.getByRole("button", { name: "Report this kit" }).click();
     await page
       .getByRole("radio", {
         name: "It's an intimate image of someone, shared without their consent",
@@ -284,7 +284,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
         .toSorted((one, other) => one.localeCompare(other)),
     ).toStrictEqual(["ban", "remove", "rename"]);
     expect(left.notice.map((n) => n.body)).toContain(
-      "A moderator removed this entry from the feed: it's an ad or spam.",
+      "A moderator removed your run from the feed: it's an ad or spam.",
     );
     expect(left.profile[0]?.bannedAt).toEqual(expect.any(Number));
 
@@ -307,7 +307,10 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     ).toBeVisible();
     await page.getByRole("button", { name: "Delete my account" }).click();
     await expect(
-      page.getByRole("heading", { level: 1, name: /^Your account goes on / }),
+      page.getByRole("heading", {
+        level: 1,
+        name: /^Your account will be deleted on /,
+      }),
     ).toBeVisible();
     const scheduled = await withLocalDb(({ core }) =>
       core
@@ -372,7 +375,7 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
       "[data-part='run-removals'] [data-part='notice-band']",
     );
     await expect(band).toHaveText(
-      "Removed from the feedA moderator removed this entry from the feed: it's an ad or spam.That breaks our community rules: don't post spam, advertising or promotion we have not allowed.",
+      "Removed from the feedA moderator removed your run from the feed: it's an ad or spam.That breaks our community rules: don't post spam, advertising or promotion we have not allowed.",
     );
 
     // C8: the bell. The hide's notice to the kit's author, and the outcome
@@ -395,10 +398,10 @@ test("an operator renames and closes a runner, and a Remove deletes", async ({
     // R-167: the garment photo's owner, in the owner's approved words.
     await expect(
       rows
-        .filter({ hasText: "We removed the photo of one of your garments." })
+        .filter({ hasText: "We removed the photo of one of your pieces." })
         .locator("[data-part='notification-body']"),
     ).toHaveText(
-      "We removed the photo of one of your garments. Reason: it's sexual or explicit.",
+      "We removed the photo of one of your pieces. Reason: it's sexual or explicit.",
     );
   } finally {
     // A walk that fails partway leaves these waiting on Review for every

@@ -9,7 +9,7 @@
 import { and, desc, eq, inArray, lt, sql, type SQL } from "drizzle-orm";
 
 import { products } from "../../db/schema-core";
-import { coreDb } from "../../env";
+import { coreDb, primaryCoreDb } from "../../env";
 import { chunked, IN_LIST_CHUNK } from "../../lib/chunked";
 import { nowSeconds } from "../../lib/now";
 import { columnWhere, stalledPending } from "../../lib/sql/keyed-read";
@@ -103,7 +103,7 @@ export async function redispatchStalledEnrichments(
   // where a stuck-pending backlog is not.
   const db = coreDb();
   // A link's reads, on the same hour (design 318).
-  await redispatchStalledReads(db, anomalies, {
+  await redispatchStalledReads(primaryCoreDb(), anomalies, {
     queue,
     captureException: report,
   });

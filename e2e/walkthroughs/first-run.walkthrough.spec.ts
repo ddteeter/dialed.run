@@ -127,7 +127,7 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await expect(
     page.getByText(
-      "The offset is visible on purpose. You'll see it change as we learn.",
+      "The Call uses this when it picks your kit. You can change it anytime.",
     ),
   ).toBeVisible();
   await expect(thermal).toContainText(/[+−]\d+°/u);
@@ -178,11 +178,11 @@ test("the first run: an invite, an account, a handle, and a closet to start from
   });
   await expect(
     page.getByText(
-      "Next time you finish a run, upload it and tell us what you wore. That’s the whole loop.",
+      "Next time you finish a run, upload it and tell us what you wore. That’s all there is to it.",
     ),
   ).toBeVisible();
   await expect(
-    page.getByText(/verdicts we start making the call for you/u),
+    page.getByText(/verdicts, the Call tells you what to wear/u),
   ).toBeVisible();
   await scene(page, "Now go run · the whole loop", {
     say: "And that's it. The last screen is an instruction: after a run, upload it and say what you wore. After enough verdicts, the Call starts deciding for you.",

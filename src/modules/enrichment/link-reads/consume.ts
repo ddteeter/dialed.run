@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
-import type { PrimaryCoreDb } from "../../../env";
+import { env, type PrimaryCoreDb } from "../../../env";
 import { linkReads } from "../../../db/schema-core";
 import { validExtracted } from "../../../lib/contracts";
 import { nowSeconds } from "../../../lib/now";
@@ -13,11 +13,13 @@ import { isHomeLanding } from "../home-landing";
 import { runLadder, type LadderResult } from "../ladder";
 import { isTerminalFailure, rungAfterModel } from "../model-turn";
 import type { ReadLinkJob } from "../queue-messages";
+import { requestFirstRead } from "../request";
 import { putPage, readSnapshot, readSnapshotKey } from "../snapshot";
 import type { ModelTurn } from "../model/counted";
 import { claimModelTurn, claimPageFetch, claimProxyFor } from "../spend-limit";
 import { matchPage } from "../../products/matching";
 import { applyIfOwed, decisionIdOf, matchedProductOf } from "./attach";
+import { isWithinDeadline } from "./state";
 
 type ReadRow = typeof linkReads.$inferSelect;
 interface Page {
@@ -56,6 +58,9 @@ interface Page {
  * mid-read fills (Design 390.2). One that lands after is kept on the row
  * alone, for the next paste of the link, and fills no piece (390.3).
  *
+ * **A read that ends with nothing for the product a save named hands it
+ * on** (`ownReadOwed`, #2278): one that failed, or landed late.
+ *
  * Errors are the product job's: a page that refuses or a model with no
  * readable answer fails the read (`failed`, one try); anything else is
  * thrown for the queue's retries (law 3).
@@ -69,17 +74,18 @@ export async function processReadJob(
     linkReads,
     eq(linkReads.id, job.readId),
   );
-  if (row?.status === "done") {
+  if (row === undefined) return;
+  if (row.status === "done") {
     // A redelivery: the apply after `done` threw, or this is a duplicate.
-    await applyIfOwed(
-      deps.db,
-      row,
-      await productASaveNamed(deps.db, row),
-      nowSeconds(),
-    );
+    await applyOrHandOn(deps, row, await productASaveNamed(deps.db, row));
     return;
   }
-  if (row?.status !== "pending") return;
+  if (row.status === "failed") {
+    // A redelivery of a read that failed: what it owed the product a
+    // save named, if the delivery that failed it ended first.
+    await ownReadOwed(deps, row.productId);
+    return;
+  }
   try {
     const page = await pageFor(deps, row);
     if (page === "deferred") return;
@@ -197,8 +203,49 @@ async function finishRead(
         ]);
   const [done] = rows;
   if (done !== undefined) {
-    await applyIfOwed(deps.db, done, done.productId ?? undefined, nowSeconds());
+    await applyOrHandOn(deps, done, done.productId ?? undefined);
   }
+}
+
+/**
+ * A finished read and the product a save named while it ran: applied
+ * inside the deadline (`applyIfOwed`). Past it the read is a miss for
+ * the piece and nothing it found is applied (design 318 §5), so the
+ * product is handed to its own enrichment.
+ */
+async function applyOrHandOn(
+  deps: EnrichmentDeps,
+  read: ReadRow,
+  productId: string | undefined,
+): Promise<void> {
+  const now = nowSeconds();
+  await applyIfOwed(deps.db, read, productId, now);
+  if (!isWithinDeadline(read.claimedAt, now)) {
+    await ownReadOwed(deps, productId);
+  }
+}
+
+/**
+ * The product a save named, handed to its own enrichment when the read
+ * it waited on ends with nothing for it (#2278). The save asked for no
+ * enrichment of its own while the read ran (`enqueueEnrichment`), so the
+ * product is still `none`, which no sweep reads: its piece would say the
+ * page is being read until it was saved again. Only a product never read
+ * is claimed (`requestFirstRead`), so a redelivery asks once, and a
+ * product the read did fill is left alone. Not counted against a runner:
+ * the consumer has none, as its re-read has none (`rereadIfOwed`).
+ *
+ * `String(null)` and `String(undefined)` are no product's id, so a read
+ * no save named claims nothing and needs no branch of its own.
+ */
+async function ownReadOwed(
+  deps: Pick<EnrichmentDeps, "db" | "captureException">,
+  productId: string | null | undefined,
+): Promise<void> {
+  await requestFirstRead(deps.db, String(productId), {
+    queue: env.ENRICHMENT_QUEUE,
+    captureException: deps.captureException,
+  });
 }
 
 /**
@@ -257,17 +304,22 @@ async function productASaveNamed(
 
 /**
  * A read that will not answer: `failed`, its try counted, while it is
- * still `pending` — a read another delivery finished is left alone.
+ * still `pending` — a read another delivery finished is left alone. The
+ * product a save named while it ran is handed to its own enrichment
+ * (`ownReadOwed`), by the row as the write found it, so a save that
+ * named it during the fetch is not missed.
  */
 export async function markReadFailed(
-  deps: Pick<EnrichmentDeps, "db">,
+  deps: Pick<EnrichmentDeps, "db" | "captureException">,
   readId: string,
 ): Promise<void> {
-  await deps.db
+  const [failed] = await deps.db
     .update(linkReads)
     .set({
       status: "failed",
       tries: sql`coalesce(${linkReads.tries}, 0) + 1`,
     })
-    .where(and(eq(linkReads.id, readId), eq(linkReads.status, "pending")));
+    .where(and(eq(linkReads.id, readId), eq(linkReads.status, "pending")))
+    .returning({ productId: linkReads.productId });
+  await ownReadOwed(deps, failed?.productId);
 }

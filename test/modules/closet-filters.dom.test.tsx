@@ -619,7 +619,7 @@ describe("ClosetFilters: WORKS AT before a script (#109h)", () => {
     const worksAt = screen
       .getByRole("heading", { name: /^Works at/ })
       .closest("section");
-    expect(worksAt?.querySelector("p")).toHaveTextContent("[Untested]");
+    expect(worksAt?.querySelector("p")).toHaveTextContent("[No temps yet]");
     // R50·143.5: `--muted` is for this word only, never the mark. The role
     // is ground-relative, so on a dark page it reads T1's dark `--muted`
     // (#8B8B93), which `test/ui/contrast.dom.test.tsx` pins.

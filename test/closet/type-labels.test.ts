@@ -6,7 +6,6 @@ import { newUlid } from "../../src/lib/ids";
 import { createItem } from "../../src/modules/closet/service";
 import {
   garmentTypeLabels,
-  garmentTypePlurals,
   kindLabel,
   typeOf,
   typeWordOf,
@@ -22,7 +21,6 @@ import {
 describe("garment type labels", () => {
   it("names every contract type, in the contract's order, and nothing else", () => {
     expect(Object.keys(garmentTypeLabels)).toStrictEqual([...allGarmentTypes]);
-    expect(Object.keys(garmentTypePlurals)).toStrictEqual([...allGarmentTypes]);
   });
 
   it("names each type as F's chips say it", () => {
@@ -46,30 +44,6 @@ describe("garment type labels", () => {
       shoes: "Shoes",
       sunglasses: "Sunglasses",
       armSleeves: "Arm sleeves",
-    });
-  });
-
-  it("names each type in the plural the rail's empty line reads in", () => {
-    expect(garmentTypePlurals).toStrictEqual({
-      singlet: "singlets",
-      tee: "tees",
-      longSleeve: "L/S crews",
-      halfZip: "half-zips",
-      jacket: "jackets",
-      vest: "vests",
-      sportsBra: "sports bras",
-      shorts: "shorts",
-      halfTights: "half tights",
-      tights: "tights",
-      cap: "caps",
-      beanie: "beanies",
-      headband: "headbands",
-      neckGaiter: "neck gaiters",
-      gloves: "gloves",
-      socks: "socks",
-      shoes: "shoes",
-      sunglasses: "sunglasses",
-      armSleeves: "arm sleeves",
     });
   });
 });

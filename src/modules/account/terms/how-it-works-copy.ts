@@ -4,8 +4,11 @@
  * on 2026-11-19 while runners cannot connect Garmin (#441). Round 53 · 163
  * draws them.
  *
- * Change a word only with the owner (CLAUDE.md, "Stop means ask").
+ * Change a word only with the owner (CLAUDE.md, "Stop means ask"). The
+ * owner's of 2026-12-24: the Call's line, now that the Call is built, and
+ * what a public kit shows of when it was run (the day, never the time).
  */
+import { CALL_VERDICT_THRESHOLD } from "../../../lib/contracts/profile";
 
 /**
  * The wordmark as the copy writes it. The page draws each one as the
@@ -60,8 +63,14 @@ export const STEPS: readonly { lead: string; body: string }[] = STEP_WORDS.map(
 export const LOOP_CLOSE =
   "Over time, each piece in your closet shows the range it works in for you.";
 
-export const COMING_NEXT: readonly Inline[] = [
-  "once you have logged enough runs, [dialed.run] will tell you what to wear before you head out.",
+/**
+ * The Call's line, after the steps: its bold lead, then the rest. The
+ * count is the contract's own, so the page cannot promise another.
+ */
+export const THE_CALL_LEAD = "The Call:";
+
+export const THE_CALL: readonly Inline[] = [
+  `after ${String(CALL_VERDICT_THRESHOLD)} verdicts, [dialed.run] tells you what to wear before you head out.`,
 ];
 
 export const OTHERS =
@@ -77,7 +86,7 @@ export const GUIDES: readonly { term: string; definition: string }[] = [
   {
     term: "Counted",
     definition:
-      "the temperature band, the sky, the month, the broad climate zone, the gear worn and how it felt.",
+      "the temperature range, the sky, the month, the broad climate zone, the gear worn and how it felt.",
   },
   {
     term: "Never counted",
@@ -105,7 +114,7 @@ export const QUESTIONS: readonly {
   {
     question: "Who sees my runs?",
     answer: [
-      "A private run is seen by you alone. A shared run is seen by runners signed in to [dialed.run]. A kit you make public can be seen by anyone, even people without an account, and it never shows when or where you ran. Where you ran is never shown to anyone.",
+      "A private run is seen by you alone. A shared run is seen by runners logged in to [dialed.run]. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.",
     ],
   },
   {

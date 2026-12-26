@@ -22,7 +22,7 @@ import {
   AccountClosedRefusal,
   AuthRejected,
   googleRefusals,
-  NOT_LOGGED_IN,
+  AUTH_KICKER,
   ageRefused,
   regionRefused,
   turnstileRefused,
@@ -163,7 +163,7 @@ function throwIfLimited(error: ClientError | null | undefined): void {
   const body = limitedBody.safeParse(error);
   if (!body.success) return;
   throw new AccessRefused({
-    kicker: NOT_LOGGED_IN,
+    kicker: AUTH_KICKER,
     message: signInLimitedMessage(body.data.until),
     retry: false,
   });
@@ -259,7 +259,7 @@ export async function requestPasswordReset(
 
 /**
  * The reset link's token was spent, replaced or has run out — the page's
- * "That link has run out" rather than the form's band.
+ * "That link has expired" rather than the form's band.
  */
 export class ResetLinkExpired extends Error {
   constructor() {

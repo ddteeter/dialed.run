@@ -11,6 +11,7 @@ import {
   openBoard,
   part,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import {
   feedUserId,
   folded,
@@ -237,7 +238,16 @@ test("E1's empty Following says what the board says, word for word", async ({
 
   const built = '[data-part="feed"][data-state="empty"]';
   await page.locator(built).waitFor();
-  expect(folded(await cellsOf(page, built))).toEqual(folded(drawnCells));
+  // The board's words but two lines (design-deltas 464): the owner's
+  // (2026-12-24) for a runner who follows nobody.
+  const accepted = reworded(drawnCells, [
+    ["Nobody you follow has posted yet.", "You don't follow anyone yet."],
+    [
+      "Follow runners you already know by their username.",
+      "Know a runner's username? Find them and follow.",
+    ],
+  ]);
+  expect(folded(await cellsOf(page, built))).toEqual(folded(accepted));
   expect(await fillOf(page, `${built} [data-part="primary-action"]`)).toBe(
     drawnPrimary,
   );

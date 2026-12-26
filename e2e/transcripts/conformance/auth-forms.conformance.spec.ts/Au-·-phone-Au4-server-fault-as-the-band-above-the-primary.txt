@@ -8,7 +8,7 @@ main
 heading, Log in, level 1
 form
 status
-Not signed in. Our end failed. Try again in a moment.
+Not logged in. We had a problem on our end. Try again in a moment.
 end of status
 Email
 textbox, Email, closet-#@example.com
@@ -16,9 +16,9 @@ Password
 link, Forgot it?, Password
 Password, any-password-at-all
 button, Show, Password, # control
-button, Try again, Our end failed. Try again in a moment.
+button, Try again, We had a problem on our end. Try again in a moment.
 Try again
-end of button, Try again, Our end failed. Try again in a moment.
+end of button, Try again, We had a problem on our end. Try again in a moment.
 end of form
 or
 button, Continue with Google

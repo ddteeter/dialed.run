@@ -43,7 +43,7 @@ describe("/takedown/confirm", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "Confirm that you asked us to remove an image. Then we hide it while we look.",
+        "Confirm that you asked us to remove an image. Then we can hide it while we look.",
       ),
     ).toBeVisible();
     expect(confirm).not.toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe("/takedown/confirm", () => {
         "Confirm that you asked us to remove an image at this address.",
       ),
     ).toBeVisible();
-    expect(screen.queryByText(/Then we hide it/u)).toBeNull();
+    expect(screen.queryByText(/Then we can hide it/u)).toBeNull();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Confirm the request" }));

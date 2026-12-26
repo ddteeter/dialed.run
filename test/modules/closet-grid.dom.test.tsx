@@ -1076,9 +1076,22 @@ describe("ClosetGrid: the enrichment nudge", () => {
     );
     const nudge = screen.getByText(/still generic/);
     expect(nudge).toHaveTextContent(
-      /^1 of 2 pieces are still generic\. Name the ones you reach for\.$/,
+      /^1 of 2 pieces is still generic\. Name it if you reach for it\.$/,
     );
     expect(nudge.querySelector(".font-mono")).toHaveTextContent(/^1 of 2$/);
+  });
+
+  it("keeps board C's plural for more than one generic piece", async () => {
+    await renderWithRouter(
+      <ClosetGrid
+        tempUnit="c"
+        distanceUnit="km"
+        listing={listing([harrier, genericTop, genericTights])}
+      />,
+    );
+    expect(screen.getByText(/still generic/)).toHaveTextContent(
+      /^2 of 3 pieces are still generic\. Name the ones you reach for\.$/,
+    );
   });
 
   it("counts what the heading counts: no hidden retired pieces", async () => {

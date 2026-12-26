@@ -71,7 +71,7 @@ export interface DraftReads {
 export interface PasteOutcome {
   readonly drafted: number;
   /**
-  "These lines aren't links."
+  "We couldn't use these lines. Each one needs a full link, starting with https://."
   */
   readonly notLinks: readonly string[];
   /**
@@ -287,6 +287,11 @@ export interface DraftRow {
    * when they come back (epoch seconds). It counts as NEEDS YOU.
    */
   readonly readsBackAt?: number;
+  /**
+   * The link is not allowed here, at paste or since (#2292): F's save
+   * refuses it, so F opens saying so on the link, as Edit does.
+   */
+  readonly isLinkDenied?: boolean;
 }
 
 /**
@@ -341,7 +346,17 @@ export async function listDrafts(
     url: draft.url,
     ...stateOf(draft.url, found.get(draft.readId), denied.has(draft.url)),
     ...(draft.readsBackAt !== null && { readsBackAt: draft.readsBackAt }),
+    ...(denied.has(draft.url) && { isLinkDenied: true }),
   }));
+}
+
+/**
+ * How many drafts the runner has waiting, for the add's "Paste several
+ * links · 3 drafts" (the owner's yes, 2026-12-24): one count, on the
+ * drafts' runner index.
+ */
+export async function draftCount(db: Db, userId: string): Promise<number> {
+  return db.$count(closetDrafts, eq(closetDrafts.userId, userId));
 }
 
 type FoundRead = Readonly<{ id: string; fill: StartingValues }>;

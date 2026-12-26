@@ -9,7 +9,11 @@ import {
   RUN_SECONDS_MAX,
   type RunDraft,
 } from "../../../lib/contracts";
-import { NO_TRACK_MESSAGE, PARSE_FAILURE_MESSAGE } from "../upload-limits";
+import {
+  NO_TRACK_MESSAGE,
+  PARSE_FAILURE_MESSAGE,
+  STARTS_AHEAD_MESSAGE,
+} from "../upload-limits";
 
 /**
  * Re-exported from the client-safe sibling that owns the words, so the
@@ -21,16 +25,19 @@ export { NO_TRACK_MESSAGE, PARSE_FAILURE_MESSAGE } from "../upload-limits";
  * Which of round 22's two parse sentences a failure earns: a file that
  * read and held no run is **no track** ("Export the run again"); anything
  * the decoder could not read at all is **unreadable** ("Export it again").
+ * A third is the consumer's: a run that read and starts **ahead** of the
+ * clock by more than a manual run may (#2293).
  */
-type ParseProblem = "no-track" | "unreadable";
+type ParseProblem = "no-track" | "unreadable" | "ahead";
 
 const MESSAGES: Readonly<Record<ParseProblem, string>> = {
   "no-track": NO_TRACK_MESSAGE,
   unreadable: PARSE_FAILURE_MESSAGE,
+  ahead: STARTS_AHEAD_MESSAGE,
 };
 
 /**
- * `message` is the user-facing copy, one of two sentences. `reason` is the
+ * `message` is the user-facing copy, one of `MESSAGES`' sentences. `reason` is the
  * diagnostic — which of the ~19 ways a file can fail to parse this was —
  * and `cause` carries the underlying library error where there was one.
  *

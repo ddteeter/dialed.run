@@ -25,6 +25,11 @@ export const SCREEN_WORDS = {
   noForecast: "No forecast",
   noForecastBody:
     "There's no forecast for this hour, so this Call comes from all your runs.",
+  // The owner's wording (2026-12-24), not a board's: the sentence when
+  // there is no place to ask a forecast for, so none comes until one is
+  // added. `noForecastBody` stays for a forecast that failed.
+  noPlaceBody:
+    "We don't know where you run, so there's no forecast. This Call comes from all your runs.",
   // 365: the caption over the why-nots.
   whyNot: "Why not",
   // 362: the line when the runner has verdicts and none counts.
@@ -35,7 +40,7 @@ export const SCREEN_WORDS = {
   whyNotOne: "why-not",
   whyNotMany: "why-nots",
   // Round 69, 363.5: K's ladder, rungs only, and a band with none.
-  coverage: "Your coverage",
+  coverage: "Your verdicts by temperature",
   noneYet: "None yet",
   // 367.4: B2's runners block, retitled.
   runnersTitle: "Runners in these conditions",
@@ -115,7 +120,7 @@ export function whenWords(
 }
 
 function effortLine(step: string): string {
-  return `Harder runs dress lighter: a workout reads about ${step} warmer.`;
+  return `Dress lighter for harder runs: a workout feels about ${step} warmer.`;
 }
 
 /**

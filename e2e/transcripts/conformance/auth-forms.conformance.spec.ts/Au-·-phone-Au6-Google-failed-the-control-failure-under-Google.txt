@@ -8,7 +8,7 @@ main
 heading, Log in, level 1
 form
 status
-Not signed in. Google didn't answer. Try again, or use your email.
+Not logged in. Google didn't answer. Try again, or use your email.
 end of status
 Email
 textbox, Email

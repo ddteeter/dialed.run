@@ -179,7 +179,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await page.getByLabel("New password").fill(`${PASSPHRASE}-2`);
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.locator("form").getByRole("status")).toHaveText(
-    "Password changed. Every other device was signed out.",
+    "Password changed. Every other device was logged out.",
     { timeout: 15_000 },
   );
 
@@ -371,8 +371,8 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await scene(page, "Sign out everywhere");
   await page.goto("/account/sign-in");
   await hydrated(page);
-  // R55·182.2: the last SIGN-IN row, "Every device", its verb Sign out, named for its scope (#1637 A8).
-  await page.getByRole("button", { name: "Sign out every device" }).click();
+  // R55·182.2: the last LOG-IN row, "Every device", its verb Log out, named for its scope (#1637 A8).
+  await page.getByRole("button", { name: "Log out every device" }).click();
   await expect(page).toHaveURL(/\/$/u, { timeout: 15_000 });
   await page.goto("/call");
   await expect(page).toHaveURL(/\/auth\/login/u, { timeout: 15_000 });
@@ -488,7 +488,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await hydrated(page);
   const exportRow = page.locator("[data-part='export-row']");
   await expect(exportRow).toContainText(
-    "That link doesn't work any more. Get a copy for a new one.",
+    "That link doesn't work anymore. Choose Get a copy for a new one.",
   );
   await exportRow.getByRole("button", { name: "Get a copy" }).click();
   // Preparing — or already past it. `dialed-exports` hands its consumer one
@@ -544,7 +544,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   await sheet.getByLabel("Current password").fill(`${PASSPHRASE}-2`);
   await sheet.getByRole("button", { name: "Delete my account" }).click();
   await expect(
-    page.getByRole("heading", { name: /^Your account goes on /u }),
+    page.getByRole("heading", { name: /^Your account will be deleted on /u }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Deletion scheduled")).toBeVisible();
   // Signed out on every device.
@@ -566,7 +566,7 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   // Keep brings everything back but Strava, and says so (round 28 #12).
   await expect(
     page.getByText(
-      /Keep it and your runs, closet and entries come back as they were\.$/u,
+      /Keep it and your runs, closet, kits and verdicts come back as they were\.$/u,
     ),
   ).toBeVisible();
   await expect(
@@ -592,8 +592,8 @@ test("account settings -> change password -> reminder emails off and on -> sign 
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
   await expect(page.getByText("Deletion scheduled")).toBeVisible();
-  // Not "You were signed out." with a Try again that cannot work.
-  await expect(page.getByText("You were signed out.")).toHaveCount(0);
+  // Not "You were logged out." with a Try again that cannot work.
+  await expect(page.getByText("You were logged out.")).toHaveCount(0);
   // The rest of the journey is a purge that never started.
   await setPurgeStarted(email, undefined);
   await page.reload();

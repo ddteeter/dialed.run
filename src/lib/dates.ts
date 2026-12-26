@@ -165,6 +165,19 @@ export function longDayLabel(epochSeconds: number, timeZone?: string): string {
 }
 
 /**
+ * The month in full and the day, with no weekday — "December 26" — for a
+ * date a person reads once in a sentence, as the removal receipt's
+ * deadline (owner, 2026-12-24).
+ */
+export function longMonthDayLabel(
+  epochSeconds: number,
+  timeZone?: string,
+): string {
+  const month = part(epochSeconds, timeZone, { month: "long" });
+  return `${month} ${part(epochSeconds, timeZone, { day: "numeric" })}`;
+}
+
+/**
  * The month and year — "Mar 2026" — for a date read across years, as F's
  * rail card dates retired gear (round 28 #13).
  */
@@ -320,19 +333,53 @@ function minutesOf(hhmm: string): number {
  *
  * An absolute epoch, not a shift, so sending it twice is sending the same
  * fact twice: a retry after a lost response moves the run to the time
- * picked, where a shift would have moved it by that much again. The
- * arithmetic is still a difference between two times on one clock, so it
- * needs no zone rules to be right. The day does not change — a run that
- * started on another day is another run.
+ * picked, where a shift would have moved it by that much again. The day
+ * does not change — a run that started on another day is another run.
+ *
+ * **Two steps along the clock, not one** (#2283): a step is a difference
+ * between two times on one clock, and on a day the clocks change the
+ * start's offset may not be the picked time's, so the first step can land
+ * an hour out; the second, from there, is on the picked time's own
+ * offset. Each step is to the time on the start's own day, so one that
+ * lands past midnight, on a day of 23 or 25 hours, is brought back by the
+ * other. A time the clocks skip that day reads on neither step, and is
+ * the later of the two: 02:30 on a morning the clocks go from 02:00 to
+ * 03:00 is 03:30, as a clock set to it would show.
  */
 export function startAtTimeOfDay(
   epochSeconds: number,
   timeZone: string | undefined,
   hhmm: string,
 ): number {
+  const picked =
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) + minutesOf(hhmm);
+  const first =
+    epochSeconds + (picked - clockMinutes(epochSeconds, timeZone)) * 60;
+  const second = first + (picked - clockMinutes(first, timeZone)) * 60;
+  return clockMinutes(second, timeZone) === picked
+    ? second
+    : Math.max(first, second);
+}
+
+/**
+The minutes from the epoch to a calendar day's midnight, were it UTC's.
+*/
+function dayMinutesOf(isoDay: string): number {
+  return Date.parse(isoDay) / 60_000;
+}
+
+/**
+ * What a zone's clock and calendar read at an instant, as minutes: the
+ * difference between two of them is how far apart the clock reads, days
+ * included.
+ */
+function clockMinutes(
+  epochSeconds: number,
+  timeZone: string | undefined,
+): number {
   return (
-    epochSeconds +
-    (minutesOf(hhmm) - minutesOf(timeOfDay(epochSeconds, timeZone))) * 60
+    dayMinutesOf(isoCalendarDay(epochSeconds, timeZone)) +
+    minutesOf(timeOfDay(epochSeconds, timeZone))
   );
 }
 

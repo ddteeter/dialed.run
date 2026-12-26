@@ -112,12 +112,12 @@ function acceptRow(): Element | null {
 }
 
 /**
- * R58·267: the bar holds the wordmark and "Signed in", and neither Log in
+ * R58·267: the bar holds the wordmark and "Logged in", and neither Log in
  * nor Request access.
  */
 function expectSignedInBar(): void {
   const bar = screen.getByRole("banner");
-  expect(within(bar).getByText("Signed in")).toHaveClass(
+  expect(within(bar).getByText("Logged in")).toHaveClass(
     "text-mono-xs",
     "text-muted",
   );
@@ -145,7 +145,7 @@ describe("TermsPrompt · never accepted (round 29 #6)", () => {
     expect(landing()).toHaveAttribute("data-state", "ask");
     expect(
       screen.getByText(
-        "dialed.run has Terms now. Read them, then accept to carry on.",
+        "dialed.run has Terms now. Read them, then accept to continue.",
       ),
     ).toHaveClass("text-lead");
     // Nothing changed for a runner who never accepted.
@@ -193,7 +193,7 @@ describe("TermsPrompt · a version bump (round 29 #6)", () => {
     expect(screen.getByText("Terms updated")).toHaveClass("text-cold-text");
     expect(
       screen.getByText(
-        "The Terms have changed. Read them, then accept to carry on.",
+        "The Terms have changed. Read them, then accept to continue.",
       ),
     ).toBeVisible();
     const block = screen.getByRole("region", { name: "What changed" });
@@ -330,12 +330,12 @@ describe("TermsPrompt · Accept and Log out", () => {
     const kicker = await screen.findByText("Not accepted");
     const band = kicker.closest("[data-part='failure-band']");
     expect(acceptRow()?.nextElementSibling).toBe(band);
-    // Round 29 #6: the cause, then what was not recorded.
+    // The cause alone: a late drop may still have saved the acceptance.
     expect(band).toHaveTextContent(
-      "Not acceptedOur end failed. Nothing was recorded.Try again",
+      "Not acceptedWe had a problem on our end.Try again",
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Not accepted. Our end failed. Nothing was recorded.",
+      "Not accepted. We had a problem on our end.",
     );
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => {
@@ -359,7 +359,7 @@ describe("TermsPrompt · Accept and Log out", () => {
       document.querySelectorAll("[data-part='failure-band']"),
     ).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Not accepted. Our end failed. Nothing was recorded.",
+      "Not accepted. We had a problem on our end.",
     );
   });
 

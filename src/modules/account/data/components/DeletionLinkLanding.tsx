@@ -17,7 +17,7 @@ type EndLanding = Exclude<DeletionLanding, { state: "ask" }>;
 export function askBody(landing: AskLanding): string {
   const account =
     landing.handle === undefined ? "Your account" : `@${landing.handle}`;
-  return `${account} is closed. Deleting it removes your runs, closet, entries and photos on ${landing.day}. You can't undo this.`;
+  return `${account} is closed. Deleting it removes your runs, closet, kits, verdicts and photos on ${landing.day}. You can't undo this.`;
 }
 
 /**
@@ -39,7 +39,7 @@ export function endCopy(landing: EndLanding): EndCopy {
       return {
         kicker: "Deletion scheduled",
         toneClass: "text-dialed-text",
-        heading: `Your account goes on ${landing.day}.`,
+        heading: `Your account will be deleted on ${landing.day}.`,
         body: "We've sent an email saying so. There's nothing more to do.",
       };
     }
@@ -47,7 +47,7 @@ export function endCopy(landing: EndLanding): EndCopy {
       return {
         kicker: "Deletion scheduled",
         toneClass: "text-dialed-text",
-        heading: `This account already goes on ${landing.day}.`,
+        heading: `This account is already set to be deleted on ${landing.day}.`,
         body: "The link was used. There's nothing more to do.",
       };
     }
@@ -55,7 +55,7 @@ export function endCopy(landing: EndLanding): EndCopy {
       return {
         kicker: "Link expired",
         toneClass: "text-cold-text",
-        heading: "This link doesn't work any more.",
+        heading: "This link doesn't work anymore.",
         body: "To ask for a new one, reply to the email it came in.",
       };
     }

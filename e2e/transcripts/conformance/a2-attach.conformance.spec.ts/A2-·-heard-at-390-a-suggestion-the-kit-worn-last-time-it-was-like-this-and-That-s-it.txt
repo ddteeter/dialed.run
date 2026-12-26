@@ -4,9 +4,9 @@ link, Back to run
 Back
 to run
 end of link, Back to run
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # runs need a verdict
+Notifications, # runs need a verdict
+end of link, Notifications, # runs need a verdict
 heading, What did you wear?, level 1
 #.# miles, # degrees Fahrenheit, damp, # pieces
 link, Weather data provided by Visual Crossing
@@ -59,7 +59,7 @@ Next — did it work?
 end of button, Next — did it work?
 paragraph
 Not now —
-link, leave it in the queue
+link, leave it for later
 .
 end of paragraph
 end of main

@@ -147,7 +147,7 @@ import { VerdictChips } from "./VerdictChips";
 import type { BandSignals } from "../band-signals";
 import { EffortField, useEffortPick } from "./EffortField";
 import { suggestChips } from "../chips";
-import { notedPlan } from "../../noted";
+import { notedBandFloor, notedPlan } from "../../noted";
 import type { Chip, EntryTag, Flag, ItemFlagChoice } from "../chips";
 import type { entryDetailForViewer } from "../entries";
 import { isOneOf } from "../../../../lib/narrow";
@@ -433,7 +433,10 @@ export function VerdictForm({
    * does not come back leaves the receipt without its sentence instead.
    */
   async function notedSentence(): Promise<NotedSentence | undefined> {
-    const plan = notedPlan(bandFloor, entry.items);
+    const plan = notedPlan(
+      notedBandFloor(bandFloor, { conditions: entry.conditions, verdict }),
+      entry.items,
+    );
     if (plan.kind === "nothing-moved") {
       return { shown: plan.sentence, said: plan.sentence };
     }
@@ -1010,7 +1013,6 @@ function VerdictRail({
         <BandRunsCard
           lead={() => "Before, in"}
           bandFloor={band.floor}
-          precipMm={conditions.precipMm}
           runs={band.runs}
           units={units}
         />

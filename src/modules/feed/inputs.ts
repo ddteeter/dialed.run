@@ -33,7 +33,9 @@ export const MAX_KIT_ITEMS = 40;
  */
 export const attachKitInput = z.object({
   runId: ulidSchema,
-  itemIds: z.array(ulidSchema).max(MAX_KIT_ITEMS),
+  itemIds: z
+    .array(ulidSchema)
+    .max(MAX_KIT_ITEMS, `Pick ${String(MAX_KIT_ITEMS)} pieces or fewer.`),
   // Law 8b's, minted when A2 mounts (design 321, #1404). Its row outlives
   // the entry, so a late duplicate after a Retract makes nothing.
   idempotencyKey: ulidSchema,

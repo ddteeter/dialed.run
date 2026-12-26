@@ -31,12 +31,14 @@ views {
         **Guard: the denylist, before the product.** A link the denylist refuses fails the save before the shared product is found or made, so it never becomes a product\'s link and asks for nothing. Wherever a garment is linked, confirming included, a denied link is left out and the product is linked without it.
       '''
     }
-    // source: src/modules/products/service.ts resolveProduct, createOrGetBrand, saveGender, SAVE_MATCH, createOrGetProduct (onConflictDoNothing), heldForGender, withSavedLink; src/modules/products/matching/decide.ts matchProduct, productNamed, nearest; src/modules/products/matching/names.ts cleanName, identityName, ofGender; src/modules/products/links/store.ts addProductLink, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/links/roles.ts linkRoles
+    // source: src/modules/closet/service.ts resolvedProduct, keptProductId, countedProduct; src/modules/products/links/kept.ts keptProduct; src/modules/products/service.ts resolveProduct, createOrGetBrand, saveGender, SAVE_MATCH, createOrGetProduct (onConflictDoNothing), heldForGender, withSavedLink; src/modules/products/matching/decide.ts matchProduct, productNamed, nearest; src/modules/products/matching/names.ts cleanName, identityName, ofGender; src/modules/products/links/store.ts addProductLink, followReads, MAX_LINKS_PER_PRODUCT (10); src/modules/products/links/roles.ts linkRoles
     cf.app.closet.saveGarment -> cf.coreDb 'finds or makes the brand, then matches or makes the product, and keeps the link' {
       notes '''
         **Not atomic.** The brand and the product are two writes, not one batch. A brand left by a failed product write is found again on the retry.
 
         **Guard: the match, then create-if-missing on the normalized brand, name and gender.** Products are shared rows. The gender is the runner\'s choice, else the name\'s gender word. A product of the brand and that gender with the name the save gives, its brand, shop and gender word taken off, is that product. A near name would go to the match model, with 3 seconds; the model is switched off, so it is new, and is made under the cleaned name. Every decision writes a `product_match_decisions` row.
+
+        **An edit that leaves the name alone keeps its product.** While the brand, name and gender are what the garment\'s row has, the product it links stays: it is not matched again, makes no row and counts nothing. Only its link is kept, as below. An edit that renames the piece or changes its gender is matched as a save is.
 
         **If the old index refuses it:** until the contract step drops the brand-and-name index, a second cut of one name falls back to the product already of that name, logged `gender_held`, and the save goes on.
 
@@ -381,14 +383,14 @@ views {
       }
     }
     opt 'a save left the product to a link\'s read still running' {
-      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, abandonStalledReads; src/modules/dispatch/scheduled.ts runHourly, eachStep (enrichment-retry); src/modules/enrichment/link-reads/consume.ts finishRead; src/modules/enrichment/link-reads/attach.ts useReadOnSave
+      // source: src/modules/enrichment/sweep.ts redispatchStalledEnrichments; src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, abandonStalledReads; src/modules/dispatch/scheduled.ts runHourly, eachStep (enrichment-retry); src/modules/enrichment/link-reads/consume.ts finishRead, applyOrHandOn, ownReadOwed; src/modules/enrichment/request.ts requestFirstRead; src/modules/enrichment/link-reads/attach.ts useReadOnSave
       cf.app.cronHourly30 -[recovery]-> cf.enrichmentQueue 'sends stalled reads again, before the products' {
         notes '''
-          The product was never claimed, so it stays `none` and no product sweep finds it. Its read is the link\'s own, re-driven here.
+          While the read runs the product is not claimed, so it stays `none` and no product sweep finds it. Its read is the link\'s own, re-driven here.
 
           **If it fails:** both re-drives are one step of the firing, so if the reads\' re-drive throws (its update of day-old reads, or its read of the stalled ones), no product is re-driven that firing; the next one tries both again.
 
-          A read that lands past its two minutes, or fails, is not applied to the product. The next save that links it applies the finished read, or asks for the product\'s own enrichment after a failure.
+          A read that lands past its two minutes, or fails, is not applied to the product. The product, if nothing has read it, is claimed then for its own enrichment, and the next save that links it can still apply a read that finished.
         '''
         navigateTo linkReadRecovery
       }

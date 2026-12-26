@@ -181,6 +181,20 @@ describe("how many are waiting", () => {
     expect(await unjudgedRunCount(userId)).toBe(2);
   });
 
+  it("counts every run that waits, past the fifty the table shows (#2293)", async () => {
+    const userId = await makeUser();
+    const other = await makeUser();
+    await makeRun({ userId: other, ...PLACE, startedAt: NOW - DAY });
+    for (let run = 0; run < 53; run += 1) {
+      await makeRun({ userId, ...PLACE, startedAt: NOW - DAY - run });
+    }
+
+    expect(await unjudgedRunCount(userId)).toBe(53);
+    // The table still shows its first fifty.
+    const table = await verdictBacklog(userId);
+    expect(table.rows).toHaveLength(50);
+  });
+
   it("stops counting a run the moment it has a verdict", async () => {
     // The same rule the table follows, so the link cannot promise a row
     // the table will not show.

@@ -36,11 +36,14 @@ import { noCalibration } from "./no-calibration";
  * Settings as round 22 rules it (item 20): U1/N's tap-through index, one
  * small form per sub-page.
  */
-async function renderWithRouter(element: ReactElement) {
+async function renderWithRouter(
+  element: ReactElement,
+  at = "/onboarding/settings",
+) {
   const rootRoute = createRootRoute({ component: () => element });
   const router = createRouter({
     routeTree: rootRoute,
-    history: createMemoryHistory({ initialEntries: ["/onboarding/settings"] }),
+    history: createMemoryHistory({ initialEntries: [at] }),
   });
   await router.load();
   return render(<RouterProvider router={router} />);
@@ -73,6 +76,26 @@ function SEEN(): Promise<undefined> {
 
 function row(name: RegExp) {
   return screen.getByRole("link", { name });
+}
+
+/**
+The units form under a page whose loader reads again, in metric.
+*/
+function ReloadedUnits() {
+  const [current, setCurrent] = useState(ANSWERED);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCurrent({ ...ANSWERED, tempUnit: "c", distanceUnit: "km" });
+        }}
+      >
+        read again
+      </button>
+      <UnitsForm current={current} saveUnits={vi.fn()} />
+    </>
+  );
 }
 
 describe("the index (U1/N)", () => {
@@ -477,6 +500,14 @@ describe("the sub-pages", () => {
     );
   });
 
+  it("is not heard as the current page from a sub-page under it (#1786)", async () => {
+    await renderWithRouter(<SettingsBack />, "/onboarding/settings/sharing");
+
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
   it("goes back to the terms prompt from the page a runner behind on the terms reads (round 30 #4a)", async () => {
     await renderWithRouter(<SettingsBack to="terms" />);
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute(
@@ -783,6 +814,17 @@ describe("the sub-pages", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("Units saved.");
     });
+  });
+
+  it("show the units the page loads when it reads again (#2285)", async () => {
+    const user = userEvent.setup();
+    await renderWithRouter(<ReloadedUnits />);
+    expect(screen.getByRole("radio", { name: "Fahrenheit" })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "read again" }));
+
+    expect(screen.getByRole("radio", { name: "Celsius" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "kilometres" })).toBeChecked();
   });
 
   it("hold Privacy's three groups, the switches outside the form and after it (round 38 #61c, round 41 #86b)", async () => {

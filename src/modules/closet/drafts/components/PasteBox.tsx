@@ -35,7 +35,12 @@ function leftOverGroups(outcome: PasteOutcome) {
     {
       key: "not-links",
       lines: outcome.notLinks,
-      heading: <p className="m-0 text-small">These lines aren&apos;t links.</p>,
+      heading: (
+        <p className="m-0 text-small">
+          We couldn&apos;t use these lines. Each one needs a full link, starting
+          with https://.
+        </p>
+      ),
     },
     {
       key: "no-room",
@@ -44,8 +49,9 @@ function leftOverGroups(outcome: PasteOutcome) {
         <>
           <p className="m-0 text-small font-semibold">These didn&apos;t fit.</p>
           <p className="m-0 text-small">
-            Up to 50 a paste, and 100 drafts at once. Add or remove some, then
-            read these.
+            We read 50 links at a time and keep up to 100 drafts. If you have
+            100, add some to your closet or remove some first, then try these
+            again.
           </p>
         </>
       ),
@@ -69,6 +75,17 @@ function LeftOver({
       </ul>
     </div>
   ));
+}
+
+/**
+ * What the status says once a paste lands: the owner's "1 draft added."
+ * and "N drafts added." (2026-12-01), and for a paste that drafted
+ * nothing, every link already a draft, "No new drafts added."
+ * (2026-12-24), since "0 drafts added" sounds like a failure.
+ */
+function draftsAdded(drafted: number): string {
+  if (drafted === 0) return "No new drafts added.";
+  return drafted === 1 ? "1 draft added." : `${String(drafted)} drafts added.`;
 }
 
 /**
@@ -107,10 +124,7 @@ export function PasteBox({
   const form = useFormSubmit({
     schema: pasteDraftsInput,
     action: (values) => paste(values),
-    successMessage: (done) =>
-      done.drafted === 1
-        ? "1 draft added."
-        : `${String(done.drafted)} drafts added.`,
+    successMessage: (done) => draftsAdded(done.drafted),
     onSuccess: async (done) => {
       rotate();
       setOutcome(done);

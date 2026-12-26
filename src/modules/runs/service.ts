@@ -94,8 +94,8 @@ const DAY_S = 24 * 60 * 60;
  * a test pins each number to `MANUAL_RUNS_PER_DAY`.
  */
 export const MANUAL_RUN_REFUSALS = {
-  log: "That's 30 runs today. You can log more tomorrow.",
-  retry: "That's 30 tries today. You can try again tomorrow.",
+  log: "That's all the runs you can type in today. You can log more tomorrow.",
+  retry: "That's all the weather checks for today. You can try again tomorrow.",
 } as const;
 
 /**

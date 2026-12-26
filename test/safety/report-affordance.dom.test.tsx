@@ -22,7 +22,7 @@ function confirmGate() {
 /**
 The foot link, whichever of its two wordings the subject gets.
 */
-const REPORT = /^Report (this entry|or block )/u;
+const REPORT = /^Report (this kit|or block )/u;
 
 function renderAffordance(overrides: Partial<Props> = {}) {
   const sheet = confirmGate();
@@ -265,9 +265,9 @@ describe("closing the sheet", () => {
 });
 
 describe("the foot link (round 22, items 10, 12 and 21)", () => {
-  it("reads Report this entry under an entry, as a small underlined link", () => {
+  it("reads Report this kit under an entry, as a small underlined link", () => {
     renderAffordance();
-    const link = screen.getByRole("button", { name: "Report this entry" });
+    const link = screen.getByRole("button", { name: "Report this kit" });
     expect(link).toHaveClass("text-small", "text-label", "underline");
   });
 
@@ -335,7 +335,7 @@ describe("report waits for a confirmed address (round 26 #11; SAF-15)", () => {
     const user = userEvent.setup();
     const { sheet } = renderAffordance();
 
-    const link = screen.getByRole("button", { name: "Report this entry" });
+    const link = screen.getByRole("button", { name: "Report this kit" });
     expect(link).not.toHaveAttribute("aria-disabled");
     await user.click(link);
 
@@ -414,7 +414,7 @@ describe("open on arrival, when the address asked for it (#2164)", () => {
     const user = userEvent.setup();
     const { onAnswered } = asked();
     const link = screen.getByRole("button", {
-      name: "Report this entry",
+      name: "Report this kit",
       hidden: true,
     });
     const focus = vi.spyOn(link, "focus");

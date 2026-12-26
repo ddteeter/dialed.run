@@ -85,9 +85,9 @@ describe("AccountIndex (U1 Account)", () => {
     );
     expect(order[0]).toBe("the band");
     expect(order.slice(-3)).toStrictEqual(["everywhere", "export", "delete"]);
-    // R55·182.2: signing out everywhere is SIGN-IN's last row.
+    // R55·182.2: signing out everywhere is LOG-IN's last row.
     const signIn = screen
-      .getByRole("heading", { name: "Sign-in" })
+      .getByRole("heading", { name: "Log-in" })
       .closest("section");
     const rows = signIn?.querySelectorAll("li");
     expect(rows).toHaveLength(5);
@@ -252,7 +252,7 @@ describe("NotificationSettings", () => {
       ["Useful on your runs", "When a runner finds your run useful."],
       [
         "Account and security",
-        "Confirming your email, password and email changes.",
+        "Confirming your email, resetting your password, and changes to your account.",
       ],
     ] as const) {
       const heading = screen.getByRole("heading", { name: title });
@@ -340,7 +340,7 @@ describe("NotificationSettings", () => {
     await user.click(email);
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Not changed. Our end failed.",
+        "Not changed. We had a problem on our end.",
       );
     });
     expect(email).toBeChecked();

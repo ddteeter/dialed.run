@@ -29,7 +29,7 @@ end of listitem, level 1, position 1, set size 1
 end of list
 heading, Wear what worked., level 2
 paragraph
-dialed.run keeps what you wore on each run and how it felt, then tells you what to wear when that weather comes round again.
+dialed.run keeps what you wore on each run and how it felt, then tells you what to wear when that weather comes around again.
 end of paragraph
 link, Request access
 paragraph

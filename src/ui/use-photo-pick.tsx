@@ -130,4 +130,4 @@ export const PHOTO_STEP_LABEL = "Check the blur";
  * CSS and the status line reads this too. One constant for the closet and
  * the feed, so neither can stop saying what the other says.
  */
-export const PHOTO_STILL_ON = "Photo still on";
+export const PHOTO_STILL_ON = "Photo not removed";

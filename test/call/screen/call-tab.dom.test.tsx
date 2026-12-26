@@ -269,6 +269,31 @@ describe("over the threshold", () => {
     expect(screen.getByRole("radio", { name: "Workout" })).toBeChecked();
   });
 
+  it("keeps the focus on the effort pressed when its answer lands (#2283)", () => {
+    const { rerender } = render(
+      <CallTab tab={callTabView({ effort: "steady" })} onAsk={vi.fn()} />,
+    );
+    const race = screen.getByRole("radio", { name: "Race" });
+    race.focus();
+    fireEvent.click(race);
+
+    rerender(<CallTab tab={callTabView({ effort: "race" })} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("radio", { name: "Race" })).toBe(race);
+    expect(race).toHaveFocus();
+    expect(race).toBeChecked();
+  });
+
+  it("keeps a pick the loader has not answered through another render", () => {
+    const asked = callTabView({ effort: "steady" });
+    const { rerender } = render(<CallTab tab={asked} onAsk={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Race" }));
+    rerender(<CallTab tab={{ ...asked }} onAsk={vi.fn()} />);
+
+    expect(screen.getByRole("radio", { name: "Race" })).toBeChecked();
+  });
+
   it("keeps a sheet opened before an answer lands open when it does", () => {
     const { rerender } = render(
       <CallTab tab={callTabView({ at: "06:15" })} onAsk={vi.fn()} />,
@@ -334,10 +359,10 @@ describe("C0's header", () => {
     const line = part("call-header").querySelector("p");
 
     expect(drawnText(line)).toBe(
-      "Harder runs dress lighter: a workout reads about 5° warmer.",
+      "Dress lighter for harder runs: a workout feels about 5° warmer.",
     );
     expect(saidText(line)).toBe(
-      "Harder runs dress lighter: a workout reads about 5 degrees warmer.",
+      "Dress lighter for harder runs: a workout feels about 5 degrees warmer.",
     );
   });
 
@@ -633,7 +658,10 @@ describe("YOUR COVERAGE", () => {
     const { container } = render(<CoverageRungs rungs={RUNGS} />);
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "Your coverage" }),
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Your verdicts by temperature",
+      }),
     ).toBeInTheDocument();
     expect(
       screen

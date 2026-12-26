@@ -36,7 +36,7 @@ export const AUTH_COPY = {
   /**
   Au4, a server fault.
   */
-  server: "Our end failed. Try again in a moment.",
+  server: "We had a problem on our end. Try again in a moment.",
   /**
   Au4: *"Rate limit is a form failure too … no countdown."*
   */
@@ -78,7 +78,7 @@ export const AUTH_COPY = {
    * (`GOOGLE_STARTS_PER_HOUR`; owner, 2026-11-21).
    */
   googleBusy:
-    "Lots of people are signing in with Google right now. Try again in a few minutes, or use your email.",
+    "Lots of people are logging in with Google right now. Try again in a few minutes, or use your email.",
 } as const;
 
 /**
@@ -89,18 +89,17 @@ export const AUTH_COPY = {
 export const NOT_SENT = "Not sent";
 
 /**
- * Round 28 #9's kickers for Google's refusals: Au2's account was not
- * made, Au1's runner was not logged in.
+ * Round 28 #9's kicker for Google's refusals on Au2, where the account was
+ * not made. On Au1 the runner was not logged in: `AUTH_KICKER`.
  */
 export const NOT_CREATED = "Not created";
-export const NOT_LOGGED_IN = "Not logged in";
 
 /**
  * *"'Not signed in', not 'Nothing saved'. Auth saves nothing, so the
  * contract's opener would be false. Same block, same place, same Try
  * again. This is the only form that changes the two words."*
  */
-export const AUTH_KICKER = "Not signed in";
+export const AUTH_KICKER = "Not logged in";
 
 /**
  * A band about the way in. `retry` is false for a refusal whose fix is
@@ -226,7 +225,7 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
     [
       SIGNUP_DISABLED,
       {
-        kicker: NOT_LOGGED_IN,
+        kicker: AUTH_KICKER,
         message: AUTH_COPY.googleNoAccount,
         retry: false,
       },
@@ -234,7 +233,7 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
     [
       GOOGLE_NOT_LINKED,
       {
-        kicker: NOT_LOGGED_IN,
+        kicker: AUTH_KICKER,
         message: AUTH_COPY.googleNotLinked,
         retry: false,
       },
@@ -244,6 +243,28 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
       { kicker: AUTH_KICKER, message: AUTH_COPY.googleBusy, retry: false },
     ],
   ]);
+}
+
+/**
+ * Google's band on Delete account's sign-in again (ACC-9; the owner's
+ * wording, 2026-12-24): the runner is logged in already, so it opens NOT
+ * CONFIRMED, and the sheet has no email form, so neither Au6's fault nor
+ * the hour's cap offers one. Read by their sentences, since the attempt
+ * keeps no code; any other refusal keeps its own words.
+ */
+export function reauthBand(band: AuthBand): AuthBand {
+  const kicker = "Not confirmed";
+  if (band.message === AUTH_COPY.googleBusy) {
+    return {
+      kicker,
+      message:
+        "Lots of people are using Google sign-in right now. Try again in a few minutes.",
+      retry: false,
+    };
+  }
+  return band.message === AUTH_COPY.google
+    ? { kicker, message: "Google didn't answer. Try again." }
+    : band;
 }
 
 /**

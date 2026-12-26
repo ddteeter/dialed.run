@@ -41,33 +41,6 @@ export const garmentTypeLabels = {
 } as const satisfies Record<GarmentType, string>;
 
 /**
- * Each type in the plural the rail's empty line reads in — round 26's
- * "No half-zips yet." Written out, because English plurals are not a
- * suffix ("half tights", "shorts", "gloves" are already plural).
- */
-export const garmentTypePlurals = {
-  singlet: "singlets",
-  tee: "tees",
-  longSleeve: "L/S crews",
-  halfZip: "half-zips",
-  jacket: "jackets",
-  vest: "vests",
-  sportsBra: "sports bras",
-  shorts: "shorts",
-  halfTights: "half tights",
-  tights: "tights",
-  cap: "caps",
-  beanie: "beanies",
-  headband: "headbands",
-  neckGaiter: "neck gaiters",
-  gloves: "gloves",
-  socks: "socks",
-  shoes: "shoes",
-  sunglasses: "sunglasses",
-  armSleeves: "arm sleeves",
-} as const satisfies Record<GarmentType, string>;
-
-/**
  * What kind of piece it is, as F names it: the category, then the type
  * when there is one — round 26's "TOP · HALF-ZIP", on the rail's title
  * and on `SAVED TO CLOSET`. Mono supplies the capitals.

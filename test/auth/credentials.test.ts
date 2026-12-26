@@ -17,7 +17,6 @@ import {
   AUTH_COPY,
   AUTH_KICKER,
   GOOGLE_BUSY,
-  NOT_LOGGED_IN,
   AccessRefused,
   AccountClosedRefusal,
   AuthRejected,
@@ -159,7 +158,7 @@ describe("signIn", () => {
     expect(thrown).toBeInstanceOf(AccessRefused);
     // R60·324: NOT LOGGED IN, the app's word.
     expect(thrown).toMatchObject({
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message: signInLimitedMessage(until),
       retry: false,
     });

@@ -5,6 +5,7 @@ import type { AttachContext } from "../../src/modules/feed/attach/attach-context
 import {
   kitChoice,
   orOnToVerdict,
+  photoRefused,
   photosNotSent,
 } from "../../src/modules/feed/attach-rules";
 import { attachKitInput } from "../../src/modules/feed/inputs";
@@ -31,6 +32,14 @@ describe("kitChoice", () => {
     const overCap = Array.from({ length: 41 }, () => ID);
     expect(attachKitInput.shape.itemIds.safeParse(overCap).success).toBe(false);
     expect(kitChoice.safeParse(overCap).success).toBe(false);
+  });
+});
+
+describe("photoRefused", () => {
+  it("follows the refusal with the kit that did attach, and the way on (#1787)", () => {
+    expect(photoRefused("That's 50 photos today.")).toBe(
+      "That's 50 photos today. Your kit is attached. To go on, remove any photo still here and press Next.",
+    );
   });
 });
 

@@ -24,7 +24,7 @@ import type { SwitchOutcome } from "./saved-switch";
 export const PUBLIC_PROFILE_LABEL = "Public profile";
 export const SHOW_CLOSET_LABEL = "Show my closet";
 export const SHOW_CLOSET_LINE =
-  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes or flags.";
+  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes, or what you marked too much or not enough.";
 
 /**
  * The status after turning the profile off while PUBLIC was the default:
@@ -40,8 +40,8 @@ export const DEFAULT_MOVED_LINE = "New runs now default to Shared.";
 export function publicProfileLine(isOn: boolean, handle: string): string {
   const address = `app.dialed.run/@${handle}`;
   return isOn
-    ? `Anyone can see your public runs at ${address}. No sign-in.`
-    : `Off. Anyone signed out who opens ${address} sees nothing. Public runs still open from their own links.`;
+    ? `Anyone can see your public runs at ${address}. No account needed.`
+    : `Off. Anyone logged out who opens ${address} sees nothing. Public runs still open from their own links.`;
 }
 
 /**

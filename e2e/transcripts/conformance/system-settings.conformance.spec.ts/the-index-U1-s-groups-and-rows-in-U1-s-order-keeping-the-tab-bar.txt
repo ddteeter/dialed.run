@@ -106,10 +106,10 @@ end of listitem, level 1, position 4, set size 4
 end of list
 list
 listitem, level 1, position 1, set size 1
-button, Sign out on this device, Signed in as @closet_# On this device
-Sign out
+button, Log out on this device, Logged in as @closet_# On this device
+Log out
 on this device
-end of button, Sign out on this device, Signed in as @closet_# On this device
+end of button, Log out on this device, Logged in as @closet_# On this device
 end of listitem, level 1, position 1, set size 1
 end of list
 end of main

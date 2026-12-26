@@ -5,6 +5,7 @@ import { user } from "../../src/db/schema-auth";
 import {
   brands,
   linkReads,
+  productLinks,
   products,
   rateLimits,
 } from "../../src/db/schema-core";
@@ -18,6 +19,7 @@ import { getOwnedItem } from "../../src/modules/closet/service";
 import { addFromTapList } from "../../src/modules/closet/tap-list";
 import {
   createItem,
+  createItemWithProduct,
   updateItemWithProduct,
   withResolvedProduct,
 } from "../../src/modules/closet/service";
@@ -383,6 +385,185 @@ describe("updateItemWithProduct", () => {
 
     expect(updated.productId).not.toBeNull();
     expect(updated.brand).toBe(brand);
+  });
+});
+
+/**
+ * A piece linked to a product that has since been renamed, as a brand's
+ * page or the Desk renames one: the garment keeps the name its runner
+ * typed.
+ */
+async function pieceOfARenamedProduct(userId: string) {
+  const brand = uniqueName("Brand");
+  const name = uniqueName("Rover");
+  const item = await createItemWithProduct(
+    db(),
+    userId,
+    top(brand, name),
+    newUlid(),
+  );
+  const productId = item.productId;
+  if (productId === null) throw new Error("the save linked no product");
+  const renamed = uniqueName("Trail");
+  await db()
+    .update(products)
+    .set({ name: renamed, normalizedName: renamed.toLowerCase() })
+    .where(eq(products.id, productId));
+  return { item, productId, brand, name };
+}
+
+describe("an edit keeps the product its piece links (#2277)", () => {
+  it("keeps a renamed product when the edit leaves the name alone, and makes no second one", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+    const spent = await spentBy(userId);
+
+    const edited = await updateItemWithProduct(db(), userId, item.id, {
+      ...top(brand, name),
+      color: "blue",
+    });
+
+    expect(edited.color).toBe("blue");
+    expect(edited.productId).toBe(productId);
+    expect(await productsMadeBy(userId)).toBe(1);
+    // No new row, so nothing counted.
+    expect(await spentBy(userId)).toBe(spent);
+  });
+
+  it("keeps it for the same name typed in another case", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(brand.toUpperCase(), name.toUpperCase()),
+    );
+
+    expect(edited.productId).toBe(productId);
+    expect(await productsMadeBy(userId)).toBe(1);
+  });
+
+  it("keeps it past the day's count, since it makes no row", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+    await db()
+      .update(rateLimits)
+      .set({ count: NEW_SHARED_ROWS_PER_RUNNER_PER_DAY })
+      .where(eq(rateLimits.subject, userId));
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(brand, name),
+    );
+
+    expect(edited.productId).toBe(productId);
+  });
+
+  it("adds the edit's link to the product it keeps, as a save's is added", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+    const productUrl = `https://shop.example/${newUlid().toLowerCase()}`;
+
+    const edited = await updateItemWithProduct(db(), userId, item.id, {
+      ...top(brand, name),
+      productUrl,
+    });
+
+    expect(edited.productId).toBe(productId);
+    const links = await db()
+      .select({ url: productLinks.url })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(links).toStrictEqual([{ url: productUrl }]);
+  });
+
+  it("resolves the product again when the edit renames the piece", async () => {
+    const userId = await runner();
+    const { item, productId, brand } = await pieceOfARenamedProduct(userId);
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(brand, uniqueName("Another")),
+    );
+
+    expect(edited.productId).not.toBeNull();
+    expect(edited.productId).not.toBe(productId);
+  });
+
+  it("resolves it again when the edit changes the brand alone", async () => {
+    const userId = await runner();
+    const { item, productId, name } = await pieceOfARenamedProduct(userId);
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(uniqueName("Other brand"), name),
+    );
+
+    expect(edited.productId).not.toBeNull();
+    expect(edited.productId).not.toBe(productId);
+  });
+
+  it("resolves it again when the edit changes the cut alone", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+
+    const edited = await updateItemWithProduct(db(), userId, item.id, {
+      ...top(brand, name),
+      gender: "women",
+    });
+
+    expect(edited.productId).not.toBeNull();
+    expect(edited.productId).not.toBe(productId);
+  });
+
+  it("resolves by the name when the product the piece links is gone", async () => {
+    const userId = await runner();
+    const { item, productId, brand, name } =
+      await pieceOfARenamedProduct(userId);
+    await db().delete(products).where(eq(products.id, productId));
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(brand, name),
+    );
+
+    expect(edited.productId).not.toBeNull();
+    expect(edited.productId).not.toBe(productId);
+  });
+
+  it("links a piece that had no product, as it always has", async () => {
+    const userId = await runner();
+    const name = uniqueName("Plain");
+    const item = await createItem(
+      db(),
+      userId,
+      garmentSchema.parse({ category: "top", name }),
+    );
+    expect(item.brand).toBeNull();
+
+    const edited = await updateItemWithProduct(
+      db(),
+      userId,
+      item.id,
+      top(uniqueName("Brand"), name),
+    );
+
+    expect(edited.productId).not.toBeNull();
   });
 });
 

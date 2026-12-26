@@ -26,7 +26,7 @@ const summaryRef = createRef<HTMLDivElement>();
 describe("a field error is marked, not reddened", () => {
   it("carries the mark in border weight, and never in hue alone", () => {
     const marked = renderToStaticMarkup(
-      <FormField name="title" label="Title" error="Give the run a name.">
+      <FormField name="title" label="Title" error="Give the run a title.">
         <input name="title" />
       </FormField>,
     );
@@ -48,7 +48,7 @@ describe("a field error is marked, not reddened", () => {
   it("never uses pink for failure — pink is action in this palette", () => {
     const markup = renderToStaticMarkup(
       <>
-        <FormField name="title" label="Title" error="Give the run a name.">
+        <FormField name="title" label="Title" error="Give the run a title.">
           <input name="title" />
         </FormField>
         <FormFailureBand
@@ -66,11 +66,11 @@ describe("a field error is marked, not reddened", () => {
     // leaving its pending state.
     const markup = renderToStaticMarkup(
       <>
-        <FormField name="title" label="Title" error="Give the run a name.">
+        <FormField name="title" label="Title" error="Give the run a title.">
           <input name="title" />
         </FormField>
         <FormFailureBand
-          failure={{ kind: "server", message: "Our end failed." }}
+          failure={{ kind: "server", message: "We had a problem on our end." }}
           onRetry={vi.fn()}
         />
       </>,
@@ -82,7 +82,7 @@ describe("a field error is marked, not reddened", () => {
     // Two live regions firing at once means one of them is lost, so the
     // message is wired by aria-describedby and FormStatus does the talking.
     const markup = renderToStaticMarkup(
-      <FormField name="title" label="Title" error="Give the run a name.">
+      <FormField name="title" label="Title" error="Give the run a title.">
         <input name="title" aria-describedby="title-message" />
       </FormField>,
     );
@@ -165,7 +165,7 @@ describe("error copy lives in the schema", () => {
     // Banned: please, invalid, error, oops, exclamation marks.
     const banned = /\b(please|invalid|error|oops)\b|!/i;
     const schemas = z.object({
-      title: z.string().min(1, "Give the run a name."),
+      title: z.string().min(1, "Give the run a title."),
       distanceM: z.number().positive("How far did you go?"),
     });
     const result = schemas.safeParse({ title: "", distanceM: 0 });

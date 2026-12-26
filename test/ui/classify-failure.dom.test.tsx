@@ -43,7 +43,7 @@ describe("classifyFailure", () => {
 
     expect(failure).toStrictEqual({
       kind: "session",
-      message: "You were signed out.",
+      message: "You were logged out.",
     });
   });
 
@@ -116,7 +116,7 @@ describe("classifyFailure", () => {
 
     expect(failure).toStrictEqual({
       kind: "server",
-      message: "Our end failed. Nothing changed.",
+      message: "We had a problem on our end. Nothing changed.",
     });
   });
 

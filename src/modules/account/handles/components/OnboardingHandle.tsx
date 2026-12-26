@@ -110,7 +110,7 @@ export function OnboardingHandle({
           onStale={onStale}
           submitLabel="Next"
           pendingLabel="Checking"
-          successMessage="Handle saved."
+          successMessage="Username saved."
           onClaimed={onFirstHandle}
         />
       ) : (

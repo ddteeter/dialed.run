@@ -167,15 +167,16 @@ describe("changePiecesInput", () => {
     ).toBe(false);
   });
 
-  it("caps the kit at the picker's cap", () => {
+  it("caps the kit at the picker's cap, in the picker's words", () => {
     const itemIds = Array.from({ length: 41 }, () => newUlid());
-    expect(
-      changePiecesInput.safeParse({
-        entryId: newUlid(),
-        itemIds,
-        seenRevision: 0,
-      }).success,
-    ).toBe(false);
+    const over = changePiecesInput.safeParse({
+      entryId: newUlid(),
+      itemIds,
+      seenRevision: 0,
+    });
+    expect(over.error?.issues.map((issue) => issue.message)).toStrictEqual([
+      "Pick 40 pieces or fewer.",
+    ]);
     expect(
       changePiecesInput.safeParse({
         entryId: newUlid(),

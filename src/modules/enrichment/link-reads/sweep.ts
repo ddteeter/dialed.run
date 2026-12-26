@@ -1,14 +1,13 @@
 import { and, eq, lt, sql } from "drizzle-orm";
-import type { drizzle } from "drizzle-orm/d1";
 
 import { linkReads } from "../../../db/schema-core";
+import type { PrimaryCoreDb } from "../../../env";
 import { nowSeconds } from "../../../lib/now";
 import { stalledPending } from "../../../lib/sql/keyed-read";
 import { redispatchEach } from "../../../lib/sql/queue-batch";
 import { abandonedBefore } from "../abandon";
+import { requestFirstRead } from "../request";
 import type { ReadLinkDeps } from "./reads";
-
-type Db = ReturnType<typeof drizzle>;
 
 /**
  * Reconciliation for a link's read (law 8c), on the product sweep's hour:
@@ -22,12 +21,12 @@ type Db = ReturnType<typeof drizzle>;
 const READ_STALL_GRACE_S = 15 * 60;
 
 export async function redispatchStalledReads(
-  db: Db,
+  db: PrimaryCoreDb,
   anomalies: string[],
   deps: Pick<ReadLinkDeps, "queue" | "captureException">,
   now = nowSeconds(),
 ): Promise<void> {
-  await abandonStalledReads(db, now);
+  await abandonStalledReads(db, now, deps);
   const stalled = await stalledPending(
     db,
     {
@@ -57,13 +56,42 @@ export async function redispatchStalledReads(
  * the next paste of the link claims it afresh (`readProductLink`) instead
  * of waiting on a read nothing is running. Nothing else waits on it, so
  * nothing is listed.
+ *
+ * A product a save named while it ran is handed to its own enrichment,
+ * as the consumer hands on one whose read failed (#2278): `String(null)`
+ * is no product's id, so a read no save named claims nothing.
+ *
+ * **The product first, then the read** (law 1): a sweep that ends between
+ * the two leaves the read `pending` for the next, which asks nothing
+ * twice. The other order would lose the product, since a `failed` read is
+ * read by no sweep. A read a save named since it was listed waits for the
+ * next sweep too.
  */
-async function abandonStalledReads(db: Db, now: number): Promise<void> {
+async function abandonStalledReads(
+  db: PrimaryCoreDb,
+  now: number,
+  deps: Pick<ReadLinkDeps, "queue" | "captureException">,
+): Promise<void> {
   const dayAgo = abandonedBefore(now);
-  await db
-    .update(linkReads)
-    .set({ status: "failed" })
-    .where(
-      and(eq(linkReads.status, "pending"), lt(linkReads.claimedAt, dayAgo)),
-    );
+  const stillAbandoned = and(
+    eq(linkReads.status, "pending"),
+    lt(linkReads.claimedAt, dayAgo),
+  );
+  const abandoned = await db
+    .select({ id: linkReads.id, productId: linkReads.productId })
+    .from(linkReads)
+    .where(stillAbandoned);
+  for (const { id, productId } of abandoned) {
+    await requestFirstRead(db, String(productId), deps);
+    await db
+      .update(linkReads)
+      .set({ status: "failed" })
+      .where(
+        and(
+          eq(linkReads.id, id),
+          stillAbandoned,
+          sql`${linkReads.productId} IS ${productId}`,
+        ),
+      );
+  }
 }

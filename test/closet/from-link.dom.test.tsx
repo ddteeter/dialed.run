@@ -67,10 +67,10 @@ describe("noReadsLeft", () => {
     );
 
     expect(container).toHaveTextContent(
-      "No reads leftYou can read this link at 8:00 PM tomorrow, or fill in the rest yourself.",
+      "Link limit reachedYou can try this link at 8:00 PM tomorrow, or fill in the rest yourself.",
     );
     expect(announce).toHaveBeenCalledWith(
-      "No reads left. You can read this link at 8:00 PM tomorrow, or fill in the rest yourself.",
+      "Link limit reached. You can try this link at 8:00 PM tomorrow, or fill in the rest yourself.",
     );
   });
 });
@@ -91,7 +91,7 @@ describe("the hi-viz chip (Design 395.3)", () => {
   // collected (#1844).
   it.each([
     ["the miss band's", () => READ_MISSED, "Couldn't read the page"],
-    ["no reads left's", () => noReadsLeft("8:00 PM"), "No reads left"],
+    ["no reads left's", () => noReadsLeft("8:00 PM"), "Link limit reached"],
   ])(
     "puts %s kicker on an ink chip, and the sentence on the page",
     (_, wordsOf, kicker) => {

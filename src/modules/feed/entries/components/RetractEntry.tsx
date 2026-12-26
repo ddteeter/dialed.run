@@ -49,17 +49,17 @@ export function RetractEntry({
     >
       <div className="flex w-full flex-col items-start gap-1 border-t border-hairline pt-4">
         {/* Drawn, not heard: alone between two controls it was a
-            one-word fragment, and the button already says "this entry"
+            one-word fragment, and the button already says "this kit"
             (#1633 A16). */}
         <Mono step="xs" className="text-muted" isUnheard>
           Yours
         </Mono>
         <ConfirmLink
-          label="Delete this entry"
+          label="Delete this kit"
           tone="owner"
-          heading="Delete this entry?"
-          body="Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone."
-          verb="Delete entry"
+          heading="Delete this kit?"
+          body="This deletes your verdict, kit and any photos for this run, for everyone. The Call stops using them. The run stays. This can't be undone."
+          verb="Delete kit"
           pendingVerb="Deleting"
           kicker="Not deleted"
           state="confirm-delete-entry"
@@ -157,7 +157,7 @@ function AskToDeletePhoto({
       <ConfirmSheet
         open
         heading={heading}
-        body="It comes off this entry for everyone. The entry and its other photos stay. This can't be undone."
+        body="This deletes the photo for everyone. Everything else on this run stays. This can't be undone."
         verb="Delete photo"
         pendingVerb="Deleting"
         state="confirm-delete-photo"

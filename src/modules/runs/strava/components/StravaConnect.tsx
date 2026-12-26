@@ -115,14 +115,14 @@ export function StravaConnect({
                 2026-11-14, on #704). */}
             <KeptOrStops word="Kept">
               {runCount === 1
-                ? "Your run, its outfit and verdict"
-                : `All ${String(runCount)} runs, their outfits and verdicts`}
+                ? "Your run, its kit and verdict"
+                : `All ${String(runCount)} runs, their kits and verdicts`}
             </KeptOrStops>
             {/* Round 25: nothing ever arrived on its own — connecting turns
                 on a reminder, so disconnecting turns off the reminder, and
                 adding runs by file is untouched. */}
             <KeptOrStops word="Kept">
-              Adding runs: upload any run&rsquo;s file here, as always
+              Adding runs: upload any run&rsquo;s file, as always
             </KeptOrStops>
             <KeptOrStops word="Stops">The reminder after each run</KeptOrStops>
           </dl>

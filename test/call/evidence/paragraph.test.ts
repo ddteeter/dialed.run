@@ -37,7 +37,7 @@ describe("kitParagraph", () => {
       ranking: [zip, piece("gloves", "hands_head", [tooMuch("gloves", 1)])],
     });
     expect(kitParagraph(call, runner)).toBe(
-      "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+      "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
     );
   });
 
@@ -49,7 +49,7 @@ describe("kitParagraph", () => {
     });
     expect(kitParagraph(call, runner)).toBeUndefined();
     expect(kitParagraph({ ...call, confidence: "probable" }, runner)).toBe(
-      "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+      "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
     );
   });
 
@@ -61,11 +61,11 @@ describe("kitParagraph", () => {
       ranking: [zip],
     });
     expect(kitParagraph(thrice, runner)).toBe(
-      "You've been too cold 3 times in this band.",
+      "You've been too cold 3 times on runs like this.",
     );
     const once = result({ evidence: [{ ...band, cold: 1 }] });
     expect(kitParagraph(once, runner)).toBe(
-      "You've been too cold once in this band.",
+      "You've been too cold once on runs like this.",
     );
   });
 
@@ -77,14 +77,14 @@ describe("kitParagraph", () => {
   it("says cold on a tie, as the board does", () => {
     const even = result({ evidence: [{ ...band, cold: 2, warm: 2 }] });
     expect(kitParagraph(even, runner)).toBe(
-      "You've been too cold twice in this band.",
+      "You've been too cold twice on runs like this.",
     );
   });
 
   it("reads only the band of this hour", () => {
     const other = { ...band, bandFloorC: 10, cold: 3 };
     expect(kitParagraph(result({ evidence: [other, band] }), runner)).toBe(
-      "You've been too cold twice in this band.",
+      "You've been too cold twice on runs like this.",
     );
     expect(kitParagraph(result({ evidence: [other] }), runner)).toBeUndefined();
     const flagged = piece("gloves", "hands_head", [tooMuch("gloves", 2, 10)]);
@@ -108,7 +108,7 @@ describe("kitParagraph", () => {
       ],
     });
     expect(kitParagraph(call, runner)).toBe(
-      "Skip the gloves — too much 3 times in this band.",
+      "Skip the gloves — too much 3 times on runs like this.",
     );
   });
 
@@ -120,7 +120,7 @@ describe("kitParagraph", () => {
       ],
     });
     expect(kitParagraph(call, runner)).toBe(
-      "Skip the mitts — too much twice in this band.",
+      "Skip the mitts — too much twice on runs like this.",
     );
   });
 
@@ -132,7 +132,7 @@ describe("kitParagraph", () => {
     ]);
     expect(
       kitParagraph(result({ kit: [zip], ranking: [zip, gloves] }), runner),
-    ).toBe("Skip the gloves — too much once in this band.");
+    ).toBe("Skip the gloves — too much once on runs like this.");
   });
 
   it("says no skip for a piece with no name", () => {
@@ -174,7 +174,7 @@ describe("the warm line", () => {
     estimate: { lowC: 5 },
   } as const;
   const vest = { pieceId: "vest", group: "outer" } as const;
-  const warmLine = "You've been too warm twice in this band.";
+  const warmLine = "You've been too warm twice on runs like this.";
 
   it("shows when the kit drops a group worn on the warm runs", () => {
     const kit = [piece("ls", "tops", [own("ls", 5)])];
@@ -256,7 +256,7 @@ describe("the warm line", () => {
     const kit = [piece("tee", "tops", [own("tee", 15)])];
     const record = { ...band, cold: 1, warm: 3 };
     expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
-      "You've been too warm 3 times in this band.",
+      "You've been too warm 3 times on runs like this.",
     );
   });
 
@@ -264,7 +264,7 @@ describe("the warm line", () => {
     const kit = [piece("ls", "tops", [own("ls", 5)])];
     const record = { ...band, cold: 1, warm: 3 };
     expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
-      "You've been too cold once in this band.",
+      "You've been too cold once on runs like this.",
     );
   });
 
@@ -272,7 +272,7 @@ describe("the warm line", () => {
     const kit = [piece("tee", "tops", [own("tee", 15)])];
     const record = { ...band, cold: 2, warm: 2 };
     expect(paragraphAfter(kit, worn(longSleeve), record)).toBe(
-      "You've been too cold twice in this band.",
+      "You've been too cold twice on runs like this.",
     );
   });
 
@@ -284,7 +284,7 @@ describe("the warm line", () => {
       ranking: [tee, piece("gloves", "hands_head", [tooMuch("gloves", 1)])],
     });
     expect(kitParagraph({ ...call, warmRuns: worn(longSleeve) }, runner)).toBe(
-      "You've been too warm twice in this band. Skip the gloves — too much once in this band.",
+      "You've been too warm twice on runs like this. Skip the gloves — too much once on runs like this.",
     );
   });
 });

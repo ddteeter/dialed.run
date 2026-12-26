@@ -423,9 +423,9 @@ describe("OwnProfile (G): past day one", () => {
         profile={ownProfile({ runCount: 1 })}
       />,
     );
-    expect(screen.queryByText("How you call it, by band")).toBeNull();
+    expect(screen.queryByText("Your verdicts by temperature")).toBeNull();
     expect(screen.queryByText("Most worn")).toBeNull();
-    expect(screen.queryByText("Recent entries")).toBeNull();
+    expect(screen.queryByText("Recent kits")).toBeNull();
     // No bands, so nothing of Visual Crossing's to credit (D-144).
     expect(queryWeatherCredit(document.body)).toBeNull();
   });
@@ -714,7 +714,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
     expect(drawnText(heading)).toBe("Next");
     expect(
       screen.getByText(
-        "Your last run has no kit yet. Add what you wore, and your closet starts learning what works at 43° and dry.",
+        "Your last run has no kit yet. Add what you wore and how it felt to start a record of what works at 43° and dry.",
       ),
     ).toHaveClass("text-lead");
     const add = screen.getByRole("link", { name: "Add your kit" });
@@ -736,7 +736,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       settings[1],
     );
     expect(screen.queryByText("No runs yet")).toBeNull();
-    expect(screen.queryByText("Recent entries")).toBeNull();
+    expect(screen.queryByText("Recent kits")).toBeNull();
   });
 
   it("says the run's own wetness and temperature, in the runner's unit", async () => {
@@ -754,7 +754,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
       />,
     );
     expect(
-      screen.getByText(/learning what works at 6° and wet\.$/u),
+      screen.getByText(/to start a record of what works at 6° and wet\.$/u),
     ).toBeVisible();
   });
 
@@ -770,7 +770,7 @@ describe("OwnProfile (G): runs but no kit on any (R55·209f)", () => {
     );
     expect(
       screen.getByText(
-        "Your last run has no kit yet. Add what you wore, and your closet starts learning what works.",
+        "Your last run has no kit yet. Add what you wore and how it felt to start a record of what works.",
       ),
     ).toBeVisible();
   });
@@ -1076,7 +1076,7 @@ describe("Follow, on the control-failure pattern", () => {
         unfollow={() => back.promise}
       />,
     );
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
     const pill = await screen.findByRole("button", { name: "Follow" });
     expect(pill).toHaveAccessibleDescription("@ana");
     // A list row keeps R55·217, which R61·334.3 does not withdraw: the 44
@@ -1228,7 +1228,7 @@ describe("Follow, on the control-failure pattern", () => {
     await user.click(screen.getByRole("button", { name: "Following" }));
 
     expect(await screen.findByText("Still following")).toBeVisible();
-    expect(screen.getByText("Our end failed.")).toBeVisible();
+    expect(screen.getByText("We had a problem on our end.")).toBeVisible();
   });
 });
 
@@ -1248,11 +1248,11 @@ describe("a follow that changed since the page loaded (#1831)", () => {
         unfollow={unfollow}
       />,
     );
-    await user.type(screen.getByLabelText("Search by name"), "an");
+    await user.type(screen.getByLabelText("Search by username"), "an");
     await screen.findByRole("button", { name: "Following" });
     // Another tab unfollowed and followed again.
     followedAt = FOLLOWED_AT + 60;
-    await user.type(screen.getByLabelText("Search by name"), "a");
+    await user.type(screen.getByLabelText("Search by username"), "a");
 
     await waitFor(async () => {
       await user.click(screen.getByRole("button", { name: "Following" }));
@@ -1267,7 +1267,7 @@ describe("RunnerSearch", () => {
   it("says nothing at rest, and lists nothing", async () => {
     await renderFeedScreen(searchScreen());
     expectTheColumn();
-    expect(screen.queryByText(/No runner called/u)).toBeNull();
+    expect(screen.queryByText(/No runner found for/u)).toBeNull();
     // Not even an empty list, which a reader hears as "list, 0 items".
     expect(screen.queryByRole("list")).toBeNull();
   });
@@ -1277,7 +1277,7 @@ describe("RunnerSearch", () => {
     const found = vi.fn(() => Promise.resolve(results("ana", "andy")));
     await renderFeedScreen(searchScreen(found));
 
-    await user.type(screen.getByLabelText("Search by name"), " An");
+    await user.type(screen.getByLabelText("Search by username"), " An");
 
     await waitFor(() => {
       expect(screen.getAllByRole("listitem")).toHaveLength(2);
@@ -1302,7 +1302,9 @@ describe("RunnerSearch", () => {
         name: "Following",
       }),
     ).toHaveAccessibleDescription("@andy");
-    expect(ana).toHaveTextContent(/^A@ana0 runsFollow\[Following\]$/u);
+    expect(ana).toHaveTextContent(
+      /^A@anaNo shared runs yetFollow\[Following\]$/u,
+    );
     // R55·217: in a list, Follow is the hairline pill and Following muted
     // text, so the page's only pink is Log a run.
     expect(anaPill).toHaveClass(
@@ -1349,14 +1351,21 @@ describe("RunnerSearch", () => {
           sharedRuns: 0,
           sharedSince: undefined,
         },
+        {
+          userId: "01D",
+          username: "runner_dee",
+          followedAt: undefined,
+          sharedRuns: 3,
+          sharedSince: undefined,
+        },
       ]),
     );
     await renderFeedScreen(searchScreen(found));
-    await user.type(screen.getByLabelText("Search by name"), "runner");
+    await user.type(screen.getByLabelText("Search by username"), "runner");
     await waitFor(() => {
-      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.getAllByRole("listitem")).toHaveLength(4);
     });
-    const [rae, ro, fresh] = screen.getAllByRole("listitem");
+    const [rae, ro, fresh, dee] = screen.getAllByRole("listitem");
     const line = within(rae ?? document.body).getByText(/41 runs/u);
     // "since Oct 2026" is bound, so a wrap never leaves the year alone.
     expect(line.textContent).toBe("41 runs\u{A0}· since\u{A0}Oct\u{A0}2026");
@@ -1368,7 +1377,13 @@ describe("RunnerSearch", () => {
     expect(within(ro ?? document.body).getByText(/^1 run/u).textContent).toBe(
       "1 run\u{A0}· since\u{A0}Oct\u{A0}2026",
     );
-    expect(within(fresh ?? document.body).getByText("0 runs")).toBeVisible();
+    expect(
+      within(fresh ?? document.body).getByText("No shared runs yet"),
+    ).toBeVisible();
+    // Runs with no date to say: the count alone, no "since".
+    expect(within(dee ?? document.body).getByText(/^3 runs/u).textContent).toBe(
+      "3 runs",
+    );
   });
 
   it("breathes its trailing label while a search is out, and only then", async () => {
@@ -1379,7 +1394,7 @@ describe("RunnerSearch", () => {
     // of the field's edge (E2-05).
     expect(screen.queryByText("Searching", { selector: "span" })).toBeNull();
 
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
     const label = screen.getByText("Searching", { selector: "span" });
     expect(label.parentElement).toHaveAttribute("aria-hidden", "true");
     expect(label.querySelectorAll(".breathe")).toHaveLength(2);
@@ -1399,7 +1414,7 @@ describe("RunnerSearch", () => {
     const user = userEvent.setup();
     const pending = Promise.withResolvers<SearchResult[]>();
     await renderFeedScreen(searchScreen(() => pending.promise));
-    const box = screen.getByLabelText("Search by name");
+    const box = screen.getByLabelText("Search by username");
     await user.type(box, "A");
     expect(screen.getByText("Searching", { selector: "span" })).toBeVisible();
     await user.clear(box);
@@ -1417,7 +1432,7 @@ describe("RunnerSearch", () => {
       ),
     );
 
-    await user.type(screen.getByLabelText("Search by name"), "An");
+    await user.type(screen.getByLabelText("Search by username"), "An");
     await screen.findByRole("link", { name: "@ana" });
     slow.reject(new TypeError("offline"));
 
@@ -1427,7 +1442,28 @@ describe("RunnerSearch", () => {
     expect(screen.getByRole("link", { name: "@ana" })).toBeVisible();
   });
 
-  it("draws No runner called for the eye while the region says it, once (#1123)", async () => {
+  it("names the handle as the search read it, with one @ (#2293)", async () => {
+    const user = userEvent.setup();
+    const found = vi
+      .fn<(prefix: string) => Promise<SearchResult[]>>()
+      .mockResolvedValue([]);
+    await renderFeedScreen(searchScreen(found));
+
+    await user.type(screen.getByLabelText("Search by username"), "@Maya");
+
+    const drawn = await screen.findByText("No runner found for @maya.", {
+      selector: "p > span",
+    });
+    expect(drawn).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^No runner found for @maya\.$/u,
+      );
+    });
+    expect(screen.queryByText(/@@/u)).toBeNull();
+  });
+
+  it("draws No runner found for for the eye while the region says it, once (#1123)", async () => {
     const user = userEvent.setup();
     const later = Promise.withResolvers<SearchResult[]>();
     const found = vi
@@ -1435,15 +1471,15 @@ describe("RunnerSearch", () => {
       .mockResolvedValueOnce([])
       .mockReturnValueOnce(later.promise);
     await renderFeedScreen(searchScreen(found));
-    const box = screen.getByLabelText("Search by name");
+    const box = screen.getByLabelText("Search by username");
 
     await user.type(box, "z");
-    const drawn = await screen.findByText("No runner called @z.", {
+    const drawn = await screen.findByText("No runner found for @z.", {
       selector: "p > span",
     });
     expect(drawn).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^No runner called @z\.$/u,
+      /^No runner found for @z\.$/u,
     );
     // Heard in the region, so the paragraph is hidden from a reader: said
     // once (the owner's rule, 2026-12-03).
@@ -1469,58 +1505,58 @@ describe("RunnerSearch", () => {
     expect(drawn).not.toHaveAttribute("aria-hidden");
     later.resolve([]);
     expect(
-      await screen.findByText("No runner called @ze.", {
+      await screen.findByText("No runner found for @ze.", {
         selector: "p > span",
       }),
     ).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("does not say No runner called over a search that then failed", async () => {
+  it("does not say No runner found for over a search that then failed", async () => {
     const user = userEvent.setup();
     const found = vi
       .fn<(prefix: string) => Promise<SearchResult[]>>()
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new TypeError("offline"));
     await renderFeedScreen(searchScreen(found));
-    const box = screen.getByLabelText("Search by name");
+    const box = screen.getByLabelText("Search by username");
 
     await user.type(box, "z");
     expect(
-      await screen.findByText("No runner called @z.", {
+      await screen.findByText("No runner found for @z.", {
         selector: "p > span",
       }),
     ).toBeVisible();
     await user.type(box, "e");
 
     expect(await screen.findByText("Didn't load")).toBeVisible();
-    expect(screen.queryByText(/No runner called/u)).toBeNull();
+    expect(screen.queryByText(/No runner found for/u)).toBeNull();
   });
 
-  it("does not say No runner called when there are runners", async () => {
+  it("does not say No runner found for when there are runners", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(searchScreen(() => Promise.resolve(results("ana"))));
 
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
 
     expect(await screen.findByRole("link", { name: "@ana" })).toBeVisible();
-    expect(screen.queryByText(/No runner called/u)).toBeNull();
+    expect(screen.queryByText(/No runner found for/u)).toBeNull();
   });
 
-  it("says No runner called @x once a search has come back empty", async () => {
+  it("says No runner found for @x once a search has come back empty", async () => {
     const user = userEvent.setup();
     await renderFeedScreen(searchScreen());
 
-    await user.type(screen.getByLabelText("Search by name"), "zed ");
+    await user.type(screen.getByLabelText("Search by username"), "zed ");
 
     expect(
-      await screen.findByText("No runner called @zed.", {
+      await screen.findByText("No runner found for @zed.", {
         selector: "p > span",
       }),
     ).toBeVisible();
     // Said in the region too: the sentence lands under the field, away
     // from where a reader is typing.
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^No runner called @zed\.$/u,
+      /^No runner found for @zed\.$/u,
     );
     expect(screen.queryByRole("list")).toBeNull();
   });
@@ -1530,7 +1566,7 @@ describe("RunnerSearch", () => {
     const pending = Promise.withResolvers<SearchResult[]>();
     await renderFeedScreen(searchScreen(() => pending.promise));
 
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
     expect(screen.getByRole("status")).toHaveTextContent(/^Searching$/u);
 
     pending.resolve(results("ana", "andy"));
@@ -1545,7 +1581,7 @@ describe("RunnerSearch", () => {
     const user = userEvent.setup();
     await renderFeedScreen(searchScreen(() => Promise.resolve(results("ana"))));
 
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
@@ -1561,7 +1597,7 @@ describe("RunnerSearch", () => {
       .mockResolvedValueOnce(results("ana"))
       .mockRejectedValueOnce(new TypeError("offline"));
     await renderFeedScreen(searchScreen(found));
-    const box = screen.getByLabelText("Search by name");
+    const box = screen.getByLabelText("Search by username");
 
     await user.type(box, "A");
     await screen.findByRole("listitem");
@@ -1577,7 +1613,7 @@ describe("RunnerSearch", () => {
     const user = userEvent.setup();
     const found = vi.fn(() => Promise.resolve(results("ana")));
     await renderFeedScreen(searchScreen(found));
-    const box = screen.getByLabelText("Search by name");
+    const box = screen.getByLabelText("Search by username");
 
     await user.type(box, "A");
     await screen.findByRole("listitem");
@@ -1585,7 +1621,7 @@ describe("RunnerSearch", () => {
     await user.type(box, "  ");
 
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.queryByText(/No runner called/u)).toBeNull();
+    expect(screen.queryByText(/No runner found for/u)).toBeNull();
     expect(found).toHaveBeenCalledTimes(1);
   });
 
@@ -1598,7 +1634,7 @@ describe("RunnerSearch", () => {
       ),
     );
 
-    await user.type(screen.getByLabelText("Search by name"), "An");
+    await user.type(screen.getByLabelText("Search by username"), "An");
     await screen.findByRole("link", { name: "@ana" });
     slow.resolve(results("Old answer"));
 
@@ -1616,15 +1652,29 @@ describe("RunnerSearch", () => {
       .mockResolvedValueOnce(results("ana"));
     await renderFeedScreen(searchScreen(found));
 
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
     expect(await screen.findByText("Didn't load")).toBeVisible();
-    expect(screen.queryByText(/No runner called/u)).toBeNull();
+    expect(screen.queryByText(/No runner found for/u)).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("link", { name: "@ana" })).toBeVisible();
     expect(found).toHaveBeenLastCalledWith("A");
     expect(screen.queryByText("Didn't load")).toBeNull();
+  });
+
+  it("asks the runner to try again when the search fails on our end", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(
+      searchScreen(() => Promise.reject(new Error("D1 went away"))),
+    );
+
+    await user.type(screen.getByLabelText("Search by username"), "A");
+
+    expect(await screen.findByText("Didn't load")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Try again."),
+    ).toBeVisible();
   });
 
   it("puts a failed follow's band under the whole row", async () => {
@@ -1636,7 +1686,7 @@ describe("RunnerSearch", () => {
         unfollow={done}
       />,
     );
-    await user.type(screen.getByLabelText("Search by name"), "A");
+    await user.type(screen.getByLabelText("Search by username"), "A");
     await user.click(await screen.findByRole("button", { name: "Follow" }));
 
     const band = await screen.findByText("Not following");

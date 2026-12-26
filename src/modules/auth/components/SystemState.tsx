@@ -250,7 +250,7 @@ export function NotFoundState({
 X1's one sentence for anything that is not there.
 */
 const NOT_FOUND_LINE =
-  "This page doesn't exist, or it's an entry its runner has made private.";
+  "This page doesn't exist, or its runner made it private.";
 
 /**
  * X1's one way out: the subject's own, else the feed signed in and Log in
@@ -320,7 +320,7 @@ export function NotFound({
 /**
  * What a read failure says, in the Form Contract's cause lines.
  *
- * *"Our end failed. Your closet is fine."* — the second sentence names the
+ * *"We had a problem on our end. Your closet is fine."* — the second sentence names the
  * screen's own thing, so it is said only where the screen has one: a tab
  * whose content is the runner's (Feed, Closet). Anywhere else the cause
  * stands alone rather than a sentence being invented for it. *"Never a
@@ -340,7 +340,9 @@ export function loaderFailureMessage(
   const { kind, message } = classifyFailure(error);
   if (kind === "network" || kind === "load") return message;
   const fine = STILL_FINE.get(tabLabel);
-  return fine === undefined ? "Our end failed." : `Our end failed. ${fine}`;
+  return fine === undefined
+    ? "We had a problem on our end."
+    : `We had a problem on our end. ${fine}`;
 }
 
 /**
@@ -495,7 +497,7 @@ export function RootCrashedState({
  *
  * **Except when the failure is the session.** A loader whose server
  * function found nobody signed in did not fail — the runner is signed out,
- * and "Our end failed" would be a lie about whose end. The Form Contract
+ * and "We had a problem on our end" would be a lie about whose end. The Form Contract
  * routes a lapsed session to sign-in, so this does too, carrying the page
  * as log-in's way back.
  */

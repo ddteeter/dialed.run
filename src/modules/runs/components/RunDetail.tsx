@@ -123,8 +123,7 @@ export function RunDetail({
           </Mono>
         </h2>
         <p className="m-0 text-body">
-          No kit yet. Without one, this run can&rsquo;t teach your closet
-          anything.
+          No kit yet. Without one, the Call can&rsquo;t use this run.
         </p>
       </div>
 

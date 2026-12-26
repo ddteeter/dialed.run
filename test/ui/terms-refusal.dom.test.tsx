@@ -335,7 +335,9 @@ describe("a refusal for being behind on the terms (D-96)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("band")).toHaveTextContent("Our end failed.");
+      expect(screen.getByTestId("band")).toHaveTextContent(
+        "We had a problem on our end.",
+      );
     });
     expect(router.state.location.pathname).toBe("/closet");
     expect(isRememberedForSession("has-handle")).toBe(true);
@@ -351,7 +353,7 @@ describe("a refusal for being behind on the terms (D-96)", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Nothing saved. Our end failed. Nothing changed.",
+        "Nothing saved. We had a problem on our end. Nothing changed.",
       );
     });
     expect(router.state.location.pathname).toBe("/closet");

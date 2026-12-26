@@ -129,7 +129,7 @@ test("WRONG? takes each field's own input, and opens a field with what was sent"
     await page.goto(`/closet/${seeded.garmentId}`);
     await hydrated(page);
     await page.getByRole("button", { name: "Wrong?" }).click();
-    const sheet = page.getByRole("dialog", { name: "What's wrong with it?" });
+    const sheet = page.getByRole("dialog", { name: "Suggest a correction" });
 
     // Nothing picked: refused in place, the field named.
     await sheet.getByRole("button", { name: "Send correction" }).click();

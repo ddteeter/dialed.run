@@ -41,6 +41,7 @@ import { didClaim } from "../../lib/sql/claim";
 import type { GaveUpWrites } from "../../lib/sql/gave-up";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { rowWhere } from "../../lib/sql/row-where";
+import { proseDayLabel } from "../../lib/dates";
 import { newUlid, type Ulid } from "../../lib/ids";
 import { nowSeconds } from "../../lib/now";
 import { firstRowWhere, hasRowWhere } from "../../lib/sql/keyed-read";
@@ -108,8 +109,10 @@ export interface ConsumerDeps {
    * handed in by the queue entry — `ops` imports this module and onboarding
    * reaches it through `ops`, so this module cannot import onboarding — and
    * so a test can make it fail. Failing, the email is not owed.
+   * Undefined for a runner with no zone known, whose clock is UTC's and
+   * says so.
    */
-  runnerTimeZone: (userId: string) => Promise<string>;
+  runnerTimeZone: (userId: string) => Promise<string | undefined>;
   /**
    * Owes a read file's deletion in the caller's batch, and pays it once
    * the batch has landed (D-116): ops' `oweImportFileDeleteInCore`, handed
@@ -306,7 +309,7 @@ function failImportWrites(
       userId: importRow.userId,
       kind: "import_failed",
       subjectId: importRow.id,
-      body: `Your run import didn't work: ${reason}`,
+      body: `Your run import didn't work. ${reason}`,
     }),
     deps.owe(
       {
@@ -347,11 +350,14 @@ export function importFailureReason(error: unknown): string {
 /**
  * A parsed run, refused when it starts more than `MAX_START_AHEAD_SECONDS`
  * past `now`: the bound a manual run has, so a file is held to it too.
- * Refused as a file that could not be read.
+ * Refused in its own words (#2293): the file was read, and exporting it
+ * again would carry the same date.
  */
 export function heldToTheClock(draft: RunDraft, now = nowSeconds()): RunDraft {
   if (draft.startedAt > now + MAX_START_AHEAD_SECONDS) {
-    throw new RunParseError("import: the run starts more than a day ahead");
+    throw new RunParseError("import: the run starts more than a day ahead", {
+      problem: "ahead",
+    });
   }
   return draft;
 }
@@ -488,6 +494,9 @@ async function didSettle(
     .where(duplicateRunWhere(importRow.userId, draft));
   const unique = rowWhere(runs, row, notExists(inWindow));
   const goes = fileGoes(deps, importRow);
+  // Read before the batch, which cannot branch: the zone the reminder
+  // names the run's day in.
+  const zone = await runnerTimeZoneOf(deps, importRow.userId);
   const saved = await runGuarded(deps.db, [
     ...guarded(deps.db, deps.db.insert(runs).select(unique), "import-run"),
     deps.db
@@ -501,7 +510,7 @@ async function didSettle(
       userId: importRow.userId,
       kind: "kit_reminder",
       subjectId: runId,
-      body: "Add your kit for the run you just imported.",
+      body: kitReminderBody(draft.startedAt, zone),
     }),
   ]);
   if (!saved.ok) return false;
@@ -812,13 +821,31 @@ async function isClaimed(db: CoreDb, job: ReminderJob): Promise<boolean> {
 const LOOKUP_FAILED = Symbol();
 
 /**
- * The runner's zone, or `LOOKUP_FAILED`. The email is secondary to the bell row, so a failed
- * lookup is reported and never fails the reminder (law 5).
+ * The bell row an import leaves: which run wants its kit, by its day in
+ * the runner's zone, since several runs look alike (the owner's wording,
+ * 2026-12-24). The run has no observation yet, so the runner's zone is the
+ * only one there is. With none known, or none that could be read, the day
+ * is not guessed: reckoned in UTC it could be a day off, so the row says
+ * what it said before.
+ */
+function kitReminderBody(
+  startedAt: number,
+  zone: string | undefined | typeof LOOKUP_FAILED,
+): string {
+  return zone === undefined || zone === LOOKUP_FAILED
+    ? "Add your kit for the run you just imported."
+    : `Add your kit for your ${proseDayLabel(startedAt, zone)} run.`;
+}
+
+/**
+ * The runner's zone, undefined when none is known, or `LOOKUP_FAILED`. The
+ * email is secondary to the bell row, so a failed lookup is reported and
+ * never fails the reminder (law 5).
  */
 async function runnerTimeZoneOf(
   deps: Pick<ConsumerDeps, "runnerTimeZone" | "captureException">,
   userId: string,
-): Promise<string | typeof LOOKUP_FAILED> {
+): Promise<string | undefined | typeof LOOKUP_FAILED> {
   try {
     return await deps.runnerTimeZone(userId);
   } catch (error) {
@@ -962,7 +989,7 @@ export async function handleImportsDlqBatch(
 }
 
 const DEAD_IMPORT_REASON =
-  "We couldn't process this import after several tries. Try uploading it again.";
+  "We couldn't finish this import after several tries. Upload the file again.";
 
 /**
  * A dead-lettered import's writes: failed, its runner told, its file's

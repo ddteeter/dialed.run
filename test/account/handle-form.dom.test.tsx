@@ -69,7 +69,7 @@ function renderForm({
       claim={claim}
       submitLabel="Next"
       pendingLabel="Checking"
-      successMessage="Handle saved."
+      successMessage="Username saved."
       onClaimed={options.withNext === false ? undefined : onClaimed}
     />,
   );
@@ -147,7 +147,7 @@ describe("Next", () => {
     expect(pressesOf(claim)).toStrictEqual([
       { username: "maya_runs", shown: undefined },
     ]);
-    expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
+    expect(screen.getByRole("status")).toHaveTextContent("Username saved.");
     // The cap's band only after the cap's answer.
     expect(screen.queryByText("Not changed")).toBeNull();
   });
@@ -161,7 +161,7 @@ describe("Next", () => {
     });
     await user.click(next());
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
+      expect(screen.getByRole("status")).toHaveTextContent("Username saved.");
     });
     expect(claim).toHaveBeenCalledOnce();
     expect(onClaimed).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe("Next", () => {
     await user.click(next());
 
     const message =
-      "You've changed your handle 3 times in 30 days. You can change it again on Mon, Dec 14.";
+      "You've changed your username 3 times in 30 days. You can change it again on Mon, Dec 14.";
     const band = await screen.findByText(message);
     const failure = band.closest("[data-part=failure-band]");
     expect(failure).toHaveTextContent(/Not changed/u);
@@ -232,7 +232,7 @@ describe("Next", () => {
     expect(band).toHaveAttribute("aria-hidden", "true");
     expect(field()).not.toHaveAttribute("aria-invalid", "true");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(screen.queryByText("Handle saved.")).toBeNull();
+    expect(screen.queryByText("Username saved.")).toBeNull();
     expect(onClaimed).not.toHaveBeenCalled();
   });
 
@@ -248,7 +248,7 @@ describe("Next", () => {
     await user.click(next());
 
     const message =
-      "You've tried 20 handles this hour. You can try again at 6:00 AM.";
+      "You've tried 20 usernames this hour. You can try again at 6:00 AM.";
     const band = await screen.findByText(message);
     expect(band.closest("[data-part=failure-band]")).toHaveTextContent(
       /Not changed/u,
@@ -283,7 +283,7 @@ describe("Next", () => {
       expect(onClaimed).toHaveBeenCalledWith("fifth_name");
     });
     expect(screen.queryAllByText(/You can change it again/u)).toStrictEqual([]);
-    expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
+    expect(screen.getByRole("status")).toHaveTextContent("Username saved.");
   });
 
   it("gives a server fault the form's band, not the field", async () => {
@@ -294,7 +294,7 @@ describe("Next", () => {
         claim={claim}
         submitLabel="Next"
         pendingLabel="Checking"
-        successMessage="Handle saved."
+        successMessage="Username saved."
       />,
     );
     const user = userEvent.setup();
@@ -319,7 +319,7 @@ describe("the submit", () => {
       expect(claim).toHaveBeenCalledOnce();
     });
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
+      expect(screen.getByRole("status")).toHaveTextContent("Username saved.");
     });
   });
 });
@@ -443,6 +443,18 @@ describe("the press (#1408)", () => {
       username: "echo",
       shown: "delta",
     });
+  });
+});
+
+describe("Settings › Username, read again (#2285)", () => {
+  it("shows the handle the page loads when it reads again", () => {
+    const claim = vi.fn<Claim>();
+    const view = render(settingsForm(claim, "alpha"));
+    expect(field()).toHaveValue("alpha");
+
+    view.rerender(settingsForm(claim, "delta"));
+
+    expect(field()).toHaveValue("delta");
   });
 });
 

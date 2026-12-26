@@ -28,7 +28,11 @@ import {
 } from "../../src/modules/auth/components/auth-page";
 import { PasswordField } from "../../src/ui/PasswordField";
 import { signIn } from "../../src/modules/auth/credentials";
-import { useGoogleSignIn } from "../../src/modules/auth/components/google-button";
+import {
+  GoogleButton,
+  useGoogleReauth,
+  useGoogleSignIn,
+} from "../../src/modules/auth/components/google-button";
 import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { useCarriedEmail } from "../../src/modules/auth/carried-email";
 import type { CarriedForm } from "../../src/lib/carried-form";
@@ -81,7 +85,7 @@ function LogIn({
   const { form, cause } = useAuthForm({
     schema: signInSchema(),
     action: signIn,
-    successMessage: "Signed in.",
+    successMessage: "Logged in.",
     labels: CREDENTIAL_LABELS,
     onSuccess: async () => {
       onSignedIn();
@@ -116,6 +120,20 @@ function LogIn({
       />
     </AuthPage>
   );
+}
+
+/**
+ * Delete account's sign-in again (ACC-9), as the account route wires it:
+ * Google's button alone, for a runner already logged in.
+ */
+function Reauth({ leave }: Readonly<{ leave: (url: string) => void }>) {
+  const google = useGoogleReauth({
+    callbackURL: "/account/data?deleting=true",
+    errorCallbackURL: "/account/data?deleting=true",
+    returnedError: undefined,
+    leave,
+  });
+  return <GoogleButton google={google} />;
 }
 
 /**
@@ -240,7 +258,7 @@ describe("Au2 · at rest", () => {
     await waitFor(() => {
       expect(onSignedIn).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Signed in.");
+    expect(screen.getByRole("status")).toHaveTextContent("Logged in.");
   });
 });
 
@@ -262,7 +280,7 @@ describe("Au3 · wrong password", () => {
     expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
     expect(part("form")).toHaveAttribute("data-state", "field-failure");
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^Not signed in\. One field needs a fix\.$/u,
+      /^Not logged in\. One field needs a fix\.$/u,
     );
     // A field failure is not a band.
     expect(document.querySelector("[data-part='failure-band']")).toBeNull();
@@ -270,7 +288,7 @@ describe("Au3 · wrong password", () => {
 });
 
 describe("Au4 · form failure", () => {
-  it("is the band above the primary, opening Not signed in, naming a fault", async () => {
+  it("is the band above the primary, opening Not logged in, naming a fault", async () => {
     const { user } = await logIn();
     client.email.mockResolvedValue({
       data: undefined,
@@ -283,7 +301,7 @@ describe("Au4 · form failure", () => {
       expect(found).not.toBeNull();
       return found;
     });
-    expect(band).toHaveTextContent("Not signed in");
+    expect(band).toHaveTextContent("Not logged in");
     expect(band).toHaveTextContent(AUTH_COPY.server);
     expect(band).not.toHaveTextContent("Nothing saved");
     // Above the primary, inside the form — the primary now Try again.
@@ -292,7 +310,7 @@ describe("Au4 · form failure", () => {
     );
     expect(part("form")).toHaveAttribute("data-state", "form-failure");
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not signed in. ${AUTH_COPY.server}`,
+      `Not logged in. ${AUTH_COPY.server}`,
     );
     // #1123 (owner, 2026-12-03): heard once, through the region. The
     // band's words are hidden while it says them, and come back on the
@@ -357,7 +375,7 @@ describe("Au4 · form failure", () => {
       },
       AUTH_COPY.network,
     ],
-  ])("opens %s band Not signed in", async (_, fails, message) => {
+  ])("opens %s band Not logged in", async (_, fails, message) => {
     fails();
     const { user } = await logIn();
     await fillAndSubmit(user);
@@ -368,7 +386,7 @@ describe("Au4 · form failure", () => {
       );
     });
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not signed in. ${message}`,
+      `Not logged in. ${message}`,
     );
   });
 
@@ -657,7 +675,7 @@ describe("Au6 · a refusal Google's round trip brought back", () => {
   it("shows the band for any code but the runner's own cancel", async () => {
     await logIn({ returnedError: "invalid_code" });
     const band = part("control-failure");
-    expect(band).toHaveTextContent("Not signed in");
+    expect(band).toHaveTextContent("Not logged in");
     expect(band).toHaveTextContent(AUTH_COPY.google);
     // Under the button, as every band Google owns is (round 29 #13).
     expect(band?.previousElementSibling).toBe(part("google-button"));
@@ -813,7 +831,7 @@ describe("item 23 · a closed account", () => {
     expect(await screen.findByText(AUTH_COPY.wrongPassword)).toBeVisible();
     expect(part("account-closed")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent(
-      /^Not signed in\. One field needs a fix\.$/u,
+      /^Not logged in\. One field needs a fix\.$/u,
     );
   });
 
@@ -861,7 +879,7 @@ describe("Au6 · Google failed", () => {
       expect(found).not.toBeNull();
       return found;
     });
-    expect(band).toHaveTextContent("Not signed in");
+    expect(band).toHaveTextContent("Not logged in");
     expect(band).toHaveTextContent(AUTH_COPY.google);
     // Au6 as round 33 draws it: a control failure, not the form's band
     // (R-128), with Try again as its one filled thing.
@@ -882,7 +900,7 @@ describe("Au6 · Google failed", () => {
     // the band is not a second one, and the page's region speaks for it.
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not signed in. ${AUTH_COPY.google}`,
+      `Not logged in. ${AUTH_COPY.google}`,
     );
     // #1123: heard once, so the band's words are hidden while the region
     // says them; Try again never is.
@@ -901,7 +919,7 @@ describe("Au6 · Google failed", () => {
       false,
     ],
   ])(
-    "says Google busy Not signed in on Au1, %s (Round 71 · 421)",
+    "says Google busy Not logged in on Au1, %s (Round 71 · 421)",
     async (_, render, isPressed) => {
       client.social.mockResolvedValue({
         data: undefined,
@@ -958,7 +976,7 @@ describe("Au6 · Google failed", () => {
 
     await screen.findByText(AUTH_COPY.server);
     expect(screen.getByRole("status")).toHaveTextContent(
-      `Not signed in. ${AUTH_COPY.server}`,
+      `Not logged in. ${AUTH_COPY.server}`,
     );
   });
 });
@@ -978,9 +996,9 @@ describe("Au7 · signed out arrival", () => {
     expect(notice).toHaveAttribute("data-state", "session-expired");
     // An ink block: a statement, not an error — no band, no yellow.
     expect(notice).toHaveAttribute("data-ground", "ink");
-    expect(notice).toHaveTextContent("You were signed out");
+    expect(notice).toHaveTextContent("You were logged out");
     expect(notice).toHaveTextContent(
-      /^You were signed outLog in and you're back on your garment\. What you typed wasn't kept\.$/u,
+      /^You were logged outLog in and you're back on your garment\. What you typed wasn't kept\.$/u,
     );
     expect(notice?.nextElementSibling).toBe(
       screen.getByRole("heading", { name: "Log in" }),
@@ -1096,7 +1114,7 @@ describe("Au7 · signed out arrival", () => {
     await logIn({ carried: "run" });
     const password = screen.getByLabelText("Password");
     expect(password).toHaveAccessibleDescription(
-      "You were signed out Log in and you're back on your run. What you typed wasn't kept.",
+      "You were logged out Log in and you're back on your run. What you typed wasn't kept.",
     );
     expect(password).toHaveAttribute(
       "aria-describedby",
@@ -1491,4 +1509,33 @@ describe("Au1 and Au2, signed-out forms: a lapsed session (Au7, D-155)", () => {
 
     expect(carriedSince()).toEqual([undefined]);
   });
+});
+
+describe("Delete account's sign-in again (ACC-9)", () => {
+  it.each([
+    [
+      "Google didn't answer",
+      { status: 502 },
+      "Not confirmedGoogle didn't answer. Try again.Try again",
+    ],
+    [
+      "the hour's Google sign-ins are taken",
+      { code: "google_busy", status: 429 },
+      "Not confirmedLots of people are using Google sign-in right now. Try again in a few minutes.",
+    ],
+  ])(
+    "says Not confirmed when %s, with no email to use instead",
+    async (_, error, band) => {
+      client.social.mockResolvedValue({ data: undefined, error });
+      render(<Reauth leave={vi.fn()} />);
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole("button", { name: "Continue with Google" }));
+
+      await waitFor(() => {
+        expect(part("control-failure")?.textContent).toBe(band);
+      });
+    },
+  );
 });

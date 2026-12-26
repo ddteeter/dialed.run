@@ -218,7 +218,7 @@ describe("the Desk's Corrections (R48·130)", () => {
       within(reason)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toContain("The maker's page says otherwise");
+    ).toContain("The brand's page says otherwise");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => {

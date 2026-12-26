@@ -235,14 +235,14 @@ describe("TapListForm", () => {
     });
   });
 
-  it("says 'enough to start' at six and not at five", async () => {
+  it("says 'enough to start' at three and not at two", async () => {
     // Advice, not a gate — so the assertion is about the words appearing,
-    // and the next test is about Next working long before them.
+    // and the next test is about Next working long before them. Three, as
+    // How it works and the empty closet say (the owner, 2026-12-24).
     const user = userEvent.setup();
-    const six = [...ENTRIES, entry("buff", "Buff")];
-    renderForm({ entries: six, fold: six.length });
+    renderForm({ fold: ENTRIES.length });
 
-    for (const row of six.slice(0, 5)) {
+    for (const row of ENTRIES.slice(0, 2)) {
       await user.click(
         screen.getByRole("checkbox", { name: row.garment.name }),
       );
@@ -250,41 +250,38 @@ describe("TapListForm", () => {
     expect(screen.getByText("Tap what you own")).toBeVisible();
     expect(screen.queryByText("Enough to start")).toBeNull();
 
-    await user.click(screen.getByRole("checkbox", { name: "Buff" }));
+    await user.click(screen.getByRole("checkbox", { name: "Running gloves" }));
     expect(screen.getByText("Enough to start")).toBeVisible();
     expect(screen.queryByText("Tap what you own")).toBeNull();
   });
 
-  it("says Enough to start once, at the tap that reaches six, and takes it back under six (#1638 A60)", async () => {
+  it("says Enough to start once, at the tap that reaches three, and takes it back under three (#1638 A60)", async () => {
     const user = userEvent.setup();
-    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
-    renderForm({ entries: seven, fold: seven.length });
+    renderForm({ fold: ENTRIES.length });
     const status = screen.getByRole("status");
     const tap = (name: string) =>
       user.click(screen.getByRole("checkbox", { name }));
 
-    for (const row of seven.slice(0, 5)) await tap(row.garment.name);
+    for (const row of ENTRIES.slice(0, 2)) await tap(row.garment.name);
     expect(status.textContent).toBe("");
 
-    await tap("Buff");
+    await tap("Running gloves");
     expect(status).toHaveTextContent(/^Enough to start\.$/u);
-    // The seventh crosses nothing.
-    await tap("Visor");
+    // The fourth crosses nothing.
+    await tap("Singlet");
     expect(status).toHaveTextContent(/^Enough to start\.$/u);
-    // Back to six: still enough, still said.
-    await tap("Visor");
+    // Back to three: still enough, still said.
+    await tap("Singlet");
     expect(status).toHaveTextContent(/^Enough to start\.$/u);
-    // Under six, the region stops saying it.
-    await tap("Buff");
+    // Under three, the region stops saying it.
+    await tap("Running gloves");
     expect(status.textContent).toBe("");
   });
 
   it("says Enough to start only at the crossing, not on a later tap after a failed save (#1638 A60)", async () => {
     const user = userEvent.setup();
-    const seven = [...ENTRIES, entry("buff", "Buff"), entry("visor", "Visor")];
     renderForm({
-      entries: seven,
-      fold: seven.length,
+      fold: ENTRIES.length,
       saveTapList: vi.fn(() => Promise.reject(new Error("D1 is down"))),
     });
     const status = screen.getByRole("status");
@@ -293,15 +290,12 @@ describe("TapListForm", () => {
     for (const name of ["Running tights", "Beanie", "Running gloves"]) {
       await tap(name);
     }
-    for (const name of ["Singlet", "Running cap", "Buff"]) {
-      await tap(name);
-    }
     expect(status).toHaveTextContent(/^Enough to start\.$/u);
     // A failed save takes the region, and the next tap clears it.
     await user.click(next());
     expect(status).toHaveTextContent(/^Nothing saved\./u);
-    // From six to seven crosses nothing, so it is not said again.
-    await tap("Visor");
+    // From three to four crosses nothing, so it is not said again.
+    await tap("Singlet");
     expect(status.textContent).toBe("");
   });
 
@@ -482,7 +476,9 @@ describe("TapListForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Beanie" }));
     await user.click(next());
 
-    expect(screen.getByText("Our end failed. Nothing changed.")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Nothing changed."),
+    ).toBeVisible();
     expect(onSaved).not.toHaveBeenCalled();
     // The taps survive the failure: nothing is cleared, so `Try again`
     // resubmits exactly what was tapped.

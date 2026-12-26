@@ -5,9 +5,9 @@ link, Back to run
 Back
 to run
 end of link, Back to run
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 :day :month #, #:# UTC
 paragraph
 #.# miles
@@ -87,12 +87,12 @@ end, Who sees this run
 radio, Private Only you., Other runners won't see this run. Its kit and verdict still count, anonymously, in the guides., checked, position 1, set size 3
 Private
 Only you.
-radio, Shared Runners signed in to dialed.run., not checked, position 2, set size 3
+radio, Shared Runners logged in to dialed.run., not checked, position 2, set size 3
 Shared
-Runners signed in to dialed.run.
-radio, Public Anyone with the link, no sign-in. Never when or where you ran., not checked, position 3, set size 3
+Runners logged in to dialed.run.
+radio, Public Anyone with the link, no account needed. Shows the day you ran, never the time or place., not checked, position 3, set size 3
 Public
-Anyone with the link, no sign-in. Never when or where you ran.
+Anyone with the link, no account needed. Shows the day you ran, never the time or place.
 end of group, Who sees this run
 Other runners won't see this run. Its kit and verdict still count, anonymously, in the guides.
 button, Change whether runs count in the guides

@@ -52,11 +52,11 @@ async function renderWithRouter(element: ReactElement) {
 }
 
 const OFF_LINE =
-  "Off. Anyone signed out who opens app.dialed.run/@maya_runs sees nothing. Public runs still open from their own links.";
+  "Off. Anyone logged out who opens app.dialed.run/@maya_runs sees nothing. Public runs still open from their own links.";
 const ON_LINE =
-  "Anyone can see your public runs at app.dialed.run/@maya_runs. No sign-in.";
+  "Anyone can see your public runs at app.dialed.run/@maya_runs. No account needed.";
 const CLOSET_LINE =
-  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes or flags.";
+  "Pieces in use, shoe mileage and retired pieces, on your public profile. Never notes, or what you marked too much or not enough.";
 const MOVED = "New runs now default to Shared.";
 
 function state(overrides: Partial<PublicProfileState>): PublicProfileState {
@@ -391,7 +391,9 @@ describe("Privacy with the PUBLIC PROFILE group (round 41 #86b)", () => {
 
     await user.click(counted);
     await waitFor(() => {
-      expect(status).toHaveTextContent(/^Not changed\. Our end failed\.$/u);
+      expect(status).toHaveTextContent(
+        /^Not changed\. We had a problem on our end\.$/u,
+      );
     });
     expect(counted).not.toBeChecked();
     expect(screen.getAllByRole("status")).toHaveLength(1);
@@ -1125,7 +1127,7 @@ describe("Privacy, each control held to its own revision (design 321)", () => {
     // A form, as A3 is: a read would start it again and take its band away.
     for (const [failure, cause] of [
       [changedSinceLoaded(), changedMessage()],
-      [new Error("D1 down"), "Our end failed. Nothing changed."],
+      [new Error("D1 down"), "We had a problem on our end. Nothing changed."],
     ] as const) {
       const user = userEvent.setup();
       const onStale = vi.fn();

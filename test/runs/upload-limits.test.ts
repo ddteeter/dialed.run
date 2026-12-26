@@ -31,14 +31,15 @@ describe("checkUpload", () => {
   it("refuses another type first, whatever its size", () => {
     expect(checkUpload({ name: "run.csv", size: 0 })).toStrictEqual({
       ok: false,
-      problem: "That's not a GPX, TCX or FIT file.",
+      problem:
+        "That's not a GPX, TCX or FIT file. Export the run in one of those formats.",
     });
   });
 
   it("refuses an empty file, and takes one of a single byte", () => {
     expect(checkUpload({ name: "run.fit", size: 0 })).toStrictEqual({
       ok: false,
-      problem: "That file is empty.",
+      problem: "That file is empty. Export the run again.",
     });
     expect(checkUpload({ name: "run.fit", size: 1 }).ok).toBe(true);
   });
@@ -74,7 +75,7 @@ describe("checkUpload", () => {
 
   it("names the format and its cap, and tells a text file's runner to export a FIT", () => {
     expect(UPLOAD_REFUSALS.tooLarge).toStrictEqual({
-      fit: "That FIT file is larger than 10 MB.",
+      fit: "That FIT file is larger than 10 MB. Enter the run by hand instead.",
       gpx: "That GPX file is larger than 25 MB. Export the run as a FIT file instead.",
       tcx: "That TCX file is larger than 25 MB. Export the run as a FIT file instead.",
     });
@@ -104,25 +105,25 @@ describe("checkUpload", () => {
 });
 
 describe("the parse sentences", () => {
-  it("are round 22's words", () => {
+  it("are the owner's words (2026-12-24)", () => {
     expect(PARSE_FAILURE_MESSAGE).toBe(
-      "We couldn't read this file. Export it again.",
+      "We couldn't read this file. Export it again, or enter the run by hand.",
     );
     expect(NO_TRACK_MESSAGE).toBe(
-      "This file has no track in it. Export the run again.",
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
   });
 });
 
 describe("parseFailureSentence", () => {
-  it("names the file when it had no track in it", () => {
-    expect(parseFailureSentence(NO_TRACK_MESSAGE, "MORNING_RUN.GPX")).toBe(
-      "MORNING_RUN.GPX has no track in it. Export the run again.",
+  it("says a file with no track in it as it was stored, naming no file", () => {
+    expect(parseFailureSentence(NO_TRACK_MESSAGE)).toBe(
+      "We couldn't find a run in this file. Export it again, or enter the run by hand.",
     );
   });
 
   it("passes any other recorded reason through as it is", () => {
-    expect(parseFailureSentence(PARSE_FAILURE_MESSAGE, "run.fit")).toBe(
+    expect(parseFailureSentence(PARSE_FAILURE_MESSAGE)).toBe(
       PARSE_FAILURE_MESSAGE,
     );
   });
@@ -130,8 +131,6 @@ describe("parseFailureSentence", () => {
   it("calls a failure with no reason unreadable", () => {
     // SQL NULL, as the column holds a failure with no reason.
     const noReason = z.null().parse(JSON.parse("null"));
-    expect(parseFailureSentence(noReason, "run.fit")).toBe(
-      PARSE_FAILURE_MESSAGE,
-    );
+    expect(parseFailureSentence(noReason)).toBe(PARSE_FAILURE_MESSAGE);
   });
 });

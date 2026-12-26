@@ -21,8 +21,7 @@ describe("words", () => {
       "warmRuns",
       "skipPiece",
       "probable",
-      "borrowedInBand",
-      "borrowedNoBand",
+      "borrowedFromRunners",
       "sourceOthers",
       "bestGuessBody",
       "moreVerdictOne",
@@ -31,9 +30,13 @@ describe("words", () => {
 
   it("lists the owner's wording", () => {
     expect(keysBy("owner")).toEqual([
+      "borrowedNoVerdicts",
+      "borrowedFromCloset",
       "answerFlagged",
       "answerLeftOut",
+      "answerLeftOutNoRuns",
       "answerRanked",
+      "answerRankedNoForecast",
       "answerDialedOnly",
       "answerDialedBoth",
     ]);
@@ -74,7 +77,6 @@ describe("words", () => {
       "noVerdictsSaid",
       "confidentSaid",
       "probableSaid",
-      "borrowedInBandSaid",
     ]);
     for (const key of said) {
       const text = words[key as keyof typeof words].text;

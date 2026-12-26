@@ -16,7 +16,7 @@ import copyright from "../../../../docs/legal/copyright.md?raw";
 import privacyPolicy from "../../../../docs/legal/privacy-policy.md?raw";
 import terms from "../../../../docs/legal/terms.md?raw";
 import { bellState, type BellState } from "../../notifications";
-import { runsAwaitingVerdict } from "../../runs";
+import { runsAwaitingVerdict } from "../../runs/awaiting";
 import type { LegalSlug } from "../inputs";
 import { parseLegalDoc, publishedText, type LegalDoc } from "./legal-markdown";
 

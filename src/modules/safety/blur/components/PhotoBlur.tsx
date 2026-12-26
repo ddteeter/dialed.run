@@ -627,7 +627,7 @@ function BlurBody({
         field={blurFieldProps}
       />
       <p className="text-micro text-quiet">
-        Happens on your device, before upload.
+        Blurring happens on your device, before upload.
       </p>
 
       {/* Visible copy, and **not a live region any more**. It was a second
@@ -690,7 +690,7 @@ function BlurSurface({
             ref={(node) => {
               onCanvas(node ?? undefined);
             }}
-            aria-label="Outfit photo. Tap a spot to blur it."
+            aria-label="Your photo. Tap a spot to blur it."
             className="block h-auto w-full cursor-crosshair"
             onClick={(event) => {
               const point = toImageCoordinates(
@@ -810,8 +810,8 @@ function BlurCells({
         })}
       </div>
       <p className="m-0 text-small text-label">
-        Blur by area. Ink = blurred. The focused cell outlines its ninth of the
-        photo.
+        Pick a square to blur that part of the photo. A check means it&apos;s
+        blurred.
       </p>
     </div>
   );

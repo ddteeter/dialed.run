@@ -722,7 +722,7 @@ describe("FailureBand's other endings", () => {
     render(
       <FailureBand
         kicker="Not marked"
-        message="Our end failed."
+        message="We had a problem on our end."
         onRetry={onRetry}
       />,
     );
@@ -3341,7 +3341,7 @@ describe("a message drawn in marks is said in words (R-179)", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Username — Handles can't start with an underscore.",
+        name: "Username — Usernames can't start with an underscore.",
       }),
     ).toBeVisible();
     // A message drawn in plain words is said as it is.

@@ -153,7 +153,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "username",
-        about: "your handle, without the @.",
+        about: "your username, without the @.",
         value: (row) => row.profile?.username,
       },
       {
@@ -198,7 +198,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       {
         name: "public_profile",
         about:
-          "true if anyone, signed in or not, can see your public runs on your profile.",
+          "true if anyone, logged in or not, can see your public runs on your profile.",
         value: (row) => row.profile?.publicProfile,
       },
       {
@@ -264,7 +264,8 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "conditions_from",
-        about: "visualcrossing, or manual for the band you set yourself.",
+        about:
+          "visualcrossing, or manual for the temps and sky you set yourself.",
         value: (run) => run.conditions?.source,
       },
       {
@@ -302,7 +303,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "sky",
-        about: "the sky you picked, for a band you set.",
+        about: "the sky you picked, if you set the conditions yourself.",
         value: (run) => run.conditions?.sky,
       },
       {
@@ -336,7 +337,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       {
         name: "audience",
         about:
-          "who can see this run's kit and verdict: public means anyone with the link, signed in or not, shared means any runner on dialed.run, private means other runners don't see it.",
+          "who can see this run's kit and verdict: public means anyone with the link, logged in or not, shared means any runner on dialed.run, private means other runners don't see it.",
         value: (entry) => entry.audience,
       },
       {
@@ -410,17 +411,17 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       { name: "size", about: "its size.", value: (garment) => garment.size },
       {
         name: "color",
-        about: "the colour family.",
+        about: "the color family.",
         value: (garment) => garment.color,
       },
       {
         name: "color_name",
-        about: "the colour's name.",
+        about: "the color's name.",
         value: (garment) => garment.colorName,
       },
       {
         name: "color_hex",
-        about: "the colour, as a hex code.",
+        about: "the color, as a hex code.",
         value: (garment) => garment.colorHex,
       },
       {
@@ -540,7 +541,7 @@ export function buildSheets(rows: ExportRows): ExportSheets {
       },
       {
         name: "created_at",
-        about: "when you made it (UTC).",
+        about: "when you created it (UTC).",
         value: (token) => token.createdAt,
       },
       {

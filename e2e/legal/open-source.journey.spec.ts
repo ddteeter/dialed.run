@@ -42,7 +42,7 @@ test("the open-source page: groups by licence, search, the notices and the tools
       name: "Projects under the MIT License",
     }),
   });
-  await mit.getByText("Read the MIT licence").click();
+  await mit.getByText("Read the MIT license").click();
   await expect(mit.locator("details p").first()).toContainText(
     "Permission is hereby granted",
   );

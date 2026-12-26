@@ -5,7 +5,6 @@ import type { ComponentType, JSX } from "react";
 import { ACTION_PILL, Mono, PathWords, Wordmark } from "../../../../ui";
 import type { BellState } from "../../../notifications";
 import {
-  COMING_NEXT,
   GUIDES,
   GUIDES_LEAD,
   INVITE_ONLY,
@@ -16,6 +15,8 @@ import {
   QUESTIONS,
   SECTIONS,
   STEPS,
+  THE_CALL,
+  THE_CALL_LEAD,
   WORDMARK,
 } from "../how-it-works-copy";
 import type { Inline } from "../how-it-works-copy";
@@ -95,9 +96,10 @@ function Loop(): JSX.Element {
         ))}
       </ol>
       <p className="m-0">{LOOP_CLOSE}</p>
-      {/* 163a: a promise reads apart from what is built today. */}
+      {/* 163a drew a promise apart from the steps; the Call is built
+          now and keeps the inset (the part's name is the board's). */}
       <p data-part="coming-next" className="m-0 bg-panel px-4 py-3">
-        <strong>Coming next:</strong> <Inlines inlines={COMING_NEXT} />
+        <strong>{THE_CALL_LEAD}</strong> <Inlines inlines={THE_CALL} />
       </p>
     </>
   );

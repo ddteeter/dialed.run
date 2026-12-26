@@ -119,7 +119,7 @@ describe("PasteBox", () => {
     expect(screen.getByRole("status")).toHaveTextContent("2 drafts added.");
 
     const notLinks = screen.getByText(
-      "These lines aren't links.",
+      "We couldn't use these lines. Each one needs a full link, starting with https://.",
     ).parentElement;
     expect(notLinks).toHaveAttribute("data-part", "not-links");
     expect(
@@ -129,7 +129,7 @@ describe("PasteBox", () => {
     expect(noRoom).toHaveAttribute("data-part", "no-room");
     expect(
       within(noRoom ?? document.body).getByText(
-        "Up to 50 a paste, and 100 drafts at once. Add or remove some, then read these.",
+        "We read 50 links at a time and keep up to 100 drafts. If you have 100, add some to your closet or remove some first, then try these again.",
       ),
     ).toBeVisible();
     expect(
@@ -171,6 +171,19 @@ describe("PasteBox", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("1 draft added.");
     expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("says no new drafts were added when every link was one already", async () => {
+    const paste = vi.fn(() => Promise.resolve(NOTHING_LEFT));
+    render(<PasteBox paste={paste} onPasted={vi.fn()} isFull={false} />);
+    fireEvent.change(box(), { target: { value: "https://a.example/1" } });
+    await userEvent.click(screen.getByRole("button", { name: "Read 1 link" }));
+    await waitFor(() => {
+      expect(box()).toHaveValue("");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /^No new drafts added\.$/u,
+    );
   });
 
   it("refuses a paste too long to read, on the box", async () => {
@@ -303,7 +316,7 @@ function many(count: number): DraftRow[] {
 }
 
 const KEEP_READING =
-  "Drafts still reading stay here, and keep reading if you leave.";
+  "Drafts we’re still reading stay here, and we’ll keep going if you leave.";
 
 describe("BulkPaste", () => {
   it("shows no list before there is a draft", async () => {
@@ -542,8 +555,9 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
     await renderBulk([waiting("w1", DAY), waiting("w2", DAY - 60), FILLED]);
     const [link] = await screen.findAllByRole("link");
     expectChip(
-      within(link ?? document.body).getByText("No reads left").parentElement,
-      "No reads left",
+      within(link ?? document.body).getByText("Link limit reached")
+        .parentElement,
+      "Link limit reached",
     );
     expect(link).not.toHaveTextContent("Couldn't read the page");
     // No sub-line at all: the tag says why.
@@ -551,7 +565,7 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
     expect(screen.getByText("1 filled · 2 needs you")).toBeVisible();
     expect(
       screen.getByText(
-        /^You can read these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
+        /^You can try these at \d{1,2}:\d{2} [AP]M tomorrow, or add them by hand\.$/u,
       ),
     ).toHaveAttribute("data-part", "reads-back");
     expect(screen.queryByRole("button", { name: /^Read \d/u })).toBeNull();
@@ -572,7 +586,7 @@ describe("BulkPaste: drafts out of reads (395.7, Design 398)", () => {
       answers: [READING],
       readWaiting,
     });
-    expect(screen.queryByText(/You can read these at/u)).toBeNull();
+    expect(screen.queryByText(/You can try these at/u)).toBeNull();
     const read = await screen.findByRole("button", { name: "Read 2 links" });
     expect(read).toHaveClass("target", ...INK_PILL.split(" "));
     await userEvent.click(read);

@@ -734,6 +734,48 @@ describe("F when the read missed", () => {
     expect(nameBox()).not.toHaveAttribute("placeholder");
   });
 
+  it("says a link that is not allowed on its field, with no band saying it stays (#2292)", async () => {
+    renderLinked({ state: "unread", values: {}, isDenied: true });
+    await elapse(0);
+
+    expect(band()).toBeNull();
+    expect(status()).not.toHaveTextContent(MISSED_SAID);
+    expect(linkBox()).toHaveAttribute("aria-invalid", "true");
+    expect(linkBox()).toHaveAccessibleDescription(
+      /That link isn't allowed here\. Remove it to save the rest\./u,
+    );
+  });
+
+  it("shows no band for a read that missed on a link not allowed since (#2292)", async () => {
+    renderLinked({ readId: "R1", state: "missed", values: {}, isDenied: true });
+    await elapse(0);
+
+    expect(band()).toBeNull();
+    expect(linkBox()).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("opens a link that is allowed with nothing said on its field", async () => {
+    renderLinked({ state: "unread", values: {} });
+    await elapse(0);
+
+    expect(linkBox()).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("opens Edit with its stored errors, whatever its link (#2292)", async () => {
+    renderLinked(undefined, {
+      stored: {
+        errors: {
+          productUrl:
+            "That link isn't allowed here. Remove it to save the rest.",
+        },
+        placeholders: {},
+      },
+    });
+    await elapse(0);
+
+    expect(linkBox()).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("leaves focus where the runner is when it appears", async () => {
     const poll = polling(answer("missed"));
     renderLinked({ readId: "R1", state: "pending", values: {}, poll });

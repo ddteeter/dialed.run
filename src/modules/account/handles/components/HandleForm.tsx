@@ -14,6 +14,7 @@ import {
   useFormSubmit,
   useIdempotencyKey,
 } from "../../../../ui";
+import { useLoadedState } from "../../../../ui/loaded-state";
 import { capRefusal, capSaid, HANDLE_COPY, takenMessage } from "../handle-copy";
 import { whileFresh } from "../../../../lib/seen-revision";
 import type { HandleClaim } from "../username";
@@ -159,7 +160,8 @@ export function HandleForm({
     (() => {
       // Settings › Username stays on its page: the status says it saved.
     });
-  const [typed, setTyped] = useState(initial);
+  // Follows the handle the page loads (#2285), as `shown` does.
+  const [typed, setTyped] = useLoadedState(initial);
   const press = useClaimPress(shown);
   // The last refused claim; drawn only when it is the cap's.
   const [limited, setLimited] = useState<HandleClaim | undefined>();

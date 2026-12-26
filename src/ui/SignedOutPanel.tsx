@@ -56,7 +56,7 @@ export function SignedOutPanel({
   heading: string;
   /**
   The bar's right side, for a page a logged-in runner sees in this frame:
-  "Signed in" in place of Log in and Request access (R58·267).
+  "Logged in" in place of Log in and Request access (R58·267).
   */
   intoApp?: ReactNode;
   /**

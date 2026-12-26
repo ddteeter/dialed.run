@@ -145,9 +145,10 @@ describe("cityLookupInput", () => {
     expect(blank.error?.issues.map((issue) => issue.message)).toStrictEqual([
       "Type the city you run in.",
     ]);
-    expect(cityLookupInput.safeParse({ label: "a".repeat(121) }).success).toBe(
-      false,
-    );
+    const long = cityLookupInput.safeParse({ label: "a".repeat(121) });
+    expect(long.error?.issues.map((issue) => issue.message)).toStrictEqual([
+      "Type just the city and its state or country.",
+    ]);
     expect(cityLookupInput.safeParse({ label: "a".repeat(120) }).success).toBe(
       true,
     );

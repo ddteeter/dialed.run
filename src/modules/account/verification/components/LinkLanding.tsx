@@ -59,7 +59,10 @@ export function landingCopy(
             tone: "done",
             heading: "Email confirmed",
             ...(isSignedIn
-              ? { body: "Your runs can go on the feed now.", action: "feed" }
+              ? {
+                  body: "New runs follow your sharing setting. Runs you've already logged stay private until you share them.",
+                  action: "feed",
+                }
               : {
                   body: "Your address is confirmed. Log in and your runs can go on the feed.",
                   action: "log-in-to-feed",
@@ -87,8 +90,8 @@ export function landingCopy(
       return {
         kicker: "Link expired",
         tone: "expired",
-        heading: "That link has run out",
-        body: "Links work for 24 hours. Log in and we'll send a fresh one.",
+        heading: "That link has expired",
+        body: "Links expire after 24 hours, and a newer one replaces the old. Log in to ask for another.",
         action: "log-in",
       };
     }

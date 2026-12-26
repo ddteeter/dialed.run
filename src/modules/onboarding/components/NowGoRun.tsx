@@ -26,8 +26,8 @@ const PROMISES: readonly string[] = [
   // Round 35 #46: qualified, as M1 step 01 was, because R2b lets a runner
   // set conditions when the archive has no record for the hour.
   "Weather comes with each run, fetched for when and where you ran.",
-  "Each piece learns the range it actually works in, for you.",
-  `After ${String(CALL_VERDICT_THRESHOLD)} verdicts we start making the call for you.`,
+  "Each piece shows the temps it really works in for you.",
+  `After ${String(CALL_VERDICT_THRESHOLD)} verdicts, the Call tells you what to wear.`,
 ];
 
 /**
@@ -77,7 +77,7 @@ export function NowGoRun({
       <div className="flex flex-col gap-5 desk:max-w-column">
         <p className="m-0 text-lead">
           Next time you finish a run, upload it and tell us what you wore.
-          That&rsquo;s the whole loop.
+          That&rsquo;s all there is to it.
         </p>
 
         <div className="flex flex-col gap-3">

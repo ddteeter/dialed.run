@@ -5,6 +5,7 @@ import { THEME_CHOICES } from "../lib/contracts";
 import type { ThemeChoice } from "../lib/contracts";
 import { applyTheme } from "../lib/browser/theme";
 import { ChoiceList, FailureBand } from "./form";
+import { useLoadedState } from "./loaded-state";
 import type { FieldProps } from "./use-form-submit";
 
 /**
@@ -97,7 +98,8 @@ export function ThemeSwitch({
   initial: ThemeChoice;
   save: SaveTheme;
 }>): JSX.Element {
-  const [choice, setChoice] = useState(initial);
+  // Follows the choice the page loads (#2285).
+  const [choice, setChoice] = useLoadedState(initial);
   const { failed, store } = useThemeSave(save);
   const bandId = useId();
   const field = (name: string): FieldProps => ({

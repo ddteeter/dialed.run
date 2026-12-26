@@ -4,7 +4,7 @@ heading, Log a run, level 1
 link, Notifications, # new
 Notifications, # new
 end of link, Notifications, # new
-button, Replace, Parsed, morning_run.gpx
+button, Replace, Loaded, morning_run.gpx
 paragraph
 #.# miles, # minutes
 end of paragraph
@@ -14,8 +14,8 @@ paragraph
 end of paragraph
 form
 Start time
-Start time, #:#, The file said #:#. Change it if your watch's clock was off.
-The file said #:#. Change it if your watch's clock was off.
+Start time, #:#, The start time is #:#. Change it if your watch's clock was off.
+The start time is #:#. Change it if your watch's clock was off.
 button, Get weather
 Get weather
 end of button, Get weather
@@ -33,7 +33,7 @@ end of paragraph
 link, Weather data provided by Visual Crossing
 link, What did you wear?
 status
-Parsed morning_run.gpx. Weather found.
+Loaded morning_run.gpx. Weather found.
 end of status
 paragraph
 No file?

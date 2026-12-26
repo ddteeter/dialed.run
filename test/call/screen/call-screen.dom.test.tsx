@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { CallResult } from "../../../src/modules/call/contract";
 import { CallScreen } from "../../../src/modules/call/screen/components/CallScreen";
 import { drawn } from "../../../src/modules/call/screen/facts";
+import { renderWithRouter } from "../../modules/run-fixtures";
 import { drawnText, saidText } from "../../modules/spoken-text";
 import { violations } from "../../ui/axe";
 import {
@@ -29,6 +31,13 @@ const WHEN = "Tomorrow · 6:10 AM · Steady";
  */
 const SENTENCE =
   "There's no forecast for this hour, so this Call comes from all your runs.";
+
+/**
+ * C0a's sentence for a runner with no place, so never a forecast (the
+ * owner's wording, 2026-12-24).
+ */
+const NO_PLACE =
+  "We don't know where you run, so there's no forecast. This Call comes from all your runs.";
 
 // `null` without the literal, as the repo's other tests write it.
 const NOTHING = z.null().parse(JSON.parse("null"));
@@ -119,10 +128,10 @@ describe("B2, a probable Call", () => {
     const heading = partOrThrow("heading");
 
     expect(drawnText(heading)).toBe(
-      `${WHEN}Probably wearPROBABLE · 4 RUNS IN BAND`,
+      `${WHEN}Probably wearPROBABLE · 4 RUNS LIKE THIS`,
     );
     expect(saidText(heading)).toBe(
-      `${WHEN}Probably wearProbable, 4 runs in band`,
+      `${WHEN}Probably wearProbable, 4 runs like this`,
     );
   });
 
@@ -139,8 +148,8 @@ describe("B2, a probable Call", () => {
         said: "Winter tightsToo much once, 32 to 41 degrees",
       },
       {
-        drawn: "Thermal beanieCLIMATE COHORT · 78% AT 32–41°",
-        said: "Thermal beanieClimate cohort, 78 percent at 32 to 41 degrees",
+        drawn: "Thermal beanieRUNNERS IN YOUR CLIMATE · 78% AT 32–41°",
+        said: "Thermal beanieRunners in your climate, 78 percent at 32 to 41 degrees",
       },
       {
         drawn: "Trail socksNO VERDICTS YET",
@@ -181,7 +190,7 @@ describe("B2, a probable Call", () => {
     const { view } = draw(probableCall());
 
     expect(partOrThrow("paragraph").textContent).toBe(
-      "You've been too cold twice in this band. Skip the gloves — too much twice in this band.",
+      "You've been too cold twice on runs like this. Skip the gloves — too much twice on runs like this.",
     );
     expect(partOrThrow("paragraph").textContent).toBe(view.paragraph);
   });
@@ -229,10 +238,10 @@ describe("B2, a confident Call", () => {
 
     expect(headline()).toHaveAccessibleName("Wear this");
     expect(drawnText(heading)).toBe(
-      `${WHEN}Wear thisCONFIDENT · 11 RUNS IN BAND`,
+      `${WHEN}Wear thisCONFIDENT · 11 RUNS LIKE THIS`,
     );
     expect(saidText(heading)).toBe(
-      `${WHEN}Wear thisConfident, 11 runs in band`,
+      `${WHEN}Wear thisConfident, 11 runs like this`,
     );
   });
 });
@@ -243,7 +252,7 @@ describe("B2 with nothing in the slots", () => {
     render(<CallScreen view={view} facts={facts} />);
 
     expect(drawnText(partOrThrow("heading"))).toBe(
-      "Probably wearPROBABLE · 4 RUNS IN BAND",
+      "Probably wearPROBABLE · 4 RUNS LIKE THIS",
     );
     // No empty line stands where the hour line would: the verb, then the chip.
     expect(
@@ -354,10 +363,10 @@ describe("C1b, a borrowed Call at home", () => {
     expect(field).toHaveAttribute("data-ground", "ink");
     expect(field).toHaveClass("bg-ground", "text-hiviz-text", "text-body");
     expect(drawnText(field)).toBe(
-      "You've logged 0 runs at feels 77–86°. This comes from runners in your climate, not from you.",
+      "No verdicts from you yet for an hour like this. This comes from runners in your climate, not from you.",
     );
     expect(saidText(field)).toBe(
-      "You've logged 0 runs at feels like 77 to 86 degrees. This comes from runners in your climate, not from you.",
+      "No verdicts from you yet for an hour like this. This comes from runners in your climate, not from you.",
     );
     expect(drawnText(field)).toBe(view.header.body?.shown);
   });
@@ -409,8 +418,8 @@ describe("C1b, a borrowed Call at home", () => {
       })),
     );
     expect(kitRows().map((row) => row.drawn)).toStrictEqual([
-      "SingletCLIMATE COHORT · 81% AT 77–86°",
-      "Split shortsCLIMATE COHORT · 74% AT 77–86°",
+      "SingletRUNNERS IN YOUR CLIMATE · 81% AT 77–86°",
+      "Split shortsRUNNERS IN YOUR CLIMATE · 74% AT 77–86°",
       "Mesh capWORKS AT 68–90°",
     ]);
   });
@@ -468,7 +477,7 @@ describe("C0a, a Call with no forecast", () => {
     expect(drawnText(partOrThrow("heading"))).toBe(
       `${WHEN}No forecastProbably wear${SENTENCE}PROBABLE · 23 RUNS`,
     );
-    expect(container.textContent).not.toMatch(/in band/iu);
+    expect(container.textContent).not.toMatch(/like this/iu);
   });
 
   it("has no paragraph and no borrowed field, and still offers the why-nots", () => {
@@ -495,7 +504,7 @@ describe("C0a, a Call with no forecast", () => {
   it("draws NO FORECAST and its note over a header with a body, and no borrowed field", () => {
     // No scorer sends this: with no forecast confidenceOf answers
     // `probable`, never `borrowed`. The header would still carry a body
-    // (borrowedNoBand), and no forecast is what the screen draws.
+    // (where the kit came from), and no forecast is what the screen draws.
     const call: CallResult = { ...noForecastCall(), confidence: "borrowed" };
     const { view } = draw(call);
     expect(view.header.kind === "call" && view.header.body).toBeTruthy();
@@ -512,6 +521,46 @@ describe("C0a, a Call with no forecast", () => {
     const { container } = draw(noForecastCall());
 
     expect(await violations(container)).toStrictEqual([]);
+  });
+});
+
+describe("C0a for a runner with no place", () => {
+  it("says there is no forecast until a place is added, and leads to where one is", async () => {
+    const { view, facts } = drawnFrom(noForecastCall());
+    const { router, container } = await renderWithRouter(
+      <CallScreen
+        view={view}
+        facts={{ ...facts, hasPlace: false }}
+        slots={{ when: WHEN, sameConditions: undefined }}
+      />,
+    );
+
+    expect(await screen.findByText(NO_PLACE)).toHaveClass(
+      "text-body",
+      "text-quiet",
+    );
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    const note = partOrThrow("no-forecast");
+    expect(drawnText(note)).toBe(
+      `${NO_PLACE}Add where you runPROBABLE · 23 RUNS`,
+    );
+    expect(await violations(container)).toStrictEqual([]);
+
+    await userEvent
+      .setup()
+      .click(within(note).getByRole("link", { name: "Add where you run" }));
+    expect(router.state.location.pathname).toBe(
+      "/onboarding/settings/calibration",
+    );
+  });
+
+  it("keeps the failed forecast's sentence, with no link, for a runner with a place", () => {
+    const { view, facts } = drawnFrom(noForecastCall());
+    render(<CallScreen view={view} facts={{ ...facts, hasPlace: true }} />);
+
+    expect(screen.getByText(SENTENCE)).toBeVisible();
+    expect(screen.queryByText(NO_PLACE)).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
 

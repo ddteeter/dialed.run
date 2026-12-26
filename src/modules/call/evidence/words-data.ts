@@ -36,11 +36,11 @@ export const words = {
   // not a temperature, so the band takes the number's place.
   cohortClimate: {
     origin: "guess",
-    text: "CLIMATE COHORT · [{percent}%] AT [{band}]",
+    text: "RUNNERS IN YOUR CLIMATE · [{percent}%] AT [{band}]",
   },
   cohortClimateSaid: {
     origin: "said",
-    text: "Climate cohort, {percent} percent at {band}",
+    text: "Runners in your climate, {percent} percent at {band}",
   },
   cohortEveryone: {
     origin: "guess",
@@ -61,18 +61,18 @@ export const words = {
   // C0a: "You've been too cold twice in this band."
   coldRuns: {
     origin: "board",
-    text: "You've been too cold {times} in this band.",
+    text: "You've been too cold {times} on runs like this.",
   },
   // The owner's warm mirror of C0a's cold sentence (Q10, 2026-11-26).
   warmRuns: {
     origin: "guess",
-    text: "You've been too warm {times} in this band.",
+    text: "You've been too warm {times} on runs like this.",
   },
   // C0a: "Skip gloves — too much at 41° last week." The contract carries
   // a count, not a date or a temperature.
   skipPiece: {
     origin: "guess",
-    text: "Skip the {name} — too much {times} in this band.",
+    text: "Skip the {name} — too much {times} on runs like this.",
   },
 
   // ---- the reading ----------------------------------------------------------
@@ -82,27 +82,35 @@ export const words = {
 
   // ---- the header ---------------------------------------------------------
   // C0a: "CONFIDENT · 11 RUNS IN BAND".
-  confident: { origin: "board", text: "CONFIDENT · [{runs}] IN BAND" },
-  confidentSaid: { origin: "said", text: "Confident, {runs} in band" },
-  probable: { origin: "guess", text: "PROBABLE · [{runs}] IN BAND" },
-  probableSaid: { origin: "said", text: "Probable, {runs} in band" },
+  confident: { origin: "board", text: "CONFIDENT · [{runs}] LIKE THIS" },
+  confidentSaid: { origin: "said", text: "Confident, {runs} like this" },
+  probable: { origin: "guess", text: "PROBABLE · [{runs}] LIKE THIS" },
+  probableSaid: { origin: "said", text: "Probable, {runs} like this" },
   // C1b. The heading's tag (Round 63, 371), typed in sentence case and
   // drawn in capitals by `Mono`, so the heading is heard "Borrowed call".
   borrowed: { origin: "board", text: "Borrowed call" },
-  // C1b: "You've logged 0 runs above 72°. This comes from Denver runners
-  // at 84°, not from you." A sentence names its band as feels-like
-  // (R65·378: "at feels 32–41°"), said as a measured line says "feels".
-  borrowedInBand: {
-    origin: "guess",
-    text: "You've logged {runs} at feels {band}. This comes from {source}, not from you.",
-  },
-  borrowedInBandSaid: {
-    origin: "said",
-    text: "You've logged {runs} at feels like {band}. This comes from {source}, not from you.",
-  },
-  borrowedNoBand: {
+  // C1b's "You've logged 0 runs above 72°. This comes from Denver runners
+  // at 84°, not from you." is not built: a borrowed Call with a forecast
+  // opens on `borrowedNoVerdicts` below, whoever it leans on (the owner,
+  // 2026-12-24, #2300). Where the kit came from, when a cohort share is
+  // behind a pick:
+  borrowedFromRunners: {
     origin: "guess",
     text: "This comes from {source}, not from you.",
+  },
+  // No count of runs is given, since the Call's count (judged runs at
+  // effort, in the same rain) is not the one the runner sees elsewhere
+  // (#2282, #2283, #2300). `{from}` says where the kit came from: other
+  // runners, or with no cohort share behind any pick the closet's own
+  // estimated ranges, and then no other runner is credited. The owner's
+  // two sentences (2026-12-24), the second also said alone.
+  borrowedNoVerdicts: {
+    origin: "owner",
+    text: "No verdicts from you yet for an hour like this. {from}",
+  },
+  borrowedFromCloset: {
+    origin: "owner",
+    text: "This comes from your closet's estimated ranges, not your runs.",
   },
   // C0b: "Runners in your climate mostly go long-sleeve…".
   sourceClimate: { origin: "board", text: "runners in your climate" },
@@ -133,25 +141,37 @@ export const words = {
   whyNotQuestion: { origin: "board", text: "Why not the {name}?" },
   answerFlagged: {
     origin: "owner",
-    text: "You marked the {name} too much {times} in this band.",
+    text: "You marked the {name} too much {times} on runs like this.",
   },
   // Round 69, 365.1: both in the owner's "in this band" shape (owner,
   // 2026-12-06; "the {name}" so a plural reads right, owner, 2026-12-07).
   answerLeftOut: {
     origin: "owner",
-    text: "Your runs in this band don't call for the {name}.",
+    text: "Your runs like this don't call for the {name}.",
   },
+  // #2283 (owner, 2026-12-24): an answer cites only runs there are. With
+  // no run of the runner's in the band, or no forecast and so no band:
+  answerLeftOutNoRuns: {
+    origin: "owner",
+    text: "Nothing in your runs calls for the {name} yet.",
+  },
+  // The chosen piece has no record in the band, so its rank came from its
+  // estimate; with no forecast there is no band for "here" to mean.
   answerRanked: {
     origin: "owner",
-    text: "The {chosen} ranked higher on your runs in this band.",
+    text: "The {chosen} ranked higher on estimated range. No verdicts here yet.",
+  },
+  answerRankedNoForecast: {
+    origin: "owner",
+    text: "The {chosen} ranked higher across all your runs.",
   },
   answerDialedOnly: {
     origin: "owner",
-    text: "The {chosen}: dialed {dialed} of {of} in this band. No verdicts here yet for the {name}.",
+    text: "The {chosen}: dialed {dialed} of {of} on runs like this. No verdicts here yet for the {name}.",
   },
   answerDialedBoth: {
     origin: "owner",
-    text: "The {chosen}: dialed {dialed} of {of} in this band. The {name}: {askedDialed} of {askedOf}.",
+    text: "The {chosen}: dialed {dialed} of {of} on runs like this. The {name}: {askedDialed} of {askedOf}.",
   },
 } as const satisfies Record<
   string,

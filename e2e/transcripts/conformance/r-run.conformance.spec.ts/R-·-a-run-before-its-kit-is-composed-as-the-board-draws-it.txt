@@ -3,9 +3,9 @@ main
 heading, Run, :day :month #, level 1
 Run, :day :month #
 end of heading, Run, :day :month #, level 1
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 :day :month #, #:# UTC, from a file
 paragraph
 #.# miles
@@ -22,7 +22,7 @@ heading, Kit, level 2
 Kit
 end of heading, Kit, level 2
 paragraph
-No kit yet. Without one, this run can’t teach your closet anything.
+No kit yet. Without one, the Call can’t use this run.
 end of paragraph
 link, What did you wear?
 button, Delete this run

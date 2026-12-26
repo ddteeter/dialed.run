@@ -84,10 +84,10 @@ const LICENCE_FULL_NAMES: Readonly<Record<string, string>> = {
 /**
  * A licence group's h2 (R61·331): there is no separate "Projects"
  * heading, so the group's own says what its rows are. A licence the table
- * does not name yet reads by its short name, "the {name} licence".
+ * does not name yet reads by its short name, "the {name} license".
  */
 function projectsUnder(licence: string, name: string): string {
-  const fullName = LICENCE_FULL_NAMES[licence] ?? `${name} licence`;
+  const fullName = LICENCE_FULL_NAMES[licence] ?? `${name} license`;
   return `Projects under the ${fullName}`;
 }
 

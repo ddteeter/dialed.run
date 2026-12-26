@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { z } from "zod";
 
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
+import { effortWords } from "../../../lib/contracts/runs";
 import { metresPer, UNIT_NAMES } from "../../../lib/contracts/measures";
 import { isOneOf } from "../../../lib/narrow";
 import {
@@ -294,7 +295,7 @@ export function ManualRunForm({
             <option value="">Not set</option>
             {EFFORTS.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {effortWords[value]}
               </option>
             ))}
           </Select>
@@ -307,10 +308,7 @@ export function ManualRunForm({
         <SubmitButton
           // The dot is drawn, the comma said (#1639 A9).
           label={
-            <Spoken
-              shown="Next · pick the outfit"
-              said="Next, pick the outfit"
-            />
+            <Spoken shown="Next · pick your kit" said="Next, pick your kit" />
           }
           pendingLabel="Logging"
           pending={form.pending}

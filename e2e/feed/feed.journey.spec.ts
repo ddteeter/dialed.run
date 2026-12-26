@@ -135,7 +135,9 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     await scene(page, "The bell counts a month-old run still owed a verdict");
     await expect(
       page
-        .getByRole("link", { name: /^Notifications, (\d+|more than 9) new$/u })
+        .getByRole("link", {
+          name: /^Notifications, (1 run needs|(\d+|more than 9) runs need) a verdict$/u,
+        })
         .first(),
     ).toBeVisible();
 
@@ -184,17 +186,15 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
     // Round 49 #137: it names garment types, not the bars' groups.
     await scene(page, "E2-lite · the summary sentence, under the bars");
     await expect(page.locator('[data-part="summary"]')).toHaveText(
-      "All got it right in long sleeve. Most added tights.",
+      "Of the 5 who got it right, all wore long sleeve. Most added tights.",
     );
 
     // Following is a tab away, and its empty state is drawn (E1).
     await scene(page, "E1 · nobody yet, and one way to find someone");
     await page.getByRole("button", { name: "Following" }).click();
+    await expect(page.getByText("You don’t follow anyone yet.")).toBeVisible();
     await expect(
-      page.getByText("Nobody you follow has posted yet."),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Follow runners you already know by their username."),
+      page.getByText("Know a runner’s username? Find them and follow."),
     ).toBeVisible();
 
     // Find the other runner — a row with a Follow pill inline — and open
@@ -206,7 +206,7 @@ test("follow a runner, browse their feed, open a verdict, and mark it useful", a
       .getByRole("link", { name: "Find a runner" })
       .click();
     await scene(page, "Search · name and a Follow pill, no city");
-    await page.getByPlaceholder("Search by name").fill(otherUsername);
+    await page.getByPlaceholder("Search by username").fill(otherUsername);
     const row = page.getByRole("listitem").filter({ hasText: otherUsername });
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
     await row.getByRole("link", { name: otherUsername }).click();

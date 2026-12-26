@@ -204,7 +204,7 @@ describe("useControlAction", () => {
   });
 
   it("stops a server failure at the cause, since the kicker says what did not change", async () => {
-    // A form's server line is "Our end failed. Nothing changed."; here the
+    // A form's server line is "We had a problem on our end. Nothing changed."; here the
     // kicker already carries the second half (§4a).
     const user = userEvent.setup();
     render(
@@ -215,7 +215,7 @@ describe("useControlAction", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        /^Not marked\. Our end failed\.$/,
+        /^Not marked\. We had a problem on our end\.$/,
       );
     });
   });
@@ -228,7 +228,7 @@ describe("useControlAction", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Not marked. You were signed out.",
+        "Not marked. You were logged out.",
       );
     });
   });

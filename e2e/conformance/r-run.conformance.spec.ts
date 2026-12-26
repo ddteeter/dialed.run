@@ -8,6 +8,7 @@ import {
   part,
   signatureOf,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import type { Seeded } from "./logging-fixtures";
 import {
   hydrated,
@@ -95,8 +96,16 @@ test.describe("R · a run before its kit", () => {
     const screen = page.locator('[data-slot="run-strip"]').locator("..");
     await expect(screen.locator("input")).toHaveCount(0);
 
+    // The board's words but the reason (design-deltas 464).
     expect(plain(await cellsOf(page, '[data-slot="kit"]'))).toEqual(
-      plain(drawnKit),
+      plain(
+        reworded(drawnKit, [
+          [
+            "this run can't teach your closet anything.",
+            "the Call can't use this run.",
+          ],
+        ]),
+      ),
     );
 
     expect(await signatureOf(page, '[data-slot="primary-action"]')).toEqual(

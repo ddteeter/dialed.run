@@ -7,7 +7,7 @@ Step # of #, Optional
 heading, One question does most of the work, level 1
 form
 status
-group, Compared to people you run with, do you run warm or cold?, The offset is visible on purpose. You'll see it change as we learn.
+group, Compared to people you run with, do you run warm or cold?, The Call uses this when it picks your kit. You can change it anytime.
 Compared to people you run with, do you run warm or cold?
 radio, Always freezing plus # degrees, not checked, position 1, set size 5
 Always freezing
@@ -24,8 +24,8 @@ minus # degrees
 radio, Sweating in a t-shirt at #° minus # degrees, not checked, position 5, set size 5
 Sweating in a t-shirt at #°
 minus # degrees
-The offset is visible on purpose. You'll see it change as we learn.
-end of group, Compared to people you run with, do you run warm or cold?, The offset is visible on purpose. You'll see it change as we learn.
+The Call uses this when it picks your kit. You can change it anytime.
+end of group, Compared to people you run with, do you run warm or cold?, The Call uses this when it picks your kit. You can change it anytime.
 Where you run
 textbox, Where you run, Add the state or country. We'll show you the place we found before we use it.
 button, Find

@@ -3,7 +3,7 @@ import type { JSX, ReactNode } from "react";
 
 import type { Units } from "../../../lib/contracts";
 import { measuredLine } from "../../../lib/contracts/measures";
-import { precipClassOf } from "../../../lib/contracts/temperature";
+import { PRECIP_WORD, precipClassOf } from "../../../lib/contracts/temperature";
 import { Dotted, Mono, Spoken, WeatherAttribution } from "../../../ui";
 import { setBandForms, SKY_WORDS } from "../run-conditions";
 import type { RunConditions, RunSummary } from "../service";
@@ -43,7 +43,9 @@ export function ConditionsBlock({
     withLetter: true,
   } as const;
   const band = setBandForms(conditions.tempC, units.temp);
-  const provided = precipClassOf(conditions.precipMm);
+  // The provider's class in the app's one set of sky words, where "wet"
+  // reads "rain" (the owner, 2026-12-01).
+  const provided = PRECIP_WORD[precipClassOf(conditions.precipMm)];
   const precip = conditions.isSetByYou ? sky && SKY_WORDS[sky] : provided;
   const temp = conditions.isSetByYou
     ? band.shown
@@ -206,7 +208,8 @@ function WaitingForWeather({
       <div className={`flex flex-col gap-2 ${SLOT_REST_CLASS}`}>
         <Kicker className="text-ink">Fetching weather</Kicker>
         <span className="text-small text-label">
-          Usually under a minute. You can go on without it.
+          It can take a couple of hours after a run ends. You can go on without
+          it.
         </span>
       </div>
       {note === undefined ? undefined : (
@@ -261,7 +264,9 @@ function NoPlaceRow({
       className="flex flex-col gap-2"
     >
       <Kicker className="text-muted">Conditions</Kicker>
-      <p className="m-0 text-body">No place on this run, so no weather came.</p>
+      <p className="m-0 text-body">
+        This run has no location, so we couldn&rsquo;t get its weather.
+      </p>
       <div className="flex flex-wrap gap-x-5">
         {onSet === undefined ? undefined : (
           <button

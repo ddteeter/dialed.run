@@ -9,6 +9,7 @@ import {
   isTimeZone,
   isoCalendarDay,
   longDayLabel,
+  longMonthDayLabel,
   monthYearLabel,
   previousCalendarDay,
   proseDayLabel,
@@ -282,6 +283,50 @@ describe("startAtTimeOfDay", () => {
     const once = startAtTimeOfDay(LATE_ON_THE_21ST, "America/Chicago", "07:00");
     expect(startAtTimeOfDay(once, "America/Chicago", "07:00")).toBe(once);
   });
+
+  describe("on a day the clocks change (#2283)", () => {
+    // New York, 2026-03-08: 02:00 EST becomes 03:00 EDT.
+    const zone = "America/New_York";
+    const HALF_ONE_EST = Date.UTC(2026, 2, 8, 6, 30) / 1000;
+    const NOON_EDT = Date.UTC(2026, 2, 8, 16, 0) / 1000;
+    const SEVEN_EDT = Date.UTC(2026, 2, 8, 11, 0) / 1000;
+    const HALF_THREE_EDT = Date.UTC(2026, 2, 8, 7, 30) / 1000;
+
+    it("reads the picked time across the change, from either side of it", () => {
+      expect(timeOfDay(HALF_ONE_EST, zone)).toBe("01:30");
+      expect(startAtTimeOfDay(HALF_ONE_EST, zone, "07:00")).toBe(SEVEN_EDT);
+      expect(timeOfDay(SEVEN_EDT, zone)).toBe("07:00");
+      expect(startAtTimeOfDay(NOON_EDT, zone, "01:30")).toBe(HALF_ONE_EST);
+    });
+
+    it("puts a time the clocks skip where a clock set to it would read, from either side", () => {
+      expect(startAtTimeOfDay(HALF_ONE_EST, zone, "02:30")).toBe(
+        HALF_THREE_EDT,
+      );
+      expect(startAtTimeOfDay(NOON_EDT, zone, "02:30")).toBe(HALF_THREE_EDT);
+      expect(timeOfDay(HALF_THREE_EDT, zone)).toBe("03:30");
+    });
+
+    it("keeps the day for a time further off than the short day is long, either way (#2283)", () => {
+      const quarterPastMidnight = Date.UTC(2026, 2, 8, 5, 15) / 1000;
+      const halfPastEleven = Date.UTC(2026, 2, 9, 3, 30) / 1000;
+      expect(timeOfDay(quarterPastMidnight, zone)).toBe("00:15");
+      expect(timeOfDay(halfPastEleven, zone)).toBe("23:30");
+
+      expect(startAtTimeOfDay(halfPastEleven, zone, "00:15")).toBe(
+        quarterPastMidnight,
+      );
+      expect(startAtTimeOfDay(quarterPastMidnight, zone, "23:30")).toBe(
+        halfPastEleven,
+      );
+    });
+
+    it("gives a skipped time the same start however often it is asked", () => {
+      expect(startAtTimeOfDay(HALF_THREE_EDT, zone, "02:30")).toBe(
+        HALF_THREE_EDT,
+      );
+    });
+  });
 });
 
 /**
@@ -340,6 +385,18 @@ describe("longDayLabel (the Desk's Today heading, STR-13)", () => {
   it("reads the day in the zone it is given", () => {
     expect(longDayLabel(LATE_ON_THE_21ST, "Pacific/Auckland")).toBe(
       "Tuesday, Sep 22",
+    );
+  });
+});
+
+describe("longMonthDayLabel (the removal receipt's deadline)", () => {
+  it("spells the month out, then the day, with no weekday", () => {
+    expect(longMonthDayLabel(LATE_ON_THE_21ST)).toBe("September 21");
+  });
+
+  it("reads the day in the zone it is given", () => {
+    expect(longMonthDayLabel(LATE_ON_THE_21ST, "Pacific/Auckland")).toBe(
+      "September 22",
     );
   });
 });

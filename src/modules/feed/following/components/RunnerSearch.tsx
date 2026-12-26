@@ -3,7 +3,6 @@ import { useId, useRef, useState } from "react";
 
 import {
   COLUMN,
-  classifyFailure,
   Drawn,
   FailureBand,
   FormStatus,
@@ -11,8 +10,10 @@ import {
   PendingLabel,
   PhoneBell,
 } from "../../../../ui";
+import { normalizeUsername } from "../../../../lib/contracts";
 import { monthYearLabel } from "../../../../lib/dates";
 import { counted } from "../../../../lib/counted";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { SearchResult } from "../search";
 import { Avatar } from "./Avatar";
@@ -27,7 +28,7 @@ import type { FollowAction, UnfollowAction } from "./Follow";
  *   the one place a stranger sees you, so they see least.
  * - **While typing, results sit under the field and the field's trailing
  *   label breathes** — `[ Searching ]`, the brackets the waiting device.
- * - **None: "No runner called @x."** — only after a search has happened,
+ * - **None: "No runner found for @x."** — only after a search has happened,
  *   never at rest, where it would accuse the runner of having no friends
  *   before they typed.
  * - At desk it is the 620 column (the route's `max-w-column`), not the
@@ -40,12 +41,17 @@ import type { FollowAction, UnfollowAction } from "./Follow";
  */
 const SEARCHING = "Searching";
 
+/**
+ * The handle as the search read it (`normalizeUsername`, the server's own
+ * rule): a runner who typed the "@" a handle is shown with was told "No
+ * runner called @@maya." (#2293).
+ */
 function noRunnerCalled(prefix: string): string {
-  return `No runner called @${prefix}.`;
+  return `No runner found for @${normalizeUsername(prefix)}.`;
 }
 
 /**
- * The drawn "No runner called @x.", hidden from a reader while the region
+ * The drawn "No runner found for @x.", hidden from a reader while the region
  * is saying it, so it is heard once (#1123, the owner's rule of
  * 2026-12-03). The region moves on to "Searching" while this still shows,
  * and the paragraph is heard again then.
@@ -117,11 +123,11 @@ export function RunnerSearch({
       setSaid(searchOutcome(trimmed, found.length));
     } catch (error: unknown) {
       // A read that failed, not an empty answer: say so, and offer the
-      // same search again rather than "No runner called".
+      // same search again rather than "No runner found for".
       if (latest.current !== trimmed) return;
       setResults([]);
       setSearched(undefined);
-      setFailed(classifyFailure(error).message);
+      setFailed(lookupFailure(error));
       // The band says why; the region stops saying "Searching".
       setSaid("");
     }
@@ -141,8 +147,8 @@ export function RunnerSearch({
       <div className="field-box flex min-h-12 items-center gap-3 rounded-field border border-hairline bg-ground px-4">
         <input
           type="search"
-          aria-label="Search by name"
-          placeholder="Search by name"
+          aria-label="Search by username"
+          placeholder="Search by username"
           value={prefix}
           onChange={(event) => {
             void runSearch(event.target.value);
@@ -201,8 +207,9 @@ export function RunnerSearch({
 }
 
 /**
- * "41 runs · since Oct 2026" (the mono step's CSS sets the caps), or the
- * count alone with none shared.
+ * "41 runs · since Oct 2026" (the mono step's CSS sets the caps), the
+ * count alone with no date, or "No shared runs yet" with none shared, as
+ * the profile says it (the owner, 2026-12-24).
  */
 /**
  * A phrase that never breaks inside: beside the Follow pill a phone's
@@ -214,6 +221,7 @@ function bound(phrase: string): string {
 }
 
 function sharedLine(result: SearchResult): string {
+  if (result.sharedRuns === 0) return "No shared runs yet";
   const runs = counted(result.sharedRuns, "run", "runs");
   if (result.sharedSince === undefined) return runs;
   const since = bound(`since ${monthYearLabel(result.sharedSince)}`);

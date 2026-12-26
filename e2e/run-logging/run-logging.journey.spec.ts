@@ -199,7 +199,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
 
     await scene(page, "The parsed card lands where the drop zone was");
     await expect(
-      page.getByText("Parsed · morning_run.gpx", { exact: true }),
+      page.getByText("Loaded · morning_run.gpx", { exact: true }),
     ).toBeVisible({
       timeout: 20_000,
     });
@@ -277,10 +277,10 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     const kitRail = page.locator('[data-part="rail"]');
     await expect(
       kitRail.getByRole("heading", {
-        name: /^In (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
+        name: /^In (minus )?\d+ to (minus )?\d+ degrees$/u,
       }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(kitRail).toContainText("No runs in this band yet.");
+    await expect(kitRail).toContainText("No runs in these temps yet.");
     await scene(page, "A kit is required — the button never relabels");
     await page.getByRole("button", { name: "Next — did it work?" }).click();
     await expect(page.getByText("Pick at least one piece.")).toBeVisible();
@@ -351,10 +351,10 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     const verdictRail = page.locator('[data-part="rail"]');
     await expect(
       verdictRail.getByRole("heading", {
-        name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees, (dry|damp|wet)$/u,
+        name: /^Before, in (minus )?\d+ to (minus )?\d+ degrees$/u,
       }),
     ).toBeVisible();
-    await expect(verdictRail).toContainText("No runs in this band yet.");
+    await expect(verdictRail).toContainText("No runs in these temps yet.");
     await expect(verdictRail).not.toContainText("dialed ·");
     await page.getByRole("radio", { name: "Dialed", exact: true }).click();
     await page.getByRole("button", { name: "Log it" }).click();
@@ -389,7 +389,7 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     await page
       .getByRole("spinbutton", { name: /^Distance in (kilometres|miles)$/u })
       .fill("6.5");
-    await page.getByRole("button", { name: "Next, pick the outfit" }).click();
+    await page.getByRole("button", { name: "Next, pick your kit" }).click();
     await page.waitForURL("**/feed/attach/**");
     await hydrated(page);
     await expect(
@@ -408,7 +408,9 @@ test("log a run: read a file in place, pick the kit, note it, enter one by hand"
     // where it used to show only a dot.
     await expect(
       page
-        .getByRole("link", { name: /^Notifications, (\d+|more than 9) new$/u })
+        .getByRole("link", {
+          name: /^Notifications, (1 run needs|(\d+|more than 9) runs need) a verdict$/u,
+        })
         .first(),
     ).toHaveAttribute("data-state", "number");
   } finally {

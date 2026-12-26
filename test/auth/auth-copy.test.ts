@@ -16,10 +16,10 @@ import {
   GOOGLE_BUSY,
   googleRefusals,
   NOT_CREATED,
-  NOT_LOGGED_IN,
   NOT_SENT,
   SIGNUP_DISABLED,
   authFailure,
+  reauthBand,
   authStatus,
   isAccountClosed,
   turnstileRefused,
@@ -140,7 +140,7 @@ describe("googleRefusals()", () => {
 
   it("sends an address whose account has a password to that password, or a reset", () => {
     expect(googleRefusals().get(GOOGLE_NOT_LINKED)).toStrictEqual({
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message:
         "That address already has an account. Log in with your password, or reset it.",
       retry: false,
@@ -161,7 +161,7 @@ describe("googleRefusals()", () => {
     expect(googleRefusals().get(GOOGLE_BUSY)).toStrictEqual({
       kicker: AUTH_KICKER,
       message:
-        "Lots of people are signing in with Google right now. Try again in a few minutes, or use your email.",
+        "Lots of people are logging in with Google right now. Try again in a few minutes, or use your email.",
       retry: false,
     });
     expect(GOOGLE_BUSY).toBe("google_busy");
@@ -169,10 +169,41 @@ describe("googleRefusals()", () => {
 
   it("offers no Try again for a Google address with no account, and points nowhere", () => {
     expect(googleRefusals().get(SIGNUP_DISABLED)).toStrictEqual({
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message: AUTH_COPY.googleNoAccount,
       retry: false,
     });
+  });
+});
+
+describe("reauthBand", () => {
+  it("opens Delete account's sign-in again Not confirmed, with no email to use instead", () => {
+    expect(
+      reauthBand({ kicker: AUTH_KICKER, message: AUTH_COPY.google }),
+    ).toStrictEqual({
+      kicker: "Not confirmed",
+      message: "Google didn't answer. Try again.",
+    });
+    expect(
+      reauthBand({
+        kicker: AUTH_KICKER,
+        message: AUTH_COPY.googleBusy,
+        retry: false,
+      }),
+    ).toStrictEqual({
+      kicker: "Not confirmed",
+      message:
+        "Lots of people are using Google sign-in right now. Try again in a few minutes.",
+      retry: false,
+    });
+  });
+
+  it("keeps any other refusal's own words", () => {
+    const notLinked = {
+      kicker: AUTH_KICKER,
+      message: AUTH_COPY.googleNotLinked,
+    };
+    expect(reauthBand(notLinked)).toBe(notLinked);
   });
 });
 
@@ -185,7 +216,7 @@ describe("authStatus", () => {
         google: undefined,
         kicker: AUTH_KICKER,
       }),
-    ).toBe("Not signed in. One field needs a fix.");
+    ).toBe("Not logged in. One field needs a fix.");
   });
 
   it("opens with the page's kicker: Not created on Au2 (Round 71 · 421)", () => {
@@ -202,12 +233,12 @@ describe("authStatus", () => {
   it("leaves any other sentence as it is", () => {
     expect(
       authStatus({
-        status: "Signed in.",
+        status: "Logged in.",
         band: undefined,
         google: undefined,
         kicker: AUTH_KICKER,
       }),
-    ).toBe("Signed in.");
+    ).toBe("Logged in.");
     // Only an opener is replaced, never the words mid-sentence.
     expect(
       authStatus({
@@ -222,7 +253,7 @@ describe("authStatus", () => {
   it("says the band's sentence when there is a band, before Google's", () => {
     expect(
       authStatus({
-        status: "Nothing saved. Our end failed. Nothing changed.",
+        status: "Nothing saved. We had a problem on our end. Nothing changed.",
         band: { kicker: AUTH_KICKER, message: AUTH_COPY.server },
         google: { kicker: AUTH_KICKER, message: AUTH_COPY.google },
         kicker: AUTH_KICKER,
@@ -239,7 +270,7 @@ describe("authStatus", () => {
         kicker: AUTH_KICKER,
       }),
     ).toBe(
-      "Not signed in. Google didn't answer. Try again, or use your email.",
+      "Not logged in. Google didn't answer. Try again, or use your email.",
     );
   });
 

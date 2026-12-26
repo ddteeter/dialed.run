@@ -23,12 +23,12 @@ views {
         A runner who has not confirmed their address reads too. A read makes no product and shows nothing to anyone else. The bulk paste reads each of its links this same way, through the same count, claim and send, and its drafts ask after their reads together. The reads come first, then the drafts, one a link, in one batch under the press\'s key. A link past the runner\'s count is drafted with no read and the time the reads come back, and "Read N links" reads it then.
       '''
     }
-    // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productFactsOf, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
+    // source: src/modules/enrichment/link-reads/reads.ts readRowOf, isOwedAgain, answerOf, productHitsOf, isSetAside, answerFor, withReadBeneath, activeAmong; src/modules/enrichment/link-reads/state.ts readStateOf, isWithinDeadline; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S; src/db/schema-core.ts linkReads, link_reads_url
     cf.app.enrichment.readLink -> cf.coreDb 'looks for the link\'s read' {
       notes '''
         **Guard: one read a link.** The link is unique on `link_reads`, so every runner who pastes it shares one read.
 
-        A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
+        A read that names a shown product is a catalogue hit: it fills from the product, and what the read found fills only what the product leaves blank. A product the Desk has hidden fills nothing, and its read fills from what it found. So does the read of a link whose page its product read and set aside as another product\'s; a link whose page would not come still fills from the product. A finished read fills from what it found. One still running inside its two minutes answers `pending`, even when a save has named its product and it fills from that. Nothing is counted or sent for any of them.
 
         One still `pending` past its two minutes answers with what it fills, or as a miss, and nothing is claimed or sent: the hourly sweep owns it.
 
@@ -277,39 +277,39 @@ views {
       cf.enrichmentQueue -[recovery]-> cf.enrichmentDlq 'dead-letters the job'
       // source: src/modules/dispatch/queues.ts handleQueueBatch (dialed-enrichment-dlq)
       cf.enrichmentDlq -[async]-> cf.app.enrichment.deadLetter 'delivers it'
-      // source: src/modules/enrichment/consume.ts handleEnrichmentDlqBatch; src/modules/enrichment/link-reads/consume.ts markReadFailed; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/ops/gave-up/gave-up.ts dlqBatchHandler, giveUpEach; src/lib/sql/queue-batch.ts deadLetterEach; wrangler.jsonc queues.consumers, max_retries (1 on the DLQ, no dead-letter queue of its own)
+      // source: src/modules/enrichment/consume.ts handleEnrichmentDlqBatch; src/modules/enrichment/link-reads/consume.ts markReadFailed, ownReadOwed; src/modules/enrichment/request.ts requestFirstRead; src/modules/enrichment/link-reads/attach.ts useReadOnSave; src/modules/ops/gave-up/gave-up.ts dlqBatchHandler, giveUpEach; src/lib/sql/queue-batch.ts deadLetterEach; wrangler.jsonc queues.consumers, max_retries (1 on the DLQ, no dead-letter queue of its own)
       cf.app.enrichment.deadLetter -[recovery]-> cf.coreDb 'marks the read failed, if still pending' {
         notes '''
-          A read that gave up is a miss: nothing waits on it past its deadline, so nothing is listed on the Desk\'s Gave up. It is reported to Sentry as a dead-lettered job, then acked. A piece saved mid-read keeps what its runner typed, and the next save that links its product asks for the product\'s own enrichment.
+          A read that gave up is a miss: nothing waits on it past its deadline, so nothing is listed on the Desk\'s Gave up. It is reported to Sentry as a dead-lettered job, then acked. A piece saved mid-read keeps what its runner typed, and its product, if nothing has read it, is claimed for its own enrichment.
 
           **If it fails:** that dead letter alone is retried once. After that the read stays `pending`, and the hourly sweep sends it again.
         '''
       }
     }
     opt 'the apply keeps throwing after the read is done' {
-      // source: src/modules/enrichment/link-reads/consume.ts processReadJob, finishRead, productASaveNamed, markReadFailed; src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, useReadOnSave; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/consume.ts handleEnrichmentDlqBatch
+      // source: src/modules/enrichment/link-reads/consume.ts processReadJob, finishRead, applyOrHandOn, ownReadOwed, productASaveNamed, markReadFailed; src/modules/enrichment/link-reads/attach.ts applyIfOwed, applyUnlessRecorded, useReadOnSave; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/consume.ts handleEnrichmentDlqBatch
       cf.app.enrichment.readConsumer -> cf.coreDb 'leaves the done read unapplied' {
         notes '''
-          A redelivery re-runs the apply only inside two minutes of the claim. Past them it is acked with nothing done, and the dead letter leaves a `done` read as it is, since it marks only a `pending` one failed.
+          A redelivery re-runs the apply only inside two minutes of the claim. Past them nothing of the read is applied: the product the save named, if nothing has read it, is claimed for its own enrichment. The dead letter leaves a `done` read as it is, since it marks only a `pending` one failed.
 
           So the product the save named is not filled from this read, and the pieces saved meanwhile keep what their runner typed. The next save that links the product applies the read then, if its link is still the page the product reads.
         '''
       }
     }
     opt 'the read lands after its two minutes' {
-      // source: src/modules/enrichment/link-reads/consume.ts finishRead, matchPage; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo, isReadsPick
+      // source: src/modules/enrichment/link-reads/consume.ts finishRead, matchPage, applyOrHandOn, ownReadOwed; src/modules/enrichment/request.ts requestFirstRead; src/modules/enrichment/link-reads/state.ts isWithinDeadline; src/modules/enrichment/link-reads/attach.ts useReadOnSave, applyReadTo, isReadsPick
       cf.app.enrichment.readConsumer -> cf.coreDb 'keeps the answer on the read alone' {
         notes '''
-          A piece saved mid-read keeps what its runner typed, and its product, never claimed, is asked for nothing. The next save that links the product applies the finished read then, with no fetch, if its link is still the page the product reads, and the next paste of the link fills what the product leaves blank from it.
+          A piece saved mid-read keeps what its runner typed, and its product, if nothing has read it, is claimed for its own enrichment, once however often this is redelivered. The next save that links the product applies the finished read then, with no fetch, if its link is still the page the product reads, and the next paste of the link fills what the product leaves blank from it.
 
           A read no save named still asks which product its page is, and a match is named on the read, but nothing is applied to it.
         '''
       }
     }
     opt 'still pending a day after its claim' {
-      // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, abandonStalledReads; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S
+      // source: src/modules/enrichment/link-reads/sweep.ts redispatchStalledReads, abandonStalledReads; src/modules/enrichment/request.ts requestFirstRead; src/modules/enrichment/abandon.ts abandonedBefore, ENRICHMENT_RETRY_WINDOW_S
       cf.app.cronHourly30 -[recovery]-> cf.coreDb 'gives the read up: failed' {
-        notes 'Before the re-sends, in the same firing. Nothing waits on it, so nothing is listed. The next paste of the link past the read\'s first day claims it afresh.'
+        notes 'Before the re-sends, in the same firing. The product a save named, if nothing has read it, is claimed for its own enrichment first, so a firing that ends between the two is finished by the next. Nothing else waits on the read, so nothing is listed. The next paste of the link past the read\'s first day claims it afresh.'
       }
     }
     opt 'a runner pastes a link that gave nothing again, past its first day' {

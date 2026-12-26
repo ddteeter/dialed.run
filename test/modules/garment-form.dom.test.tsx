@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { drawnText, saidText } from "./spoken-text";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
@@ -28,10 +28,6 @@ import { keepAsPicked } from "../photo-steps";
  * and an invalid garment threw into an unhandled rejection — the button
  * silently did nothing.
  */
-
-function nothing() {
-  // the save is not what is under test here
-}
 
 type SaveMock = ReturnType<typeof vi.fn<GarmentFormProps["save"]>>;
 
@@ -362,7 +358,7 @@ describe("GarmentForm: the failure path R-17 was about", () => {
     // The band's own sentence, not "Nothing saved" — that phrase is in the
     // live region too, so matching it finds both.
     expect(
-      await screen.findByText("Our end failed. Nothing changed."),
+      await screen.findByText("We had a problem on our end. Nothing changed."),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
     expect(screen.getByLabelText(/Model \/ name/)).not.toHaveAttribute(
@@ -386,31 +382,78 @@ describe("GarmentForm: the failure path R-17 was about", () => {
 });
 
 describe("GarmentForm: the brand suggestions", () => {
-  it("reports what is typed so the caller can fetch matches", async () => {
+  type Search = NonNullable<GarmentFormProps["searchBrands"]>;
+
+  it("asks the lookup for what is typed, and offers the brands it answers (#2280)", async () => {
     const user = userEvent.setup();
-    const onBrandInput = vi.fn();
-    renderForm({ onBrandInput });
+    const searchBrands = vi.fn<Search>(() =>
+      Promise.resolve([{ name: "Tracksmith" }, { name: "Trail Butter" }]),
+    );
+    renderForm({ searchBrands });
+    expect(brandOptions()).toStrictEqual([]);
 
     await user.type(screen.getByLabelText(/Brand/), "Tra");
 
-    expect(onBrandInput).toHaveBeenLastCalledWith("Tra");
+    expect(searchBrands).toHaveBeenLastCalledWith({ data: { prefix: "Tra" } });
+    await waitFor(() => {
+      expect(brandOptions()).toStrictEqual(["Tracksmith", "Trail Butter"]);
+    });
   });
 
-  it("offers the caller's options, and renders an empty list without one", () => {
-    const { rerender } = renderForm({
-      brandOptions: ["Tracksmith", "Nike"],
-    });
-    expect(brandOptions()).toStrictEqual(["Tracksmith", "Nike"]);
+  it("keeps the answer to what is typed now when an earlier one lands after it (#2280)", async () => {
+    const user = userEvent.setup();
+    type Brands = Awaited<ReturnType<Search>>;
+    const answers = new Map<string, (brands: Brands) => void>();
+    const searchBrands = vi.fn<Search>(
+      ({ data }) =>
+        new Promise((resolve) => {
+          answers.set(data.prefix, resolve);
+        }),
+    );
+    renderForm({ searchBrands });
+    await user.type(screen.getByLabelText(/Brand/), "Ni");
 
-    // `?? []`: no options is a datalist with nothing in it, not a crash.
-    rerender({ brandOptions: undefined });
-    expect(brandOptions()).toStrictEqual([]);
+    act(() => {
+      answers.get("Ni")?.([{ name: "Nike" }]);
+    });
+    await waitFor(() => {
+      expect(brandOptions()).toStrictEqual(["Nike"]);
+    });
+    act(() => {
+      answers.get("N")?.([{ name: "Nike" }, { name: "New Balance" }]);
+    });
+    // A turn for the late answer to land in, were it kept.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(brandOptions()).toStrictEqual(["Nike"]);
+  });
+
+  it("leaves the suggestions as they are when a lookup fails (#2280)", async () => {
+    const user = userEvent.setup();
+    const searchBrands = vi
+      .fn<Search>()
+      .mockResolvedValueOnce([{ name: "Nike" }])
+      .mockRejectedValueOnce(new Error("offline"));
+    renderForm({ searchBrands });
+
+    await user.type(screen.getByLabelText(/Brand/), "N");
+    await waitFor(() => {
+      expect(brandOptions()).toStrictEqual(["Nike"]);
+    });
+    await user.type(screen.getByLabelText(/Brand/), "i");
+    await waitFor(() => {
+      expect(searchBrands).toHaveBeenCalledTimes(2);
+    });
+
+    expect(brandOptions()).toStrictEqual(["Nike"]);
+    expect(screen.getByLabelText(/Brand/)).toHaveValue("Ni");
   });
 
   it("takes a brand happily with nobody listening", async () => {
-    // `onBrandInput?.()` — the prop is optional, and the edit screen does
-    // not pass one. Without the optional call this throws on the first
-    // keystroke.
+    // `search?.()`: the lookup is optional. Without the optional call this
+    // throws on the first keystroke.
     const user = userEvent.setup();
     // An exception thrown inside an event handler surfaces as an uncaught
     // error rather than failing the assertion that follows it, so it has
@@ -439,7 +482,7 @@ describe("GarmentForm: the brand suggestions", () => {
     // Both halves of the change handler: the field updates *and* the
     // caller hears about it. Dropping either leaves the other looking fine.
     const user = userEvent.setup();
-    const { save } = renderForm({ onBrandInput: nothing });
+    const { save } = renderForm({ searchBrands: () => Promise.resolve([]) });
 
     await user.type(screen.getByLabelText(/Brand/), "Nike");
     await user.type(screen.getByLabelText(/Model \/ name/), "Pegasus");
@@ -773,7 +816,7 @@ describe("GarmentForm: no product link for v1 (round 22, item 17)", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(denied)).toBeInTheDocument();
-    expect(screen.queryByText(/Our end failed/)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/)).toBeNull();
     expect(screen.getByLabelText(/Model \/ name/)).toHaveValue(
       "AFO Middle Short",
     );

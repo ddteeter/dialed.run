@@ -15,6 +15,7 @@ import {
   draftsPollMs,
   readLinksLabel,
   rowName,
+  severalParts,
   STATE_TAGS,
   subLine,
   tagOf,
@@ -40,6 +41,12 @@ describe("the drafts list's words", () => {
     expect(draftsHeading(1)).toBe("1 draft");
     expect(draftsHeading(5)).toBe("5 drafts");
     expect(draftsHeading(0)).toBe("0 drafts");
+  });
+
+  it("names the drafts waiting after the add's way in, and none when there are none", () => {
+    expect(severalParts(0)).toStrictEqual(["Paste several links"]);
+    expect(severalParts(1)).toStrictEqual(["Paste several links", "1 draft"]);
+    expect(severalParts(3)).toStrictEqual(["Paste several links", "3 drafts"]);
   });
 
   it("counts each state the list holds, in order, and leaves out the rest", () => {
@@ -104,7 +111,7 @@ describe("the drafts list's words", () => {
       filled: "Filled",
       reading: "[Reading]",
       "needs-you": "Needs you",
-      "no-reads": "No reads left",
+      "no-reads": "Link limit reached",
     });
     expect(tagOf(row("filled"))).toBe("filled");
     expect(tagOf(row("reading"))).toBe("reading");
@@ -224,6 +231,29 @@ describe("draftLink", () => {
     expect(draftLink(row("needs-you"), poll, CHICAGO)).toStrictEqual({
       state: "unread",
       values: {},
+    });
+  });
+
+  it("says so when a draft's link is not allowed, read or not (#2292)", () => {
+    expect(
+      draftLink({ ...row("needs-you"), isLinkDenied: true }, poll, CHICAGO),
+    ).toStrictEqual({ state: "unread", values: {}, isDenied: true });
+    const read = {
+      ...row("needs-you", { name: "Half" }),
+      read: { id: "r1", state: "filled" as const },
+    };
+    expect(
+      draftLink({ ...read, isLinkDenied: true }, poll, CHICAGO),
+    ).toStrictEqual({
+      readId: "r1",
+      state: "filled",
+      values: { name: "Half" },
+      isDenied: true,
+    });
+    expect(draftLink(read, poll, CHICAGO)).toStrictEqual({
+      readId: "r1",
+      state: "filled",
+      values: { name: "Half" },
     });
   });
 

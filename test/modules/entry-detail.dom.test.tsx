@@ -98,7 +98,7 @@ function RefusedReport() {
         ask?.("report");
       }}
     >
-      Report this entry
+      Report this kit
     </button>
   );
 }
@@ -981,7 +981,7 @@ describe("EntryDetail: Useful and Report", () => {
   it("puts Report at the foot, in a quiet line", async () => {
     await renderFeedScreen(detail());
     const report = part("report");
-    expect(report).toHaveTextContent("Report this entry");
+    expect(report).toHaveTextContent("Report this kit");
     expect(report).toHaveClass("text-small", "text-label");
   });
 });
@@ -1033,7 +1033,7 @@ describe("EntryDetail: Useful and report wait for a confirmed address (round 26 
       detail({ overrides: {}, options: { setUseful: unconfirmed } }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Report this entry" }));
+    await user.click(screen.getByRole("button", { name: "Report this kit" }));
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(sheet()).toHaveTextContent("Opened from report");
     await user.click(screen.getByRole("button", { name: "Not now" }));

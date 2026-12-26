@@ -434,7 +434,7 @@ function heardOf(
   return {
     file:
       data.status === "failed"
-        ? parseFailureSentence(data.failureReason, names.said)
+        ? parseFailureSentence(data.failureReason)
         : undefined,
     weather: undefined,
   };
@@ -555,7 +555,7 @@ function ImportWatch({
         pending={isWaiting && !isStalled}
         error={
           data?.status === "failed"
-            ? parseFailureSentence(data.failureReason, label)
+            ? parseFailureSentence(data.failureReason)
             : undefined
         }
         onFiles={onFiles}

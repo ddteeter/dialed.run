@@ -197,7 +197,9 @@ describe("GarmentForm at the desk (round 26 #10)", () => {
     expect(within(card).getByText("Split shorts")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Category"), "shoes");
-    expect(within(card).getByText("No shoes yet.")).toBeInTheDocument();
+    expect(
+      within(card).getByText("No other pieces in Shoes."),
+    ).toBeInTheDocument();
   });
 
   it("files a piece worn as an outer layer in Outer, as C will (248)", async () => {
@@ -323,12 +325,14 @@ describe("GarmentForm's TYPE (round 26 #10, D-75, R-112)", () => {
     expect(names()).toStrictEqual(["Old half-zip", "Janji Rover Half-zip"]);
   });
 
-  it("names the picked type when its group holds nothing", async () => {
+  it("names the group, not the picked type, when its group holds nothing (#1785)", async () => {
     const user = userEvent.setup();
     renderForm({ rail: { nearby: {}, reread: neverReread } });
 
     await user.click(screen.getByRole("radio", { name: "Tee" }));
-    expect(within(railCard()).getByText("No tees yet.")).toBeInTheDocument();
+    expect(
+      within(railCard()).getByText("No other pieces in Tops."),
+    ).toBeInTheDocument();
   });
 
   it("clears the type when the category changes, since a type has one", async () => {

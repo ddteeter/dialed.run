@@ -173,7 +173,7 @@ export function SignedInMark(): JSX.Element {
   return (
     <span data-part="signed-in">
       <Mono step="xs" className="text-muted">
-        Signed in
+        Logged in
       </Mono>
     </span>
   );

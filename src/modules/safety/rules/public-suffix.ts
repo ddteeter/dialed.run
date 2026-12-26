@@ -36,7 +36,7 @@ export function publicSuffixRefusal(site: string): string {
 /**
  * The refusal, on the form's Domain field. A field refusal, so it crosses
  * the server function's response whole; a bare `Error` would read as
- * "Our end failed".
+ * "We had a problem on our end".
  */
 export class PublicSuffixError extends Error {
   readonly code = FIELD_REFUSAL_CODE;

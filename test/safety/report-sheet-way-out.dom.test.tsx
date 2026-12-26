@@ -77,10 +77,10 @@ describe("W1's way out to /takedown", () => {
       screen.getByRole("radio", { name: reportReasonLabels.intimate }),
     );
     expect(wayOut()).toHaveTextContent(
-      /^Rather not use your account\? Report it without signing in$/u,
+      /^Rather not use your account\? Report it without logging in$/u,
     );
     expect(
-      screen.getByRole("link", { name: "Report it without signing in" }),
+      screen.getByRole("link", { name: "Report it without logging in" }),
     ).toHaveAttribute("href", "/takedown");
     // Where else to go waits for the receipt (round 41 #85).
     expect(elsewhere()).toBeNull();

@@ -22,6 +22,7 @@ function Host({
   start = all,
   max = 4,
   error,
+  isErrorHeard,
   pending = false,
   onFiles = vi.fn(),
   inputRef,
@@ -29,6 +30,7 @@ function Host({
   start?: typeof all;
   max?: number;
   error?: string;
+  isErrorHeard?: boolean;
   pending?: boolean;
   onFiles?: (files: FileList | null) => void;
   inputRef?: Ref<HTMLInputElement>;
@@ -44,6 +46,7 @@ function Host({
         accept: "image/png",
         pending,
         error,
+        isErrorHeard,
         onFiles,
         inputRef,
       }}
@@ -112,6 +115,8 @@ function addInput(): HTMLInputElement {
   if (input === null) throw new Error("no add box");
   return input;
 }
+
+const message = () => screen.getByText("Photos must be JPEG or PNG.");
 
 async function removeFrom(n: number, of: number) {
   const user = userEvent.setup();
@@ -270,6 +275,19 @@ describe("PhotoRow", () => {
     expect(input.getAttribute("aria-describedby")).toMatch(
       /^photo-row-message /u,
     );
+  });
+
+  it("keeps a message the status region is saying out of a reader's way, still the input's description (#1787)", () => {
+    const { rerender } = render(
+      <Host error="Photos must be JPEG or PNG." isErrorHeard />,
+    );
+    expect(message().closest("[aria-hidden='true']")).not.toBeNull();
+    expect(addInput()).toHaveAccessibleDescription(
+      "Photos must be JPEG or PNG. Press a photo to see it whole or remove it.",
+    );
+
+    rerender(<Host error="Photos must be JPEG or PNG." />);
+    expect(message().closest("[aria-hidden]")).toBeNull();
   });
 
   it("leaves a good input unmarked, described by the row's line alone", () => {

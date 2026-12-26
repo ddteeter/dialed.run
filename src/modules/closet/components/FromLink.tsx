@@ -81,8 +81,8 @@ export const READ_MISSED = {
  */
 export function noReadsLeft(at: string): BandWords {
   return {
-    kicker: "No reads left",
-    sentence: `You can read this link at ${at}, or fill in the rest yourself.`,
+    kicker: "Link limit reached",
+    sentence: `You can try this link at ${at}, or fill in the rest yourself.`,
   };
 }
 

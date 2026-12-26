@@ -46,7 +46,7 @@ import {
 } from "../../modules/auth/functions";
 import {
   GoogleButton,
-  useGoogleSignIn,
+  useGoogleReauth,
 } from "../../modules/auth/components/google-button";
 import { saveNotificationSettingsFn } from "../../modules/email/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
@@ -101,7 +101,7 @@ function AccountSectionRoute() {
   const navigate = useNavigate();
   // ACC-9's re-authentication for an account made with Google: a fresh
   // sign-in, back to this page with the delete sheet open again.
-  const google = useGoogleSignIn({
+  const google = useGoogleReauth({
     callbackURL: DELETE_REAUTH_RETURN,
     errorCallbackURL: DELETE_REAUTH_RETURN,
     returnedError: undefined,

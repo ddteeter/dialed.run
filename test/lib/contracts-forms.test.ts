@@ -96,7 +96,7 @@ describe("signInSchema", () => {
     ).toContain("Enter your email address.");
     expect(
       messagesFor(signInSchema(), { ...signIn, email: "runner@" }, "email"),
-    ).toContain("That does not look like an email address.");
+    ).toContain("Enter an email address, like name@example.com.");
   });
 
   it("names the fix when the password is missing", () => {
@@ -118,7 +118,7 @@ describe("signInSchema", () => {
         { ...signIn, email: addressOfLength(255) },
         "email",
       ),
-    ).toStrictEqual(["That does not look like an email address."]);
+    ).toStrictEqual(["Enter an email address, like name@example.com."]);
   });
 });
 
@@ -206,7 +206,7 @@ describe("requestAccessSchema (Au5)", () => {
         { email: addressOfLength(255), note: "" },
         "email",
       ),
-    ).toStrictEqual(["That does not look like an email address."]);
+    ).toStrictEqual(["Enter an email address, like name@example.com."]);
   });
 
   it("refuses an over-long address once, without checking its format", () => {
@@ -216,7 +216,7 @@ describe("requestAccessSchema (Au5)", () => {
         { email: "a".repeat(255), note: "" },
         "email",
       ),
-    ).toStrictEqual(["That does not look like an email address."]);
+    ).toStrictEqual(["Enter an email address, like name@example.com."]);
   });
 });
 
@@ -262,7 +262,7 @@ describe("the account forms (ACC-4, ACC-7, ACC-8)", () => {
       ).toContain("Enter your email address.");
       expect(
         messagesFor(schema, { email: "dee", ...withPassword }, "email"),
-      ).toStrictEqual(["That does not look like an email address."]);
+      ).toStrictEqual(["Enter an email address, like name@example.com."]);
     }
     expect(
       resetRequestSchema().parse({ email: "dee@example.com" }),
@@ -426,15 +426,18 @@ describe("runDraftSchema", () => {
   it("holds the title between 1 and 120 characters", () => {
     expect(
       messagesFor(runDraftSchema(), { ...runDraft, title: "" }, "title"),
-    ).toStrictEqual(["Give the run a name."]);
+    ).toStrictEqual(["Give the run a title."]);
     expect(
       runDraftSchema().safeParse({ ...runDraft, title: "a".repeat(120) })
         .success,
     ).toBe(true);
     expect(
-      runDraftSchema().safeParse({ ...runDraft, title: "a".repeat(121) })
-        .success,
-    ).toBe(false);
+      messagesFor(
+        runDraftSchema(),
+        { ...runDraft, title: "a".repeat(121) },
+        "title",
+      ),
+    ).toStrictEqual(["Keep the title to 120 characters."]);
   });
 
   it("takes the optional fields when they are given", () => {
@@ -497,7 +500,7 @@ describe("usernameSchema (round 26 #7)", () => {
   it("refuses a leading _ in its own words, and only that", () => {
     expect(
       messagesFor(usernameInput(), { username: "_maya" }, "username"),
-    ).toStrictEqual(["Handles can't start with _."]);
+    ).toStrictEqual(["Usernames can't start with _."]);
     expect(usernameSchema().safeParse("maya_").success).toBe(true);
     // A handle wrong in both ways reads the shape sentence alone.
     expect(
@@ -524,7 +527,7 @@ describe("usernameSchema (round 26 #7)", () => {
       "Use 3 to 20 letters, numbers or underscores.",
     );
     expect(spokenFormOf(underscore ?? "")).toBe(
-      "Handles can't start with an underscore.",
+      "Usernames can't start with an underscore.",
     );
     expect(shape).toBe(USERNAME_SHAPE_REFUSAL.shown);
     expect(underscore).toBe(USERNAME_UNDERSCORE_REFUSAL.shown);

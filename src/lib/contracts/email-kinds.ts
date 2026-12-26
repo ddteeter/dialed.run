@@ -194,7 +194,7 @@ export const COPYRIGHT_NOTICE_CLAUSE = "after a copyright notice";
  * the sentence the bell row and the email both open with, written once.
  */
 export const GARMENT_PHOTO_REMOVED =
-  "We removed the photo of one of your garments";
+  "We removed the photo of one of your pieces";
 
 /**
  * Round 27 #15/#20's "Email content removed": a moderator's Remove or a
@@ -275,6 +275,13 @@ export function accountClosed() {
 export function accountReopened() {
   return emailKind("account_reopened", {
     handle: written().optional(),
+    /**
+     * False for a runner with no username when it was owed, read from
+     * their profile, whose email leaves out "Your username is still
+     * yours." (owner, 2026-12-24). Optional (law 9): an email owed before
+     * it was carried keeps the line.
+     */
+    hasUsername: z.literal(false).optional(),
   });
 }
 
@@ -292,7 +299,7 @@ export function invite() {
  * what happened rather than the runner's: the event may be forged.
  */
 export const STRAVA_DISCONNECTED_LINE =
-  "Strava says dialed.run was disconnected, so run reminders have stopped.";
+  "dialed.run is no longer connected to Strava, so run reminders have stopped.";
 
 /**
  * Round 27 #19's "Email Strava disconnected" (task 127 · STR-3): a
@@ -348,6 +355,12 @@ export function deletionScheduled() {
      * instead. Optional (law 9): an older build sends the runner's own.
      */
     closed: z.literal(true).optional(),
+    /**
+     * False for an account with no password (owner, 2026-12-24), whose
+     * foot says to log out everywhere instead of changing it. Optional
+     * (law 9): an email owed before it was carried says the password's.
+     */
+    hasPassword: z.literal(false).optional(),
   });
 }
 

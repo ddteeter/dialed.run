@@ -48,8 +48,8 @@ describe("b2View", () => {
       header: {
         kind: "call",
         title: {
-          shown: "CONFIDENT · [11 RUNS] IN BAND",
-          said: "Confident, 11 runs in band",
+          shown: "CONFIDENT · [11 RUNS] LIKE THIS",
+          said: "Confident, 11 runs like this",
         },
         verb: "Wear this",
       },
@@ -72,7 +72,7 @@ describe("b2View", () => {
         },
       ],
       paragraph:
-        "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+        "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
       whyNot: ["vest", "tee", "gloves"],
     });
   });
@@ -96,7 +96,9 @@ describe("b2View", () => {
       result({ kit: [tee], ranking: [tee], warmRuns, evidence }),
       options,
     );
-    expect(view.paragraph).toBe("You've been too warm twice in this band.");
+    expect(view.paragraph).toBe(
+      "You've been too warm twice on runs like this.",
+    );
     expect(
       b2View(result({ kit: [tee], ranking: [tee], evidence }), options)
         .paragraph,
@@ -138,7 +140,7 @@ describe("b2View", () => {
     );
     expect(b2View(result(ranked), options)).toMatchObject({
       paragraph:
-        "You've been too cold twice in this band. Skip the gloves — too much once in this band.",
+        "You've been too cold twice on runs like this. Skip the gloves — too much once on runs like this.",
       whyNot: ["zip", "vest", "gloves"],
     });
     expect(view).toStrictEqual({

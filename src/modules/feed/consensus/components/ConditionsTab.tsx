@@ -14,7 +14,6 @@ import {
   Bracketed,
   BracketHeadline,
   CityFinder,
-  classifyFailure,
   ControlFailureBand,
   FailureBand,
   Mono,
@@ -27,6 +26,7 @@ import { SHARE_WORDS, summarySentence, withShares } from "../bar-share";
 import type { BarShare } from "../bar-share";
 import { chipPlaceName } from "../../../../lib/place-name";
 import { uiGroupLabels } from "../../groups";
+import { lookupFailure } from "../../lookup-failure";
 import { BOUND_SEPARATOR } from "../../posted";
 import type { ConditionsHome } from "../home";
 
@@ -120,7 +120,7 @@ export function ConditionsTab({
       try {
         setState((await conditionsFor({ data: coords })) ?? "no-weather");
       } catch (error: unknown) {
-        setState({ failed: classifyFailure(error).message });
+        setState({ failed: lookupFailure(error) });
       }
     },
     [conditionsFor],
@@ -363,8 +363,8 @@ function CityForm({
         Where do you run?
       </h2>
       <p className="m-0 text-lead">
-        Location is off. Type your city and we&rsquo;ll match its weather
-        instead.
+        We couldn&rsquo;t get your location. Type your city and we&rsquo;ll
+        match its weather instead.
       </p>
       <CityFinder
         name="cityLabel"
@@ -448,7 +448,7 @@ function TooFew({
           weeks, which is too few to show without showing who.
         </p>
         <p className="m-0 text-body text-quiet">
-          Your own record in this band is on the Call.
+          Your own record in these temps is on the Call.
         </p>
         <OpenTheCall />
         <WeatherAttribution />

@@ -12,7 +12,7 @@ Weather for Portland, OR, United States.
 end of status
 heading, Where do you run?, level 2
 paragraph
-Location is off. Type your city and we’ll match its weather instead.
+We couldn’t get your location. Type your city and we’ll match its weather instead.
 end of paragraph
 Your city
 textbox, Your city, Portland, Add the state or country. We'll show you the place we found before we use it.

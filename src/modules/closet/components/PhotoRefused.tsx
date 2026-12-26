@@ -20,7 +20,8 @@ export interface PhotoRefusal {
  * owner's words (task 122), kept by round 26 #4. Both halves are true at
  * once, so the sentence says both.
  */
-export const PHOTO_NOT_SAVED = "Garment saved, photo didn't. Try again?";
+export const PHOTO_NOT_SAVED =
+  "Your piece is saved, but the photo didn't upload.";
 
 /**
  * Round 26 #4's band under F's well, once the garment is saved and its

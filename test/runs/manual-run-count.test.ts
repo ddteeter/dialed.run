@@ -64,7 +64,7 @@ describe("a runner's day of manual runs", () => {
     await createManualRun(db, userId, draft, newUlid());
     const over = createManualRun(db, userId, draft, newUlid());
     expect(await refusalOf(over)).toBe(
-      "That's 30 runs today. You can log more tomorrow.",
+      "That's all the runs you can type in today. You can log more tomorrow.",
     );
     expect(await countRuns(db, userId)).toBe(1);
   });
@@ -92,7 +92,7 @@ describe("a runner's day of manual runs", () => {
 
     const over = createManualRun(db, held, draft, newUlid());
     expect(await refusalOf(over)).toBe(
-      "That's 30 runs today. You can log more tomorrow.",
+      "That's all the runs you can type in today. You can log more tomorrow.",
     );
     await createManualRun(db, lapsed, draft, newUlid());
     expect(await countRuns(db, lapsed)).toBe(1);
@@ -169,7 +169,7 @@ describe("Try again on a run's weather spends the same count", () => {
       await refusalOf(didRetryRunWeather(db, weather, userId, runId)),
     ).toBe(MANUAL_RUN_REFUSALS.retry);
     expect(MANUAL_RUN_REFUSALS.retry).toBe(
-      "That's 30 tries today. You can try again tomorrow.",
+      "That's all the weather checks for today. You can try again tomorrow.",
     );
     expect(asked).toBe(0);
     const [run] = await db

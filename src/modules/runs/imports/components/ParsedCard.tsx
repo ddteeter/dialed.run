@@ -103,7 +103,7 @@ export function focusIfLost(line: HTMLElement | null | undefined): void {
  * strip's own words, so the strip knows when the region is saying it.
  */
 export function parsedSentence(strip: string): string {
-  return `Parsed ${strip}.`;
+  return `Loaded ${strip}.`;
 }
 
 /**
@@ -379,7 +379,7 @@ function StartTimeRow({
   fileSaid: string;
   onTime: (time: string) => void;
 }>): JSX.Element {
-  const hint = `The file said ${fileSaid}. Change it if your watch's clock was off.`;
+  const hint = `The start time is ${fileSaid}. Change it if your watch's clock was off.`;
   const error = form.fieldErrors.time;
   const field = form.field("time");
   return (
@@ -590,7 +590,7 @@ export function ParsedCard({
         className="overflow-hidden rounded-card border border-hairline bg-panel"
       >
         <FileStrip
-          facts={["Parsed", filename]}
+          facts={["Loaded", filename]}
           onReplace={onReplace}
           isHeard={region.told.startsWith(parsedSentence(filename))}
           takesFocus={false}

@@ -85,7 +85,7 @@ export function DeleteAccount({
       className="flex flex-col border-t-2 border-ink pt-3"
     >
       {/* LEAVE, in the settings groups' heading style under the 2px rule,
-          so headings reach it as they reach SIGN-IN (R57·257, #675). */}
+          so headings reach it as they reach LOG-IN (R57·257, #675). */}
       <h2 className="m-0 text-muted">
         <Mono step="xs">Leave</Mono>
       </h2>
@@ -236,8 +236,9 @@ function DeleteSheet({
       >
         <FormStatus>{form.status}</FormStatus>
         <p className="m-0 text-body text-quiet">
-          Your runs, closet, entries and photos go in 7 days. Shared runs leave
-          the feed now. Log in before {day} to keep everything.
+          Your runs, closet, kits, verdicts and photos will be deleted in 7
+          days. Shared runs leave the feed now. Log in before {day} to keep
+          everything.
         </p>
         {hasPassword ? (
           <PasswordField

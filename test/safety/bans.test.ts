@@ -583,7 +583,10 @@ describe("unbanning", () => {
         kind: "email",
         payload: {
           dedupeKey: `account_reopened:${id}`,
-          email: { to: { userId: id }, template: { kind: "account_reopened" } },
+          email: {
+            to: { userId: id },
+            template: { kind: "account_reopened", hasUsername: false },
+          },
         },
       });
     }
@@ -591,7 +594,10 @@ describe("unbanning", () => {
       kind: "email",
       payload: {
         dedupeKey: `account_reopened:${userId}`,
-        email: { to: { userId }, template: { kind: "account_reopened" } },
+        email: {
+          to: { userId },
+          template: { kind: "account_reopened", hasUsername: false },
+        },
       },
     });
   });

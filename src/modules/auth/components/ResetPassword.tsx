@@ -19,7 +19,8 @@ const LINK_CLASS = `target ${INK_PILL} no-underline`;
  * whether they made one. Its link opens API tokens through log-in.
  */
 export const RESET_TOKENS_WORDS = {
-  before: "Any read tokens you made still work. Revoke ones you don’t know in ",
+  before:
+    "Any read tokens you created still work. Revoke any you don’t recognize in ",
   link: "Settings › Account › API tokens",
 } as const;
 
@@ -28,7 +29,7 @@ The run-out panel: a link with no token, or one the server refused.
 */
 function RunOut(): JSX.Element {
   return (
-    <SignedOutPanel heading="That link has run out">
+    <SignedOutPanel heading="That link has expired">
       <div data-part="reset-expired" className="flex flex-col gap-6">
         <p className="m-0 text-lead">
           Reset links work once, for 1 hour. Ask for another.
@@ -99,7 +100,7 @@ function ResetForm({
         <div data-part="reset-done" className="flex flex-col gap-6">
           <FormStatus>{form.status}</FormStatus>
           <p className="m-0 text-lead">
-            Log in with it. Every other device was signed out.
+            Log in with it. Every other device was logged out.
           </p>
           <p className="m-0 text-small text-quiet">
             {RESET_TOKENS_WORDS.before}

@@ -26,7 +26,7 @@ The words, one sentence each, naming the fix (§Forms & failure).
 */
 export const TAKEDOWN_COPY = {
   email: "Enter an email address we can reach you at.",
-  emailShape: "That does not look like an email address.",
+  emailShape: "Enter an email address, like name@example.com.",
   signature: "Type your full name as your signature.",
   signatureLong: `Keep your name under ${String(SIGNATURE_MAX)} characters.`,
   location: "Paste the link to the image, or say where it is.",

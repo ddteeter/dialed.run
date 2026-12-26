@@ -85,7 +85,7 @@ function confirmBox(): HTMLElement {
 }
 
 describe("StravaConnect: one run (R2-RUNS-07)", () => {
-  it("keeps 'your run, its outfit and verdict', never 'All 1 runs'", async () => {
+  it("keeps 'your run, its kit and verdict', never 'All 1 runs'", async () => {
     const user = userEvent.setup();
     await renderInRouter(
       <StravaConnect
@@ -99,7 +99,7 @@ describe("StravaConnect: one run (R2-RUNS-07)", () => {
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     const first = confirmBox().querySelector(":scope dl > div");
-    expect(first).toHaveTextContent("KeptYour run, its outfit and verdict");
+    expect(first).toHaveTextContent("KeptYour run, its kit and verdict");
     expect(confirmBox()).not.toHaveTextContent(/All 1 run/u);
   });
 });
@@ -202,8 +202,8 @@ describe("StravaConnect: connected", () => {
       (line) => line.textContent,
     );
     expect(lines).toEqual([
-      "KeptAll 186 runs, their outfits and verdicts",
-      "KeptAdding runs: upload any run’s file here, as always",
+      "KeptAll 186 runs, their kits and verdicts",
+      "KeptAdding runs: upload any run’s file, as always",
       "StopsThe reminder after each run",
     ]);
     expect(within(confirm).getAllByText("Kept")[0]).toHaveClass(
@@ -301,7 +301,7 @@ describe("StravaConnect: connected", () => {
 
     expect(await screen.findByText("Still connected")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Still connected. Our end failed.",
+      "Still connected. We had a problem on our end.",
     );
     expect(location.reload).not.toHaveBeenCalled();
 

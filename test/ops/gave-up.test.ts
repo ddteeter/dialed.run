@@ -142,7 +142,7 @@ async function failedImport(userId: string) {
     userId,
     r2Key,
     status: "failed",
-    failureReason: "We couldn't process this import after several tries.",
+    failureReason: "We couldn't finish this import after several tries.",
     createdAt: nowSeconds(),
   });
   return { id, r2Key };

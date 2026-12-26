@@ -4,6 +4,7 @@ import type { Page, Route } from "@playwright/test";
 import { CARRIED_EMAIL_KEY } from "../../src/lib/browser/carried-email";
 import { accountEmail } from "../support/accounts";
 import { fillOf, hydrated, openBoard } from "../support/conformance";
+import { rewordedRows, type Rewording } from "../support/reworded";
 import { partsExcept, partsIn, wordsOf } from "./auth-parts";
 
 /**
@@ -118,6 +119,22 @@ const BOARD_NOTICE =
   "Log in and you're back on your run. What you entered is kept.";
 const BUILT_NOTICE =
   "Log in and you're back on your run. What you typed wasn't kept.";
+
+/**
+ * What each region says with the owner's wording (design-deltas 464), in
+ * every region that holds a changed sentence, an enclosing one included.
+ */
+function acceptedWords(
+  board: Map<string, readonly string[]>,
+  changes: readonly Rewording[],
+): Map<string, readonly string[]> {
+  const regions = [...board];
+  const words = rewordedRows(
+    regions.map(([, said]) => said),
+    changes,
+  );
+  return new Map(regions.map(([part], at) => [part, words[at] ?? []]));
+}
 
 async function builtAt390(page: Page, path: string): Promise<void> {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -243,7 +260,14 @@ test.describe("Au · phone", () => {
     expect(await partsExcept(page, PANEL, ["cross-link"])).toEqual(board.order);
     // Round 47 #121: the band has no button, and the primary below it is
     // the retry — the ink pill, relabelled Try again (Au4).
-    await expectSameWords(page, board.words, {});
+    await expectSameWords(
+      page,
+      acceptedWords(board.words, [
+        ["Not signed in", "Not logged in"],
+        ["Our end failed.", "We had a problem on our end."],
+      ]),
+      {},
+    );
     const built = `${PANEL} button[type='submit']`;
     expect(await fillOf(page, built)).toBe(drawnPrimary.fill);
     expect(await wordsOf(page, built)).toEqual(drawnPrimary.words);
@@ -304,10 +328,14 @@ test.describe("Au · phone", () => {
     // the drawing). That region is the panel's only one.
     await expect(band).not.toHaveAttribute("role", "status");
     await expect(page.locator(PANEL).getByRole("status")).toHaveText(
-      "Not signed in. Google didn't answer. Try again, or use your email.",
+      "Not logged in. Google didn't answer. Try again, or use your email.",
     );
     // The button keeps its rest label, as round 33 draws it.
-    await expectSameWords(page, board.words, {});
+    await expectSameWords(
+      page,
+      acceptedWords(board.words, [["Not signed in", "Not logged in"]]),
+      {},
+    );
   });
 
   test("Au7 signed out arrival", async ({ page, baseURL }) => {
@@ -336,20 +364,12 @@ test.describe("Au · phone", () => {
     // D-155: the form is not restored, so the notice's second sentence is
     // the owner's, not the board's "What you entered is kept." (design
     // deltas). Every other word is the board's.
-    // `wordsOf` folds case (`signatureOf` upper-cases every run), so the
-    // sentences are folded the same way to be found and swapped — in every
-    // region that holds the notice, the header that encloses it included.
-    const drawnSentence = BOARD_NOTICE.toUpperCase();
-    const builtSentence = BUILT_NOTICE.toUpperCase();
-    expect(board.words.get("session-notice")).toContain(drawnSentence);
     await expectSameWords(
       page,
-      new Map(
-        [...board.words].map(([part, words]) => [
-          part,
-          words.map((line) => (line === drawnSentence ? builtSentence : line)),
-        ]),
-      ),
+      acceptedWords(board.words, [
+        ["You were signed out", "You were logged out"],
+        [BOARD_NOTICE, BUILT_NOTICE],
+      ]),
       {},
     );
     expect(await fillOf(page, `${PANEL} [data-part='session-notice']`)).toBe(
@@ -375,7 +395,7 @@ test.describe("Au · phone", () => {
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(
-      page.getByText("That does not look like an email address."),
+      page.getByText("Enter an email address, like name@example.com."),
     ).toBeVisible();
     await expect(page.getByLabel("Email")).toBeFocused();
     await expect(page.locator(`${PANEL} [data-part='form']`)).toHaveAttribute(

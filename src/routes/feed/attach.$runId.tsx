@@ -5,6 +5,7 @@ import { AddPieceInSheet } from "../../modules/closet/components/AddPieceSheet";
 import {
   createItemFn,
   removePhotoFn,
+  updateItemFn,
   uploadPhotoFn,
 } from "../../modules/closet/functions";
 import {
@@ -22,6 +23,8 @@ import {
   attachContextQuery,
   attachKitAction,
   bandRunsQuery,
+  changePiecesAction,
+  piecesContextQuery,
   prefillForRunQuery,
   uploadPhotoAction,
   viewerUnitsQuery,
@@ -92,6 +95,8 @@ function AttachKitPage() {
         prefillFor={prefillForRunQuery}
         bandRunsFor={bandRunsQuery}
         attachKit={attachKitAction}
+        piecesFor={piecesContextQuery}
+        changePieces={changePiecesAction}
         uploadPhoto={uploadPhotoAction}
         renderPhotoStep={photoBlurStep}
         // F in a sheet, for an empty closet (Round 22 Coverage, #1106).
@@ -105,9 +110,9 @@ function AttachKitPage() {
               poll: linkReadQuery,
               save: async (garment, idempotencyKey) =>
                 createItemFn({ data: { garment, idempotencyKey } }),
-              onBrandInput: (prefix) => {
-                void searchBrandsFn({ data: { prefix } });
-              },
+              change: (itemId, garment) =>
+                updateItemFn({ data: { itemId, garment } }),
+              searchBrands: searchBrandsFn,
               photo: {
                 upload: uploadPhotoFn,
                 remove: removePhotoFn,

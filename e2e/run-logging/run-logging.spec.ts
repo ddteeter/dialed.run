@@ -98,7 +98,7 @@ async function dropTcx(page: Page, name: string, file: URL): Promise<Locator> {
     mimeType: "application/vnd.garmin.tcx+xml",
     buffer: readFileSync(file),
   });
-  await expect(page.getByText(`Parsed · ${name}`, { exact: true })).toBeVisible(
+  await expect(page.getByText(`Loaded · ${name}`, { exact: true })).toBeVisible(
     {
       timeout: 20_000,
     },
@@ -228,9 +228,15 @@ test("A2 · the day's photos are used up: the row says so, and the photo stays h
     await expect(blurSheet).toBeHidden();
 
     await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await expect(page.getByText(photoLimitReached())).toBeVisible({
+    // Drawn on the row, and said once in the screen's status region, with
+    // what to do now that the kit itself is attached (#1787).
+    const said = `${photoLimitReached()} Your kit is attached. To go on, remove any photo still here and press Next.`;
+    await expect(page.locator("#photo-row-message")).toHaveText(said, {
       timeout: 15_000,
     });
+    await expect(
+      page.getByRole("status").filter({ hasText: said }),
+    ).toHaveCount(1);
     await expect(page).toHaveURL(/\/feed\/attach\//u);
     await expect(
       page.getByRole("button", { name: "Photo 1 of 1" }),
@@ -309,7 +315,7 @@ test.describe("A1 at the phone's width", () => {
         buffer: gpx(fileStart, 6),
       });
       await expect(
-        page.getByText("Parsed · morning_run.gpx", { exact: true }),
+        page.getByText("Loaded · morning_run.gpx", { exact: true }),
       ).toBeVisible({
         timeout: 20_000,
       });
@@ -387,10 +393,10 @@ test("A2 · weather on its way says so, and lands in place (#1107)", async ({
     await page.goto(`/feed/attach/${runId}`);
     await hydrated(page);
     // Drawn with its dot, which is said as a comma (#1639 A9).
-    const waiting = page.getByText(/^Suggestion comes with the weather/u);
+    const waiting = page.getByText(/^The suggestion comes with the weather/u);
     await expect(waiting).toBeVisible();
     expect(await drawnTextsOf(waiting)).toEqual([
-      "Suggestion comes with the weather · usually under a minute.",
+      "The suggestion comes with the weather. That can take a couple of hours after a run ends. Pick from the closet for now.",
     ]);
     // The reading arrives as the attach would leave it; A2's poll finds it.
     observations.push(
@@ -433,7 +439,9 @@ test("R · a run with no place says so, and R2b opens at its picks (#1111)", asy
     await page.goto(`/runs/${runId}`);
     await hydrated(page);
     await expect(
-      page.getByText("No place on this run, so no weather came."),
+      page.getByText(
+        "This run has no location, so we couldn’t get its weather.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Add where you run" }),

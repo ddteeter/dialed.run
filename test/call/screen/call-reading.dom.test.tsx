@@ -120,7 +120,7 @@ describe("the Call's reading (R65·378)", () => {
       partOrThrow("reading"),
     );
     expect(drawnText(partOrThrow("heading"))).toBe(
-      "Probably wearPROBABLE · 4 RUNS IN BANDFeels 36° dampAir 41°Visual Crossing",
+      "Probably wearPROBABLE · 4 RUNS LIKE THISFeels 36° dampAir 41°Visual Crossing",
     );
   });
 

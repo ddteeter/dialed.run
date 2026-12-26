@@ -11,7 +11,7 @@ import { forgetSession } from "../lib/browser/session-memo";
  * the root gate's has-handle memo (`lib/browser/session-memo`), so its
  * in-app navigations never ask the gate again — the server's refusal
  * (`TERMS_NOT_ACCEPTED`) is the first it hears. That refusal is not a
- * failure: nothing broke, and "Our end failed" would be untrue. So it goes
+ * failure: nothing broke, and "We had a problem on our end" would be untrue. So it goes
  * straight to the accept prompt, with no band and no new copy, and never
  * says the refused write was saved.
  *

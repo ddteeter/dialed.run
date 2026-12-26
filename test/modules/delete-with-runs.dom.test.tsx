@@ -78,14 +78,14 @@ describe("DeleteWithRuns: what it says", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "It's on 38 runs. Retiring takes it out of the picker and keeps everything it taught you.",
+        "It's on 38 runs. Retire it and it won't show when you pick a kit, but its history stays.",
       ),
     ).toBeVisible();
     expect(screen.getByText("If you delete it")).toBeVisible();
     expect(rows()).toStrictEqual([
       "GoesIt comes off the kit of all 38 runs",
-      "GoesIts record in 4 temperature bands",
-      "StaysEvery entry and verdict, and the rest of each kit",
+      "GoesIts record in 4 temperature ranges",
+      "StaysEvery run and verdict, and the rest of each kit",
     ]);
     expect(screen.getByText("This can't be undone.")).toBeVisible();
     expect(document.querySelector("[data-part='sheet']")).toHaveAttribute(
@@ -101,8 +101,8 @@ describe("DeleteWithRuns: what it says", () => {
     expect(screen.getByText(/^It's on 1 run\./)).toBeVisible();
     expect(rows()).toStrictEqual([
       "GoesIt comes off the kit of its 1 run",
-      "GoesIts record in 1 temperature band",
-      "StaysEvery entry and verdict, and the rest of each kit",
+      "GoesIts record in 1 temperature range",
+      "StaysEvery run and verdict, and the rest of each kit",
     ]);
   });
 
@@ -112,7 +112,7 @@ describe("DeleteWithRuns: what it says", () => {
 
     expect(rows()).toStrictEqual([
       "GoesIt comes off the kit of all 2 runs",
-      "StaysEvery entry and verdict, and the rest of each kit",
+      "StaysEvery run and verdict, and the rest of each kit",
     ]);
   });
 
@@ -150,7 +150,7 @@ describe("DeleteWithRuns: what it says", () => {
 describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
   const WITHOUT_BANDS = [
     "GoesIt comes off the kit of all 38 runs",
-    "StaysEvery entry and verdict, and the rest of each kit",
+    "StaysEvery run and verdict, and the rest of each kit",
   ];
 
   it("asks for this garment's count only once the sheet opens", async () => {
@@ -173,7 +173,7 @@ describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
     );
 
     expect(
-      await screen.findByText("Its record in 4 temperature bands"),
+      await screen.findByText("Its record in 4 temperature ranges"),
     ).toBeVisible();
     expect(countBands).toHaveBeenCalledExactlyOnceWith({
       data: { itemId: "01ITEM" },
@@ -213,7 +213,7 @@ describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
     );
     const { rerender } = render(view(true));
     expect(
-      await screen.findByText("Its record in 4 temperature bands"),
+      await screen.findByText("Its record in 4 temperature ranges"),
     ).toBeVisible();
 
     rerender(view(false));
@@ -221,7 +221,7 @@ describe("DeleteWithRuns: the band count, asked for on opening (law 5)", () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByText("Its record in 4 temperature bands"),
+        screen.queryByText("Its record in 4 temperature ranges"),
       ).toBeNull();
     });
     expect(countBands).toHaveBeenCalledTimes(2);
@@ -242,6 +242,45 @@ describe("DeleteWithRuns: the two actions", () => {
       name: "Delete it and its record",
     });
     expect(deleting.className).toBe(`target ${SECONDARY_PILL}`);
+  });
+
+  it("offers a piece already retired the delete alone (#2292)", async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn(() => Promise.resolve());
+    sheet({ retire: undefined, remove: action({ run: remove }) });
+
+    expect(screen.queryByRole("button", { name: "Retire it" })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Delete the Pegasus 40?" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "It's on 38 runs. It's already retired, so it won't show up when you pick a kit.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Retir(e it instead|ing takes)/u)).toBeNull();
+    const deleting = screen.getByRole("button", {
+      name: "Delete it and its record",
+    });
+    expect(deleting.className).toBe(`target ${SECONDARY_PILL}`);
+    expect(deleting).not.toHaveAttribute("aria-disabled");
+
+    await user.click(deleting);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the delete off while it is in flight, with no retire beside it (#2292)", async () => {
+    const user = userEvent.setup();
+    const remove = vi.fn(() => Promise.resolve());
+    sheet({
+      retire: undefined,
+      remove: action({ run: remove, pending: true }),
+    });
+
+    const deleting = screen.getByRole("button", { name: "Deleting" });
+    expect(deleting).toHaveAttribute("aria-disabled", "true");
+    await user.click(deleting);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("retires on Retire it and deletes on the hairline button", async () => {
@@ -324,7 +363,10 @@ describe("DeleteWithRuns: the two actions", () => {
   it("shows each failure under its own button", () => {
     sheet({
       retire: action({
-        failure: { kicker: "Not retired", message: "Our end failed." },
+        failure: {
+          kicker: "Not retired",
+          message: "We had a problem on our end.",
+        },
       }),
     });
     const band = screen.getByText("Not retired").closest("[data-part]");
@@ -335,7 +377,10 @@ describe("DeleteWithRuns: the two actions", () => {
   it("shows a failed delete under the delete", () => {
     sheet({
       remove: action({
-        failure: { kicker: "Not deleted", message: "Our end failed." },
+        failure: {
+          kicker: "Not deleted",
+          message: "We had a problem on our end.",
+        },
       }),
     });
     const band = screen.getByText("Not deleted").closest("[data-part]");
@@ -349,7 +394,10 @@ describe("DeleteWithRuns: the two actions", () => {
     const retry = vi.fn();
     sheet({
       remove: action({
-        failure: { kicker: "Not deleted", message: "Our end failed." },
+        failure: {
+          kicker: "Not deleted",
+          message: "We had a problem on our end.",
+        },
         retry,
       }),
     });

@@ -309,7 +309,7 @@ describe("Au2 · submitting with a code", () => {
     });
     expect(band).toHaveTextContent("Not sent");
     expect(band).toHaveTextContent(TURNSTILE_REFUSED);
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).not.toHaveTextContent("Not logged in");
     expect(screen.getByRole("status")).toHaveTextContent(
       `Not sent. ${TURNSTILE_REFUSED}`,
     );
@@ -319,7 +319,7 @@ describe("Au2 · submitting with a code", () => {
 /**
  * Round 71 · 421 (owner, 2026-12-09): every refusal band on Au2 opens NOT
  * CREATED, a server or network fault included, since a runner creating an
- * account was never signing in. Log in keeps "Not signed in"
+ * account was never signing in. Log in keeps "Not logged in"
  * (auth-page.dom.test.tsx).
  */
 describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
@@ -363,7 +363,7 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
       return found;
     });
     expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).not.toHaveTextContent("Not logged in");
     expect(screen.getByRole("status")).toHaveTextContent(
       `Not created. ${message}`,
     );
@@ -392,7 +392,7 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
         return found;
       });
       expect(band).toHaveTextContent(`${NOT_CREATED}${message}`);
-      expect(band).not.toHaveTextContent("Not signed in");
+      expect(band).not.toHaveTextContent("Not logged in");
       expect(screen.getByRole("status")).toHaveTextContent(
         `Not created. ${message}`,
       );
@@ -408,6 +408,16 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
   it.each([
     ["a fault", "invalid_code", AUTH_COPY.google],
     ["Google busy", "google_busy", AUTH_COPY.googleBusy],
+    [
+      "an address with no account",
+      "signup_disabled",
+      AUTH_COPY.googleNoAccount,
+    ],
+    [
+      "an address Google is not a login of",
+      "account_not_linked",
+      AUTH_COPY.googleNotLinked,
+    ],
   ])(
     "opens %s that Google's round trip brought back with it",
     async (_, returnedError, message) => {
@@ -543,7 +553,7 @@ describe("Au2 · Google in the invite stage", () => {
       return found;
     });
     // A refusal with words of its own keeps them: only a band that would
-    // open "Not signed in" opens Not created on Au2.
+    // open "Not logged in" opens Not created on Au2.
     expect(band).toHaveTextContent(/^Not sent/u);
     expect(band).not.toHaveTextContent("Not created");
     expect(leave).not.toHaveBeenCalled();
@@ -636,7 +646,7 @@ describe("Au2 · date of birth (design 134)", () => {
     });
     expect(band).toHaveTextContent("Not created");
     expect(band).toHaveTextContent("dialed.run is for runners 18 and over.");
-    expect(band).not.toHaveTextContent("Not signed in");
+    expect(band).not.toHaveTextContent("Not logged in");
     // Round 35 #56c: a retry is refused for a day, so the band offers
     // nothing to press.
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

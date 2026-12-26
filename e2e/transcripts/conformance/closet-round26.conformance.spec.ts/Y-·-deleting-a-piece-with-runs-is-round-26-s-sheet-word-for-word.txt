@@ -22,7 +22,7 @@ dialog, Delete the Pegasus #? Retire it instead.
 heading, Delete the Pegasus #? Retire it instead., level 2
 button, Close
 paragraph
-It's on # runs. Retiring takes it out of the picker and keeps everything it taught you.
+It's on # runs. Retire it and it won't show when you pick a kit, but its history stays.
 end of paragraph
 If you delete it
 list
@@ -32,11 +32,11 @@ It comes off the kit of all # runs
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
 Goes
-Its record in # temperature bands
+Its record in # temperature ranges
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
 Stays
-Every entry and verdict, and the rest of each kit
+Every run and verdict, and the rest of each kit
 end of listitem, level 1, position 3, set size 3
 end of list
 paragraph

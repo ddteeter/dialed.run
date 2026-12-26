@@ -451,7 +451,7 @@ describe("measuredLine", () => {
         miles,
       ),
     ).toStrictEqual({
-      shown: "Feels 33° · 80% hum · 6mph · overcast",
+      shown: "Feels 33° · 80% humidity · 6mph · overcast",
       said: "Feels like 33 degrees, 80 percent humidity, wind 6 miles per hour, overcast",
     });
   });

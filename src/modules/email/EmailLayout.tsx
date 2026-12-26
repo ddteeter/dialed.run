@@ -174,7 +174,9 @@ export function EmailLayout({
               {content.button.label}
             </Button>
           )}
-          <Text style={FOOT_STYLE}>{content.foot}</Text>
+          {content.foot === undefined ? undefined : (
+            <Text style={FOOT_STYLE}>{content.foot}</Text>
+          )}
           {content.list === undefined ? undefined : (
             <LinkList list={content.list} />
           )}

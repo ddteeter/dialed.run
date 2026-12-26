@@ -84,7 +84,7 @@ export const runIdInput = z.object({ runId: rowIdSchema });
 export const conditionsBandInput = z.object({
   runId: ulidSchema,
   bandFloorC: celsius().refine((floor) => SET_CONDITION_BANDS.includes(floor), {
-    error: "Pick one of the bands.",
+    error: "Pick one of the ranges.",
   }),
   // Round 26, item 2: the sky is required, as the band is.
   sky: manualSkySchema,

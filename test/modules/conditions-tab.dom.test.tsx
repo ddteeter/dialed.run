@@ -219,7 +219,7 @@ describe("ConditionsTab: location denied", () => {
     ).toHaveAttribute("aria-hidden", "true");
     expect(
       screen.getByText(
-        "Location is off. Type your city and we’ll match its weather instead.",
+        "We couldn’t get your location. Type your city and we’ll match its weather instead.",
       ),
     ).toBeVisible();
     expect(screen.getByLabelText("Your city")).toBeVisible();
@@ -568,7 +568,7 @@ describe("ConditionsTab: no matches", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByText("Your own record in this band is on the Call."),
+      screen.getByText("Your own record in these temps is on the Call."),
     ).toBeVisible();
     const call = screen.getByRole("link", { name: "Open the Call" });
     expect(call).toHaveAttribute("href", "/call");
@@ -611,7 +611,7 @@ describe("ConditionsTab: matched", () => {
     );
 
     const summary = await screen.findByText(
-      "Most got it right in long sleeve. Some added shorts.",
+      "Of the 4 who got it right, most wore long sleeve. Some added shorts.",
     );
     expect(summary).toHaveAttribute("data-part", "summary");
     // After the last bar, before the credit.
@@ -841,6 +841,17 @@ describe("ConditionsTab: what round 22 does not draw", () => {
 
     expect(await screen.findByText("Not enough runs yet")).toBeVisible();
     expect(conditionsFor).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the runner to try again when the read fails on our end", async () => {
+    await renderFeedScreen(
+      tab({ conditionsFor: () => Promise.reject(new Error("D1 went away")) }),
+    );
+
+    expect(await screen.findByText("Didn't load")).toBeVisible();
+    expect(
+      screen.getByText("We had a problem on our end. Try again."),
+    ).toBeVisible();
   });
 
   it("tries again where the saved city is, without asking where the runner is", async () => {

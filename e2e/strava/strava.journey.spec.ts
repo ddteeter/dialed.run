@@ -125,7 +125,9 @@ test("Strava: connect with the official button, a reminder lands, disconnect", a
     await page.goto("/runs/strava-callback?error=access_denied");
     await hydrated(page);
     await expect(
-      page.getByText("Strava isn\u{2019}t connected. Nothing changed."),
+      page.getByText(
+        "Strava didn\u{2019}t connect. You can still add runs by uploading their files.",
+      ),
     ).toBeVisible();
     await page.getByRole("link", { name: "Try again" }).click();
     await expect(page).toHaveURL(/\/runs\/strava\?again=true$/u);

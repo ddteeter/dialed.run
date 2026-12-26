@@ -15,16 +15,19 @@ describe("BandRunsCard", () => {
       <BandRunsCard
         lead={() => "In"}
         bandFloor={-10}
-        precipMm={0}
         runs={[]}
         units={{ temp: "c", distance: "km" }}
       />,
     );
 
     const heading = screen.getByRole("heading", {
-      name: "In minus 10 to minus 5 degrees, dry",
+      name: "In minus 10 to minus 5 degrees",
     });
-    expect(heading).toHaveTextContent(/^In −10–−5° dry/u);
+    // The range alone, drawn then said: the heading names no rain word
+    // (#2301).
+    expect(heading).toHaveTextContent(
+      "In −10–−5°In minus 10 to minus 5 degrees",
+    );
   });
 
   it("lists a run's pieces as a ruled TYPE.small list, whole words and never cut (Round 62 · 353.2)", () => {
@@ -34,7 +37,6 @@ describe("BandRunsCard", () => {
       <BandRunsCard
         lead={() => "Before, in"}
         bandFloor={0}
-        precipMm={1}
         runs={[
           {
             id: "01OLD1",

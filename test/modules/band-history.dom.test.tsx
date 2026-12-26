@@ -54,16 +54,16 @@ describe("BandHistory", () => {
     ).toBeVisible();
     // The whole sentence, spaces included — a regex on the prose half let
     // the space before the measured half go missing unnoticed.
-    const line = screen.getByText(/^Five states\./).closest("p");
+    const line = screen.getByText(/^Your history in these temps/).closest("p");
     expect(drawnText(line)).toBe(
-      "Five states. Your history in this band: [41–50°] · 4 cold · 7 dialed · 2 warm",
+      "Your history in these temps: [41–50°] · 4 cold · 7 dialed · 2 warm",
     );
     // Round 53 · 162.3: the band is said as a range, its brackets not at
     // all. "Five states." is drawn only (#1128, the owner's call,
     // 2026-12-03): heard after the five radios it added nothing.
     // Each dot is drawn and said as a comma (#1634, A10's pattern).
     expect(saidText(line)).toBe(
-      "Your history in this band: 41 to 50 degrees, 4 cold, 7 dialed, 2 warm",
+      "Your history in these temps: 41 to 50 degrees, 4 cold, 7 dialed, 2 warm",
     );
   });
 
@@ -127,7 +127,7 @@ describe("BandHistory", () => {
     );
 
     const line = container.querySelector("p");
-    expect(drawnText(line)).toBe("Five states. No runs in this band yet.");
+    expect(drawnText(line)).toBe("No runs in these temps yet.");
     // Said, it names the band (#1128, the owner's words, 2026-12-03):
     // "this band" named none.
     expect(saidText(line)).toBe("No runs in 41 to 50 degrees yet.");
@@ -150,7 +150,7 @@ describe("BandHistory", () => {
           units={{ temp: "f", distance: "mi" }}
         />,
       );
-      expect(container).toHaveTextContent(/Your history in this band/);
+      expect(container).toHaveTextContent(/Your history in these temps/);
       unmount();
     }
   });

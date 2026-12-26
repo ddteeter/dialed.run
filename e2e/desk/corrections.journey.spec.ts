@@ -143,7 +143,7 @@ test("a runner corrects a product, the Desk applies it, and the bell says so", a
     );
     await page.getByRole("button", { name: "Wrong?" }).click();
 
-    const sheet = page.getByRole("dialog", { name: "What's wrong with it?" });
+    const sheet = page.getByRole("dialog", { name: "Suggest a correction" });
     await expect(sheet.getByText(`Janji · ${productName}`)).toBeVisible();
     await scene(page, "Pick the field, then a value of its type");
     await sheet.getByRole("radio", { name: "Weight" }).check();

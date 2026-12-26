@@ -171,7 +171,7 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   await page.goto("/feed/me");
   await hydrated(page);
   await expect(
-    page.getByRole("heading", { name: "Recent entries" }),
+    page.getByRole("heading", { name: "Recent kits" }),
   ).toBeVisible();
   const ownRow = page.locator("li").filter({
     has: page.locator(`a[href="/feed/entry/${ownEntryId}"]`),
@@ -194,7 +194,9 @@ test("your own entry under review is marked to you: on the card, on G, on D", as
   await expect(hiddenBand).toContainText(
     "Other runners can't see this while we look at it.",
   );
-  await expect(hiddenBand).toContainText("You can still delete it.");
+  await expect(hiddenBand).toContainText(
+    "You can still change its pieces or delete it.",
+  );
   await expect(page.locator('[data-part="review-tag"]')).toHaveCount(0);
 });
 
@@ -290,16 +292,16 @@ test("your own entry: take back one photo, then the whole entry", async ({
   ).toBeFocused();
 
   // …or the whole entry, from the foot under YOURS.
-  await page.getByRole("button", { name: "Delete this entry" }).click();
+  await page.getByRole("button", { name: "Delete this kit" }).click();
   await expect(
-    page.getByRole("heading", { name: "Delete this entry?" }),
+    page.getByRole("heading", { name: "Delete this kit?" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Delete entry", exact: true }).click();
+  await page.getByRole("button", { name: "Delete kit", exact: true }).click();
   await expect(page).not.toHaveURL(new RegExp(ownEntryId));
   // The feed says so in its region (#1633 A3).
   await expect(page).toHaveURL(/\/feed\?deleted=true$/u);
   await expect(
-    page.getByRole("status").getByText("Entry deleted."),
+    page.getByRole("status").getByText("Kit deleted."),
   ).toBeAttached();
   await page.goto(`/feed/entry/${ownEntryId}`);
   await expect(page).not.toHaveURL(new RegExp(ownEntryId));
@@ -330,7 +332,7 @@ test("an old handle says the runner moved on; a never-held one, nobody is here",
     await page.goto(`/feed/u/${oldUsername}`);
     await hydrated(page);
     await expect(
-      page.getByText("This runner changed their name."),
+      page.getByText("This runner changed their username."),
     ).toBeVisible();
     await expect(page.getByText(username)).toHaveCount(0);
 

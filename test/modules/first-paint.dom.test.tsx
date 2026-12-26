@@ -20,7 +20,7 @@ const followed = () => Promise.resolve(1_755_000_000);
 const EMPTY_REGION = /<div role="status"[^>]*><\/div>/u;
 
 describe("the status region on first paint", () => {
-  // Arrived from a deleted entry, so each tab has "Entry deleted." to say:
+  // Arrived from a deleted entry, so each tab has "Kit deleted." to say:
   // it is put in the region after the page is up, never sent in it
   // (#1633 A3).
   it.each([
@@ -56,7 +56,7 @@ describe("the status region on first paint", () => {
       />,
     );
     expect(html).toMatch(EMPTY_REGION);
-    expect(html).not.toContain("Entry deleted.");
+    expect(html).not.toContain("Kit deleted.");
   });
 
   it("is empty on D", async () => {

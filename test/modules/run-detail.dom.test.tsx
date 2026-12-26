@@ -17,6 +17,7 @@ import {
   RUN_ID,
   SET_BY_YOU,
   renderWithRouter,
+  runConditions,
   runSummary,
 } from "./run-fixtures";
 
@@ -233,7 +234,7 @@ describe("R: a run before its kit", () => {
       "text-muted",
     );
     expect(kit).toHaveTextContent(
-      "No kit yet. Without one, this run can’t teach your closet anything.",
+      "No kit yet. Without one, the Call can’t use this run.",
     );
     const primary = screen.getByRole("link", { name: "What did you wear?" });
     expect(primary).toHaveAttribute("href", `/feed/attach/${RUN_ID}`);
@@ -269,11 +270,13 @@ describe("R: the conditions row", () => {
     const sky = within(block).getByText("damp");
     expect(sky.closest(".text-dialed-text")).not.toBeNull();
     expect(sky.closest(".text-teal")).toBeNull();
-    expect(block).toHaveTextContent("Feels 36° · 88% hum · 9mph · Light rain");
+    expect(block).toHaveTextContent(
+      "Feels 36° · 88% humidity · 9mph · Light rain",
+    );
     // Round 52 #158: each line of measures is drawn for the eye and said
     // in words, once.
     const feels = within(block).getByText(
-      "Feels 36° · 88% hum · 9mph · Light rain",
+      "Feels 36° · 88% humidity · 9mph · Light rain",
     );
     expect(feels).toHaveAttribute("aria-hidden", "true");
     expect(feels.nextElementSibling).toHaveClass("sr-only");
@@ -298,6 +301,21 @@ describe("R: the conditions row", () => {
     ).toBeVisible();
     // No correction note here: only A1's card can move the time.
     expect(block).not.toHaveTextContent("Never typed by hand");
+  });
+
+  it("names a wet reading rain, in the app's one set of sky words", async () => {
+    const wet = runSummary({ conditions: runConditions({ precipMm: 6 }) });
+    await renderWithRouter(detail(wet));
+
+    const block = region("conditions");
+    expect(within(block).getByText("rain")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(block).getByText("41 degrees Fahrenheit, rain")).toHaveClass(
+      "sr-only",
+    );
+    expect(block).not.toHaveTextContent("wet");
   });
 
   it("says set by you, and nothing it does not know, for a band chosen in R2b", async () => {
@@ -363,7 +381,7 @@ describe("R: the conditions row", () => {
     );
     expectKicker(slot, "Fetching weather", "text-ink");
     expect(slot).toHaveTextContent(
-      "Fetching weatherUsually under a minute. You can go on without it.",
+      "Fetching weatherIt can take a couple of hours after a run ends. You can go on without it.",
     );
   });
 
@@ -450,7 +468,9 @@ describe("R: a run with no place (Round 62 · 354)", () => {
     expect(row).not.toHaveClass("border");
     expect(within(row).getByText("Conditions")).toHaveClass("text-muted");
     expectKicker(row, "Conditions", "text-muted");
-    expect(row).toHaveTextContent("No place on this run, so no weather came.");
+    expect(row).toHaveTextContent(
+      "This run has no location, so we couldn’t get its weather.",
+    );
     expect(row).not.toHaveTextContent("No weather came back");
 
     const set = within(row).getByRole("button", { name: "Set conditions" });
@@ -486,7 +506,9 @@ describe("R: a run with no place (Round 62 · 354)", () => {
     expect(
       within(sheet).queryByRole("button", { name: "Try again" }),
     ).toBeNull();
-    expect(sheet).not.toHaveTextContent("We have no record for that hour");
+    expect(sheet).not.toHaveTextContent(
+      "We couldn't get the weather for that hour",
+    );
   });
 
   it("offers only Add where you run when R2b is not offered", async () => {
@@ -520,7 +542,7 @@ describe("R2b: no weather saved", () => {
     expect(box).toHaveClass("border-ink");
     expect(box).not.toHaveTextContent("No weather saved");
     expect(box).toHaveTextContent(
-      "We have no record for that hour. Set the conditions yourself and the run still counts.",
+      "We couldn't get the weather for that hour. Set the conditions yourself, or try again.",
     );
     expect(
       within(sheet).getByRole("button", { name: "Set conditions" }),
@@ -773,7 +795,7 @@ describe("R2b: no weather saved", () => {
     pending.reject(new Error("D1 unavailable"));
     expect(await within(sheet).findByText("No conditions")).toBeVisible();
     expect(within(sheet).getByRole("status")).toHaveTextContent(
-      "No conditions. Our end failed.",
+      "No conditions. We had a problem on our end.",
     );
 
     // The band's own Try again repeats the retry.

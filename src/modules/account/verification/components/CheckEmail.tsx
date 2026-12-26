@@ -21,7 +21,7 @@ const FOOT_LINK_CLASS = "font-bold text-ink underline underline-offset-4";
  * so and offers the way on, as the board draws it. Signed out — which is
  * everyone straight from sign-up, since sign-up signs nobody in (see
  * `createAuth`) — it offers "Start over" and the log-in instead: a
- * "You're signed in" line there would be false for a new address and so
+ * "You're logged in" line there would be false for a new address and so
  * tell the two apart.
  */
 export function CheckEmail({
@@ -51,9 +51,9 @@ export function CheckEmail({
         <ResendLink email={email} resend={resend} viewer={viewer} />
         {isSignedIn ? (
           <p className="m-0 pt-4 text-body text-quiet">
-            You&apos;re signed in.{" "}
+            You&apos;re logged in.{" "}
             <Link data-target="inline" to="/" className={FOOT_LINK_CLASS}>
-              Carry on to your closet{" "}
+              Go to dialed.run{" "}
               {/* Drawn, not said: the link is already the way in. */}
               <span aria-hidden="true">›</span>
             </Link>
@@ -71,7 +71,7 @@ export function CheckEmail({
               </Link>
             </p>
             <p className="m-0 text-body text-quiet">
-              Carry on without confirming?{" "}
+              Continue without confirming?{" "}
               <Link
                 data-target="inline"
                 to="/auth/login"

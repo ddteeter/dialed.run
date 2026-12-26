@@ -169,7 +169,7 @@ describe("buildSheets", () => {
       },
       {
         name: "created_at",
-        about: "when you made it (UTC).",
+        about: "when you created it (UTC).",
         values: ["2026-10-01T00:00:00.000Z", "2026-10-02T00:00:00.000Z"],
       },
       {

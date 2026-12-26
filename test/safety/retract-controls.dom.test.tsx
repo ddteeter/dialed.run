@@ -65,19 +65,19 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
       screen
         .getAllByRole("button", { name: /^Delete/ })
         .map((b) => b.textContent),
-    ).toStrictEqual(["Delete this entry"]);
+    ).toStrictEqual(["Delete this kit"]);
     const kicker = screen.getByText("Yours");
     expect(kicker).toHaveClass("text-mono-xs");
     // Drawn, not heard: the button says "this entry" (#1633 A16).
     expect(kicker).toHaveAttribute("aria-hidden", "true");
     expect(kicker.nextElementSibling).toBe(
-      screen.getByRole("button", { name: "Delete this entry" }),
+      screen.getByRole("button", { name: "Delete this kit" }),
     );
   });
 
   it("draws the owner's delete at TYPE.body 600 in --cold-text, underlined (R55·213)", async () => {
     await renderWithRouter(retractEntry({}));
-    const link = screen.getByRole("button", { name: "Delete this entry" });
+    const link = screen.getByRole("button", { name: "Delete this kit" });
     expect(link).toHaveClass(
       "target",
       "self-start",
@@ -96,18 +96,18 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
     const onRetracted = vi.fn(() => Promise.resolve());
     await renderWithRouter(retractEntry({ retract, onRetracted }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete this entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this kit" }));
     expect(
-      screen.getByRole("heading", { name: "Delete this entry?" }),
+      screen.getByRole("heading", { name: "Delete this kit?" }),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Your verdict, kit and note for this run go, and it leaves the feed and your Call's record. The run stays. This can't be undone.",
+        "This deletes your verdict, kit and any photos for this run, for everyone. The Call stops using them. The run stays. This can't be undone.",
       ),
     ).toBeTruthy();
     expect(retract).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete kit" }));
     await waitFor(() => {
       expect(onRetracted).toHaveBeenCalledTimes(1);
     });
@@ -115,7 +115,7 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
     // Done, the sheet closes: nothing is left to ask.
     await waitFor(() => {
       expect(
-        screen.queryByRole("heading", { name: "Delete this entry?" }),
+        screen.queryByRole("heading", { name: "Delete this kit?" }),
       ).toBeNull();
     });
   });
@@ -125,32 +125,32 @@ describe("RetractEntry: D's foot (round 27 #26)", () => {
     const onRetracted = vi.fn(() => Promise.resolve());
     await renderWithRouter(retractEntry({ retract, onRetracted }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete this entry" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this kit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete kit" }));
 
     await waitFor(() => {
       expect(screen.getAllByText(/Not deleted/).length).toBeGreaterThan(0);
     });
     expect(onRetracted).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("heading", { name: "Delete this entry?" }),
+      screen.getByRole("heading", { name: "Delete this kit?" }),
     ).toBeTruthy();
   });
 
   it("closes on Keep it without deleting anything", async () => {
     const retract = vi.fn(() => Promise.resolve());
     await renderWithRouter(retractEntry({ retract }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete this entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this kit" }));
     fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
     expect(
-      screen.queryByRole("heading", { name: "Delete this entry?" }),
+      screen.queryByRole("heading", { name: "Delete this kit?" }),
     ).toBeNull();
     expect(retract).not.toHaveBeenCalled();
   });
 
   it("puts focus on Keep it when a sheet opens", async () => {
     await renderWithRouter(retractEntry({}));
-    fireEvent.click(screen.getByRole("button", { name: "Delete this entry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete this kit" }));
     await waitFor(() => {
       expect(globalThis.document.activeElement?.textContent).toBe("Keep it");
     });
@@ -201,7 +201,7 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "It comes off this entry for everyone. The entry and its other photos stay. This can't be undone.",
+        "This deletes the photo for everyone. Everything else on this run stays. This can't be undone.",
       ),
     ).toBeTruthy();
     expect(deletePhoto).not.toHaveBeenCalled();
@@ -226,7 +226,9 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete photo 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete photo" }));
     await waitFor(() => {
-      expect(screen.getAllByText(/Photo still on/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Photo not removed/).length).toBeGreaterThan(
+        0,
+      );
     });
     expect(screen.queryByText(/Photo kept/)).toBeNull();
     expect(onDeleted).not.toHaveBeenCalled();
@@ -238,12 +240,12 @@ describe("DeletePhoto: on the photo (round 27 #26, round 28 #13–14)", () => {
     expect(
       screen.queryByRole("heading", { name: "Delete photo 2?" }),
     ).toBeNull();
-    expect(screen.queryByText(/Photo still on/)).toBeNull();
+    expect(screen.queryByText(/Photo not removed/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Delete photo 2" }));
     expect(
       screen.getByRole("heading", { name: "Delete photo 2?" }),
     ).toBeTruthy();
-    expect(screen.queryByText(/Photo still on/)).toBeNull();
+    expect(screen.queryByText(/Photo not removed/)).toBeNull();
   });
 });
 
@@ -273,7 +275,7 @@ describe("DeleteRun", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Its entry, verdict and photos go with it, and so does any file you uploaded for it. This can't be undone.",
+        "This deletes the run from your log. This can't be undone.",
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -316,7 +318,7 @@ describe("DeleteRun", () => {
         screen.getAllByText(/held while a copyright claim/u).length,
       ).toBeGreaterThan(0);
     });
-    expect(screen.queryByText(/Our end failed/)).toBeNull();
+    expect(screen.queryByText(/We had a problem on our end/)).toBeNull();
     expect(onDeleted).not.toHaveBeenCalled();
   });
 });

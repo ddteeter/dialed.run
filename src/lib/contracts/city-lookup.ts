@@ -67,7 +67,7 @@ export const cityLookupInput = z.object({
     .string()
     .trim()
     .min(1, { error: "Type the city you run in." })
-    .max(120),
+    .max(120, { error: "Type just the city and its state or country." }),
   timeZone: z.string().max(64).optional(),
 });
 

@@ -165,7 +165,7 @@ describe("the auth forms' hook", () => {
       useAuthForm({
         schema,
         action: () => Promise.resolve(),
-        successMessage: "Signed in.",
+        successMessage: "Logged in.",
         labels: { name: "Name" },
         onSuccess: () => navigation.promise,
       }),
@@ -173,7 +173,7 @@ describe("the auth forms' hook", () => {
 
     void result.current.form.submit({ name: "Houdini" });
     await waitFor(() => {
-      expect(result.current.form.status).toBe("Signed in.");
+      expect(result.current.form.status).toBe("Logged in.");
     });
     await pastTheGrace();
     expect(result.current.form.pending).toBe(true);
@@ -199,14 +199,14 @@ describe("a form that hands its success up (onboarding's handle)", () => {
         }
         submitLabel="Next"
         pendingLabel="Checking"
-        successMessage="Handle saved."
+        successMessage="Username saved."
         onClaimed={() => navigation.promise}
       />,
     );
     await user.type(screen.getByRole("textbox"), "maya_runs");
     await user.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("Handle saved.");
+      expect(screen.getByRole("status")).toHaveTextContent("Username saved.");
     });
 
     await pastTheGrace();

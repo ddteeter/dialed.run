@@ -196,7 +196,7 @@ describe("axe · src/ui primitives", () => {
       <FormFailureBand
         failure={{
           kind: "server",
-          message: "Our end failed. Nothing changed.",
+          message: "We had a problem on our end. Nothing changed.",
         }}
         onRetry={() => {
           // Nothing to retry in this fixture.

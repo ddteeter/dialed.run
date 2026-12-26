@@ -7,6 +7,7 @@ import {
   formValuesFromItem,
   garmentLoader,
   productPlaceholders,
+  refusedPhotoWords,
   storedLinkErrors,
   storedPhotoOf,
 } from "../../modules/closet/client";
@@ -53,10 +54,6 @@ export const Route = createFileRoute("/closet/edit/$itemId")({
   component: EditGarmentPage,
 });
 
-async function handleBrandInput(prefix: string) {
-  await searchBrandsFn({ data: { prefix } });
-}
-
 function EditGarmentPage() {
   const { detail, units, bell, nearby } = Route.useLoaderData();
   const navigate = useNavigate();
@@ -87,9 +84,7 @@ function EditGarmentPage() {
             params: { itemId: detail.item.id },
           });
         }}
-        onBrandInput={(value) => {
-          void handleBrandInput(value);
-        }}
+        searchBrands={searchBrandsFn}
         submitLabel="Save"
         pendingLabel="Saving"
         successMessage="Changes saved."
@@ -100,9 +95,8 @@ function EditGarmentPage() {
           renderStep: photoBlurStep,
           refusedBand: (refusal) => (
             <NoticeBand
-              kicker="Photo not changed"
+              {...refusedPhotoWords(storedPhotoOf(detail.item))}
               message={refusal.reason}
-              detail="Your old photo stays."
             />
           ),
         }}

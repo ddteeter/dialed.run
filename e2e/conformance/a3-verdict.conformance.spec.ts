@@ -20,6 +20,7 @@ import {
   part,
   signatureOf,
 } from "../support/conformance";
+import { rewordedRows } from "../support/reworded";
 import { withLocalDb } from "../support/local-db";
 import type { Seeded } from "./logging-fixtures";
 import {
@@ -345,16 +346,14 @@ test.describe("A3 · round 21", () => {
 
     const noted = page.locator('[data-slot="noted"]');
     await expect(noted).toBeVisible({ timeout: 15_000 });
-    // The board's words, but one: "band record" is jargon, and the build
-    // says "temperature record" (a11y judgment audit 2026-11-04, an owner
-    // wording proposal awaiting a recorded delta). The board must still
-    // draw the old words, so this fails loudly once Design redraws it.
-    const board = "NO BAND RECORD MOVED";
-    expect(drawnNoted.flat().join(" ")).toContain(board);
-    const proposed = drawnNoted.map((row) =>
-      row.map((cell) => cell.replace(board, "NO TEMPERATURE RECORD MOVED")),
-    );
-    expect(await signatureOf(page, '[data-slot="noted"]')).toEqual(proposed);
+    // The board's words but the reason (design-deltas 464).
+    const accepted = rewordedRows(drawnNoted, [
+      [
+        "No weather came with this run, so no band record moved.",
+        "The Call can't use this run without weather.",
+      ],
+    ]);
+    expect(await signatureOf(page, '[data-slot="noted"]')).toEqual(accepted);
     const fill = await noted.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );

@@ -3,7 +3,7 @@
  * available without turning the answer into a menu. The answer reads the
  * ranking: what the asked piece's own facts say against it, else what the
  * chosen piece in its group has that it lacks. Every answer's wording is
- * a guess; the board draws only the question.
+ * the owner's; the board draws only the question.
  */
 import { hasKit, type CallResult, type ScoredPiece } from "../contract";
 import { loudestTooMuch, pieceRecord } from "./facts";
@@ -25,7 +25,10 @@ function againstChosen(
 ): string {
   const record = pieceRecord(chosen.piece, result.bandFloorC);
   if (record === undefined) {
-    return fill("answerRanked", { chosen: chosen.name });
+    const hasBand = result.bandFloorC !== undefined;
+    return fill(hasBand ? "answerRanked" : "answerRankedNoForecast", {
+      chosen: chosen.name,
+    });
   }
   const counts = {
     chosen: chosen.name,
@@ -39,6 +42,19 @@ function againstChosen(
     ...counts,
     askedDialed: String(own.dialed),
     askedOf: String(own.of),
+  });
+}
+
+/**
+ * The answer for a piece whose group the kit left out. It cites the
+ * runner's runs in the band only when there are some: none there, or no
+ * forecast and so no band, and it says nothing calls for the piece yet.
+ */
+function leftOut(result: CallResult, name: string): string {
+  const hasRunsInBand =
+    result.bandFloorC !== undefined && result.personalRunsInBand > 0;
+  return fill(hasRunsInBand ? "answerLeftOut" : "answerLeftOutNoRuns", {
+    name,
   });
 }
 
@@ -59,7 +75,7 @@ function answerFor(
     });
   }
   const chosen = result.kit.find((piece) => piece.group === asked.piece.group);
-  if (chosen === undefined) return fill("answerLeftOut", { name: asked.name });
+  if (chosen === undefined) return leftOut(result, asked.name);
   const chosenName = names.get(chosen.pieceId);
   return chosenName === undefined
     ? undefined

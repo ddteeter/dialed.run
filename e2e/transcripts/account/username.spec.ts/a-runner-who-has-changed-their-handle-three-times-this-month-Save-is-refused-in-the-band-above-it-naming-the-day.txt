@@ -34,7 +34,7 @@ end of link, Account
 heading, Username, level 1
 form
 status
-Not changed. You've changed your handle # times in # days. You can change it again on :day, :month #.
+Not changed. You've changed your username # times in # days. You can change it again on :day, :month #.
 end of status
 Username
 textbox, Username, cap_fourth, # to # letters, numbers or underscores. It's on everything you share.

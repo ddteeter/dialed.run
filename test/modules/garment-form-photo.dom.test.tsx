@@ -481,11 +481,13 @@ describe("GarmentForm: a picked photo", () => {
 
     const band = await screen.findByText("Photo not added");
     const region = band.closest("[data-part='failure-band']");
-    expect(region).toHaveTextContent("Garment saved, photo didn't. Try again?");
+    expect(region).toHaveTextContent(
+      "Your piece is saved, but the photo didn't upload.",
+    );
     expect(region).toHaveTextContent("IMG_2231.HEIC isn't a JPG, PNG or WebP.");
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     // The fields have gone, because the row exists.
@@ -547,12 +549,15 @@ describe("GarmentForm: a picked photo", () => {
     await user.click(screen.getByRole("button", { name: "Use this photo" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Photo not added");
-    const drawn = screen.getByText("Garment saved, photo didn't. Try again?", {
-      selector: "[data-part='failure-band'] span",
-    });
+    const drawn = screen.getByText(
+      "Your piece is saved, but the photo didn't upload.",
+      {
+        selector: "[data-part='failure-band'] span",
+      },
+    );
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     expect(drawn).toHaveAttribute("aria-hidden", "true");
@@ -653,7 +658,7 @@ describe("GarmentForm: a picked photo", () => {
     // The cause, and only the cause: "Nothing changed." under "Garment
     // saved, photo didn't." would contradict the garment that saved.
     expect(refused).toHaveTextContent(
-      "Photo not addedGarment saved, photo didn't. Try again?Our end failed.Pick another",
+      "Photo not addedYour piece is saved, but the photo didn't upload.We had a problem on our end.Pick another",
     );
     expect(refused).not.toHaveTextContent("Nothing changed");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -661,7 +666,7 @@ describe("GarmentForm: a picked photo", () => {
     // through the screen's one status region — not just the visible band.
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
   });
@@ -881,15 +886,15 @@ describe("GarmentForm: editing a garment that has a photo", () => {
 
     // Not round 26 #4's state: there is no photo to add and nothing to
     // pick, so the fields stay and the control's band says what is true.
-    const band = await screen.findByText("Photo still on");
+    const band = await screen.findByText("Photo not removed");
     expect(band.closest("[data-part='failure-band']")).toHaveTextContent(
-      "Photo still onOur end failed.",
+      "Photo not removedWe had a problem on our end.",
     );
     expect(screen.queryByText("Photo not added")).toBeNull();
     expect(screen.queryByText("Pick another")).toBeNull();
     expect(screen.getByRole("button", { name: "Save" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Photo still on. Our end failed.",
+      "Photo not removed. We had a problem on our end.",
     );
     expect(onSaved).not.toHaveBeenCalled();
 
@@ -989,7 +994,7 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
     ).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
       );
     });
     // The refused file is let go: the well shows the stored photo again.
@@ -999,6 +1004,59 @@ describe("GarmentForm: Edit's refused replacement (round 28 #13)", () => {
     });
     expect(onSaved).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the stored photo when Remove was pressed before the refused pick (#2280)", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const { onSaved, save, removePhoto } = renderForm({
+      photo: {
+        stored: STORED,
+        refusedBand,
+        upload: () =>
+          Promise.resolve({ ok: false, error: "Photo file is empty." }),
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.upload(fileInput(), png());
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent(
+        "Photo not changed: Photo file is empty.",
+      );
+    });
+
+    // The band says the old photo stays, and the well shows it.
+    await waitFor(() => {
+      expect(well().querySelector("img")).toHaveAttribute("src", STORED.url);
+    });
+    // The next Save leaves it on the piece.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(removePhoto).not.toHaveBeenCalled();
+  });
+
+  it("keeps a Remove pressed before a pick the connection lost, so the retry replaces the photo", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:1");
+    const upload = vi
+      .fn<Upload>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    renderForm({ photo: { stored: STORED, refusedBand, upload } });
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.upload(fileInput(), png("kit.png"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(keptBand()).toHaveTextContent("Your connection dropped.");
+    });
+
+    // The picked file is still held, not the stored photo.
+    expect(well().querySelector("img")).toHaveAttribute("src", "blob:1");
   });
 
   it("keeps a file the connection lost, and Save sends it again and moves on", async () => {

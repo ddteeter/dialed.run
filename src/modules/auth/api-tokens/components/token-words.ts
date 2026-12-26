@@ -82,7 +82,7 @@ export function expiryWords(
 }
 
 /**
- * A row's facts: "Made Sep 12", "Used Oct 2" (or "Used never"), and its
+ * A row's facts: "Created Sep 12", "Used Oct 2" (or "Used never"), and its
  * expiry if it has one. The mono step sets them in capitals.
  */
 export function rowFacts(
@@ -91,7 +91,7 @@ export function rowFacts(
   now: number,
 ): { readonly made: readonly string[]; readonly expiry?: string } {
   const used = `Used ${usedDay(token, zone, now) ?? "never"}`;
-  const made = [`Made ${tokenDay(token.createdAt, zone, now)}`, used];
+  const made = [`Created ${tokenDay(token.createdAt, zone, now)}`, used];
   const expiry = expiryWords(token, zone, now);
   return expiry === undefined ? { made } : { made, expiry };
 }

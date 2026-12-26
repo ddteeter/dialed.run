@@ -141,7 +141,9 @@ describe("Feed: the tabs", () => {
     expect(await screen.findByText("Where do you run?")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Following" }));
-    expect(screen.getByText("Nobody you follow has posted yet.")).toBeVisible();
+    expect(
+      screen.getByText("The runners you follow haven’t shared a run yet."),
+    ).toBeVisible();
   });
 
   it("offers a way to find runners from the heading", async () => {
@@ -214,18 +216,18 @@ describe("Feed: the queue", () => {
     // DS2's entry point — "reached from 'Clear the queue ›' on X".
     await renderFeedScreen(feed({ unjudgedCount: 4 }));
 
-    const link = screen.getByRole("link", { name: /Clear the queue/ });
+    const link = screen.getByRole("link", { name: /Add verdicts/ });
     expect(link).toHaveAttribute("href", "/runs/backlog");
     expect(link.textContent).toContain("4");
     // The chevron is drawn, not said.
     expect(link).toHaveAccessibleName(
-      "4 runs still need a verdict Clear the queue",
+      "4 runs still need a verdict Add verdicts",
     );
   });
 
   it("says nothing when one run is waiting, because one is a sheet", async () => {
     await renderFeedScreen(feed({ unjudgedCount: 1 }));
-    expect(screen.queryByRole("link", { name: /Clear the queue/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Add verdicts/ })).toBeNull();
   });
 });
 
@@ -370,11 +372,11 @@ describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
     ["Following, with posts", { items: [feedItem()], followeeCount: 1 }],
     ["Following, empty", { followeeCount: 1 }],
     ["Your conditions", { followeeCount: 0 }],
-  ])("says Entry deleted. in the one region of %s", async (_, shape) => {
+  ])("says Kit deleted. in the one region of %s", async (_, shape) => {
     await renderFeedScreen(feed({ ...shape, entryDeleted: true }));
     const [region, ...others] = screen.getAllByRole("status");
     expect(others).toHaveLength(0);
-    expect(region).toHaveTextContent(/^Entry deleted\.$/u);
+    expect(region).toHaveTextContent(/^Kit deleted\.$/u);
     // Heard, not drawn.
     expect(region).toHaveClass("sr-only");
   });
@@ -421,7 +423,7 @@ describe("Feed: back from an entry its owner deleted (#1633 A3)", () => {
         );
       }
       await renderFeedScreen(<Arrived />);
-      expect(screen.getByRole("status")).toHaveTextContent("Entry deleted.");
+      expect(screen.getByRole("status")).toHaveTextContent("Kit deleted.");
       await user.click(screen.getByRole("button", { name: "Arrive again" }));
       expect(screen.getByRole("status")).toHaveTextContent("");
     },
@@ -512,7 +514,7 @@ describe("Feed: Visual Crossing's credit is heard once (R-179)", () => {
 });
 
 describe("Feed: Following, empty", () => {
-  it("is drawn: the bracketed headline, the lead, and one primary to find a runner", async () => {
+  it("is drawn: the bracketed headline, its line, and one primary to find a runner", async () => {
     await renderFeedScreen(feed({ followeeCount: 1 }));
 
     const empty = document.querySelector(
@@ -520,7 +522,9 @@ describe("Feed: Following, empty", () => {
     );
     expect(empty).not.toBeNull();
     expect(screen.getByText("Nobody yet")).toBeVisible();
-    expect(screen.getByText("Nobody you follow has posted yet.")).toBeVisible();
+    expect(
+      screen.getByText("The runners you follow haven’t shared a run yet."),
+    ).toBeVisible();
     // The title row's link has the same name and place (#1128): this is
     // the empty state's own.
     if (!(empty instanceof HTMLElement)) throw new TypeError("no empty state");
@@ -544,8 +548,9 @@ describe("Feed: Following, empty", () => {
       screen.getByText("The runners you follow haven’t shared a run yet."),
     ).toBeVisible();
     expect(
-      screen.queryByText("Follow runners you already know by their username."),
+      screen.queryByText("Know a runner’s username? Find them and follow."),
     ).toBeNull();
+    expect(screen.queryByText("You don’t follow anyone yet.")).toBeNull();
   });
 
   it("points a runner who follows nobody at usernames they already know", async () => {
@@ -554,8 +559,9 @@ describe("Feed: Following, empty", () => {
     // No follows opens on Your conditions; Following is a tab away.
     await user.click(screen.getByRole("button", { name: "Following" }));
 
+    expect(screen.getByText("You don’t follow anyone yet.")).toBeVisible();
     expect(
-      screen.getByText("Follow runners you already know by their username."),
+      screen.getByText("Know a runner’s username? Find them and follow."),
     ).toBeVisible();
   });
 
@@ -579,6 +585,38 @@ describe("Feed: Following, empty", () => {
     expect(
       screen.getByRole("button", { name: "Your conditions" }),
     ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("puts the focus on the Your conditions toggle when the foot link goes with Following (#1784)", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(feed({ followeeCount: 1 }));
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "what people wore in your conditions",
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Your conditions" }),
+    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Following" })).not.toHaveFocus();
+  });
+
+  it("moves no focus on arrival, and moves it again each time the foot link is pressed", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(feed({ followeeCount: 1 }));
+    expect(document.body).toHaveFocus();
+
+    const footLink = { name: "what people wore in your conditions" };
+    await user.click(screen.getByRole("button", footLink));
+    await user.click(screen.getByRole("button", { name: "Following" }));
+    expect(screen.getByRole("button", { name: "Following" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", footLink));
+    expect(
+      screen.getByRole("button", { name: "Your conditions" }),
+    ).toHaveFocus();
   });
 
   it("reaches the feed's empty state without a conditions call", async () => {

@@ -786,7 +786,7 @@ describe("handleImportsDlqBatch (102 §8 — DLQ ownership)", () => {
     // The runner reads this one, so it says what to do next rather than
     // what went wrong inside.
     expect(importRow?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(await unreadNotificationCount(deps.db, userId)).toBe(1);
     expect((deps.exceptions[0]?.error as Error).message).toBe(
@@ -1438,7 +1438,7 @@ describe("what the consumer tells the runner", () => {
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("import_failed");
     expect(notification?.body).toMatch(/didn't work/);
-    expect(notification?.body).toMatch(/has no track in it/);
+    expect(notification?.body).toMatch(/couldn't find a run in this file/);
   });
 
   it("tells the runner again when a Desk Retry fails again, and once for a redelivered failure (#1198)", async () => {
@@ -1474,7 +1474,7 @@ describe("what the consumer tells the runner", () => {
 
     expect(await importFailedNotices(userId)).toStrictEqual([
       {
-        body: "Your run import didn't work: We couldn't process this import after several tries. Try uploading it again.",
+        body: "Your run import didn't work. We couldn't finish this import after several tries. Upload the file again.",
         read: false,
       },
     ]);
@@ -1522,12 +1522,74 @@ describe("what the consumer tells the runner", () => {
       .from(notifications)
       .where(eq(notifications.userId, userId));
     expect(notification?.kind).toBe("kit_reminder");
-    expect(notification?.body).toMatch(/kit/i);
+    // The run's day (the fixture starts 2026-08-15T12:00Z), so the row
+    // says which run.
+    expect(notification?.body).toBe("Add your kit for your Sat, Aug 15 run.");
     const [after] = await db
       .select()
       .from(imports)
       .where(eq(imports.id, importId));
     expect(notification?.subjectId).toBe(after?.runId);
+  });
+
+  it("names the run's day in the runner's zone, not UTC's", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+
+    // Noon UTC on the 15th is the 16th's first minute in Auckland.
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(
+      batch,
+      makeDeps({ runnerTimeZone: () => Promise.resolve("Pacific/Auckland") }),
+    );
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe("Add your kit for your Sun, Aug 16 run.");
+  });
+
+  it("guesses no day for a runner with no zone known, and reports nothing", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.resolve(undefined) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([]);
+  });
+
+  it("guesses no day when the runner's zone cannot be read, and still asks", async () => {
+    const db = coreDb();
+    const userId = newUlid();
+    const importId = await seedImport(db, userId, validTcx, "tcx");
+    const failure = new Error("no zone");
+    const deps = makeDeps({ runnerTimeZone: () => Promise.reject(failure) });
+
+    const { batch } = fakeBatch([{ body: { type: "import", importId } }]);
+    await handleImportsBatch(batch, deps);
+
+    const [notification] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId));
+    expect(notification?.body).toBe(
+      "Add your kit for the run you just imported.",
+    );
+    expect(deps.exceptions).toStrictEqual([
+      { error: failure, context: { userId, surface: "runnerTimeZone" } },
+    ]);
   });
 });
 
@@ -1646,7 +1708,7 @@ describe("claim, then work", () => {
 
     expect(row?.status).toBe("failed");
     expect(row?.failureReason).toBe(
-      "We couldn't process this import after several tries. Try uploading it again.",
+      "We couldn't finish this import after several tries. Upload the file again.",
     );
     expect(reads).toBe(0);
     expect(acked).toBe(true);
@@ -2115,7 +2177,7 @@ describe("the Strava deauthorize job (STR-3, API Policy §7.4)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       subjectId: "1516126040",
-      body: "Strava says dialed.run was disconnected, so run reminders have stopped.",
+      body: "dialed.run is no longer connected to Strava, so run reminders have stopped.",
       read: false,
     });
     // The revoke is owed anyway, because the event may be forged: a
@@ -2530,7 +2592,7 @@ describe("heldToTheClock", () => {
     expect(tooFar).toThrow(
       expect.objectContaining({
         reason: "import: the run starts more than a day ahead",
-        message: PARSE_FAILURE_MESSAGE,
+        message: "This run starts in the future. Enter it by hand instead.",
       }),
     );
   });
@@ -2559,9 +2621,10 @@ describe("a file whose run starts more than a day ahead", () => {
       .select({ status: imports.status, reason: imports.failureReason })
       .from(imports)
       .where(eq(imports.id, importId));
+    // In its own words, not "We couldn't read this file" (#2293).
     expect(failed).toStrictEqual({
       status: "failed",
-      reason: PARSE_FAILURE_MESSAGE,
+      reason: "This run starts in the future. Enter it by hand instead.",
     });
     expect(await runIdsOf(userId)).toStrictEqual([]);
     expect(deps.exceptions).toStrictEqual([]);

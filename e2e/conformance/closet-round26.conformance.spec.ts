@@ -14,6 +14,7 @@ import { nowSeconds } from "../../src/lib/now";
 import { expect, test } from "../support/a11y";
 import { storageStateFor } from "../support/accounts";
 import { cellsOf, hydrated, openBoard } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import { drawnTextsOf } from "../support/drawn-text";
 import { withLocalDb } from "../support/local-db";
 import { closetUserId } from "./closet-seed";
@@ -188,7 +189,7 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
   // The band count is asked for when the sheet opens, not with the page,
   // so its row arrives a moment after the sheet does.
   await expect(
-    page.locator(sheet).getByText("Its record in 4 temperature bands"),
+    page.locator(sheet).getByText("Its record in 4 temperature ranges"),
   ).toBeVisible();
 
   // `PendingLabel` keeps each action's in-flight label in the DOM, hidden
@@ -199,17 +200,20 @@ test("Y · deleting a piece with runs is round 26's sheet, word for word", async
     ...(await cellsOf(page, "dialog[open] [data-part='sheet-header'] > div")),
     ...(await cellsOf(page, sheet)),
   ];
-  // Round 71 #424 names the bands: "Its record in 4 temperature bands",
-  // where round 26 drew "… 4 bands". Every other word is the board's.
-  // `cellsOf` reads both sides in capitals, so the words are matched so.
-  const drawnRecord = "ITS RECORD IN 4 BANDS";
-  expect(board.filter((cell) => cell.includes(drawnRecord))).toHaveLength(1);
+  // Round 71 #424 names the bands, "4 temperature ranges" where round 26
+  // drew "4 bands", and two sentences are the owner's (design-deltas 464).
+  // Every other word is the board's.
   expect(
     built.map((cell) => cell.replace(/ \[ [A-Z]+ \]$/u, "")),
   ).toStrictEqual(
-    board.map((cell) =>
-      cell.replace(drawnRecord, "ITS RECORD IN 4 TEMPERATURE BANDS"),
-    ),
+    reworded(board, [
+      ["Its record in 4 bands", "Its record in 4 temperature ranges"],
+      [
+        "Retiring takes it out of the picker and keeps everything it taught you.",
+        "Retire it and it won't show when you pick a kit, but its history stays.",
+      ],
+      ["Every entry and verdict", "Every run and verdict"],
+    ]),
   );
 });
 
@@ -266,8 +270,16 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   expect(new URL(page.url()).pathname).toBe("/closet/new");
 
   const builtBand = await cellsOf(page, built);
-  // The reason is the known gap above; the rest is compared as drawn.
-  expect(builtBand.toSpliced(2, 1)).toStrictEqual(band.toSpliced(2, 1));
+  // The reason is the known gap above, and the sentence is the owner's
+  // (design-deltas 464); the rest is compared as drawn.
+  expect(builtBand.toSpliced(2, 1)).toStrictEqual(
+    reworded(band.toSpliced(2, 1), [
+      [
+        "Garment saved, photo didn't. Try again?",
+        "Your piece is saved, but the photo didn't upload.",
+      ],
+    ]),
+  );
   expect(builtBand[2]).toBe("YOUR CONNECTION DROPPED.");
   const heading = await cellsOf(page, '[data-part="primary"] > div:has(h1)');
   expect(heading).toStrictEqual(identity);
@@ -277,7 +289,7 @@ test("F · saved with its photo refused is round 26's band and Done", async ({
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Garment saved, photo didn't. Try again?" }),
+      .filter({ hasText: "Your piece is saved, but the photo didn't upload." }),
   ).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Done" })).toBeVisible();

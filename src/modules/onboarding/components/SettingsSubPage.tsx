@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
 import { FormStatus, Icon, Page } from "../../../ui";
+import { PAGE_ONLY } from "../../../ui/tabs";
 import type { WritableAudience } from "../../../lib/contracts";
 import { newUlid } from "../../../lib/ids";
 import type { SharingPress } from "../inputs";
@@ -60,8 +61,11 @@ export function SettingsBack({
 }: Readonly<{ to?: Back | undefined }>): JSX.Element {
   const back = BACKS[to];
   return (
+    // Never the current page (#1786): the router marks a link current on
+    // a prefix match, and every sub-page's path starts with the index's.
     <Link
       {...back.link}
+      activeOptions={PAGE_ONLY}
       className="target inline-flex items-center gap-2 self-start text-ink no-underline"
     >
       <Icon name="back" size={20} />

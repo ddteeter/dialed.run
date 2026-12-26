@@ -76,6 +76,19 @@ export async function requestEnrichment(
 }
 
 /**
+ * A product's first read, for the reads that owe one (#2278): claimed only
+ * while nothing has read it, so a product whose own read failed keeps to
+ * the sweep's tries and the Desk's Retry.
+ */
+export async function requestFirstRead(
+  db: Db,
+  productId: string,
+  deps: RequestDeps,
+): Promise<RequestOutcome> {
+  return claimAndSend(db, productId, deps, undefined, ["none"]);
+}
+
+/**
  * The Desk's Retry (Operator Screens D6): an operator asked for this one,
  * so a `failed` product is claimed whatever its age.
  */

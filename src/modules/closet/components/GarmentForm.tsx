@@ -76,6 +76,7 @@ import type { ClosetNearby } from "../nearby";
 import type { StoredPhoto } from "../photo-url";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
+import { useBrandSearch, type BrandSearch } from "./brand-search";
 import { garmentPhotoCopy } from "./photo-pick";
 import {
   PHOTO_NOT_SAVED,
@@ -90,7 +91,12 @@ import {
   ReadingMark,
   ReadMissBand,
 } from "./FromLink";
-import { useGarmentValues, type GarmentLink, type LinkView } from "./link-fill";
+import {
+  linkErrors,
+  useGarmentValues,
+  type GarmentLink,
+  type LinkView,
+} from "./link-fill";
 import {
   garmentTypeLabels,
   garmentTypeSaid,
@@ -167,7 +173,7 @@ const LABELS = {
 const COLOR_LABELS = {
   black: "Black",
   white: "White",
-  grey: "Grey",
+  grey: "Gray",
   navy: "Navy",
   brown: "Brown",
   beige: "Beige",
@@ -270,8 +276,11 @@ export interface GarmentFormProps {
    * placeholders. The add form has neither.
    */
   stored?: StoredGarment | undefined;
-  brandOptions?: readonly string[] | undefined;
-  onBrandInput?: ((value: string) => void) | undefined;
+  /**
+   * The brand lookup behind the brand field's suggestions (#2280), as the
+   * server function's own shape. The form keeps its answer.
+   */
+  searchBrands?: BrandSearch | undefined;
   /**
    * The save, handed in rather than imported.
    *
@@ -312,6 +321,16 @@ export interface GarmentFormProps {
 interface StoredGarment {
   readonly errors: FieldErrors;
   readonly placeholders: ProductPlaceholders;
+}
+
+/**
+What F opens saying on its fields: Edit's stored errors, or its link's.
+*/
+function openingErrors(
+  stored: StoredGarment | undefined,
+  link: GarmentLink | undefined,
+): FieldErrors | undefined {
+  return stored?.errors ?? linkErrors(link);
 }
 
 interface GarmentRail {
@@ -557,10 +576,16 @@ function useGarmentPhoto({
    * under the well says why the photo is not. A file refused for what it
    * is would be refused again, so it is let go and the well shows the
    * stored photo; one the connection lost is kept, and Save sends it again.
+   *
+   * A Remove pressed before the refused pick goes with the file (#2280):
+   * the band says the old photo stays, so the well shows it, and the next
+   * Save does not take it off.
    */
   function keepEditing(refusal: PhotoRefusal, band: ReactNode): void {
     kept.keep(band);
-    if (!refusal.canRetry) setHeld(undefined);
+    if (refusal.canRetry) return;
+    setHeld(undefined);
+    setRemoved(undefined);
   }
 
   /**
@@ -695,8 +720,7 @@ export function GarmentForm({
   heading,
   back,
   stored,
-  brandOptions,
-  onBrandInput,
+  searchBrands,
   save,
   onSaved,
   submitLabel,
@@ -713,6 +737,7 @@ export function GarmentForm({
     opening.link,
   );
   const { values, update } = held;
+  const brand = useBrandSearch(searchBrands);
   const pickedType = typeOf(values.category, values.type);
   const well = useGarmentPhoto({
     photo,
@@ -729,7 +754,7 @@ export function GarmentForm({
     action: save,
     successMessage,
     labels: LABELS,
-    initialErrors: stored?.errors,
+    initialErrors: openingErrors(stored, opening.link),
     onSuccess: async (saved) => {
       await well.finish(saved.id);
     },
@@ -759,7 +784,7 @@ export function GarmentForm({
         update={update}
         form={form}
         link={held.link}
-        brand={{ options: brandOptions, onInput: onBrandInput }}
+        brand={brand}
       />
 
       <AttributeFields
@@ -945,10 +970,7 @@ function IdentityFields({
   update: UpdateValue;
   form: FieldsForm;
   link: LinkView;
-  brand: Readonly<{
-    options: readonly string[] | undefined;
-    onInput: ((value: string) => void) | undefined;
-  }>;
+  brand: ReturnType<typeof useBrandSearch>;
 }>): JSX.Element {
   const types = garmentTypesFor(values.category);
   const pickedType = typeOf(values.category, values.type);
@@ -1036,14 +1058,14 @@ function IdentityFields({
                 value={values.brand}
                 onChange={(event) => {
                   update("brand", event.target.value);
-                  brand.onInput?.(event.target.value);
+                  brand.onInput(event.target.value);
                 }}
                 className="w-full border-none bg-transparent"
               />
             </FormField>
           </FromLink>
           <datalist id="garment-brand-options">
-            {(brand.options ?? []).map((option) => (
+            {brand.options.map((option) => (
               <option key={option} value={option} />
             ))}
           </datalist>
@@ -1614,7 +1636,6 @@ function FormFrame({
       </div>
       <div data-part="rail" className={RAIL_CLASS}>
         <AlreadyInCloset
-          category={values.category}
           type={type}
           group={group}
           pieces={nearby[group]}

@@ -126,7 +126,7 @@ describe("conditionsBandInput", () => {
         sky: "rain",
       });
       expect(result.success, String(bandFloorC)).toBe(false);
-      expect(result.error?.issues[0]?.message).toBe("Pick one of the bands.");
+      expect(result.error?.issues[0]?.message).toBe("Pick one of the ranges.");
     }
     expect(
       conditionsBandInput.safeParse({

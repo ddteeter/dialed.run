@@ -133,7 +133,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
   const [status, setStatus] = useState("");
   // "Pieces saved." once the region is on the page: a region that mounts
   // already saying something is not heard (#1633 A3, as the feed's
-  // "Entry deleted." is).
+  // "Kit deleted." is).
   const isPiecesSaved = props.piecesSaved === true;
   useEffect(() => {
     if (isPiecesSaved) setStatus(PIECES_SAVED);

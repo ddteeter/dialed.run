@@ -28,7 +28,7 @@ import { NameRowForm, type NameRowFormProps } from "./NameRowForm";
  * absent — not empty. One flat list, closet order."*
  *
  * **Never a gate** (rule 04). The counter is a fraction, not a quota;
- * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because six
+ * the step's Skip and Next (`PasteFirst`) are live at zero named. O3 can say "enough to start" because three
  * taps is a real threshold for a first call — naming changes nothing about
  * whether the app works today.
  */
@@ -85,7 +85,7 @@ export function NamePieces({
   return (
     <div className="flex flex-col gap-5">
       <p className="m-0 text-body text-quiet">
-        Name those. A category can&rsquo;t remember &mdash; a product can.
+        Name the ones you wear most. That&rsquo;s how we tell your pieces apart.
       </p>
 
       <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">

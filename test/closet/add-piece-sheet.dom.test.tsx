@@ -18,7 +18,9 @@ function renderInSheet(isOpen = true) {
   );
   const onAdded = vi.fn<(itemId: string) => void>();
   const onClose = vi.fn<() => void>();
-  const onBrandInput = vi.fn<(value: string) => void>();
+  const searchBrands = vi.fn<
+    NonNullable<AddPieceProps["form"]["searchBrands"]>
+  >(() => Promise.resolve([]));
   render(
     withBell(
       <AddPieceInSheet
@@ -29,7 +31,8 @@ function renderInSheet(isOpen = true) {
           read: vi.fn<AddPieceProps["read"]>(),
           poll: vi.fn<AddPieceProps["poll"]>(),
           save,
-          onBrandInput,
+          change: vi.fn<AddPieceProps["form"]["change"]>(),
+          searchBrands,
           photo: {
             upload: () => Promise.resolve({ ok: true }),
             remove: () => Promise.resolve(),
@@ -39,7 +42,7 @@ function renderInSheet(isOpen = true) {
       />,
     ),
   );
-  return { save, onAdded, onClose, onBrandInput };
+  return { save, onAdded, onClose, searchBrands };
 }
 
 /**
@@ -72,7 +75,7 @@ describe("AddPieceInSheet", () => {
   });
 
   it("saves in the closet's words, and hands back the piece it made", async () => {
-    const { save, onAdded, onBrandInput } = renderInSheet();
+    const { save, onAdded, searchBrands } = renderInSheet();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Add by hand" }));
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
@@ -86,7 +89,7 @@ describe("AddPieceInSheet", () => {
       expect(onAdded).toHaveBeenCalledWith("01ITEM");
     });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(onBrandInput).toHaveBeenCalledWith("P");
+    expect(searchBrands).toHaveBeenCalledWith({ data: { prefix: "P" } });
     expect(
       await screen.findByText("Added to your closet."),
     ).toBeInTheDocument();

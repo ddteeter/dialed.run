@@ -88,7 +88,7 @@ test.describe("a runner who has changed their handle three times this month", ()
     const band = page.locator("[data-part=failure-band]");
     await expect(band).toContainText("Not changed");
     await expect(band).toContainText(
-      /You've changed your handle 3 times in 30 days\. You can change it again on /u,
+      /You've changed your username 3 times in 30 days\. You can change it again on /u,
     );
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
       0,

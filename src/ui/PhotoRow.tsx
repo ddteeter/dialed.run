@@ -115,7 +115,7 @@ export function PhotoRow({
       >
         {photos.length > 0 ? PRESS_HINT : hint}
       </p>
-      <FieldMessage name={PART} error={error} />
+      <FieldMessage name={PART} error={error} isHeard={add.isErrorHeard} />
       {openAt === undefined ? undefined : (
         <PhotoViewer
           photos={photos}
@@ -155,6 +155,10 @@ type AddPhoto = Readonly<{
   What was wrong with the last file: the field message under the row.
   */
   error: string | undefined;
+  /**
+  Whether the screen's status region is saying `error` now (`FieldMessage`'s `isHeard`).
+  */
+  isErrorHeard?: boolean | undefined;
   onFiles: (files: FileList | null) => void;
   /**
   The add box's input, for a host that must take focus back to it

@@ -25,7 +25,7 @@ export interface PastedLines {
   */
   readonly links: readonly string[];
   /**
-  Lines that are not a link, as typed: "These lines aren't links."
+  Lines that are not a link, as typed: "We couldn't use these lines. Each one needs a full link, starting with https://."
   */
   readonly notLinks: readonly string[];
   /**

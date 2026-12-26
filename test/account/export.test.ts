@@ -723,11 +723,11 @@ describe("exportData and exportFiles", () => {
     const data = await exportData(db, userId);
     const { texts } = exportFiles(data, NOTHING_STORED, NOW);
     const readme = textNamed(texts, "README.txt");
-    expect(readme.startsWith(`dialed.run export\nMade ${iso(NOW)}.\n`)).toBe(
+    expect(readme.startsWith(`dialed.run export\nCreated ${iso(NOW)}.\n`)).toBe(
       true,
     );
     expect(readme).toContain(
-      "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the band you set yourself.\nWeather data provided by Visual Crossing: https://www.visualcrossing.com/\n",
+      "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the temps and sky you set yourself.\nWeather data provided by Visual Crossing: https://www.visualcrossing.com/\n",
     );
     for (const text of texts.slice(1)) {
       const [header = ""] = linesOf(texts, text.name);
@@ -773,9 +773,9 @@ describe("exportData and exportFiles", () => {
     expect(readme).toBe(
       [
         "dialed.run export",
-        `Made ${iso(NOW)}.`,
+        `Created ${iso(NOW)}.`,
         "",
-        "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the band you set yourself.",
+        "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the temps and sky you set yourself.",
         // D-144: the provider's credit, with the link its licence asks for.
         "Weather data provided by Visual Crossing: https://www.visualcrossing.com/",
         // No upload, so no run-files/ sentence (round 35 #57).

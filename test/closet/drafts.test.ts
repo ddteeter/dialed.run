@@ -16,6 +16,7 @@ import {
   addDraft,
   addFilledDrafts,
   deleteDraft,
+  draftCount,
   listDrafts,
   pasteDrafts,
   readWaitingDrafts,
@@ -407,6 +408,18 @@ describe("a paste's key (#1407, design 325)", () => {
   });
 });
 
+describe("draftCount", () => {
+  it("counts the runner's own drafts, read or not, and none of another's", async () => {
+    const userId = newUlid();
+    expect(await draftCount(primaryCoreDb(), userId)).toBe(0);
+    await seedDraft(userId, link("a"), undefined);
+    await seedDraft(userId, link("b"), "r1");
+    await seedDraft(newUlid(), link("c"), undefined);
+
+    expect(await draftCount(primaryCoreDb(), userId)).toBe(2);
+  });
+});
+
 describe("listDrafts", () => {
   it("gives each draft its state from its read, oldest first, the runner's own", async () => {
     const userId = newUlid();
@@ -527,7 +540,20 @@ describe("listDrafts", () => {
         url,
         state: "needs-you",
         values: harrier,
+        isLinkDenied: true,
       },
+    ]);
+  });
+
+  it("marks an unread draft whose link is not allowed, and no other (#2292)", async () => {
+    const userId = newUlid();
+    const url = await deniedLink();
+    const deniedId = await seedDraft(userId, url, undefined);
+    const plainId = await seedDraft(userId, link("plain"), undefined, NOW + 1);
+    const rows = await listDrafts(primaryCoreDb(), userId, reads(), NOW);
+    expect(rows).toStrictEqual([
+      { id: deniedId, url, state: "needs-you", values: {}, isLinkDenied: true },
+      { id: plainId, url: link("plain"), state: "needs-you", values: {} },
     ]);
   });
 

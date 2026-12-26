@@ -212,7 +212,9 @@ describe("ForgotPassword", () => {
     );
     await user.click(screen.getByRole("button", { name: "Send link" }));
 
-    const band = await screen.findByText("Our end failed. Nothing changed.");
+    const band = await screen.findByText(
+      "We had a problem on our end. Nothing changed.",
+    );
     expect(band.closest("[data-part=failure-band]")).toHaveTextContent(
       /^Not sent/u,
     );
@@ -261,7 +263,7 @@ describe("ResetPassword", () => {
       screen.getByRole("main").querySelector("[data-part='receipt']"),
     ).not.toBeNull();
     expect(
-      screen.getByText("Log in with it. Every other device was signed out."),
+      screen.getByText("Log in with it. Every other device was logged out."),
     ).toBeVisible();
     const login = within(screen.getByRole("main")).getByRole("link", {
       name: "Log in",
@@ -278,7 +280,7 @@ describe("ResetPassword", () => {
       `/auth/login?redirect=${encodeURIComponent("/account/tokens")}`,
     );
     expect(tokens.closest("p")).toHaveTextContent(
-      "Any read tokens you made still work. Revoke ones you don’t know in Settings › Account › API tokens.",
+      "Any read tokens you created still work. Revoke any you don’t recognize in Settings › Account › API tokens.",
     );
   });
 
@@ -302,7 +304,7 @@ describe("ResetPassword", () => {
     await user.click(screen.getByRole("button", { name: "Set password" }));
 
     expect(
-      await screen.findByRole("heading", { name: "That link has run out" }),
+      await screen.findByRole("heading", { name: "That link has expired" }),
     ).toBeVisible();
     expect(
       screen.getByText("Reset links work once, for 1 hour. Ask for another."),
@@ -316,7 +318,7 @@ describe("ResetPassword", () => {
   it("says so at once for a link with no token", async () => {
     await renderWithRouter(<ResetPassword token={undefined} reset={vi.fn()} />);
     expect(
-      screen.getByRole("heading", { name: "That link has run out" }),
+      screen.getByRole("heading", { name: "That link has expired" }),
     ).toBeVisible();
     expect(screen.queryByLabelText("New password")).toBeNull();
   });
@@ -335,7 +337,9 @@ describe("ResetPassword", () => {
     expect(await screen.findByText(AUTH_COPY.passwordBreached)).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Set password" }));
-    const band = await screen.findByText("Our end failed. Nothing changed.");
+    const band = await screen.findByText(
+      "We had a problem on our end. Nothing changed.",
+    );
     expect(band.closest("[data-part=failure-band]")).toHaveTextContent(
       /^Nothing saved/u,
     );
@@ -405,7 +409,7 @@ describe("ChangePassword (ACC-7)", () => {
     });
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent(
-        "Password changed. Every other device was signed out.",
+        "Password changed. Every other device was logged out.",
       );
     });
     await waitFor(() => {
@@ -454,7 +458,7 @@ describe("ChangePassword (ACC-7)", () => {
     await user.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText("Tokens that still work")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Password changed. Every other device was signed out.",
+      "Password changed. Every other device was logged out.",
     );
   });
 
@@ -526,17 +530,17 @@ describe("Sign out everywhere (ACC-7)", () => {
     const signOut = vi.fn().mockReturnValue(done.promise);
     await renderWithRouter(<SignOutButton isEverywhere signOut={signOut} />);
 
-    // R55·182.2: the last SIGN-IN row, "Every device", its verb Sign out,
+    // R55·182.2: the last LOG-IN row, "Every device", its verb Log out,
     // named for what it signs out (#1637 A8).
     const button = screen.getByRole("button", {
-      name: "Sign out every device",
+      name: "Log out every device",
     });
     expect(button).toHaveAccessibleDescription(
-      "Every device Signs out your phone and other browsers",
+      "Every device Logs you out here and everywhere else",
     );
     await user.click(button);
     expect(signOut).toHaveBeenCalledTimes(1);
-    expect(button).toHaveAccessibleName("Signing out every device");
+    expect(button).toHaveAccessibleName("Logging out every device");
     done.resolve(undefined);
     await waitFor(() => {
       expect(button).not.toHaveAttribute("aria-busy");

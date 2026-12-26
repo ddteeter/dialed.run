@@ -8,7 +8,7 @@ import {
 } from "../../src/modules/notifications/service";
 import { runnerVisibleToViewer } from "../../src/modules/safety/rules";
 import { notificationsDb } from "../../src/modules/notifications/db";
-import { runsAwaitingVerdict } from "../../src/modules/runs";
+import { runsAwaitingVerdict } from "../../src/modules/runs/awaiting";
 import { queryCounts } from "../d1-spy";
 import { makeRun, NOW } from "../feed/helpers";
 

@@ -47,5 +47,5 @@ export function UnderReview(): JSX.Element {
 export const HIDDEN_WHILE_WE_CHECK = {
   kicker: "Hidden while we check",
   message: "Other runners can't see this while we look at it.",
-  detail: "You can still delete it.",
+  detail: "You can still change its pieces or delete it.",
 } as const;

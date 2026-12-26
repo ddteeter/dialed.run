@@ -351,7 +351,7 @@ test.describe("as the dense runner", () => {
     page,
   }) => {
     const gaps = readGaps();
-    const next = page.getByRole("button", { name: "Next, pick the outfit" });
+    const next = page.getByRole("button", { name: "Next, pick your kit" });
     await asMaya(page);
     await see(page, "/runs/manual");
     await press(page, next, "manual: empty submit, field errors");
@@ -448,7 +448,7 @@ test.describe("as the dense runner", () => {
     );
     await press(
       page,
-      page.getByRole("button", { name: "Delete this entry" }),
+      page.getByRole("button", { name: "Delete this kit" }),
       "delete entry confirm",
     );
     await see(page, `/feed/entry/${seed.ownPhotoEntryId}`, "photo");
@@ -489,7 +489,7 @@ test.describe("as the dense runner", () => {
       await see(page, `/feed/entry/${seed.otherEntryId}`, "report");
       await press(
         page,
-        page.getByRole("button", { name: "Report this entry" }),
+        page.getByRole("button", { name: "Report this kit" }),
         "report sheet",
       );
       // Only an intimate-image report has a receipt (round 42); any other
@@ -584,7 +584,7 @@ test("06 garmin: the picker, then the parsed card", async ({ page }) => {
     await shoot(page, "garmin picker");
     await imports.first().click();
     await expect(
-      page.getByText("Parsed · From Garmin", { exact: true }),
+      page.getByText("Loaded · From Garmin", { exact: true }),
     ).toBeVisible({ timeout: 20_000 });
     await shoot(page, "garmin parsed card");
     await see(page, "/runs/new", "imported");

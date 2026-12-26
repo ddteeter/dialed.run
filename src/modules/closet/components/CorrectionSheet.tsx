@@ -38,6 +38,7 @@ import {
   WEIGHT_LABELS,
   YES_NO_LABELS,
 } from "../../../lib/garment-words";
+import { useRunnerZone } from "./use-runner-zone";
 
 /**
  * What the sheet is correcting: the shared product, and the runner's own
@@ -136,7 +137,7 @@ export function CorrectionSheet(
     <Sheet
       open={open}
       onClose={onClose}
-      label={isReceipt ? "Thanks. We'll check it." : "What's wrong with it?"}
+      label={isReceipt ? "Thanks. We'll check it." : "Suggest a correction"}
       kicker={isReceipt ? "Correction sent" : undefined}
     >
       {isReceipt ? (
@@ -247,7 +248,8 @@ function CorrectionForm({
       />
       <ProductKicker context={context} />
       <p className="m-0 text-small text-quiet">
-        This fixes it for every runner. Your own garment keeps what you entered.
+        If we agree, we&apos;ll fix it for every runner. Your own piece keeps
+        what you entered.
       </p>
       <ChoiceList<CorrectionField>
         name="field"
@@ -413,6 +415,9 @@ function SentLine({
 }: Readonly<{ id: string; row: WaitingCorrectionRow }>): JSX.Element {
   const words = valueWords(row.field, row.value);
   const field = CORRECTION_FIELD_LABELS[row.field].toLowerCase();
+  // The runner's day, not UTC's (#2292): sent at 8 PM in Chicago, it was
+  // dated the day after.
+  const zone = useRunnerZone();
   return (
     <p
       id={id}
@@ -420,7 +425,7 @@ function SentLine({
       className="m-0 text-small text-quiet"
     >
       You sent &ldquo;{words}&rdquo; for {field} on{" "}
-      {monthDayLabel(row.createdAt)}. Sending again replaces it.
+      {monthDayLabel(row.createdAt, zone)}. Sending again replaces it.
     </p>
   );
 }

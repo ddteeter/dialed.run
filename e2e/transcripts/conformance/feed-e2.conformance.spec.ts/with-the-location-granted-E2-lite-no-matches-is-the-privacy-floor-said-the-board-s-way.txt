@@ -16,7 +16,7 @@ Fewer than five runners logged
 in two weeks, which is too few to show without showing who.
 end of paragraph
 paragraph
-Your own record in this band is on the Call.
+Your own record in these temps is on the Call.
 end of paragraph
 link, Open the Call
 link, Weather data provided by Visual Crossing

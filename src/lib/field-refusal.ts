@@ -16,7 +16,7 @@ import {
  * TanStack Start serializes a thrown `Error` as its message alone
  * (`src/start.ts`), so a server-side refusal that carried
  * `{ issues: [{ path, message }] }` for `useFormSubmit` to land on a field
- * arrived as a bare `Error` and read as "Our end failed". A denied product
+ * arrived as a bare `Error` and read as "We had a problem on our end". A denied product
  * link at F's save did exactly that. An `Error` with this code goes over
  * the wire as its code, its sentence and its issues, and comes back as an
  * `Error` carrying them, which `useFormSubmit` already reads.

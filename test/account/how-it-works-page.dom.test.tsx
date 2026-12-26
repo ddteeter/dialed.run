@@ -103,7 +103,7 @@ describe("HowItWorksPage", () => {
     );
     const comingNext = container.querySelector('[data-part="coming-next"]');
     expect(comingNext?.textContent).toBe(
-      `Coming next: once you have logged enough runs, ${LOCKUP} will tell you what to wear before you head out.`,
+      `The Call: after 15 verdicts, ${LOCKUP} tells you what to wear before you head out.`,
     );
     expect(container.querySelector('[data-part="coming-next"]')).toHaveClass(
       "bg-panel",
@@ -144,7 +144,7 @@ describe("HowItWorksPage", () => {
       "Follow runners and see what they wore and how it worked. The feed also shows what runners wore in weather like yours. When someone's kit helps you decide, mark it useful.",
       "We're opening in small batches so we can fix what breaks before more runners rely on it.",
       "We will publish guides to what runners wear at each temperature. They count private runs too, without names. That keeps them honest: shared runs alone would make it look as if runners get it right more often than they do.",
-      "the temperature band, the sky, the month, the broad climate zone, the gear worn and how it felt.",
+      "the temperature range, the sky, the month, the broad climate zone, the gear worn and how it felt.",
       "your name, notes or photos, when your run started, or where it was beyond the climate zone.",
       "a figure needs at least 5 runners, or 20 if it names a brand. Counts are rounded to the nearest 5, and only confirmed accounts count.",
     ]) {
@@ -154,7 +154,7 @@ describe("HowItWorksPage", () => {
       .getAllByRole("heading", { level: 3 })
       .map((question) => question.nextElementSibling);
     expect(answers[0]?.textContent).toBe(
-      `A private run is seen by you alone. A shared run is seen by runners signed in to ${LOCKUP}. A kit you make public can be seen by anyone, even people without an account, and it never shows when or where you ran. Where you ran is never shown to anyone.`,
+      `A private run is seen by you alone. A shared run is seen by runners logged in to ${LOCKUP}. A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.`,
     );
     expect(answers[1]?.textContent).toBe(
       "Only to remind you to log your kit after a run. Strava's API agreement limits what apps like ours may keep, so we never store the activity: not your route, your pace or anything else about it. Disconnect in Settings.",

@@ -14,7 +14,8 @@ import { viewerClockDayLabel, type ViewerZone } from "../../../lib/dates";
 import { nowSeconds } from "../../../lib/now";
 import type { LinkRead } from "../../enrichment/link-reads";
 import { pasteLinkSchema, type GarmentFormValues } from "../form-schema";
-import { DENIED_LINK } from "../link-copy";
+import { DENIED_FIRST_LINK } from "../link-copy";
+import { useFollowedAdd, type FollowedAdd } from "./add-save";
 import {
   FormHeading,
   GarmentForm,
@@ -56,6 +57,11 @@ export interface AddPieceProps {
       garment: Parameters<GarmentFormProps["save"]>[0],
       idempotencyKey: string,
     ) => ReturnType<GarmentFormProps["save"]>;
+    /**
+     * The edit that follows an Add the key had already answered (#2280),
+     * as the route wires `updateItemFn`.
+     */
+    change: FollowedAdd["change"];
   };
   /**
   The runner's clock, for when their reads come back.
@@ -81,7 +87,12 @@ export function AddPiece({
   several,
 }: Readonly<AddPieceProps>) {
   const [opened, setOpened] = useState<Opened | undefined>();
+  // Never rotated: one key a mount, resent by Try again (#1409).
   const { idempotencyKey } = useIdempotencyKey();
+  const save = useFollowedAdd({
+    add: (garment) => form.save(garment, idempotencyKey),
+    change: form.change,
+  });
   if (opened === undefined) {
     return (
       <LinkFirstStep
@@ -102,7 +113,7 @@ export function AddPiece({
   return (
     <GarmentForm
       {...form}
-      save={(garment) => form.save(garment, idempotencyKey)}
+      save={save}
       initial={opened.initial}
       link={opened.link}
     />
@@ -171,8 +182,9 @@ interface LinkFirstStepProps {
 /**
  * 390.1's first step: "Paste a product link", Continue, and under them
  * the two other ways on. The link is checked as the save checks it before
- * it is read; a denied one is told on the field in the save's own words,
- * and anything else goes on to F, a page with nothing to read included.
+ * it is read; a denied one is told on the field in words of its own
+ * (`DENIED_FIRST_LINK`), and anything else goes on to F, a page with
+ * nothing to read included.
  * A connection lost on the way is the form's failure band, with Try again.
  */
 function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
@@ -187,10 +199,10 @@ function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
     refusal: {
       matches: isDenied,
       answer: () => {
-        form.markField("productUrl", DENIED_LINK);
+        form.markField("productUrl", DENIED_FIRST_LINK);
         form.focusField("productUrl");
       },
-      said: () => DENIED_LINK,
+      said: () => DENIED_FIRST_LINK,
     },
     // F replaces this step and its status region, and says what it opens
     // with in its own.
@@ -222,7 +234,7 @@ function LinkFirstStep(props: Readonly<LinkFirstStepProps>): JSX.Element {
           label="Paste a product link"
           type="url"
           placeholder="https://"
-          hint="We fill what the shop's page says. You set size and colour."
+          hint="We fill in what the store page says. You set the size and color."
           value={productUrl}
           onChange={setProductUrl}
           field={form.field}

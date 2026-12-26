@@ -493,7 +493,7 @@ export function SessionNotice({
         step="xs"
         className="text-hiviz-text"
       >
-        You were signed out
+        You were logged out
       </Mono>
       {/* One string, so the sentence is one run of text and not three. */}
       <span id={SESSION_NOTICE_IDS.sentence} className="text-body">

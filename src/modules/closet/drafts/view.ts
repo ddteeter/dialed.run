@@ -25,7 +25,7 @@ export const STATE_TAGS: Readonly<Record<DraftTag, string>> = {
   filled: "Filled",
   reading: "[Reading]",
   "needs-you": "Needs you",
-  "no-reads": "No reads left",
+  "no-reads": "Link limit reached",
 };
 
 export function tagOf(row: DraftRow): DraftTag {
@@ -37,6 +37,17 @@ export function tagOf(row: DraftRow): DraftTag {
 */
 export function draftsHeading(count: number): string {
   return count === 1 ? "1 draft" : `${String(count)} drafts`;
+}
+
+/**
+ * The add's way into bulk paste, as `Dotted` draws it: "Paste several
+ * links", and after a dot the drafts waiting, when there are any, in the
+ * list's own words ("Paste several links · 3 drafts"; the owner's yes,
+ * 2026-12-24), so the way back to them names them.
+ */
+export function severalParts(drafts: number): readonly string[] {
+  const several = "Paste several links";
+  return drafts === 0 ? [several] : [several, draftsHeading(drafts)];
 }
 
 /**
@@ -198,10 +209,14 @@ export function draftLink(
   viewer: ViewerZone,
   now = nowSeconds(),
 ): GarmentLink {
+  // Told on the link's own field, not under the band that says the link
+  // stays on the piece (#2292).
+  const denied = row.isLinkDenied === true ? { isDenied: true } : {};
   if (row.read === undefined) {
     return {
       state: "unread",
       values: {},
+      ...denied,
       ...(row.readsBackAt !== undefined && {
         readsBackAt: viewerClockDayLabel(row.readsBackAt, viewer, now),
       }),
@@ -211,6 +226,7 @@ export function draftLink(
     readId: row.read.id,
     state: row.read.state,
     values: row.values,
+    ...denied,
     ...(row.read.state === "pending" && { poll }),
   };
 }

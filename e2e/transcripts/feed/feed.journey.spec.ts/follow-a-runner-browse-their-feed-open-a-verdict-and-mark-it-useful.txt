@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 button, Log a run
 Log a run
 end of button, Log a run
@@ -44,7 +44,7 @@ Next
 step
 end of heading, Next step, level 2
 paragraph
-Your last run has no kit yet. Add what you wore, and your closet starts learning what works.
+Your last run has no kit yet. Add what you wore and how it felt to start a record of what works.
 end of paragraph
 link, Add your kit
 link, Settings

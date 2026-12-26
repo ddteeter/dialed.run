@@ -62,9 +62,9 @@ export const CREATE_WORDS = {
   // The owner's words (2026-12-13): an emailed link that is spent, has
   // run out, or is not this account's.
   linkRunOut:
-    "That link has been used or has run out. Send another from API tokens.",
-  heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, the most there can be. Revoke one to make another.`,
-  dayLimit: `You’ve made ${String(API_TOKENS_MADE_PER_DAY)} tokens today. Make another tomorrow.`,
+    "That link has been used or has expired. Send another from API tokens.",
+  heldMax: `You have ${String(API_TOKENS_HELD_MAX)} tokens, and that’s the limit. Revoke one to create another.`,
+  dayLimit: `You’ve created ${String(API_TOKENS_MADE_PER_DAY)} tokens today. You can create another tomorrow.`,
 } as const;
 
 const SCOPE_LABELS: Readonly<Record<ApiTokenScope, string>> = {
@@ -150,7 +150,7 @@ function useCreateForm(
         viewer,
       ),
     // The token itself is the answer, on the sheet that follows.
-    successMessage: "Token made.",
+    successMessage: "Token created.",
     onSuccess: props.onMade,
   });
 }

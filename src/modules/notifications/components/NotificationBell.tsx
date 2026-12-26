@@ -25,6 +25,17 @@ function spoken(count: number): string {
     : String(count);
 }
 
+/**
+ * The runs the bell's number counts, as its name says them (the owner,
+ * 2026-12-24): each waits for a verdict, however old, so they are not
+ * "new". One is "1 run needs a verdict".
+ */
+function waitingSaid(count: number): string {
+  return count === 1
+    ? "1 run needs a verdict"
+    : `${spoken(count)} runs need a verdict`;
+}
+
 type BellMark = "number" | "dot" | "quiet";
 
 /**
@@ -61,10 +72,12 @@ export function NotificationBell({
   // The mark is drawn, so the name has to say it: a sighted runner reads
   // "3" or a dot, and a screen reader would otherwise hear "Notifications"
   // whatever the state. Round 26 #9 names two: "Notifications" and
-  // "Notifications, 3 new". The dot has no drawn name; it says how many
-  // unread rows it stands for, in the same words.
+  // "Notifications, 3 new". The number's name says what it counts (the
+  // owner, 2026-12-24): "Notifications, 3 runs need a verdict". The dot
+  // has no drawn name; it says how many unread rows it stands for, "N
+  // new".
   const name: Readonly<Record<BellMark, string>> = {
-    number: `Notifications, ${spoken(verdictsWaiting)} new`,
+    number: `Notifications, ${waitingSaid(verdictsWaiting)}`,
     dot: `Notifications, ${spoken(unreadCount)} new`,
     quiet: "Notifications",
   };
@@ -108,7 +121,7 @@ export function NotificationBell({
               drawn for the eye, and the words below say it. Not a label
               laid over the link, which WCAG 2.5.3 reads against the drawn
               number. On Notifications itself the screen gives the count,
-              and the bell's "N new" counted something else (verdicts
+              and the bell's count is something else (verdicts
               waiting): there it is heard "Notifications, current page",
               drawn as ever (#1633 A55, owner 2026-12-08). */}
           <span className="sr-only">{isActive ? name.quiet : name[mark]}</span>

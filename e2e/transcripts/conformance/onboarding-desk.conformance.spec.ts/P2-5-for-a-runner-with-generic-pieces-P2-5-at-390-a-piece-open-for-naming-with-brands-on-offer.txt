@@ -21,7 +21,7 @@ heading, Or name them, level 2
 Or name them
 end of heading, Or name them, level 2
 paragraph
-Name those. A category can’t remember — a product can.
+Name the ones you wear most. That’s how we tell your pieces apart.
 end of paragraph
 list
 listitem, level 1, position 1, set size 2

@@ -113,7 +113,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.goto(`/feed/entry/${entryId}`);
   await hydrated(page);
   await scene(page, "W1 from an entry · a foot link, and no block offer");
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await expect(
     page
@@ -123,7 +123,7 @@ test("report a runner, block them, and take the block back", async ({
   await scene(page, "✕ closes and discards, with no confirm");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await expect(
     page.getByRole("radio", { name: "It's an ad, or it's spam" }),
   ).not.toBeChecked();
@@ -144,7 +144,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.reload();
   await hydrated(page);
   await expect(
-    page.getByRole("button", { name: "Report this entry" }),
+    page.getByRole("button", { name: "Report this kit" }),
   ).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await page.goBack();
@@ -167,7 +167,7 @@ test("report a runner, block them, and take the block back", async ({
   await page.goto(`/feed/entry/${reportedEntryId}`);
   await hydrated(page);
   await scene(page, "Report an entry, and it leaves your feed at once");
-  await page.getByRole("button", { name: "Report this entry" }).click();
+  await page.getByRole("button", { name: "Report this kit" }).click();
   await page.getByRole("radio", { name: "It's an ad, or it's spam" }).click();
   await page.getByRole("button", { name: "Send report" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -254,7 +254,7 @@ test("report a runner, block them, and take the block back", async ({
   await hydrated(page);
   await expect(page).toHaveURL(new RegExp(`/feed/entry/${entryId}$`));
   await expect(
-    page.getByRole("button", { name: "Report this entry" }),
+    page.getByRole("button", { name: "Report this kit" }),
   ).toBeVisible();
 
   // SAF-4: close this runner's account the way the Desk's Close account

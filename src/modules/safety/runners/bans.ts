@@ -358,7 +358,8 @@ export function deskReopenAnswer(outcome: { readonly isReopened: boolean }): {
  * owed in the lift's batch like the ban's (task 126 wrote the template).
  * Keyed by the runner, so a second press replaces the debt. A runner
  * closed before they picked a handle has none to name, and the email
- * says the account instead.
+ * says the account instead, and that there is no username to keep
+ * (`hasUsername`, owner, 2026-12-24).
  */
 export function reopenEmail(
   userId: string,
@@ -370,7 +371,7 @@ export function reopenEmail(
       to: { userId },
       template:
         handle === undefined
-          ? { kind: "account_reopened" }
+          ? { kind: "account_reopened", hasUsername: false }
           : { kind: "account_reopened", handle },
     },
     { dedupeKey: `account_reopened:${userId}` },

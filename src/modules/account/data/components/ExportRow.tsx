@@ -28,8 +28,8 @@ function subLine(
   switch (state.state) {
     case "idle": {
       return isLinkDead
-        ? "That link doesn't work any more. Get a copy for a new one."
-        : "Runs, closet, entries and photos";
+        ? "That link doesn't work anymore. Choose Get a copy for a new one."
+        : "Runs, closet, kits, verdicts and photos";
     }
     case "preparing": {
       return "We'll email a link when it's ready.";

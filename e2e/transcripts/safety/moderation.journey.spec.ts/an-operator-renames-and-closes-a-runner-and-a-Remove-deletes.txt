@@ -37,7 +37,7 @@ status
 list
 listitem, level 1, position 1, set size 3
 Unread
-We removed the photo of one of your garments. Reason: it's sexual or explicit.
+We removed the photo of one of your pieces. Reason: it's sexual or explicit.
 :day :month #, #:# UTC
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3

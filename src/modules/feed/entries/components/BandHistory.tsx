@@ -81,15 +81,14 @@ export function BandHistory({
 
   return (
     <p className="m-0 text-small text-muted">
-      <span aria-hidden="true">Five states. </span>
       {cold + dialed + warm === 0 ? (
         <Spoken
-          shown="No runs in this band yet."
+          shown="No runs in these temps yet."
           said={`No runs in ${bandForms(bandFloor, units.temp).said} yet.`}
         />
       ) : (
         <>
-          Your history in this band:{" "}
+          Your history in these temps:{" "}
           {/* The counts share this one Mono with the band, so the band's
               brackets are bare: drawn, not said (D-150). */}
           <Mono step="md">

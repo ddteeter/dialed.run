@@ -246,9 +246,9 @@ export function exportFiles(
   ];
   const readme = [
     "dialed.run export",
-    `Made ${iso(now)}.`,
+    `Created ${iso(now)}.`,
     "",
-    "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the band you set yourself.",
+    "Times are UTC. Conditions are the reading dialed.run showed for each run: from Visual Crossing, or the temps and sky you set yourself.",
     // D-144: the licence asks for its credit, linked, near the data or
     // anything derived from it; temp_c and feels_like_c are its readings.
     "Weather data provided by Visual Crossing: https://www.visualcrossing.com/",

@@ -16,12 +16,12 @@ describe("Drawn (#1123: heard once)", () => {
 
   it("gives the copy back once the region says something else", () => {
     const { container, rerender } = render(
-      <Drawn isHeard>No runner called @ravi.</Drawn>,
+      <Drawn isHeard>No runner found for @ravi.</Drawn>,
     );
-    rerender(<Drawn isHeard={false}>No runner called @ravi.</Drawn>);
+    rerender(<Drawn isHeard={false}>No runner found for @ravi.</Drawn>);
 
     expect(container.firstElementChild).not.toHaveAttribute("aria-hidden");
-    expect(screen.getByText("No runner called @ravi.")).toBeVisible();
+    expect(screen.getByText("No runner found for @ravi.")).toBeVisible();
   });
 
   it("is a span that wears the caller's class", () => {

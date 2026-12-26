@@ -153,14 +153,14 @@ describe("/takedown", () => {
     // Round 35 #58e's lead, and its grey field words as hints.
     expect(
       screen.getByText(
-        "For an intimate image of you, or someone you act for, shared without consent. We hide it while we look and decide within 48 hours.",
+        "For an intimate image of you, or someone you act for, shared without consent. If you link to a photo or kit on dialed.run, we can hide it while we look. We decide within 48 hours.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("Where we'll write back")).toBeVisible();
+    expect(screen.getByText("Where we'll write back.")).toBeVisible();
     expect(
       screen.getByText("A dialed.run link, or say where it is."),
     ).toBeVisible();
-    expect(screen.getByText("One line")).toBeVisible();
+    expect(screen.getByText("A sentence or two is enough.")).toBeVisible();
     expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
     expect(screen.getByLabelText("Full name")).toHaveAttribute(
       "autocomplete",

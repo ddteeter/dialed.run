@@ -244,7 +244,7 @@ describe("the W2 roster", () => {
     const blockedMe = await makeUser();
     await blockRunner(blockedMe, me);
 
-    // "Nothing here is a list anyone else can see" — and equally, nothing
+    // "Nobody else can see this list" — and equally, nothing
     // here tells me who has blocked me. Blocking is quiet in both
     // directions.
     expect(await blockedRunners(me)).toEqual([]);

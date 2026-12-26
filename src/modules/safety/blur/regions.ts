@@ -198,7 +198,7 @@ export function blurSummary(params: {
   // ran and a runner who has not tapped yet. Nothing is "posting" any
   // more: W3 waits for Use this photo, so the line says what to do here.
   return detected
-    ? `Auto-blur covered ${areasOf(params.detected)}. Tap the photo or a cell to change it.`
+    ? `Auto-blur covered ${areasOf(params.detected)}. Tap the photo or a square to change it.`
     : "Auto-blur found nothing to cover. Tap the photo or a cell to blur an area.";
 }
 
@@ -207,7 +207,7 @@ export function blurSummary(params: {
  * others: *"Not a warning colour; the sentence does the work."*
  */
 export const BLUR_OFF_LINE =
-  "Faces won't be blurred. Anyone in this photo can be recognised.";
+  "Faces won't be blurred. Anyone in this photo can be recognized.";
 
 /**
  * Digits, always (round 26, #18: "counts are digits, always, including

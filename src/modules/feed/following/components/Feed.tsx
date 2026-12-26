@@ -10,6 +10,7 @@ import {
   INK_PILL,
   Mono,
   PhoneBell,
+  focusOnMount,
 } from "../../../../ui";
 import { FlushBand } from "./FlushBand";
 import type { ConfirmBand } from "./FlushBand";
@@ -33,7 +34,7 @@ type FeedTab = "following" | "conditions";
  * What the feed says when its runner lands on it from an entry they just
  * deleted (#1633 A3, owner 2026-12-08), the way D says "Pieces saved.".
  */
-const ENTRY_DELETED = "Entry deleted.";
+const ENTRY_DELETED = "Kit deleted.";
 
 /**
  * Which tab the feed opens on (round 22): *"Zero follows lands on Your
@@ -96,7 +97,7 @@ export interface FeedProps {
     "units" | "announce" | "saying"
   >;
   /**
-  Arrived from an entry its owner just deleted: "Entry deleted." in the
+  Arrived from an entry its owner just deleted: "Kit deleted." in the
   screen's region (#1633 A3).
   */
   entryDeleted?: boolean | undefined;
@@ -137,10 +138,16 @@ export function Feed(props: Readonly<FeedProps>) {
   // Useful, Show more and the city form all report their sentence here.
   const [status, setStatus] = useState("");
   useNotice(props.entryDeleted === true ? ENTRY_DELETED : "", setStatus);
-  // What was said was about the tab the runner is leaving.
+  // The toggle that takes focus when E1's foot button switches the view
+  // (#1784): the button is unmounted with Following, and the toggle stays
+  // and says where the runner now is, "Your conditions, pressed".
+  const [landing, setLanding] = useState<FeedTab | undefined>();
+  // What was said was about the tab the runner is leaving, and a toggle
+  // they press themselves has the focus already.
   const showTab = (next: FeedTab) => {
     setTab(next);
     setStatus("");
+    setLanding(undefined);
   };
   // Held here rather than in the tab, so switching tabs keeps what this
   // load decided about the late line (R65·383).
@@ -176,7 +183,7 @@ export function Feed(props: Readonly<FeedProps>) {
             <Mono step="sm">{unjudgedCount}</Mono> runs still need a verdict
           </span>
           <span className="font-semibold text-cold-text">
-            Clear the queue <span aria-hidden="true">&rsaquo;</span>
+            Add verdicts <span aria-hidden="true">&rsaquo;</span>
           </span>
         </Link>
       ) : undefined}
@@ -189,6 +196,7 @@ export function Feed(props: Readonly<FeedProps>) {
         {(["following", "conditions"] as const).map((value) => (
           <button
             key={value}
+            ref={landing === value ? focusOnMount : undefined}
             type="button"
             onClick={() => {
               showTab(value);
@@ -229,6 +237,7 @@ export function Feed(props: Readonly<FeedProps>) {
           onStatus={setStatus}
           onConditions={() => {
             showTab("conditions");
+            setLanding("conditions");
           }}
         />
       ) : (
@@ -337,7 +346,7 @@ function FollowingTab({
 }
 
 /**
- * What the screen opens saying ("Entry deleted.", #1633 A3), put in its
+ * What the screen opens saying ("Kit deleted.", #1633 A3), put in its
  * region once the region is on the page: one that mounts already saying
  * something is not heard. The reporters inside the screen say "" as they
  * mount; their effects run before this one, so none talks over it.
@@ -352,7 +361,9 @@ function useNotice(notice: string, say: (status: string) => void): void {
  * Following with nothing on it (round 22, "E1v1 Following empty").
  *
  * Reached by switching tabs with no follows, or when follows exist and
- * none has shared: then the second line says so and *Find a runner* stays.
+ * none has shared: then the lead goes, one line says so and *Find a
+ * runner* stays (the owner, 2026-12-24, where the two lines repeated
+ * each other).
  * The foot link switches tabs; it is not a second primary.
  */
 function FollowingEmpty({
@@ -369,11 +380,13 @@ function FollowingEmpty({
       className="flex flex-col items-start gap-4 pt-8"
     >
       <BracketHeadline>Nobody yet</BracketHeadline>
-      <p className="m-0 text-lead">Nobody you follow has posted yet.</p>
+      {followsAnyone ? undefined : (
+        <p className="m-0 text-lead">You don’t follow anyone yet.</p>
+      )}
       <p className="m-0 text-body text-quiet">
         {followsAnyone
           ? "The runners you follow haven’t shared a run yet."
-          : "Follow runners you already know by their username."}
+          : "Know a runner’s username? Find them and follow."}
       </p>
       <Link
         data-part="primary-action"
