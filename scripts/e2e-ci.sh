@@ -65,9 +65,11 @@ fi
 set_aside() {
   if [ -e "$1" ]; then mv "$1" "$keep/$2"; fi
 }
+# `-L` as well: a relative link, as a lane's .dev.vars is, dangles in the
+# keep folder, and `-e` is false for a link that dangles.
 put_back() {
   rm -rf "$1"
-  if [ -e "$keep/$2" ]; then mv "$keep/$2" "$1"; fi
+  if [ -e "$keep/$2" ] || [ -L "$keep/$2" ]; then mv "$keep/$2" "$1"; fi
 }
 fresh() {
   rm -rf .wrangler/state .dev.vars .dev.vars.e2e
