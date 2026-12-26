@@ -178,9 +178,8 @@ extension XCTestCase {
     let app = XCUIApplication()
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
     app.launchEnvironment["DIALED_STUB_SCENARIO"] = scenario
-    app.launch()
     let page = AppPage(app: app)
-    XCTAssertTrue(page.screen(screen).waitForExistence(timeout: .change), screen)
+    launch(app, until: page.screen(screen), screen)
     XCTAssertTrue(page.isDrawn(in: theme), "\(screen) is not drawn \(theme == .dark ? "dark" : "light")")
     return page
   }

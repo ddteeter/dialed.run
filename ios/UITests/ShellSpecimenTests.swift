@@ -88,9 +88,8 @@ final class ShellSpecimenTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
     app.launchEnvironment["DIALED_SPECIMEN"] = "shell"
-    app.launch()
     let page = SpecimenPage(app: app)
-    XCTAssertTrue(page.tab("Feed").waitForExistence(timeout: .change))
+    launch(app, until: page.tab("Feed"), "shell")
     keepScreenshot(of: app, "shell \(theme == .dark ? "dark" : "light") \(size)")
     return page
   }
