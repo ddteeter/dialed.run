@@ -10,6 +10,7 @@ import {
   INK_PILL,
   Mono,
   PhoneBell,
+  focusOnMount,
 } from "../../../../ui";
 import { FlushBand } from "./FlushBand";
 import type { ConfirmBand } from "./FlushBand";
@@ -137,19 +138,21 @@ export function Feed(props: Readonly<FeedProps>) {
   // Useful, Show more and the city form all report their sentence here.
   const [status, setStatus] = useState("");
   useNotice(props.entryDeleted === true ? ENTRY_DELETED : "", setStatus);
-  // What was said was about the tab the runner is leaving.
+  // The toggle that takes focus when E1's foot button switches the view
+  // (#1784): the button is unmounted with Following, and the toggle stays
+  // and says where the runner now is, "Your conditions, pressed".
+  const [landing, setLanding] = useState<FeedTab | undefined>();
+  // What was said was about the tab the runner is leaving, and a toggle
+  // they press themselves has the focus already.
   const showTab = (next: FeedTab) => {
     setTab(next);
     setStatus("");
+    setLanding(undefined);
   };
   // Held here rather than in the tab, so switching tabs keeps what this
   // load decided about the late line (R65·383).
   const list = useRef<HTMLDivElement>(null);
   const line = useLateLine(props.compact, list);
-  // Where focus goes when E1's foot button switches the view (#1784): the
-  // button is unmounted with Following, and this toggle stays and says
-  // where the runner now is, "Your conditions, pressed".
-  const conditionsToggle = useRef<HTMLButtonElement>(null);
 
   return (
     // `mx-auto` below 720 only, for DS3's reason: a reflowed column is
@@ -193,7 +196,7 @@ export function Feed(props: Readonly<FeedProps>) {
         {(["following", "conditions"] as const).map((value) => (
           <button
             key={value}
-            ref={value === "conditions" ? conditionsToggle : undefined}
+            ref={landing === value ? focusOnMount : undefined}
             type="button"
             onClick={() => {
               showTab(value);
@@ -234,7 +237,7 @@ export function Feed(props: Readonly<FeedProps>) {
           onStatus={setStatus}
           onConditions={() => {
             showTab("conditions");
-            conditionsToggle.current?.focus();
+            setLanding("conditions");
           }}
         />
       ) : (

@@ -23,6 +23,8 @@ import {
   handleEnrichmentDlqBatch,
 } from "../../src/modules/enrichment/consume";
 import { enqueueEnrichment } from "../../src/modules/enrichment/enqueue";
+import { markReadFailed } from "../../src/modules/enrichment/link-reads/consume";
+import { keptProduct } from "../../src/modules/products/links/kept";
 import {
   readProductLink,
   startingValuesFor,
@@ -2025,6 +2027,66 @@ describe("redispatchStalledReads", () => {
       surface: "link-read-redispatch",
       readId: stalled,
     });
+  });
+});
+
+describe("markReadFailed", () => {
+  it("fails a pending read and counts the try", async () => {
+    const readId = await insertRead();
+
+    await markReadFailed({ db: db(), captureException: vi.fn() }, readId);
+
+    expect(await readRow(readId)).toMatchObject({ status: "failed", tries: 1 });
+  });
+
+  it("leaves a read another delivery finished alone, and does not throw", async () => {
+    const readId = await insertRead({ status: "done" });
+
+    await expect(
+      markReadFailed({ db: db(), captureException: vi.fn() }, readId),
+    ).resolves.toBeUndefined();
+
+    expect(await readRow(readId)).toMatchObject({ status: "done" });
+  });
+});
+
+describe("keptProduct", () => {
+  it("is undefined for a product that is not there, link or no link", async () => {
+    const missing = newUlid();
+
+    expect(await keptProduct(db(), missing, aLink())).toBeUndefined();
+    expect(await keptProduct(db(), missing, undefined)).toBeUndefined();
+  });
+
+  it("answers the row as it stands when the edit carries no link", async () => {
+    const productId = await aProduct();
+    // A source the row holds with no link behind it: a follow would clear it.
+    await db()
+      .update(products)
+      .set({ sourceUrl: "https://old.example.com/page" })
+      .where(eq(products.id, productId));
+
+    const kept = await keptProduct(db(), productId, undefined);
+
+    expect(kept).toStrictEqual(await productRow(productId));
+    expect(kept?.sourceUrl).toBe("https://old.example.com/page");
+  });
+
+  it("adds the edit's link and answers the source the product now follows", async () => {
+    const productId = await aProduct();
+    const link = aLink();
+
+    const kept = await keptProduct(db(), productId, link);
+
+    const stored = await productRow(productId);
+    expect(kept?.id).toBe(productId);
+    expect(kept?.sourceUrl).toBe(stored.sourceUrl);
+    expect(kept?.sourceUrl).toBe(link);
+    const links = await db()
+      .select({ url: productLinks.url })
+      .from(productLinks)
+      .where(eq(productLinks.productId, productId));
+    expect(links.map((one) => one.url)).toStrictEqual([link]);
   });
 });
 

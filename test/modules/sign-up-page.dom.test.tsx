@@ -408,6 +408,16 @@ describe("Au2 · a fault opens NOT CREATED (Round 71 · 421)", () => {
   it.each([
     ["a fault", "invalid_code", AUTH_COPY.google],
     ["Google busy", "google_busy", AUTH_COPY.googleBusy],
+    [
+      "an address with no account",
+      "signup_disabled",
+      AUTH_COPY.googleNoAccount,
+    ],
+    [
+      "an address Google is not a login of",
+      "account_not_linked",
+      AUTH_COPY.googleNotLinked,
+    ],
   ])(
     "opens %s that Google's round trip brought back with it",
     async (_, returnedError, message) => {

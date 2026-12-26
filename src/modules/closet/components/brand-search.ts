@@ -19,7 +19,7 @@ export function useBrandSearch(search: BrandSearch | undefined): {
   onInput: (prefix: string) => void;
 } {
   const [options, setOptions] = useState<readonly string[]>([]);
-  const typed = useRef("");
+  const typed = useRef<string | undefined>(undefined);
   const onInput = (prefix: string): void => {
     typed.current = prefix;
     void search?.({ data: { prefix } }).then(

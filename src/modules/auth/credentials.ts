@@ -22,7 +22,7 @@ import {
   AccountClosedRefusal,
   AuthRejected,
   googleRefusals,
-  NOT_LOGGED_IN,
+  AUTH_KICKER,
   ageRefused,
   regionRefused,
   turnstileRefused,
@@ -163,7 +163,7 @@ function throwIfLimited(error: ClientError | null | undefined): void {
   const body = limitedBody.safeParse(error);
   if (!body.success) return;
   throw new AccessRefused({
-    kicker: NOT_LOGGED_IN,
+    kicker: AUTH_KICKER,
     message: signInLimitedMessage(body.data.until),
     retry: false,
   });

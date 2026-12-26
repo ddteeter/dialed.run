@@ -14,8 +14,6 @@ import {
   AUTH_COPY,
   AUTH_KICKER,
   AccessRefused,
-  GOOGLE_NOT_LINKED,
-  SIGNUP_DISABLED,
   googleRefusals,
   NOT_CREATED,
   reauthBand,
@@ -60,15 +58,6 @@ const FAILED: AuthBand = {
 };
 
 /**
- * The returned refusals whose kicker follows the page rather than the
- * refusal: NOT LOGGED IN on Au1, NOT CREATED on Au2.
- */
-const PAGE_KICKED: ReadonlySet<string | undefined> = new Set([
-  GOOGLE_NOT_LINKED,
-  SIGNUP_DISABLED,
-]);
-
-/**
  * The band for a failure Google's round trip brought back, rather than one
  * this page saw happen. Same kicker, same sentence — the runner cannot
  * tell the two apart and should not have to — except for round 28 #9's
@@ -80,21 +69,17 @@ function returnedFailure(
   error: string | undefined,
   isSignUp: boolean,
 ): AuthBand {
-  const band = googleRefusals().get(error) ?? FAILED;
-  // R60·324: the password account's kicker follows the page, NOT CREATED
-  // on Au2, where the press was to make an account; and so does an address
-  // with no account (round 28 #9; Design 421, owner, 2026-12-09).
-  return isSignUp && PAGE_KICKED.has(error)
-    ? { ...band, kicker: NOT_CREATED }
-    : onThePage(band, isSignUp);
+  return onThePage(googleRefusals().get(error) ?? FAILED, isSignUp);
 }
 
 /**
- * A band that opens "Not signed in" on Au1 (Au6's fault, Google busy)
- * opens NOT CREATED on Au2, as every refusal band there does, a fault
- * included (Round 71 · 421; owner, 2026-12-09). A refusal with words of
- * its own keeps them. Built field by field, not spread: a refusal the
- * way in threw is an `Error`, whose message a spread does not copy.
+ * A band that opens "Not logged in" on Au1 (Au6's fault, Google busy, a
+ * password account R60·324, an address with no account round 28 #9) opens
+ * NOT CREATED on Au2, where the press was to make an account, as every
+ * refusal band there does, a fault included (Round 71 · 421; owner,
+ * 2026-12-09). A refusal with words of its own keeps them. Built field by
+ * field, not spread: a refusal the way in threw is an `Error`, whose
+ * message a spread does not copy.
  */
 function onThePage(band: AuthBand, isSignUp: boolean): AuthBand {
   return isSignUp && band.kicker === AUTH_KICKER

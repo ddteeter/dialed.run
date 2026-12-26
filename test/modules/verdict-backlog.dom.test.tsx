@@ -205,6 +205,24 @@ function deferred(): {
   return Promise.withResolvers<unknown>();
 }
 
+describe("VerdictBacklog: a row refused for want of a kit", () => {
+  it("draws its sentence under an id of its own run, so two rows never share one", async () => {
+    await renderTable([row({ suggestion: undefined }), bare]);
+
+    // Enter on the second row, which has no kit and no suggestion.
+    fireEvent.keyDown(rowsOf()[0] ?? document.body, { key: "ArrowDown" });
+    fireEvent.keyDown(here(), { key: "Enter" });
+
+    const sentence = await screen.findAllByText(
+      "Pick a kit for this run first.",
+    );
+    expect(sentence.length).toBeGreaterThan(0);
+    const message = document.querySelector("#backlog-01RUN2-message");
+    expect(message).toHaveTextContent("Pick a kit for this run first.");
+    expect(message?.closest("[data-part='row-refusal']")).toBe(refusal());
+  });
+});
+
 describe("VerdictBacklog: what a row offers", () => {
   it("lays A3's three inputs flat, and is a real table while it does it", async () => {
     await renderTable([row()]);

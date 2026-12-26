@@ -314,6 +314,30 @@ describe("above the threshold", () => {
     });
   });
 
+  it("reads a saved zone of UTC as UTC, and a saved zone of Chicago as not", async () => {
+    const userId = await aRunnerWithRuns(15);
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "UTC" })
+      .where(eq(userProfiles.userId, userId));
+
+    expect(await callTab(userId, {}, forecasting())).toMatchObject({
+      state: "call",
+      at: "15:30",
+      isUtc: true,
+    });
+
+    await core()
+      .update(userProfiles)
+      .set({ timeZone: "America/Chicago" })
+      .where(eq(userProfiles.userId, userId));
+
+    expect(await callTab(userId, {}, forecasting())).toMatchObject({
+      state: "call",
+      isUtc: false,
+    });
+  });
+
   it("is the Call with no forecast when the forecast fails, and reports it", async () => {
     const userId = await aRunnerWithRuns(15);
     const failure = new Error("provider down");

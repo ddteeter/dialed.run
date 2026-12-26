@@ -1351,14 +1351,21 @@ describe("RunnerSearch", () => {
           sharedRuns: 0,
           sharedSince: undefined,
         },
+        {
+          userId: "01D",
+          username: "runner_dee",
+          followedAt: undefined,
+          sharedRuns: 3,
+          sharedSince: undefined,
+        },
       ]),
     );
     await renderFeedScreen(searchScreen(found));
     await user.type(screen.getByLabelText("Search by username"), "runner");
     await waitFor(() => {
-      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.getAllByRole("listitem")).toHaveLength(4);
     });
-    const [rae, ro, fresh] = screen.getAllByRole("listitem");
+    const [rae, ro, fresh, dee] = screen.getAllByRole("listitem");
     const line = within(rae ?? document.body).getByText(/41 runs/u);
     // "since Oct 2026" is bound, so a wrap never leaves the year alone.
     expect(line.textContent).toBe("41 runs\u{A0}· since\u{A0}Oct\u{A0}2026");
@@ -1373,6 +1380,10 @@ describe("RunnerSearch", () => {
     expect(
       within(fresh ?? document.body).getByText("No shared runs yet"),
     ).toBeVisible();
+    // Runs with no date to say: the count alone, no "since".
+    expect(within(dee ?? document.body).getByText(/^3 runs/u).textContent).toBe(
+      "3 runs",
+    );
   });
 
   it("breathes its trailing label while a search is out, and only then", async () => {

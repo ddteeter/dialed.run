@@ -89,11 +89,10 @@ export const AUTH_COPY = {
 export const NOT_SENT = "Not sent";
 
 /**
- * Round 28 #9's kickers for Google's refusals: Au2's account was not
- * made, Au1's runner was not logged in.
+ * Round 28 #9's kicker for Google's refusals on Au2, where the account was
+ * not made. On Au1 the runner was not logged in: `AUTH_KICKER`.
  */
 export const NOT_CREATED = "Not created";
-export const NOT_LOGGED_IN = "Not logged in";
 
 /**
  * *"'Not signed in', not 'Nothing saved'. Auth saves nothing, so the
@@ -226,7 +225,7 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
     [
       SIGNUP_DISABLED,
       {
-        kicker: NOT_LOGGED_IN,
+        kicker: AUTH_KICKER,
         message: AUTH_COPY.googleNoAccount,
         retry: false,
       },
@@ -234,7 +233,7 @@ export function googleRefusals(): ReadonlyMap<string | undefined, AuthBand> {
     [
       GOOGLE_NOT_LINKED,
       {
-        kicker: NOT_LOGGED_IN,
+        kicker: AUTH_KICKER,
         message: AUTH_COPY.googleNotLinked,
         retry: false,
       },

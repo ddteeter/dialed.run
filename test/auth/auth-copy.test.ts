@@ -16,7 +16,6 @@ import {
   GOOGLE_BUSY,
   googleRefusals,
   NOT_CREATED,
-  NOT_LOGGED_IN,
   NOT_SENT,
   SIGNUP_DISABLED,
   authFailure,
@@ -141,7 +140,7 @@ describe("googleRefusals()", () => {
 
   it("sends an address whose account has a password to that password, or a reset", () => {
     expect(googleRefusals().get(GOOGLE_NOT_LINKED)).toStrictEqual({
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message:
         "That address already has an account. Log in with your password, or reset it.",
       retry: false,
@@ -170,7 +169,7 @@ describe("googleRefusals()", () => {
 
   it("offers no Try again for a Google address with no account, and points nowhere", () => {
     expect(googleRefusals().get(SIGNUP_DISABLED)).toStrictEqual({
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message: AUTH_COPY.googleNoAccount,
       retry: false,
     });
@@ -201,7 +200,7 @@ describe("reauthBand", () => {
 
   it("keeps any other refusal's own words", () => {
     const notLinked = {
-      kicker: NOT_LOGGED_IN,
+      kicker: AUTH_KICKER,
       message: AUTH_COPY.googleNotLinked,
     };
     expect(reauthBand(notLinked)).toBe(notLinked);

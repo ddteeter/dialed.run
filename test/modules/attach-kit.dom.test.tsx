@@ -16,7 +16,15 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { JSX, ReactElement } from "react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vitest";
 import { z } from "zod";
 
 import type { RenderAddPiece } from "../../src/modules/feed/attach/components/EmptyCloset";
@@ -1901,6 +1909,122 @@ describe("AttachKit: a failed attach (round 23, item 9)", () => {
     );
     expect(first).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
     expect(again).toBe(first);
+  });
+});
+
+/**
+The pieces each Change pieces save was sent, in the order they were sent.
+*/
+function savedKits(
+  changePieces: Mock<NonNullable<Overrides["changePieces"]>>,
+): (readonly string[])[] {
+  return changePieces.mock.calls.map(([input]) => input.data.itemIds);
+}
+
+describe("AttachKit: pieces picked after the attach (#2274)", () => {
+  const ALPHA = "01HQA0000000000000000000A1";
+  const BETA = "01HQA0000000000000000000A2";
+  const GAMMA = "01HQA0000000000000000000A3";
+  const DELTA = "01HQA0000000000000000000A4";
+  const FOUR: PickerGroup[] = [
+    {
+      group: "tops",
+      items: [
+        piece(ALPHA, "Alpha"),
+        piece(BETA, "Beta"),
+        piece(GAMMA, "Gamma"),
+        piece(DELTA, "Delta"),
+      ],
+      matchCount: 4,
+      hiddenByFilterCount: 0,
+    },
+  ];
+
+  it("changes the entry's pieces when a kit sharing a piece with one that may have landed is picked, and again on the next change", async () => {
+    const user = userEvent.setup();
+    const attachKit = vi
+      .fn<NonNullable<Overrides["attachKit"]>>()
+      .mockRejectedValueOnce(new Error("answer lost"))
+      .mockResolvedValue({ entryId: "01NEW" });
+    const changePieces = vi
+      .fn<NonNullable<Overrides["changePieces"]>>()
+      .mockResolvedValue(undefined);
+    // The photo never goes up, so A2 stays and a change can follow a change.
+    const uploadPhoto = vi
+      .fn<NonNullable<Overrides["uploadPhoto"]>>()
+      .mockRejectedValue(new Error("R2 down"));
+    await renderWithRouter(
+      attach({
+        context: context({ groups: FOUR }),
+        attachKit,
+        changePieces,
+        uploadPhoto,
+      }),
+    );
+    await user.upload(photoInput(), jpeg());
+
+    // The first attach may have landed with Alpha and Beta.
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await user.click(screen.getByRole("button", { name: "Beta" }));
+    await user.click(primary());
+    await screen.findByText("Nothing attached");
+
+    // Alpha and Gamma: the same size, one piece shared with the first.
+    await user.click(screen.getByRole("button", { name: "Beta" }));
+    await user.click(screen.getByRole("button", { name: "Gamma" }));
+    await user.click(primary());
+    await waitFor(() => {
+      expect(changePieces).toHaveBeenCalledTimes(1);
+    });
+    expect(savedKits(changePieces)).toStrictEqual([[ALPHA, GAMMA]]);
+    expect(changePieces.mock.calls[0]?.[0].data).toMatchObject({
+      entryId: "01NEW",
+      seenRevision: 0,
+    });
+    await screen.findByText(/The photo didn't upload/u, ROW);
+
+    // The entry now holds Alpha and Gamma, and no other; Alpha and Delta
+    // is another change.
+    await user.click(screen.getByRole("button", { name: "Gamma" }));
+    await user.click(screen.getByRole("button", { name: "Delta" }));
+    await user.click(primary());
+    await waitFor(() => {
+      expect(changePieces).toHaveBeenCalledTimes(2);
+    });
+    expect(savedKits(changePieces)).toStrictEqual([
+      [ALPHA, GAMMA],
+      [ALPHA, DELTA],
+    ]);
+    expect(attachKit).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not send the photos again while a second send is under way", async () => {
+    const user = userEvent.setup();
+    const secondSend = Promise.withResolvers<{ key: string }>();
+    const uploadPhoto = vi
+      .fn<NonNullable<Overrides["uploadPhoto"]>>()
+      .mockRejectedValueOnce(new Error("R2 hiccup"))
+      .mockReturnValueOnce(secondSend.promise);
+    const { router } = await renderWithRouter(attach({ uploadPhoto }));
+
+    await user.upload(photoInput(), jpeg());
+    await user.click(screen.getByRole("button", { name: "Patagonia Houdini" }));
+    await user.click(primary());
+    await screen.findByText(/The photo didn't upload/u, ROW);
+    // The second send is not the attach's: the attach has finished, so only
+    // the photo's own send says the press is answered.
+    await user.click(primary());
+    await waitFor(() => {
+      expect(photoInput()).toHaveAttribute("aria-busy", "true");
+    });
+    await user.click(primary());
+
+    expect(uploadPhoto).toHaveBeenCalledTimes(2);
+    secondSend.resolve({ key: "k" });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/feed/verdict/01NEW");
+    });
+    expect(uploadPhoto).toHaveBeenCalledTimes(2);
   });
 });
 

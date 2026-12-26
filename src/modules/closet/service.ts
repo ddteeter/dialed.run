@@ -1196,7 +1196,7 @@ async function resolvedProduct(
       productUrl: garment.productUrl,
       category: garment.category,
       gender: garment.gender,
-      linked: keptProductId(edited, garment),
+      linked: keptProductId(edited, garment, brand),
     },
     createdBy,
     save,
@@ -1242,10 +1242,11 @@ function isSameIdentity(stored: string | null, typed: string): boolean {
 function keptProductId(
   row: NamedRow | undefined,
   garment: Garment,
+  brand: string,
 ): string | undefined {
   if (row === undefined) return undefined;
   const isNamedAsItWas =
-    isSameIdentity(row.brand, garment.brand ?? "") &&
+    isSameIdentity(row.brand, brand) &&
     isSameIdentity(row.name, garment.name) &&
     (row.gender ?? undefined) === (garment.gender ?? undefined);
   return isNamedAsItWas ? (row.productId ?? undefined) : undefined;

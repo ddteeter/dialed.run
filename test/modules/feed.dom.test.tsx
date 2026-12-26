@@ -603,6 +603,22 @@ describe("Feed: Following, empty", () => {
     expect(screen.getByRole("button", { name: "Following" })).not.toHaveFocus();
   });
 
+  it("moves no focus on arrival, and moves it again each time the foot link is pressed", async () => {
+    const user = userEvent.setup();
+    await renderFeedScreen(feed({ followeeCount: 1 }));
+    expect(document.body).toHaveFocus();
+
+    const footLink = { name: "what people wore in your conditions" };
+    await user.click(screen.getByRole("button", footLink));
+    await user.click(screen.getByRole("button", { name: "Following" }));
+    expect(screen.getByRole("button", { name: "Following" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", footLink));
+    expect(
+      screen.getByRole("button", { name: "Your conditions" }),
+    ).toHaveFocus();
+  });
+
   it("reaches the feed's empty state without a conditions call", async () => {
     const conditionsFor = vi.fn(() => Promise.resolve(undefined));
     await renderFeedScreen(feed({ followeeCount: 1, conditionsFor }));
