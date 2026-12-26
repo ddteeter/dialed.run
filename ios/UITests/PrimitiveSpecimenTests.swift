@@ -43,7 +43,7 @@ final class PrimitiveSpecimenTests: XCTestCase {
     XCTAssertGreaterThan(button.frame.height, 43.99)
     XCTAssertTrue(page.text("9").exists)
     button.tap()
-    XCTAssertTrue(page.text("10").waitForExistence(timeout: 2))
+    XCTAssertTrue(page.text("10").waitForExistence(timeout: .change))
   }
 
   @MainActor
@@ -56,7 +56,7 @@ final class PrimitiveSpecimenTests: XCTestCase {
     let resting = label.frame
     label.tap()
     // Past the 300 ms after which it shows.
-    XCTAssertFalse(label.waitForNonExistence(timeout: 1))
+    expectToStay(label, "the label")
     XCTAssertEqual(label.frame, resting)
     keepScreenshot(of: page.app, "slow label")
   }

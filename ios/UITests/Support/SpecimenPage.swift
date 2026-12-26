@@ -50,7 +50,7 @@ struct SpecimenPage {
     let focused = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element
     )
-    return XCTWaiter().wait(for: [focused], timeout: 3) == .completed
+    return XCTWaiter().wait(for: [focused], timeout: .change) == .completed
   }
 
   func toggle(_ label: String) -> XCUIElement {
@@ -85,7 +85,7 @@ struct SpecimenPage {
   /// Opens one of the sheet specimen's sheets, and waits for its content.
   func open(_ sheet: String) {
     button(sheet).tap()
-    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: 5), sheet)
+    XCTAssertTrue(app.staticTexts[sheet].waitForExistence(timeout: .change), sheet)
   }
 
   /// Drags the page by an element on it, and stops there: no flick.

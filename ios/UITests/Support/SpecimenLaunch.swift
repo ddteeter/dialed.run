@@ -17,7 +17,7 @@ extension XCTestCase {
     app.launch()
     let page = SpecimenPage(app: app)
     let name = "\(specimen).\(theme == .dark ? "dark" : "light")"
-    XCTAssertTrue(page.content(name).waitForExistence(timeout: 10), name)
+    XCTAssertTrue(page.content(name).waitForExistence(timeout: .change), name)
     keepScreenshot(of: app, "\(name) \(size)")
     return page
   }

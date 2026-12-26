@@ -4,6 +4,6 @@ import XCTest
 extension XCUIApplication {
   func waitForScreen(_ id: String) {
     let root = descendants(matching: .any)["screen.\(id)"].firstMatch
-    XCTAssertTrue(root.waitForExistence(timeout: 10), "screen.\(id) never appeared")
+    XCTAssertTrue(root.waitForExistence(timeout: .change), "screen.\(id) never appeared")
   }
 }

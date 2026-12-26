@@ -1,0 +1,33 @@
+import XCTest
+
+/// How long a test waits. XCUITest looks about once a second, and a busy
+/// machine can take several to draw: a wait of two seconds gets two looks.
+extension TimeInterval {
+  /// For what should come, or go. It ends as soon as that is so, and a pass
+  /// takes no longer for it.
+  static let change: TimeInterval = 15
+  /// For what should stay. All of it is spent on a pass.
+  static let hold: TimeInterval = 2
+  /// For signing in and out. It is short on purpose: a longer one would hide a
+  /// screen that is slow for a runner.
+  static let session: TimeInterval = 5
+}
+
+@MainActor
+extension XCTestCase {
+  /// Checks that something is there, and still is a moment later. `state` says
+  /// what else to read when it is not.
+  func expectToStay(
+    _ element: XCUIElement, _ what: String, state: () -> String = { "" },
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    guard element.waitForExistence(timeout: .change) else {
+      XCTFail("\(what) never came. \(state())", file: file, line: line)
+      return
+    }
+    if element.waitForNonExistence(timeout: .hold) {
+      let now = element.exists ? "and is back" : "and is gone"
+      XCTFail("\(what) went, \(now). \(state())", file: file, line: line)
+    }
+  }
+}

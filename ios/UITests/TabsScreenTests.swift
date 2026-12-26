@@ -48,7 +48,7 @@ final class TabsScreenTests: XCTestCase {
     let page = launchStubbed("closetFull", on: "closet")
     page.tab("You").tap()
     page.button("Sign out, On this iPhone").tap()
-    expect(page.screen("logIn"), "log in")
+    expect(page.screen("logIn"), "log in", within: .session)
     XCTAssertFalse(page.tab("You").exists)
   }
 }

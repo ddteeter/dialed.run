@@ -11,10 +11,10 @@ final class MotionSpecimenTests: XCTestCase {
     XCTAssertFalse(arrival.exists)
     XCTAssertLessThan(base.frame.minY, shell.frame.minY)
     page.button("Play").tap()
-    XCTAssertTrue(arrival.waitForExistence(timeout: 2))
+    XCTAssertTrue(arrival.waitForExistence(timeout: .change))
     XCTAssertGreaterThan(base.frame.minY, shell.frame.minY)
     page.button("Play").tap()
-    XCTAssertTrue(arrival.waitForNonExistence(timeout: 2))
+    XCTAssertTrue(arrival.waitForNonExistence(timeout: .change))
     XCTAssertLessThan(base.frame.minY, shell.frame.minY)
   }
 
