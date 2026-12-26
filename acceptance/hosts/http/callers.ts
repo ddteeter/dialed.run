@@ -7,7 +7,7 @@ import type { Transport } from "../../drivers/http/transport";
 /**
  * The features the HTTP driver runs, and as which of the API's callers
  * (design 395): one host file each, and what
- * `test/acceptance/operation-coverage.test.ts` runs to learn which
+ * `acceptance/hosts/coverage/operations.host.ts` runs to learn which
  * operations the specs ask. A caller is left out where every step would
  * be the in-process driver's.
  */

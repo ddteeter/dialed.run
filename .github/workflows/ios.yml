@@ -72,14 +72,15 @@ jobs:
             echo "Nothing iOS changed: the macOS jobs skip."
           fi
 
-  # The packages on the macOS host: preflight, every package built and the
-  # logic packages' tests, the Swift linters, and the scripts' own tests.
+  # The packages on the macOS host: preflight, the Swift gate, the logic
+  # packages' tests on main, the API client against its contract, and the
+  # scripts' own tests.
   packages:
     name: iOS packages
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -106,12 +107,18 @@ jobs:
         run: bash .github/guardrails/swift-ci-setup.sh "$RUNNER_TEMP/swift-tools"
       - name: Preflight
         run: ios/scripts/preflight
-      # The Swift stack's gate (GR-13): every package built and tested with
-      # the coverage floor, the manifest checks, Periphery and the app build
-      # over everything; SwiftLint, SwiftFormat and ast-grep on the files
-      # the branch changed.
+      # The Swift stack's gate (GR-13): the manifest checks, Periphery and the
+      # app build over everything; SwiftLint, SwiftFormat and ast-grep on the
+      # files the branch changed. It builds and tests every package, with the
+      # coverage floor, only when the branch changes a file of the stack: not
+      # on main, and not for the generated client alone (#2309).
       - name: Swift gate
         run: node ./node_modules/guardrails-core/dist/cli.mjs gate --mode=ci --stack=swift
+      # So main runs the tests itself. This can go once the gate runs them
+      # whatever changed.
+      - name: The logic packages' tests, on main
+        if: github.event_name == 'push'
+        run: ios/scripts/test-logic
       # REPO-09: the committed client is what the generator makes of
       # openapi/v1.json. It builds the generator first.
       - name: The API client matches its contract
@@ -128,7 +135,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       DERIVED: ios/.derived/dd
@@ -162,6 +169,7 @@ jobs:
       - name: Personal entitlements only
         run: ios/scripts/check-entitlements "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app" personal
       - name: Hosted and screen tiers
+        id: tiers
         run: |
           set -a
           . ios/toolchain.env
@@ -186,6 +194,20 @@ jobs:
           done
           xcrun simctl delete "$udid"
           exit "$status"
+      # What the screens showed when a test failed. Anyone signed in to GitHub
+      # can download this, so it stays safe only while this job is given no
+      # secret and the screen tests run on stubbed data.
+      - name: Keep the screen tests' report
+        if: failure() && steps.tiers.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          # The attempt, since a re-run cannot reuse a name.
+          name: ios-screens-${{ github.run_attempt }}
+          path: ios/.derived/results/Screens.xcresult
+          # `.derived` counts as a hidden folder.
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 3
       - name: Build Release
         run: |
           xcodebuild build -project ios/Dialed.xcodeproj -scheme Dialed \
