@@ -42,14 +42,14 @@ jobs:
     timeout-minutes: 20
     steps:
       # Audit, as ci.yml's jobs: reports the hosts this job reaches.
-      - uses: step-security/harden-runner@v2.23.0
+      - uses: step-security/harden-runner@v2.24.1
         with:
           egress-policy: audit
 
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           check-latest: true
