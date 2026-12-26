@@ -4,16 +4,16 @@ link, Back to run
 Back
 to run
 end of link, Back to run
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 heading, What did you wear?, level 1
 #.# miles, # degrees Fahrenheit, damp, # pieces
 link, Weather data provided by Visual Crossing
 status
 No usual kit at feels like # degrees yet.
 end of status
-Pick what you wore. After a few runs here, we’ll suggest it.
+Pick what you wore. We’ll suggest a kit next time the weather is like this.
 region, From the closet
 heading, From the closet, level 2
 From the closet
@@ -77,7 +77,7 @@ Next — did it work?
 end of button, Next — did it work?
 paragraph
 Not now —
-link, leave it in the queue
+link, leave it for later
 .
 end of paragraph
 end of main

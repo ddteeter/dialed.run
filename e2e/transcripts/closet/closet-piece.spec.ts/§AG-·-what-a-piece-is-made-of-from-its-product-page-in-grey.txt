@@ -40,7 +40,7 @@ paragraph
 Specs from
 patagonia.com
 ,
-Some values are from patagonia.com
+Some details are from patagonia.com
 end of paragraph
 No runs yet
 paragraph
@@ -64,7 +64,7 @@ definition
 #% polyester, #% elastane
 end of definition
 paragraph
-As labelled by
+As labeled by
 Patagonia
 end of paragraph
 button, Wrong? Suggest a correction, Patagonia Houdini Jacket, has popup dialog

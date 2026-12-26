@@ -53,7 +53,7 @@ end of listitem, level 1, position 1, set size 1
 end of list
 status
 link, Change pieces
-button, Delete this entry
+button, Delete this kit
 end of main
 status
 end of document

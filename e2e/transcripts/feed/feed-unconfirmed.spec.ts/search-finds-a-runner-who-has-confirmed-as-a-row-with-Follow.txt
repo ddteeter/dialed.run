@@ -4,7 +4,7 @@ heading, Find a runner, level 1
 link, Notifications
 Notifications
 end of link, Notifications
-searchbox, Search by name, found_#
+searchbox, Search by username, found_#
 status
 # runner found.
 end of status
@@ -13,7 +13,7 @@ listitem, level 1, position 1, set size 1
 link, @found_#
 @found_#
 end of link, @found_#
-# runs
+No shared runs yet
 button, Follow, @found_#, not pressed
 Follow
 end of button, Follow, @found_#, not pressed

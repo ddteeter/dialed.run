@@ -3,7 +3,7 @@ banner
 dialed.run
 Desk
 @desk_operator, Operator
-button, Sign out
+button, Log out
 end of banner
 navigation, Desk
 list

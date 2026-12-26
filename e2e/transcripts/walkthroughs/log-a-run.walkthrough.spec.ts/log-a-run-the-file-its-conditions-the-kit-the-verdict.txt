@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 button, Log a run
 Log a run
 end of button, Log a run
@@ -49,7 +49,7 @@ radio, Way warm, not checked, disabled, position 5, set size 5
 Way warm
 end of radiogroup, Did it work?
 paragraph
-Your history in this band:
+Your history in these temps:
 # to # degrees
 ,
 #
@@ -103,11 +103,11 @@ listitem, level 1, position 2, set size 2
 Running tights
 end of listitem, level 1, position 2, set size 2
 end of list
-heading, Before, in # to # degrees, dry, level 2
-Before, in # to # degrees, dry
-end of heading, Before, in # to # degrees, dry, level 2
+heading, Before, in # to # degrees, level 2
+Before, in # to # degrees
+end of heading, Before, in # to # degrees, level 2
 paragraph
-No runs in this band yet.
+No runs in these temps yet.
 end of paragraph
 end of main
 status

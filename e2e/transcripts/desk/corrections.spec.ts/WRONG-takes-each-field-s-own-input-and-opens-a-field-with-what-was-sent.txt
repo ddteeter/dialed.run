@@ -42,16 +42,16 @@ end of paragraph
 button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
 Wrong?
 end of button, Wrong? Suggest a correction, Janji Rain Shell #, has popup dialog
-dialog, What's wrong with it?
-dialog, What's wrong with it?
-heading, What's wrong with it?, level 2
+dialog, Suggest a correction
+dialog, Suggest a correction
+heading, Suggest a correction, level 2
 button, Close
 form
 status
 Janji
 Rain Shell #
 paragraph
-This fixes it for every runner. Your own garment keeps what you entered.
+If we agree, we'll fix it for every runner. Your own piece keeps what you entered.
 end of paragraph
 group, What's wrong?
 What's wrong?
@@ -91,7 +91,7 @@ button, Send correction
 Send correction
 end of button, Send correction
 end of form
-end of dialog, What's wrong with it?
+end of dialog, Suggest a correction
 paragraph
 midweight
 , from the maker's page

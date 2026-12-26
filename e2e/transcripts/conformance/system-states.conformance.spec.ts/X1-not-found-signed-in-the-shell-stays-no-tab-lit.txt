@@ -5,7 +5,7 @@ Notifications
 end of link, Notifications
 heading, Nothing here, level 1
 paragraph
-This page doesn't exist, or it's an entry its runner has made private.
+This page doesn't exist, or its runner made it private.
 end of paragraph
 link, Go to your feed
 end of main

@@ -1,8 +1,8 @@
 document
 main
-link, Settings, current page
+link, Settings
 Settings
-end of link, Settings, current page
+end of link, Settings
 link, Notifications
 Notifications
 end of link, Notifications
@@ -36,18 +36,18 @@ heading, Public profile, level 2
 Public profile
 end of heading, Public profile, level 2
 Public profile
-switch, Public profile, Off. Anyone signed out who opens app.dialed.run/@closet_# sees nothing. Public runs still open from their own links., not checked
+switch, Public profile, Off. Anyone logged out who opens app.dialed.run/@closet_# sees nothing. Public runs still open from their own links., not checked
 paragraph
-Off. Anyone signed out who opens app.dialed.run/@closet_# sees nothing. Public runs still open from their own links.
+Off. Anyone logged out who opens app.dialed.run/@closet_# sees nothing. Public runs still open from their own links.
 end of paragraph
 separator, orientated horizontally, max value #, min value #
 heading, Anonymous totals, level 2
 Anonymous totals
 end of heading, Anonymous totals, level 2
 Count my runs in anonymous totals
-switch, Count my runs in anonymous totals, Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone., checked
+switch, Count my runs in anonymous totals, Shared and private runs add their weather, month, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone., checked
 paragraph
-Shared and private runs add their temperature, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, when you ran, or anywhere more precise than a broad climate zone.
+Shared and private runs add their weather, month, kit and verdict to the guides and reports. Shared runs also count in Same conditions, which other runners see. Never your name, notes, photos, the day or time you ran, or anywhere more precise than a broad climate zone.
 end of paragraph
 link, How the guides are made
 end of main

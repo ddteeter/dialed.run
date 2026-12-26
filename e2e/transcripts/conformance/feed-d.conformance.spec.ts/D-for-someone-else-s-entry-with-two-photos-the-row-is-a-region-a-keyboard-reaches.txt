@@ -38,7 +38,7 @@ status
 button, Useful, not pressed
 Useful
 end of button, Useful, not pressed
-button, Report this entry
+button, Report this kit
 end of main
 navigation, Main
 list

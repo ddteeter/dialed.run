@@ -2,9 +2,9 @@ document
 main
 link, Back to feed
 heading, Your run, level 1
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 Seen by
 Private
 :day :month #, #:#
@@ -26,7 +26,7 @@ end of listitem, level 1, position 1, set size 1
 end of list
 status
 link, Change pieces
-button, Delete this entry
+button, Delete this kit
 end of main
 navigation, Main
 list

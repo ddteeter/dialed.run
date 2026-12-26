@@ -54,7 +54,7 @@ button, # Useful, pressed
 #
 Useful
 end of button, # Useful, pressed
-button, Report this entry
+button, Report this kit
 end of main
 status
 end of document

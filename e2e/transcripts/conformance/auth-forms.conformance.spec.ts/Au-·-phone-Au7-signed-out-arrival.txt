@@ -5,7 +5,7 @@ dialed.run
 end of link, dialed.run
 end of banner
 main
-You were signed out
+You were logged out
 Log in and you're back on your run. What you typed wasn't kept.
 heading, Log in, level 1
 form
@@ -14,7 +14,7 @@ Email
 textbox, Email, closet-#@example.com
 Password
 link, Forgot it?, Password
-Password, You were signed out Log in and you're back on your run. What you typed wasn't kept.
+Password, You were logged out Log in and you're back on your run. What you typed wasn't kept.
 button, Show, Password, # control
 button, Log in
 Log in

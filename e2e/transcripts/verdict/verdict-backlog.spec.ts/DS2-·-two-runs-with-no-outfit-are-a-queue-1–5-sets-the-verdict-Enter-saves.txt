@@ -20,9 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 button, Log a run
 Log a run
 end of button, Log a run
@@ -32,7 +32,7 @@ heading, Verdicts, level 1
 # need one, oldest first
 table
 rowgroup
-row, Date Run Conditions Outfit Did it work?
+row, Date Run Conditions Kit Did it work?
 columnheader, Date
 Date
 end of columnheader, Date
@@ -42,13 +42,13 @@ end of columnheader, Run
 columnheader, Conditions
 Conditions
 end of columnheader, Conditions
-columnheader, Outfit
-Outfit
-end of columnheader, Outfit
+columnheader, Kit
+Kit
+end of columnheader, Kit
 columnheader, Did it work?
 Did it work?
 end of columnheader, Did it work?
-end of row, Date Run Conditions Outfit Did it work?
+end of row, Date Run Conditions Kit Did it work?
 end of rowgroup
 rowgroup
 row, :day :month # # minutes, #.# miles # degrees, clear, wind # miles per hour Same as :day, :month #? Use Pick a kit Way cold A bit cold Dialed A bit warm Way warm, current item
@@ -95,7 +95,7 @@ Keys
 Up and down arrows: move between rows. A run you move past waits for later.
 # to #: way cold to way warm.
 Enter: save and go to the next.
-Tab: to the row's outfit, Use and Pick.
+Tab: to the row's kit, Use and Pick.
 #
 of
 #

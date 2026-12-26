@@ -37,7 +37,7 @@ paragraph
 #
 of
 #
-pieces are still generic. Name the ones you reach for.
+pieces is still generic. Name it if you reach for it.
 end of paragraph
 form
 Sort:
@@ -74,7 +74,7 @@ heading, Works at, level 2
 Works at
 end of heading, Works at, level 2
 paragraph
-Untested
+No temps yet
 end of paragraph
 heading, Coverage, level 2
 Coverage

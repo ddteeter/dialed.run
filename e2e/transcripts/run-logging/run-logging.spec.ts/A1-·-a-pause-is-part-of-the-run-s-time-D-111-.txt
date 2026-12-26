@@ -29,7 +29,7 @@ end of button, Log a run
 end of banner
 main
 heading, Log a run, level 1
-button, Replace, Parsed, paused_at_the_light.tcx
+button, Replace, Loaded, paused_at_the_light.tcx
 paragraph
 #.# miles, # minutes
 end of paragraph
@@ -47,7 +47,7 @@ end of heading, Fetching weather, level 2
 It can take a couple of hours after a run ends. You can go on without it.
 link, What did you wear?
 status
-Parsed paused_at_the_light.tcx. Fetching weather.
+Loaded paused_at_the_light.tcx. Fetching weather.
 end of status
 paragraph
 No file?

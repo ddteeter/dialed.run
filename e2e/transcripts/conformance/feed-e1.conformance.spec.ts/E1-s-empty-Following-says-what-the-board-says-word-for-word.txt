@@ -12,10 +12,10 @@ heading, Nobody yet, level 2
 Nobody yet
 end of heading, Nobody yet, level 2
 paragraph
-Nobody you follow has posted yet.
+You don’t follow anyone yet.
 end of paragraph
 paragraph
-Follow runners you already know by their username.
+Know a runner’s username? Find them and follow.
 end of paragraph
 link, Find a runner
 paragraph

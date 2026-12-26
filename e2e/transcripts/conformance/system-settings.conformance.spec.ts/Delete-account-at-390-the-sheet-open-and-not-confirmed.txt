@@ -7,9 +7,9 @@ link, Notifications
 Notifications
 end of link, Notifications
 heading, Account, level 1
-heading, Sign-in, level 2
-Sign-in
-end of heading, Sign-in, level 2
+heading, Log-in, level 2
+Log-in
+end of heading, Log-in, level 2
 list
 listitem, level 1, position 1, set size 5
 link, Email closet-#@example.com Change
@@ -39,10 +39,10 @@ None
 end of link, API tokens None
 end of listitem, level 1, position 4, set size 5
 listitem, level 1, position 5, set size 5
-button, Sign out every device, Every device Signs out your phone and other browsers
-Sign out
+button, Log out every device, Every device Logs you out here and everywhere else
+Log out
 every device
-end of button, Sign out every device, Every device Signs out your phone and other browsers
+end of button, Log out every device, Every device Logs you out here and everywhere else
 end of listitem, level 1, position 5, set size 5
 end of list
 heading, Your data, level 2
@@ -51,7 +51,7 @@ end of heading, Your data, level 2
 list
 listitem, level 1, position 1, set size 1
 Export your data
-Runs, closet, entries and photos
+Runs, closet, kits, verdicts and photos
 button, Get a copy
 Get a copy
 end of button, Get a copy
@@ -68,7 +68,7 @@ button, Close
 form
 status
 paragraph
-Your runs, closet, entries and photos go in # days. Shared runs leave the feed now. Log in before
+Your runs, closet, kits, verdicts and photos will be deleted in # days. Shared runs leave the feed now. Log in before
 :day, :month #
 to keep everything.
 end of paragraph

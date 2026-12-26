@@ -4,7 +4,7 @@ heading, Find a runner, level 1
 link, Notifications
 Notifications
 end of link, Notifications
-searchbox, Search by name, placeholder Search by name
+searchbox, Search by username, placeholder Search by username
 status
 end of main
 navigation, Main

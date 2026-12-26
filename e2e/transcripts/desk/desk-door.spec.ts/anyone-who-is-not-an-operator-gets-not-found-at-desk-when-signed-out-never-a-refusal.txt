@@ -9,7 +9,7 @@ end of banner
 main
 heading, Nothing here, level 1
 paragraph
-This page doesn't exist, or it's an entry its runner has made private.
+This page doesn't exist, or its runner made it private.
 end of paragraph
 link, Log in
 end of main

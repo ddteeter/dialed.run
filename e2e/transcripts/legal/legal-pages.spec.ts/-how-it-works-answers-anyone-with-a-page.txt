@@ -78,7 +78,7 @@ paragraph
 strong
 The Call:
 end of strong
-after 15 verdicts,
+after # verdicts,
 dialed.run
 tells you what to wear before you head out.
 end of paragraph
@@ -104,7 +104,7 @@ term
 Counted
 end of term
 definition
-the temperature band, the sky, the month, the broad climate zone, the gear worn and how it felt.
+the temperature range, the sky, the month, the broad climate zone, the gear worn and how it felt.
 end of definition
 term
 Never counted
@@ -133,7 +133,7 @@ region, Questions
 heading, Questions, level 2
 heading, Who sees my runs?, level 3
 paragraph
-A private run is seen by you alone. A shared run is seen by runners signed in to
+A private run is seen by you alone. A shared run is seen by runners logged in to
 dialed.run
 . A kit you make public can be seen by anyone, even people without an account. It shows the day you ran, never the time or the place. Where you ran is never shown to anyone.
 end of paragraph

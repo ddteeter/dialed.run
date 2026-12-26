@@ -7,7 +7,7 @@ Notifications
 end of link, Notifications
 Hidden while we check
 Other runners can't see this while we look at it.
-You can still delete it.
+You can still change its pieces or delete it.
 Seen by
 Shared
 :day :month #, #:#
@@ -27,7 +27,7 @@ end of listitem, level 1, position 1, set size 1
 end of list
 status
 link, Change pieces
-button, Delete this entry
+button, Delete this kit
 end of main
 navigation, Main
 list

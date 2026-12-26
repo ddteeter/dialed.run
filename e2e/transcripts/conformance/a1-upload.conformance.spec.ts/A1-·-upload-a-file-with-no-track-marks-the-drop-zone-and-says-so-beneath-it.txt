@@ -7,9 +7,9 @@ end of link, Notifications
 GPX / TCX / FIT
 Drop a file, or browse
 From your watch export or any tracking app.
-Drop a file, or browse, GPX / TCX / FIT From your watch export or any tracking app. MORNING_RUN.GPX has no track in it. Export the run again.
+Drop a file, or browse, GPX / TCX / FIT From your watch export or any tracking app. We couldn't find a run in this file. Export it again, or enter the run by hand.
 status
-MORNING_RUN.GPX has no track in it. Export the run again.
+We couldn't find a run in this file. Export it again, or enter the run by hand.
 end of status
 paragraph
 No file?

@@ -48,7 +48,7 @@ radio, Race, not checked, position 4, set size 4
 Race
 end of group, Effort
 paragraph
-Harder runs dress lighter: a workout reads about # degrees warmer.
+Dress lighter for harder runs: a workout feels about # degrees warmer.
 end of paragraph
 Tomorrow, #:#, workout
 heading, No forecast, Probably wear, level 1
@@ -56,8 +56,9 @@ No forecast,
 Probably wear
 end of heading, No forecast, Probably wear, level 1
 paragraph
-There's no forecast for this hour, so this Call comes from all your runs.
+We don't know where you run, so there's no forecast. This Call comes from all your runs.
 end of paragraph
+link, Add where you run
 Probable, # runs
 list
 listitem, level 1, position 1, set size 4
@@ -100,9 +101,9 @@ end of list
 button, # more why-not
 # more why-not
 end of button, # more why-not
-heading, Your coverage, level 2
-Your coverage
-end of heading, Your coverage, level 2
+heading, Your verdicts by temperature, level 2
+Your verdicts by temperature
+end of heading, Your verdicts by temperature, level 2
 list
 listitem, level 1, position 1, set size 1
 # to # degrees

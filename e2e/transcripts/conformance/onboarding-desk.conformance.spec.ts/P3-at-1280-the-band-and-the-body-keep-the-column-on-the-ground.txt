@@ -5,7 +5,7 @@ end of banner
 main
 heading, Now go run., level 1
 paragraph
-Next time you finish a run, upload it and tell us what you wore. That’s the whole loop.
+Next time you finish a run, upload it and tell us what you wore. That’s all there is to it.
 end of paragraph
 heading, What happens as you log, level 2
 What happens as you log
@@ -15,10 +15,10 @@ listitem, level 1, position 1, set size 3
 Weather comes with each run, fetched for when and where you ran.
 end of listitem, level 1, position 1, set size 3
 listitem, level 1, position 2, set size 3
-Each piece learns the range it actually works in, for you.
+Each piece shows the temps it really works in for you.
 end of listitem, level 1, position 2, set size 3
 listitem, level 1, position 3, set size 3
-After # verdicts we start making the call for you.
+After # verdicts, the Call tells you what to wear.
 end of listitem, level 1, position 3, set size 3
 end of list
 heading, Connect Strava, level 2

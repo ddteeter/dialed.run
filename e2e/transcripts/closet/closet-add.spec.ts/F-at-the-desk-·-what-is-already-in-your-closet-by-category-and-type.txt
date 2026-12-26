@@ -84,8 +84,8 @@ radio, Black, not checked, position 1, set size 13
 Black
 radio, White, not checked, position 2, set size 13
 White
-radio, Grey, not checked, position 3, set size 13
-Grey
+radio, Gray, not checked, position 3, set size 13
+Gray
 radio, Navy, not checked, position 4, set size 13
 Navy
 radio, Brown, not checked, position 5, set size 13

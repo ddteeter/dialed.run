@@ -29,7 +29,7 @@ end of button, Log a run
 end of banner
 main
 heading, Log a run, level 1
-button, Replace, Parsed, forerunner_six_laps.tcx
+button, Replace, Loaded, forerunner_six_laps.tcx
 paragraph
 #.# miles, # minutes # seconds
 end of paragraph
@@ -47,7 +47,7 @@ end of heading, Fetching weather, level 2
 It can take a couple of hours after a run ends. You can go on without it.
 link, What did you wear?
 status
-Parsed forerunner_six_laps.tcx. Fetching weather.
+Loaded forerunner_six_laps.tcx. Fetching weather.
 end of status
 paragraph
 No file?

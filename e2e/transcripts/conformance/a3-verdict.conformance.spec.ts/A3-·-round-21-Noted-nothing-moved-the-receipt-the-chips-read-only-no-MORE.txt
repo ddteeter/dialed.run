@@ -5,9 +5,9 @@ link, Back to run
 Back
 to run
 end of link, Back to run
-link, Notifications, # new
-Notifications, # new
-end of link, Notifications, # new
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
 :day :month #, #:# UTC
 paragraph
 #.# miles
@@ -48,7 +48,7 @@ You run warmer the harder you go. Next time, the Call allows for it.
 end of paragraph
 end of radiogroup, Effort, optional
 status
-Noted. Logged. No weather came with this run, so no temperature record moved.
+Noted. Logged. The Call can't use this run without weather.
 end of status
 end of form
 end of main
