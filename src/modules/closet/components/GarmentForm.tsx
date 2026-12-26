@@ -77,7 +77,7 @@ import type { StoredPhoto } from "../photo-url";
 import type { RemoveGarmentPhoto, UploadGarmentPhoto } from "./photo-writes";
 import { AlreadyInCloset } from "./AlreadyInCloset";
 import { useBrandSearch, type BrandSearch } from "./brand-search";
-import { GARMENT_PHOTO_COPY } from "./photo-pick";
+import { garmentPhotoCopy } from "./photo-pick";
 import {
   PHOTO_NOT_SAVED,
   PhotoRefused,
@@ -938,10 +938,10 @@ function RefusedPhotoView({
     >
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={well.pending}
         inputRef={well.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         onFiles={well.onFiles}
       />
       <PhotoRefused
@@ -1560,10 +1560,10 @@ function PhotoField({
     <>
       <FileWell
         part="photo-well"
-        copy={GARMENT_PHOTO_COPY}
+        copy={garmentPhotoCopy()}
         pending={well.pending}
         inputRef={well.wellRef}
-        accept={photoAcceptAttribute}
+        accept={photoAcceptAttribute()}
         preview={
           preview === undefined
             ? undefined

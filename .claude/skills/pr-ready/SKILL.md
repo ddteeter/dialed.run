@@ -15,23 +15,31 @@ description: Use before opening a pull request in dialed.run, before pushing a b
    `scripts/review/plan.ts`). A PR your brief flags is risky too, and
    runs with `--astra`. Run `npm run review:codex` (plus `--astra` when
    flagged) with `run_in_background` and end your turn. It needs Codex CLI
-   0.172 or later, logged in, and it prints one last line:
-   - `review: <file>`: the findings, in a file under the OS temp folder.
+   0.172 or later, logged in. When the Codex seat is out of budget it
+   reviews with Antigravity (`agy`, logged in) instead, which takes about
+   12 minutes. Every security fix runs with `--astra`, flagged in the brief
+   or not: the script can't tell one, and would send its diff to
+   Antigravity. A flagged PR is not sent to Antigravity unless the
+   coordinator says to add `--allow-antigravity`. It prints one last line:
+   - `review: <file> (<model>)`: the findings, in a file under the OS temp folder.
      Never copy them into the repo. Treat each finding as a review comment,
      that is, a change request (§Review comments are change requests).
      Either **fix it**, with a test that fails without the fix, or
      **reject it with evidence**: the line, test or guard that makes the
      failure scenario impossible. "It's unlikely" is not evidence. A real
      but out-of-scope finding is an issue you open (§Deferring is a
-     write). Check each scenario before acting on it: Codex can name the
+     write). Check each scenario before acting on it: the reviewer can name the
      wrong trigger for a real bug.
-   - `skipped: budget (…)`: the seat is past its usage floor, because
-     production monitoring comes first. Ship without the review.
+   - `skipped: budget (…)`: Codex is past its usage floor and Antigravity is
+     too, or may not review this PR. Ship without the review.
+   - an error saying `Antigravity gave no review`: run it again once. If
+     it fails again, tell the coordinator; it is not a clean review.
    - an error saying `codex update`: update the CLI and run it again.
 
    It runs once, before the first push, not again after its own fixes.
    The PR body gets a **"Second-model review"** section with one line per
-   finding (`fixed`, `rejected: <evidence>` or `deferred: #N`), or the
+   finding (`fixed`, `rejected: <evidence>` or `deferred: #N`) and the
+   model that reviewed, or the
    `skipped:` line, or "not risky" with the count `--check` printed. On a
    D-204 security fix, the section gives counts only ("3 findings: 2
    fixed, 1 rejected"), and the details go in the private design doc.

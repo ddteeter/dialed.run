@@ -2,7 +2,7 @@ import DialedPlatform
 import Foundation
 import Testing
 
-private struct StoppedClock: Clock {
+struct StoppedClock: Clock {
   let instant: Date
   func now() -> Date {
     instant

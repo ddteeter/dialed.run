@@ -22,10 +22,10 @@ import {
   wardrobeItems,
 } from "../../src/db/schema-core";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
   PHOTOS_HELD_AT_ONCE,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
   maxPhotoBytes,
 } from "../../src/lib/photo-constraints";
 import {
@@ -243,14 +243,14 @@ describe("validatePhoto says which rule was broken", () => {
       validatePhoto("image/jpeg", 0);
     }).toThrow(/empty/);
     expect(() => {
-      validatePhoto("image/jpeg", maxPhotoBytes + 1);
+      validatePhoto("image/jpeg", maxPhotoBytes() + 1);
     }).toThrow(/10 MB or smaller/);
   });
 
   it("accepts a file of exactly the cap", () => {
     // `>` rather than `>=`: 10 MB is allowed, 10 MB and one byte is not.
     expect(() => {
-      validatePhoto("image/jpeg", maxPhotoBytes);
+      validatePhoto("image/jpeg", maxPhotoBytes());
     }).not.toThrow();
   });
 });
@@ -1363,7 +1363,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(new PhotoValidationError(photoLimitReached()));
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
   });
 
@@ -1384,7 +1384,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
         new Uint8Array(samplePhotoBytes),
         "image/jpeg",
       ),
-    ).rejects.toThrow(new PhotoValidationError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(new PhotoValidationError(photosStillHeld()));
     expect(await storedKeys(photoKeyFor(userId, item.id))).toStrictEqual([]);
     const [row] = await client
       .select({ photoKey: wardrobeItems.photoKey })
@@ -1443,7 +1443,7 @@ describe("the runner's day's photo uploads (SA-M14)", () => {
     const refusedAt = outcomes.indexOf("rejected");
     const refused = attempts[refusedAt];
     expect(refused?.status === "rejected" && refused.reason).toStrictEqual(
-      new PhotoValidationError(PHOTOS_STILL_HELD),
+      new PhotoValidationError(photosStillHeld()),
     );
     const refusedItem = items[refusedAt]?.id ?? "";
     expect(await storedKeys(photoKeyFor(userId, refusedItem))).toStrictEqual(

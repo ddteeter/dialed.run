@@ -58,6 +58,10 @@ describe("the word rules themselves", () => {
   it("accepts a word that only contains one", () => {
     expect(wordProblems("Terrors are unlikely.")).toStrictEqual([]);
   });
+
+  it("accepts what something looks like", () => {
+    expect(wordProblems("That does not look like a date.")).toStrictEqual([]);
+  });
 });
 
 describe("outboxBehindSentence (design 168)", () => {

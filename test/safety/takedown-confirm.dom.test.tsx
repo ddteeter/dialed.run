@@ -12,6 +12,9 @@ import { describe, expect, it, vi } from "vitest";
 import { TakedownConfirm } from "../../src/modules/safety/takedowns/components/TakedownConfirm";
 import { takedownConfirmSearch } from "../../src/modules/safety/inputs";
 import { carriedSince } from "../ui/carry-spy";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 /**
  * `/takedown/confirm` (design 137): asks before it confirms, because mail
@@ -65,7 +68,7 @@ describe("/takedown/confirm", () => {
     await waitFor(() => {
       expect(confirm).toHaveBeenCalledOnce();
     });
-    expect(await screen.findByText("Request confirmed.")).toBeInTheDocument();
+    await heard("Request confirmed.");
     await waitFor(() => {
       expect(
         screen.getByRole("heading", { name: "We have your request" }),

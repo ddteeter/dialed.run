@@ -18,6 +18,9 @@ import { bracketed, sourceTag } from "../ui/bracketed";
 import { carriedSince } from "../ui/carry-spy";
 import { drawnText, saidText } from "../modules/spoken-text";
 import { renderWithRouter } from "../modules/run-fixtures";
+import { hearStatus } from "../ui/hear-status";
+
+const heard = hearStatus();
 
 type Props = Parameters<typeof ReviewQueue>[0];
 
@@ -282,9 +285,7 @@ describe("deciding", () => {
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("Decided.");
-    });
+    await heard("Decided.");
   });
 
   it("removes with the reason the author will read", async () => {
@@ -1769,9 +1770,7 @@ describe("a handle the re-ask flagged (D-97)", () => {
 
     await user.click(screen.getByRole("button", { name: "Keep" }));
 
-    await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent("Decided.");
-    });
+    await heard("Decided.");
   });
 
   it("renames with the reason the runner will read", async () => {

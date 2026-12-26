@@ -14,8 +14,8 @@ import type { drizzle } from "drizzle-orm/d1";
 import { wardrobeItems } from "../../db/schema-core";
 import { newUlid } from "../../lib/ids";
 import {
-  PHOTO_LIMIT_REACHED,
-  PHOTOS_STILL_HELD,
+  photoLimitReached,
+  photosStillHeld,
   isAllowedPhotoType,
   maxPhotoBytes,
 } from "../../lib/photo-constraints";
@@ -91,7 +91,7 @@ export function validatePhoto(contentType: string, byteLength: number): void {
   if (byteLength === 0) {
     throw new PhotoValidationError("Photo file is empty.");
   }
-  if (byteLength > maxPhotoBytes) {
+  if (byteLength > maxPhotoBytes()) {
     throw new PhotoValidationError("Photo must be 10 MB or smaller.");
   }
 }
@@ -121,7 +121,7 @@ async function refusalOf(
     return written.ok ? undefined : "missed";
   } catch (error: unknown) {
     if (!isHeldPhotosRefusal(error)) throw error;
-    return new PhotoValidationError(PHOTOS_STILL_HELD);
+    return new PhotoValidationError(photosStillHeld());
   }
 }
 
@@ -168,12 +168,12 @@ export async function uploadItemPhoto(
   // Refused while the classifier's holds on the runner's photos are at
   // their limit, before the day's count, so the refusal spends none of it.
   if (!(await hasHeldPhotoRoom(userId))) {
-    throw new PhotoValidationError(PHOTOS_STILL_HELD);
+    throw new PhotoValidationError(photosStillHeld());
   }
   // One of the runner's day's photo uploads (SA-M14), counted before
   // anything is decoded or stored.
   const claim = await claimLimit(db, "photo-runner", userId);
-  if (!claim.isAllowed) throw new PhotoValidationError(PHOTO_LIMIT_REACHED);
+  if (!claim.isAllowed) throw new PhotoValidationError(photoLimitReached());
 
   // Lazily imported on purpose: this package ships a WASM module, and a
   // static import instantiates it during worker startup — a cost paid by

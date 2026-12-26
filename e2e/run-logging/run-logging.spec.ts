@@ -19,7 +19,7 @@ import { and, eq } from "drizzle-orm";
 
 import { rateLimits, runs, wardrobeItems } from "../../src/db/schema-core";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
 } from "../../src/lib/photo-constraints";
 import { PNG_1X1 } from "../closet/closet-support";
@@ -228,7 +228,7 @@ test("A2 · the day's photos are used up: the row says so, and the photo stays h
     await expect(blurSheet).toBeHidden();
 
     await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await expect(page.getByText(PHOTO_LIMIT_REACHED)).toBeVisible({
+    await expect(page.getByText(photoLimitReached())).toBeVisible({
       timeout: 15_000,
     });
     await expect(page).toHaveURL(/\/feed\/attach\//u);

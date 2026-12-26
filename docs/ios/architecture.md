@@ -33,8 +33,8 @@ ios/
 ### Two kinds of package
 
 - A **logic** package (`DialedDomain`, `DialedPlatform`, `DialedOutbox`,
-  `DialedAPI`, `DialedClosetStore`, `DialedMedia`, `DialedTestSupport`,
-  `DialedDesignCore`, `Features/*`)
+  `DialedAPI`, `DialedClosetStore`, `DialedMedia`, `DialedRunStore`,
+  `DialedTestSupport`, `DialedDesignCore`, `Features/*`)
   imports no UIKit, SwiftUI, HealthKit, Vision or UserNotifications. It is
   tested with `swift test` on macOS and held to the mutation bar (D-258).
 - An **iOS-only** package (`DialedDesignSystem`, `FeatureUI/*`,

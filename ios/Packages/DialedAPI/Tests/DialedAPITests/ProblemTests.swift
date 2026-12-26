@@ -54,6 +54,17 @@ struct ProblemTests {
     #expect(failure(#"{"title": "No.", "status": 401, "code": "\#(code)"}"#).endsSession == ends)
   }
 
+  @Test(arguments: [("30", Duration.seconds(30)), ("Tue, 22 Dec 2026 12:00:00 GMT", nil), (nil, nil)])
+  func `a refusal says how long to wait, in seconds`(header: String?, wait: Duration?) {
+    let body = Data(#"{"title": "No.", "status": 429, "code": "RATE_LIMITED"}"#.utf8)
+    let failure = APIFailure(status: 429, contentType: Self.json, retryAfter: header, body: body)
+    guard case let .refused(problem) = failure else {
+      Issue.record("not refused: \(failure)")
+      return
+    }
+    #expect(problem.retryAfter == wait)
+  }
+
   @Test func `no answer ends no session`() {
     #expect(!APIFailure.unreachable.endsSession)
     #expect(!APIFailure.unreadable(status: 401).endsSession)

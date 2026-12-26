@@ -88,7 +88,7 @@ export function PhotoRefused({
           Pick another
           <input
             type="file"
-            accept={photoAcceptAttribute}
+            accept={photoAcceptAttribute()}
             className="sr-only"
             onChange={(event) => {
               onFiles(event.target.files);

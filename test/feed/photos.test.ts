@@ -23,10 +23,10 @@ import {
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
 import {
-  PHOTO_LIMIT_REACHED,
+  photoLimitReached,
   PHOTO_UPLOADS_PER_DAY,
   PHOTOS_HELD_AT_ONCE,
-  PHOTOS_STILL_HELD,
+  photosStillHeld,
 } from "../../src/lib/photo-constraints";
 import { countedKeys, countRow } from "../rate-limit-rows";
 import { heldGarmentPhotos } from "../held-photo-rows";
@@ -757,7 +757,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTO_LIMIT_REACHED));
+    ).rejects.toThrow(new InvalidPhotoError(photoLimitReached()));
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -778,7 +778,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(new InvalidPhotoError(photosStillHeld()));
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
     });
@@ -826,7 +826,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     await uploadPhoto({ ...upload, idempotencyKey: newUlid() });
     await expect(
       uploadPhoto({ ...upload, idempotencyKey: newUlid() }),
-    ).rejects.toThrow(new InvalidPhotoError(PHOTOS_STILL_HELD));
+    ).rejects.toThrow(new InvalidPhotoError(photosStillHeld()));
   });
 
   it("takes one of two uploads sent at once for the runner's last held place, and keeps no object for the other", async () => {
@@ -851,7 +851,7 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     expect(taken).toHaveLength(1);
     expect(refused).toHaveLength(1);
     expect(refused[0]?.reason).toStrictEqual(
-      new InvalidPhotoError(PHOTOS_STILL_HELD),
+      new InvalidPhotoError(photosStillHeld()),
     );
     const rows = await drizzle(env.DIALED_CORE)
       .select({ key: entryPhotos.photoKey })

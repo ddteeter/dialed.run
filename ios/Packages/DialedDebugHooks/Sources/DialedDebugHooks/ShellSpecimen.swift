@@ -21,7 +21,15 @@
     private func root(_ tab: AppTab) -> some View {
       Screen(.placeholder, .tabRoot(Forms(tab.name.text))) {
         NavigationLink("A pushed screen") {
-          Screen(.placeholder, .pushed("Run")) { rows }
+          Screen(.placeholder, .pushed("Run")) {
+            // The other theme's colour, as a photo can be, and tall enough to
+            // reach from the clock to well under the bar.
+            Text(verbatim: "Under the bar")
+              .typeStep(.body)
+              .frame(maxWidth: .infinity, minHeight: 400)
+              .ground(.ink)
+            rows
+          }
         }
         NavigationLink("A band") {
           Screen(.placeholder, .band) {

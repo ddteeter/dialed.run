@@ -258,7 +258,7 @@ export function PhotoBlur({
         Pick another
         <input
           type="file"
-          accept={photoAcceptAttribute}
+          accept={photoAcceptAttribute()}
           className="sr-only"
           data-part={PICK_ANOTHER}
           aria-invalid={pickProblem === undefined ? undefined : true}

@@ -21,21 +21,28 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "Auth", targets: ["Auth"])],
   dependencies: [
-    .package(path: "../../DialedDomain"),
-    .package(path: "../../DialedPlatform")
+    .package(path: "../../DialedAPI"),
+    .package(path: "../../DialedDesignCore"),
+    .package(path: "../../DialedDomain")
   ],
   targets: [
     .target(
       name: "Auth",
       dependencies: [
-        .product(name: "DialedDomain", package: "DialedDomain"),
-        .product(name: "DialedPlatform", package: "DialedPlatform")
+        .product(name: "DialedAPI", package: "DialedAPI"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDomain", package: "DialedDomain")
       ],
       swiftSettings: strict
     ),
     .testTarget(
       name: "AuthTests",
-      dependencies: ["Auth"],
+      dependencies: [
+        "Auth",
+        .product(name: "DialedAPI", package: "DialedAPI"),
+        .product(name: "DialedDesignCore", package: "DialedDesignCore"),
+        .product(name: "DialedDomain", package: "DialedDomain")
+      ],
       swiftSettings: strict
     )
   ]
