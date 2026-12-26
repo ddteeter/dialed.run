@@ -242,14 +242,14 @@
     },
     {
       "name": "@tanstack/query-core",
-      "version": "5.108.7",
+      "version": "5.108.8",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/query"
     },
     {
       "name": "@tanstack/react-query",
-      "version": "5.108.7",
+      "version": "5.108.8",
       "licence": "MIT",
       "copyright": "2021-present Tanner Linsley",
       "project": "https://tanstack.com/query"
@@ -1010,13 +1010,13 @@
     },
     {
       "name": "@tanstack/devtools-vite",
-      "version": "0.8.7",
+      "version": "0.8.8",
       "licence": "MIT",
       "project": "https://tanstack.com/devtools"
     },
     {
       "name": "@tanstack/react-devtools",
-      "version": "0.10.15",
+      "version": "0.10.17",
       "licence": "MIT",
       "project": "https://tanstack.com/devtools"
     },
