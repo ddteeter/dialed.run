@@ -50,3 +50,22 @@ else. Each names the board, what it draws and what is built.
 - **Delete account, Google's confirmation (ACC-9).** No board draws Google
   failing here. The band opens "Not confirmed" and says "Google didn't answer.
   Try again.", with no offer of an email form the sheet does not have.
+- **Sentences reworded where nothing else changed.** The conformance specs hold
+  each to the board's old sentence and to the built one
+  (`e2e/support/reworded.ts`), so a board that is redrawn is noticed.
+
+  | board                              | draws                                                                   | built                                                                   |
+  | ---------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+  | A2 No suggestion (round 22)        | After a few runs here, we'll suggest it.                                | We'll suggest a kit next time the weather is like this.                 |
+  | A3 Noted, nothing moved (round 21) | No weather came with this run, so no band record moved.                 | The Call can't use this run without weather.                            |
+  | Au4, Au6 (rounds 22 and 33)        | Not signed in                                                           | Not logged in                                                           |
+  | Au7 (round 22)                     | You were signed out                                                     | You were logged out                                                     |
+  | Au4, X2 (round 22)                 | Our end failed.                                                         | We had a problem on our end.                                            |
+  | X1 Not found (round 22)            | or it's an entry its runner has made private.                           | or its runner made it private.                                          |
+  | D, the retire sheet (round 22)     | It leaves the closet and the picker.                                    | It leaves your closet and won't show when you pick a kit.               |
+  | Y Delete with runs (round 26)      | Retiring takes it out of the picker and keeps everything it taught you. | Retire it and it won't show when you pick a kit, but its history stays. |
+  | Y Delete with runs (round 26)      | Every entry and verdict                                                 | Every run and verdict                                                   |
+  | F Photo failed (round 26)          | Garment saved, photo didn't. Try again?                                 | Your piece is saved, but the photo didn't upload.                       |
+  | E2-lite No matches (round 22)      | Your own record in this band                                            | Your own record in these temps                                          |
+  | E2-lite Location denied (round 22) | Location is off.                                                        | We couldn't get your location.                                          |
+  | R, a run before its kit (round 22) | this run can't teach your closet anything.                              | the Call can't use this run.                                            |

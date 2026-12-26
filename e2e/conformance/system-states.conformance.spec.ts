@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { storageStateFor } from "../support/accounts";
 import { hydrated, openBoard, screen } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import { partsExcept, partsIn, wordsOf } from "./auth-parts";
 
 /**
@@ -51,7 +52,15 @@ test("X1 not found, signed in: the shell stays, no tab lit", async ({
   await hydrated(page);
 
   expect(await builtOrder(page)).toEqual(order);
-  expect(await wordsOf(page, "[data-part='system-state']")).toEqual(words);
+  // The board's words but the reason (design-deltas 464).
+  expect(await wordsOf(page, "[data-part='system-state']")).toEqual(
+    reworded(words, [
+      [
+        "or it's an entry its runner has made private.",
+        "or its runner made it private.",
+      ],
+    ]),
+  );
   await expect(page.locator("[data-slot='tab-indicator']")).toHaveCount(0);
   // The shell is the whole shell (item 14), bell included: it arrives
   // after hydration, read by the page itself (PR #104, owner 2026-11-06).
@@ -96,7 +105,10 @@ test("X2 loader failed: the band, Didn't load, in the shell", async ({
     ...order.slice(1),
   ]);
   expect(await wordsOf(page, "[data-part='first-row']")).toEqual(["CLOSET"]);
-  expect(await wordsOf(page, "[data-part='failure-band']")).toEqual(band);
+  // The board's words but the first sentence (design-deltas 464).
+  expect(await wordsOf(page, "[data-part='failure-band']")).toEqual(
+    reworded(band, [["Our end failed.", "We had a problem on our end."]]),
+  );
   // #1121 (owner, 2026-12-03): reached by a client navigation, the shell's
   // status says which screen did not load, and the heading names it. Only
   // a real navigation fails a loader after the tab was pressed.

@@ -11,6 +11,7 @@ import {
   openBoard,
   part,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import {
   feedUserId,
   folded,
@@ -238,17 +239,14 @@ test("E1's empty Following says what the board says, word for word", async ({
   const built = '[data-part="feed"][data-state="empty"]';
   await page.locator(built).waitFor();
   // The board's words but two lines (design-deltas 464): the owner's
-  // (2026-12-24) for a runner who follows nobody. The board must still
-  // draw the old ones, so this fails loudly once Design redraws it.
-  const boardLead = "Nobody you follow has posted yet.";
-  const boardLine = "Follow runners you already know by their username.";
-  expect(drawnCells).toContain(boardLead);
-  expect(drawnCells).toContain(boardLine);
-  const accepted = drawnCells.map((cell) =>
-    cell
-      .replace(boardLead, "You don’t follow anyone yet.")
-      .replace(boardLine, "Know a runner’s username? Find them and follow."),
-  );
+  // (2026-12-24) for a runner who follows nobody.
+  const accepted = reworded(drawnCells, [
+    ["Nobody you follow has posted yet.", "You don't follow anyone yet."],
+    [
+      "Follow runners you already know by their username.",
+      "Know a runner's username? Find them and follow.",
+    ],
+  ]);
   expect(folded(await cellsOf(page, built))).toEqual(folded(accepted));
   expect(await fillOf(page, `${built} [data-part="primary-action"]`)).toBe(
     drawnPrimary,

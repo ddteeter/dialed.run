@@ -4,6 +4,7 @@ import { wholeDistanceNumber } from "../../src/lib/contracts/measures";
 import { expect, test } from "../support/a11y";
 import { storageStateFor } from "../support/accounts";
 import { cellsOf, fillsOf, openBoard } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import {
   closetUserId,
   removeSeededGarment,
@@ -341,14 +342,22 @@ test("the retire confirm is composed as round 22 draws it", async ({
   // Heading, the two sentences, the verb that opened it, Keep it — the
   // board's own words, because the seeded garment is the board's. The
   // heading is the sheet's own now (R55·173): its title column, then the
-  // body, in reading order.
+  // body, in reading order. The first sentence is the owner's
+  // (design-deltas 464).
   expect([
     ...(await visibleCells(
       page,
       "dialog[open] [data-part='sheet-header'] > div",
     )),
     ...(await visibleCells(page, built)),
-  ]).toStrictEqual(drawnSheet);
+  ]).toStrictEqual(
+    reworded(drawnSheet, [
+      [
+        "It leaves the closet and the picker.",
+        "It leaves your closet and won't show when you pick a kit.",
+      ],
+    ]),
+  );
   expect([
     ...(await fillsOf(page, "dialog[open] [data-part='sheet-header'] > div")),
     ...(await fillsOf(page, built)),

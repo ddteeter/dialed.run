@@ -14,6 +14,7 @@ import {
   part,
   screen,
 } from "../support/conformance";
+import { reworded } from "../support/reworded";
 import { withLocalDb } from "../support/local-db";
 import {
   feedUserId,
@@ -155,7 +156,14 @@ test.describe("with the location granted", () => {
       // missing. Everything above it is still the board's. The words are
       // D-144's, the licence's sentence in sentence case.
       expect(body.at(-1)).toBe("WEATHER DATA PROVIDED BY VISUAL CROSSING");
-      expect(body.slice(1, -1)).toEqual(folded(drawnBody).slice(1));
+      // "This band" is the owner's "these temps" (design-deltas 464).
+      expect(body.slice(1, -1)).toEqual(
+        folded(
+          reworded(drawnBody, [
+            ["Your own record in this band", "Your own record in these temps"],
+          ]),
+        ).slice(1),
+      );
       // Teal means matched, so an empty answer sits on the paper.
       expect(await fillOf(page, built)).toBe("transparent");
     } finally {
@@ -251,8 +259,12 @@ test.describe("with the location refused", () => {
     const built = '[data-part="match-block"][data-state="location-denied"]';
     await page.locator(built).waitFor();
     const cells = folded(await cellsOf(page, built));
-    // Eyebrow, headline and lead are copy, word for word.
-    expect(cells.slice(0, 3)).toEqual(folded(drawn.slice(0, 3)));
+    // Eyebrow, headline and lead are copy, word for word, but the lead's
+    // first sentence, which is the owner's (design-deltas 464).
+    const accepted = reworded(drawn.slice(0, 3), [
+      ["Location is off.", "We couldn't get your location."],
+    ]);
+    expect(cells.slice(0, 3)).toEqual(folded(accepted));
     // The field is round 26's city field (#12), which supersedes round
     // 22's field-and-primary: `feed-city.conformance.spec.ts` holds it to
     // that board. Here it is one cell where round 22 drew two.

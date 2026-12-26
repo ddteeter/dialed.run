@@ -10,6 +10,7 @@ import {
   part,
   signatureOf,
 } from "../support/conformance";
+import { rewordedRows } from "../support/reworded";
 import type { Seeded } from "./logging-fixtures";
 import {
   BOARD_MORNING,
@@ -177,8 +178,15 @@ test.describe("A2 · before a suggestion", () => {
     await expect(none).toHaveAttribute("data-state", "none", {
       timeout: 15_000,
     });
+    // The board's words but the promise (design-deltas 464).
+    const accepted = rewordedRows(asRecorded(drawnNone), [
+      [
+        "After a few runs here, we'll suggest it.",
+        "We'll suggest a kit next time the weather is like this.",
+      ],
+    ]);
     expect(plain(await signatureOf(page, MOST_LIKELY))).toEqual(
-      plain(asRecorded(drawnNone)),
+      plain(accepted),
     );
     const look = await lookOf(page, MOST_LIKELY);
     expect(colorRole(look.fill)).toBe(colorRole(drawnNoneLook.fill));

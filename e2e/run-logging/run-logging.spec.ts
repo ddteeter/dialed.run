@@ -228,9 +228,15 @@ test("A2 · the day's photos are used up: the row says so, and the photo stays h
     await expect(blurSheet).toBeHidden();
 
     await page.getByRole("button", { name: "Next — did it work?" }).click();
-    await expect(page.getByText(photoLimitReached())).toBeVisible({
+    // Drawn on the row, and said once in the screen's status region, with
+    // what to do now that the kit itself is attached (#1787).
+    const said = `${photoLimitReached()} Your kit is attached. To go on, remove any photo still here and press Next.`;
+    await expect(page.locator("#photo-row-message")).toHaveText(said, {
       timeout: 15_000,
     });
+    await expect(
+      page.getByRole("status").filter({ hasText: said }),
+    ).toHaveCount(1);
     await expect(page).toHaveURL(/\/feed\/attach\//u);
     await expect(
       page.getByRole("button", { name: "Photo 1 of 1" }),
