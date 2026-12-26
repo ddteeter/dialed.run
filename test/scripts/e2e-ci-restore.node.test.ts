@@ -30,7 +30,6 @@ import { withoutGitEnv } from "./git-env";
 
 const GIT = "/usr/bin/git";
 const SCRIPT = path.resolve("scripts/e2e-ci.sh");
-const LIMITS = { timeout: 60_000, killSignal: "SIGKILL" } as const;
 const OWN_VARS = "BETTER_AUTH_SECRET=the-lanes-own\n";
 const LINK = "../../../.dev.vars";
 
@@ -73,7 +72,12 @@ function machine() {
     E2E_CI_LOCK_HELD: "1",
   };
   const git = (...args: string[]) =>
-    execFileSync(GIT, args, { cwd: lane, env, ...LIMITS });
+    execFileSync(GIT, args, {
+      cwd: lane,
+      env,
+      timeout: 60_000,
+      killSignal: "SIGKILL",
+    });
   git("init", "--quiet");
   git("commit", "--quiet", "--allow-empty", "-m", "head");
 
@@ -85,7 +89,8 @@ function machine() {
         cwd: lane,
         env: { ...env, STEP_EXIT: String(stepExit) },
         encoding: "utf8",
-        ...LIMITS,
+        timeout: 60_000,
+        killSignal: "SIGKILL",
       }),
     kept: () => readdirSync(path.join(lane, ".wrangler")),
   };
