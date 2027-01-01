@@ -104,7 +104,7 @@
     "micromark-extension-gfm-table": "^2.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sax": "^1.8.1",
+    "sax": "^2.0.0",
     "tailwindcss": "^4.1.18",
     "tldts": "^7.6.10",
     "toucan-js": "^4.1.1",

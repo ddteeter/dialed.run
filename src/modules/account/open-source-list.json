@@ -801,7 +801,7 @@
     },
     {
       "name": "sax",
-      "version": "1.8.1",
+      "version": "2.0.0",
       "licence": "BlueOak-1.0.0",
       "copyright": "Isaac Z. Schlueter",
       "project": "https://github.com/isaacs/sax-js#readme"
