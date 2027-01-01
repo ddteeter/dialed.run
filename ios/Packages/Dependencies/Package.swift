@@ -23,7 +23,7 @@ let package = Package(
   platforms: [.iOS(.v26), .macOS(.v26)],
   products: [.library(name: "Dependencies", targets: ["Dependencies"])],
   dependencies: [
-    .package(url: "https://github.com/apple/swift-collections", exact: "1.7.7"),
+    .package(url: "https://github.com/apple/swift-collections", exact: "1.7.8"),
     .package(url: "https://github.com/apple/swift-http-types", exact: "1.8.0"),
     .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
     .package(url: "https://github.com/apple/swift-openapi-urlsession", exact: "1.4.0")
