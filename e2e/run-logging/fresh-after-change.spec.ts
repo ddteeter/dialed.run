@@ -1,6 +1,6 @@
 /**
- * Covers: #2546 and #2555, what the next page shows after a delete or a saved edit.
- * Only a browser and its server together show it: the router draws a page
+ * Covers: #2546, #2555 and #2566, what the next page shows after something is
+ * added, changed or deleted. Only a browser and its server together show it: the router draws a page
  * it kept while it reads that page again. So every read is held here, and
  * the page is looked at the moment it is drawn. And #2554: a deleted piece's
  * page, reached inside the app, says the piece is gone.
@@ -249,4 +249,132 @@ test("a draft added or removed is off the drafts as soon as they show", async ({
   await expect(page).toHaveURL("/closet/drafts");
   await expect(linkTo(kept)).toBeVisible();
   expect(await linkTo(byHand).count()).toBe(0);
+});
+
+/**
+ * From the third page after Runs, back to it at once, so none of those
+ * between is loaded.
+ */
+async function backToRuns(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    globalThis.history.go(-3);
+  });
+  await expect(
+    page.getByRole("heading", { name: "Runs", exact: true }),
+  ).toBeVisible();
+}
+
+test("a piece just added is in the closet as soon as it shows", async ({
+  page,
+  afterwards,
+}) => {
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
+    await addPiece(core, RUNNER.id, { name: "Kept tee" });
+  });
+  await page.goto("/closet");
+  await hydrated(page);
+  await follow(page, "/closet/new");
+  await page.getByRole("button", { name: "Add by hand" }).click();
+  await page.getByLabel("Category").selectOption("top");
+  await page.getByRole("radio", { name: "Tee" }).check();
+  await page.getByLabel("Model / name").fill("New tee");
+  await holdReads(page, afterwards);
+  await page.getByRole("button", { name: "Add to closet" }).click();
+  await expect(
+    page.getByRole("link", { name: "Edit", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("main").getByRole("link", { name: "Closet" }).click();
+  await expect(page.getByRole("heading", { name: /^Closet/u })).toBeVisible();
+  expect(await page.getByRole("link", { name: /New tee/u }).count()).toBe(1);
+});
+
+test("a run entered by hand is on Runs as soon as it shows", async ({
+  page,
+  afterwards,
+}) => {
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
+    await addPiece(core, RUNNER.id, { name: "Kept tee" });
+    await logRun(core, RUNNER.id, { daysAgo: 4 });
+  });
+  await page.goto("/runs");
+  await hydrated(page);
+  await page.getByRole("button", { name: "Log a run" }).click();
+  await follow(page, "/runs/manual");
+  await page.getByLabel("Started").fill("2026-09-06T07:15");
+  await holdReads(page, afterwards);
+  await page.getByRole("button", { name: "Next, pick your kit" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What did you wear?" }),
+  ).toBeVisible();
+
+  await backToRuns(page);
+  expect(await page.getByRole("link", { name: /Sep 6/u }).count()).toBe(1);
+});
+
+test("a run just given a kit has it on Runs as soon as it shows", async ({
+  page,
+  afterwards,
+}) => {
+  let runId = "";
+  await signInAsLoggedRunner(page, afterwards, RUNNER, async ({ core }) => {
+    await addPiece(core, RUNNER.id, { name: "Kept tee" });
+    ({ runId } = await logRun(core, RUNNER.id, { daysAgo: 2 }));
+  });
+  await page.goto("/runs");
+  await hydrated(page);
+  await expect(page.getByText("No kit", { exact: true })).toBeVisible();
+  await follow(page, `/runs/${runId}`);
+  await follow(page, `/feed/attach/${runId}`);
+  await page.getByRole("button", { name: "Kept tee" }).click();
+  await holdReads(page, afterwards);
+  await page.getByRole("button", { name: /^Next/u }).click();
+  await expect(
+    page.getByRole("heading", { name: "Did it work?" }),
+  ).toBeVisible();
+
+  await backToRuns(page);
+  expect(await page.getByText("No kit", { exact: true }).count()).toBe(0);
+});
+
+test("Settings has How you run's new answer as soon as it shows", async ({
+  page,
+  afterwards,
+}) => {
+  await signInAsLoggedRunner(page, afterwards, {
+    ...RUNNER,
+    profile: { thermalLevel: 1 },
+  });
+  await page.goto("/onboarding/settings");
+  await hydrated(page);
+  await follow(page, "/onboarding/settings/calibration");
+  await page.getByLabel(/^About average/u).check();
+  await holdReads(page, afterwards);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  const howYouRun = page.getByRole("link", { name: /^How you run/u });
+  await expect(howYouRun).toBeVisible();
+  expect(await howYouRun.textContent()).toContain("average");
+});
+
+test("pieces ticked on a second visit are there to name as soon as they show", async ({
+  page,
+  afterwards,
+}) => {
+  await signInAsLoggedRunner(page, afterwards, RUNNER);
+  await page.goto("/onboarding/taplist");
+  await hydrated(page);
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  await page.getByRole("checkbox").first().check();
+  await next.click();
+  const byHand = page.getByRole("button", { name: "Add by hand" });
+  await byHand.click();
+  await expect(page.getByText("0 of 1 named")).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("checkbox").nth(1).check();
+  await holdReads(page, afterwards);
+  await next.click();
+  await byHand.click();
+  expect(await page.getByText(/of 1 named/u).count()).toBe(0);
 });

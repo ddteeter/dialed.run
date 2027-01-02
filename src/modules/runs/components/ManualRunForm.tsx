@@ -1,7 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import type { z } from "zod";
 
+import { useLeaveChanged } from "../../../lib/browser/use-leave-changed";
 import type { DistanceUnit, effortSchema } from "../../../lib/contracts";
 import { effortWords } from "../../../lib/contracts/runs";
 import { metresPer, unitNames } from "../../../lib/contracts/measures";
@@ -117,7 +117,7 @@ export function ManualRunForm({
   startedOn,
   distanceUnit,
 }: Readonly<ManualRunFormProps>) {
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   const [title, setTitle] = useState("Morning run");
   const [startedAt, setStartedAt] = useState(startedFrom(startedOn));
   const [minutes, setMinutes] = useState("30");
@@ -147,7 +147,7 @@ export function ManualRunForm({
       // Onto picking the outfit, as R1 ends — "Next · pick the outfit" —
       // not onto run detail (R-102): manual entry adds the run and hands
       // off to the same two steps as an import.
-      await navigate({
+      await leaveChanged({
         to: "/feed/attach/$runId",
         params: { runId: created.id },
       });

@@ -1,0 +1,118 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet, current page
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+status
+heading, Closet, # pieces, level 1
+Closet,
+# pieces
+end of heading, Closet, # pieces, level 1
+paragraph
+#
+of
+#
+pieces are still generic. Name the ones you reach for.
+end of paragraph
+form
+Sort:
+combobox, Sort:, has popup listbox, not expanded
+option, Group, selected, position 1, set size 2
+option, Most dialed, dialed, not selected, position 2, set size 2
+end of combobox, Sort:, has popup listbox, not expanded
+end of form
+navigation, Filter the closet
+heading, Group, level 2
+Group
+end of heading, Group, level 2
+list
+listitem, level 1, position 1, set size 2
+link, All #, current page
+All
+#
+end of link, All #, current page
+end of listitem, level 1, position 1, set size 2
+listitem, level 1, position 2, set size 2
+link, Tops #
+Tops
+#
+end of link, Tops #
+end of listitem, level 1, position 2, set size 2
+end of list
+heading, Works at, level 2
+Works at
+end of heading, Works at, level 2
+paragraph
+No temps yet
+end of paragraph
+heading, Coverage, level 2
+Coverage
+end of heading, Coverage, level 2
+list
+listitem, level 1, position 1, set size 3
+button, Covered #, not pressed
+Covered
+#
+end of button, Covered #, not pressed
+end of listitem, level 1, position 1, set size 3
+listitem, level 1, position 2, set size 3
+button, Partial #, not pressed
+Partial
+#
+end of button, Partial #, not pressed
+end of listitem, level 1, position 2, set size 3
+listitem, level 1, position 3, set size 3
+button, Untested #, not pressed
+Untested
+#
+end of button, Untested #, not pressed
+end of listitem, level 1, position 3, set size 3
+end of list
+end of navigation, Filter the closet
+list
+listitem, level 1, position 1, set size 3
+link, Kept tee No runs yet Generic
+Kept tee
+No runs yet
+Generic
+end of link, Kept tee No runs yet Generic
+end of listitem, level 1, position 1, set size 3
+listitem, level 1, position 2, set size 3
+link, New tee No runs yet Generic
+New tee
+No runs yet
+Generic
+end of link, New tee No runs yet Generic
+end of listitem, level 1, position 2, set size 3
+listitem, level 1, position 3, set size 3
+link, Add a piece
+end of listitem, level 1, position 3, set size 3
+end of list
+end of main
+status
+end of document

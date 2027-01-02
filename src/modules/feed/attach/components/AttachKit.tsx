@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { JSX } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { useLeaveChanged } from "../../../../lib/browser/use-leave-changed";
 import type { Units } from "../../../../lib/contracts";
 import { runDayOf } from "../../../../lib/dates";
 import { newUlid } from "../../../../lib/ids";
@@ -529,7 +530,7 @@ function useKitSave(
 
 function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
   const { runId, units, context, run } = props;
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   const suggestion = useSuggestion(
     props.prefillFor,
     runId,
@@ -571,7 +572,7 @@ function AttachKitScreen(props: Readonly<AttachKitProps>): JSX.Element {
       setSaid(unsent);
       return;
     }
-    await navigate({ to: "/feed/verdict/$entryId", params: { entryId } });
+    await leaveChanged({ to: "/feed/verdict/$entryId", params: { entryId } });
   }
 
   const saves = useKitSave(props, sendPhotoThenGo);
