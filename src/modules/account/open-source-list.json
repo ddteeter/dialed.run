@@ -22,35 +22,35 @@
   "packages": [
     {
       "name": "@better-auth/core",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
     },
     {
       "name": "@better-auth/drizzle-adapter",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com/docs/adapters/drizzle"
     },
     {
       "name": "@better-auth/kysely-adapter",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
-      "project": "https://www.better-auth.com/docs/adapters/kysely"
+      "project": "https://www.better-auth.com/docs/adapters/other-relational-databases"
     },
     {
       "name": "@better-auth/memory-adapter",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
     },
     {
       "name": "@better-auth/telemetry",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://www.better-auth.com"
@@ -320,7 +320,7 @@
     },
     {
       "name": "better-auth",
-      "version": "1.7.31",
+      "version": "1.7.32",
       "licence": "MIT",
       "copyright": "2024 - present, Bereket Engida",
       "project": "https://better-auth.com"

@@ -93,7 +93,7 @@
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-devtools": "^1.167.5",
     "@tanstack/react-start": "^1.170.1",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "client-zip": "2.6.0",
     "drizzle-orm": "^0.45.4",
     "entities": "^9.0.0",
