@@ -27,11 +27,22 @@ public struct PhotoTools: Sendable {
   let decoder: any PhotoDecoder
   let detector: any FaceDetector
   let renderer: any BlurRenderer
+  private let telemetry: any Telemetry
 
-  public init(decoder: any PhotoDecoder, detector: any FaceDetector, renderer: any BlurRenderer) {
+  public init(
+    decoder: any PhotoDecoder, detector: any FaceDetector, renderer: any BlurRenderer,
+    telemetry: any Telemetry
+  ) {
     self.decoder = decoder
     self.detector = detector
     self.renderer = renderer
+    self.telemetry = telemetry
+  }
+
+  /// Runs work that has a runner's photo in hand. Nothing that goes wrong
+  /// while it runs is reported.
+  public func privately<Success>(_ work: () async throws -> Success) async rethrows -> Success {
+    try await telemetry.privately(.photos, work)
   }
 }
 

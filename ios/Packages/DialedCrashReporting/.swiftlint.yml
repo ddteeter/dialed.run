@@ -1,0 +1,4 @@
+# The adapters' limits (ios/Packages/DialedAdapters/.swiftlint.yml): this
+# package is glue outside the mutation bar too.
+cyclomatic_complexity: 3
+function_body_length: 25

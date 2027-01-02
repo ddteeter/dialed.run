@@ -36,7 +36,8 @@ struct RunWatchTests {
   init() {
     intake = RunIntake(
       source: phone, access: phone, store: phone,
-      prompts: phone, known: phone, clock: StoppedClock(instant: noonish)
+      prompts: phone, known: phone, clock: StoppedClock(instant: noonish),
+      telemetry: NoTelemetry()
     ) {}
   }
 

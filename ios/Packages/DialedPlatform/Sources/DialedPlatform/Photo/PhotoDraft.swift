@@ -19,7 +19,7 @@ public struct PhotoDraft: Sendable {
   public var isBlurOn: Bool
 
   private let pixels: CGImage
-  private let renderer: any BlurRenderer
+  private let tools: PhotoTools
 
   /// Reads the photo and looks for faces. A look that fails does not stop the
   /// photo: what was found before it is covered, and the runner can cover the
@@ -27,6 +27,12 @@ public struct PhotoDraft: Sendable {
   @concurrent
   public static func open(
     _ original: OriginalPhoto, isBlurOn: Bool, with tools: PhotoTools
+  ) async throws -> PhotoDraft {
+    try await tools.privately { try await look(at: original, isBlurOn: isBlurOn, with: tools) }
+  }
+
+  private static func look(
+    at original: OriginalPhoto, isBlurOn: Bool, with tools: PhotoTools
   ) async throws -> PhotoDraft {
     let pixels = switch original.contents {
     case let .file(file): try tools.decoder.pixels(of: file, longEdge: PhotoLimits.longEdge)
@@ -53,7 +59,7 @@ public struct PhotoDraft: Sendable {
     return PhotoDraft(
       search: hasLooked ? .found(faces.count) : .unavailable,
       marks: BlurMarks(on: size, faces.map { BlurMark($0, .detected) }),
-      isBlurOn: isBlurOn, pixels: pixels, renderer: tools.renderer
+      isBlurOn: isBlurOn, pixels: pixels, tools: tools
     )
   }
 
@@ -65,10 +71,14 @@ public struct PhotoDraft: Sendable {
   /// what the runner sees is what goes.
   @concurrent
   public func finished() async throws -> BlurredPhoto {
+    try await tools.privately { try drawn() }
+  }
+
+  private func drawn() throws -> BlurredPhoto {
     let blocks = isBlurOn ? marks.blocks : []
     for quality in Self.qualities {
       let jpeg = try JPEGFile.withoutMetadata(
-        renderer.jpeg(of: pixels, covering: blocks, quality: quality)
+        tools.renderer.jpeg(of: pixels, covering: blocks, quality: quality)
       )
       if jpeg.count <= PhotoLimits.maxBytes {
         return BlurredPhoto(jpeg: jpeg, blur: blur)

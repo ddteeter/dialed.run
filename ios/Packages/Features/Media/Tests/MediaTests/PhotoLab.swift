@@ -25,9 +25,10 @@ final class PhotoLab: PhotoDecoder, FaceDetector, BlurRenderer {
   static let start = Data([0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02])
 
   let state = Mutex(State())
+  let telemetry = MarkedTelemetry()
 
   var tools: PhotoTools {
-    PhotoTools(decoder: self, detector: self, renderer: self)
+    PhotoTools(decoder: self, detector: self, renderer: self, telemetry: telemetry)
   }
 
   func tell(_ change: @Sendable (inout State) -> Void) {

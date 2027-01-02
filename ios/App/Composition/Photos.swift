@@ -19,7 +19,7 @@ extension CompositionRoot {
     PhotoStepModel(
       tools: PhotoTools(
         decoder: ImageIODecoder(), detector: debug.faceDetector() ?? VisionFaceDetector(),
-        renderer: BlockRenderer()
+        renderer: BlockRenderer(), telemetry: telemetry
       ),
       camera: camera, preference: SystemBlurPreference(), use: use
     )

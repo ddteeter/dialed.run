@@ -37,7 +37,8 @@ struct PhotoUploadTests {
   private func photo() async throws -> BlurredPhoto {
     guard case let .taken(card) = await FakeCamera(.photo).takePhoto() else { throw Broken() }
     let tools = PhotoTools(
-      decoder: Drawing(), detector: FakeFaceDetector([]), renderer: Drawing()
+      decoder: Drawing(), detector: FakeFaceDetector([]), renderer: Drawing(),
+      telemetry: NoTelemetry()
     )
     return try await PhotoDraft.open(card, isBlurOn: true, with: tools).finished()
   }

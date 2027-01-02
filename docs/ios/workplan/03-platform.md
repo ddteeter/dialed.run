@@ -15,7 +15,7 @@ This file covers the iOS platform layer: signing and capabilities, Apple Health 
 | PLAT-04  | HealthKit adapter, run-finished prompt and device proof     | open   | friends | P5    |
 | PLAT-05  | Offline outbox and read cache                               | open   | ios-v1  | P8    |
 | PLAT-06  | Photo pipeline and on-device blur                           | open   | friends | P5    |
-| PLAT-07a | Sentry crash and error reporting                            | open   | friends | P5    |
+| PLAT-07a | Sentry crash and error reporting                            | partly | friends | P5    |
 | PLAT-07b | MetricKit forwarding                                        | open   | ios-v1  | P8    |
 | PLAT-08  | Later-wave seams                                            | open   | ios-v1  | P8    |
 | PLAT-09a | Organisation bundle id and Team configuration               | open   | friends | P6    |
@@ -363,7 +363,8 @@ These are product requirements, each with Apple's page. The owner holds the read
 
 ### PLAT-07a Sentry crash and error reporting
 
-**Status:** open. **Cut:** friends. **Phase:** P5.
+**Status:** partly (design 419, which lists where it differs from the text
+below): not yet seen in Sentry. **Cut:** friends. **Phase:** P5.
 
 **Goal:** crashes, hangs and errors from friends' TestFlight builds reach Sentry, and nothing from photo or Health paths is attached.
 

@@ -9,6 +9,7 @@ severity: error
 message: An adapter computes nothing; move this arithmetic or comparison to a logic package.
 files:
   - Packages/DialedAdapters/**/*.swift
+  - Packages/DialedCrashReporting/**/*.swift
 # Swift's grammar gives `+ - * / %` and `< >` their own kinds, parses
 # `<=`, `>=` and the overflow operators as an infix expression, and `+=` and
 # its kin as an assignment.

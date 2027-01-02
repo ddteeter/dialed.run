@@ -33,7 +33,7 @@ public final class PhotoStepModel {
   }
 
   public func takePhoto() async {
-    switch await camera.takePhoto() {
+    switch await tools.privately({ await camera.takePhoto() }) {
     case let .taken(photo): picked { photo }
     case .closed: break
     case .off: isCameraOff = true

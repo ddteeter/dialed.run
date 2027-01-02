@@ -24,6 +24,13 @@
         "identifier": "B6416E2429A774EC24E8BC97",
         "name": "DialedAppTests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/DialedCrashReporting",
+        "identifier": "DialedCrashReportingTests",
+        "name": "DialedCrashReportingTests"
+      }
     }
   ],
   "version": 1

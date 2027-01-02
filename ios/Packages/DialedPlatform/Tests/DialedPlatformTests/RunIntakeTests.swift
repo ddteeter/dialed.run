@@ -14,7 +14,8 @@ struct RunIntakeTests {
     self.looks = looks
     intake = RunIntake(
       source: phone, access: phone, store: phone,
-      prompts: phone, known: phone, clock: StoppedClock(instant: noonish)
+      prompts: phone, known: phone, clock: StoppedClock(instant: noonish),
+      telemetry: NoTelemetry()
     ) { await looks.add() }
   }
 
@@ -162,7 +163,7 @@ struct RunIntakeTests {
     _ = await intake.check()
     let later = RunIntake(
       source: phone, access: phone, store: phone, prompts: phone, known: phone,
-      clock: StoppedClock(instant: noonish + 13 * 3600)
+      clock: StoppedClock(instant: noonish + 13 * 3600), telemetry: NoTelemetry()
     ) {}
     #expect(try await later.ready().isEmpty)
     #expect(try await later.open(late.id) == nil)

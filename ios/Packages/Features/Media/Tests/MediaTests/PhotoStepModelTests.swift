@@ -2,6 +2,7 @@ import DialedPlatform
 import DialedTestSupport
 import Foundation
 @testable import Media
+import Synchronization
 import Testing
 
 @MainActor
@@ -25,6 +26,44 @@ final class PhotoStepModelTests {
     await step.usePhoto()
     #expect(step.check == nil)
     #expect(used.map(\.blur) == [.off])
+  }
+
+  /// A camera that notes what is private while it is open.
+  private struct WatchedCamera: Camera {
+    let telemetry: MarkedTelemetry
+    let seen: @MainActor ([PrivatePath]) -> Void
+
+    var isPresent: Bool {
+      true
+    }
+
+    func takePhoto() async -> CameraAnswer {
+      seen(telemetry.running)
+      return .closed
+    }
+  }
+
+  @Test func `nothing is reported while the camera has a photo`() async {
+    var seen: [[PrivatePath]] = []
+    let step = PhotoStepModel(
+      tools: lab.tools, camera: WatchedCamera(telemetry: lab.telemetry) { seen.append($0) },
+      preference: ToldPreference(isOn: false)
+    ) { _ in }
+    await step.takePhoto()
+    #expect(seen == [[.photos]])
+    #expect(lab.telemetry.running.isEmpty)
+  }
+
+  @Test func `nothing is reported while the library hands a photo over`() async {
+    let seen = Mutex<[[PrivatePath]]>([])
+    let step = make()
+    step.picked { [telemetry = lab.telemetry] in
+      seen.withLock { $0.append(telemetry.running) }
+      return nil
+    }
+    await step.check?.prepare()
+    #expect(seen.withLock { $0 } == [[.photos]])
+    #expect(lab.telemetry.running.isEmpty)
   }
 
   @Test func `a closed camera changes nothing`() async {

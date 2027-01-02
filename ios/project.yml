@@ -8,8 +8,8 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
   # A build may not choose package versions itself, and Xcode reads them from
-  # a file inside the generated project. This puts the committed one there.
-  postGenCommand: mkdir -p Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp Packages/Dependencies/Package.resolved Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+  # a file inside the generated project. This puts the committed ones there.
+  postGenCommand: scripts/project-pins
   # iPhone only, iOS 26 and later, portrait only (S-17), set here once.
   deploymentTarget:
     iOS: "26.0"
@@ -46,6 +46,8 @@ packages:
     path: Packages/FeatureUI/ShellFeatureUI
   DialedAdapters:
     path: Packages/DialedAdapters
+  DialedCrashReporting:
+    path: Packages/DialedCrashReporting
   DialedDebugHooks:
     path: Packages/DialedDebugHooks
   DialedDomain:
@@ -111,6 +113,7 @@ targets:
       - package: Shell
       - package: ShellFeatureUI
       - package: DialedAdapters
+      - package: DialedCrashReporting
       - package: DialedDebugHooks
       - package: DialedRunStore
       - package: DialedAPI
@@ -144,6 +147,9 @@ targets:
         LSRequiresIPhoneOS: true
         NSCameraUsageDescription: dialed.run uses the camera to photograph your kit and closet pieces, and uploads the photos you choose to use.
         NSHealthShareUsageDescription: dialed.run reads your finished runs from Health so it can ask what you wore and match the run to its weather.
+        # Where crash reports go: empty in Debug and with no Secrets.xcconfig.
+        # An xcconfig reads // as a comment, so the scheme is written here.
+        SentryDSN: https://$(SENTRY_DSN)
         # The files in App/Resources/Fonts (DES-06).
         UIAppFonts:
           - Archivo-Regular.ttf
@@ -175,6 +181,10 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
+      configs:
+        # A Debug build reports nothing, whatever Secrets.xcconfig holds.
+        Debug:
+          SENTRY_DSN: ""
     postBuildScripts:
       # Debug only: merge Config/Debug-Info.plist (local networking, for the
       # lane's Worker) into the built Info.plist. Release never gets it.

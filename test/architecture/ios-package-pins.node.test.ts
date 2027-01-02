@@ -4,27 +4,18 @@
  * under `ios/Packages/` to the stack's `allowlist`. `ios/Tools/` is outside
  * its packages, so this holds the tools there to the same list: each
  * `Package.resolved` pin, and each requirement in a manifest, which is
- * `exact:`. The app builds with the pins in `Packages/Dependencies`, which
- * XcodeGen copies into the project it writes.
+ * `exact:`. The app builds with the pins committed under `Packages/`, which
+ * `test/scripts/ios-project-pins.node.test.ts` covers.
  *
  * In the `node` project because it reads the files from disk.
  *
  * Read as text: a manifest is Swift, and no Swift parser is installed here.
  * The pins and the allowlist are parsed.
  */
-import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { swiftFiles } from "./ios-source";
@@ -168,37 +159,5 @@ describe("ios/Tools", () => {
         pinProblems(readFileSync(file, "utf8"), allowed),
       ),
     ).toStrictEqual([]);
-  });
-});
-
-describe("the generated project", () => {
-  it("is given the committed pins, and fails without them", () => {
-    const command = /^ {2}postGenCommand: (.+)$/mu.exec(
-      readFileSync("ios/project.yml", "utf8"),
-    )?.[1];
-    const ios = mkdtempSync(path.join(tmpdir(), "ios-pins-"));
-    onTestFinished(() => {
-      rmSync(ios, { recursive: true });
-    });
-    const generate = () =>
-      execFileSync("/bin/sh", ["-c", command ?? "exit 9"], {
-        cwd: ios,
-        stdio: "pipe",
-        timeout: 10_000,
-        killSignal: "SIGKILL",
-      });
-    expect(generate).toThrow("Package.resolved");
-
-    const pins = path.join(ios, "Packages/Dependencies");
-    mkdirSync(pins, { recursive: true });
-    writeFileSync(path.join(pins, "Package.resolved"), "the pins");
-    generate();
-    const swiftpm = "project.xcworkspace/xcshareddata/swiftpm";
-    expect(
-      readFileSync(
-        path.join(ios, "Dialed.xcodeproj", swiftpm, "Package.resolved"),
-        "utf8",
-      ),
-    ).toBe("the pins");
   });
 });

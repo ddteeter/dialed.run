@@ -162,7 +162,7 @@ struct Launch {
     intake = RunIntake(
       source: phone, access: health,
       store: IntakeFile(folder.appending(path: "intake"), owner: owner),
-      prompts: phone, known: phone, clock: clock
+      prompts: phone, known: phone, clock: clock, telemetry: NoTelemetry()
     ) {}
     store = PhoneRunStore(
       intake: intake, outbox: server, server: server, clock: clock,

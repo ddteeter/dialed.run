@@ -3,7 +3,8 @@ public import Foundation
 
 /// Notices finished runs: reads what is new in Apple Health, keeps it, and
 /// asks about it. It sends nothing. A run leaves the phone only through
-/// `Outbox`, when the runner logs it.
+/// `Outbox`, when the runner logs it. Nothing that goes wrong in here is
+/// reported either: it all handles what Health said.
 public actor RunIntake {
   /// What came of a look at Apple Health.
   public enum Check: Sendable {
@@ -21,6 +22,7 @@ public actor RunIntake {
   private let prompts: any NotificationScheduler
   private let known: any KnownRuns
   private let clock: any Clock
+  private let telemetry: any Telemetry
   private let looked: @Sendable () async -> Void
   private var last: Task<Void, Never>?
 
@@ -28,7 +30,7 @@ public actor RunIntake {
   public init(
     source: any WorkoutSource, access: any HealthAccess, store: any RunIntakeStore,
     prompts: any NotificationScheduler, known: any KnownRuns, clock: any Clock,
-    looked: @escaping @Sendable () async -> Void
+    telemetry: any Telemetry, looked: @escaping @Sendable () async -> Void
   ) {
     self.source = source
     self.access = access
@@ -36,6 +38,7 @@ public actor RunIntake {
     self.prompts = prompts
     self.known = known
     self.clock = clock
+    self.telemetry = telemetry
     self.looked = looked
   }
 
@@ -49,7 +52,7 @@ public actor RunIntake {
 
   /// The runs ready to log, the latest first.
   public func ready() async throws -> [WaitingRun] {
-    try await store.load().ready(at: clock.now())
+    try await telemetry.privately(.health) { try await store.load().ready(at: clock.now()) }
   }
 
   /// Those, and the ones out of sight that a runner may still have open.
@@ -146,10 +149,12 @@ public actor RunIntake {
     let before = last
     let mine = Task { () async -> Result<Answer, Failure> in
       await before?.value
-      do throws(Failure) {
-        return try await .success(work(self))
-      } catch {
-        return .failure(error)
+      return await telemetry.privately(.health) {
+        do throws(Failure) {
+          return try await .success(work(self))
+        } catch {
+          return .failure(error)
+        }
       }
     }
     last = Task { _ = await mine.value }

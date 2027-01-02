@@ -13,7 +13,8 @@ import UniformTypeIdentifiers
 /// picture is drawn here: none is of a person.
 struct PhotoPipelineTests {
   private static let tools = PhotoTools(
-    decoder: ImageIODecoder(), detector: VisionFaceDetector(), renderer: BlockRenderer()
+    decoder: ImageIODecoder(), detector: VisionFaceDetector(), renderer: BlockRenderer(),
+    telemetry: NoTelemetry()
   )
 
   private func open(_ file: Data) async throws -> PhotoDraft {

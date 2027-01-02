@@ -7,7 +7,8 @@
  * - a logic package names macOS, so `swift test` runs it, and an iOS-only
  *   one does not;
  * - only a test target, or `DialedDebugHooks`, links `DialedTestSupport`;
- * - a third-party package is declared in `Dependencies` alone.
+ * - a third-party package is declared in `Dependencies` alone, but for
+ *   Sentry, in `DialedCrashReporting` (owner, 2026-12-23, design 419).
  *
  * Which modules a file may import is the Swift gate's
  * (`ios/guardrails-imports.json`). This is what a manifest may declare.
@@ -78,6 +79,7 @@ const ALLOWED: Readonly<Record<string, Row>> = {
     builds: "ios-only",
     dependsOn: ["DialedDomain", "DialedPlatform", "Dependencies"],
   },
+  DialedCrashReporting: { builds: "ios-only", dependsOn: ["DialedPlatform"] },
   DialedDebugHooks: {
     builds: "ios-only",
     dependsOn: [
@@ -91,6 +93,14 @@ const ALLOWED: Readonly<Record<string, Row>> = {
       "featureUI",
     ],
   },
+};
+
+/**
+Where each third-party package may be declared: one folder for all but Sentry, whose unused binaries every package that sees its pin unpacks.
+*/
+const REMOTES: Readonly<Record<string, RegExp>> = {
+  Dependencies: /^(?!.*sentry)/u,
+  DialedCrashReporting: /\/getsentry\/sentry-cocoa"$/u,
 };
 
 /**
@@ -136,9 +146,12 @@ function manifestProblems(file: SourceFile): readonly string[] {
     !row.dependsOn.includes(TEST_SUPPORT)
       ? [`${folder} links ${TEST_SUPPORT} outside its tests`]
       : []),
-    ...(folder !== "Dependencies" && /\.package\(\s*(?:url|id):/u.test(code)
-      ? [`${folder} declares a third-party package`]
-      : []),
+    ...Array.from(
+      code.matchAll(/\.package\(\s*(?:url|id):\s*("[^"]*")/gu),
+      (match) => match[1] ?? "",
+    )
+      .filter((remote) => REMOTES[folder]?.test(remote) !== true)
+      .map((remote) => `${folder} may not declare ${remote}`),
   ];
 }
 
@@ -230,9 +243,27 @@ describe("the rules themselves", () => {
     ).toStrictEqual([]);
     expect(
       manifestProblems(manifest("DialedAPI", LOGIC, remote)),
-    ).toStrictEqual(["DialedAPI declares a third-party package"]);
+    ).toStrictEqual(['DialedAPI may not declare "https://example.invalid/x"']);
+    expect(
+      manifestProblems(manifest("DialedCrashReporting", IOS_ONLY, remote)),
+    ).toStrictEqual([
+      'DialedCrashReporting may not declare "https://example.invalid/x"',
+    ]);
     expect(manifestProblems(manifest("Helpers", LOGIC, ""))).toStrictEqual([
       "Helpers is no kind of package",
+    ]);
+  });
+
+  it("keeps Sentry out of Dependencies", () => {
+    const sentry =
+      '.package(url: "https://github.com/getsentry/sentry-cocoa", exact: "1.0.0")';
+    expect(
+      manifestProblems(manifest("DialedCrashReporting", IOS_ONLY, sentry)),
+    ).toStrictEqual([]);
+    expect(
+      manifestProblems(manifest("Dependencies", LOGIC, sentry)),
+    ).toStrictEqual([
+      'Dependencies may not declare "https://github.com/getsentry/sentry-cocoa"',
     ]);
   });
 

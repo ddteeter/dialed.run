@@ -30,6 +30,7 @@
       ],
       "app": { "xcodegen": "ios/project.yml", "scheme": "Dialed" },
       "allowlist": [
+        { "identity": "sentry-cocoa", "version": "9.37.1" },
         { "identity": "swift-openapi-generator", "version": "1.14.4" },
         { "identity": "openapikit", "version": "6.4.0" },
         { "identity": "swift-algorithms", "version": "1.2.1" },
@@ -49,6 +50,7 @@
         "ios/Packages/FeatureUI/**",
         "ios/Packages/DialedDesignSystem/**",
         "ios/Packages/DialedAdapters/**",
+        "ios/Packages/DialedCrashReporting/**",
         "ios/Packages/DialedDebugHooks/**",
         "ios/Packages/DialedTestSupport/**",
         "ios/Packages/DialedArchitectureTests/**",
@@ -724,6 +726,26 @@
     {
       "key": "ios/Packages/DialedAdapters/.swiftlint.yml|tool-config-escape|function_body_length: 25",
       "reason": "Owner, 2026-12-21 (#1918, design 375): tighter function limits for the adapters than SwiftLint's defaults (complexity 3, 25 lines)."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|{ \"identity\": \"sentry-cocoa\", \"version\": \"9.37.1\" },",
+      "reason": "Owner, 2026-12-23 (#1959, design 419): Sentry's iOS package at one exact version, built from source (D-259). It brings in no other package."
+    },
+    {
+      "key": "guardrails.config.json|tool-config-escape|\"ios/Packages/DialedCrashReporting/**\",",
+      "reason": "Owner, 2026-12-23 (#1959, design 419): the package builds for iOS alone, which the mutation runner cannot test, as with DialedAdapters. What a report may hold is decided in DialedPlatform, which stays at the bar."
+    },
+    {
+      "key": "ios/Packages/DialedCrashReporting/.swiftlint.yml|tool-config-escape|cyclomatic_complexity: 3",
+      "reason": "Owner, 2026-12-23 (#1959, design 419): DialedAdapters' function limits, on the Sentry adapter's own package."
+    },
+    {
+      "key": "ios/Packages/DialedCrashReporting/.swiftlint.yml|tool-config-escape|function_body_length: 25",
+      "reason": "Owner, 2026-12-23 (#1959, design 419): DialedAdapters' function limits, on the Sentry adapter's own package."
+    },
+    {
+      "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|- Packages/DialedCrashReporting/**/*.swift",
+      "reason": "Owner, 2026-12-23 (#1959, design 419): the no-logic rule for adapters also covers the Sentry adapter's own package."
     },
     {
       "key": "ios/ast-grep/rules/adapter-no-logic.yml|tool-config-escape|id: adapter-no-logic",

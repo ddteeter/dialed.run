@@ -1,0 +1,23 @@
+#!/bin/sh
+# shellcheck source-path=SCRIPTDIR
+# Writes the versions the app is built with into the generated project. A
+# build may not choose them itself, and Xcode reads them from there alone. They
+# are the pins of each Package.resolved committed under Packages, together.
+# XcodeGen runs this after it writes the project (project.yml, postGenCommand).
+set -eu
+# shellcheck source=lib/toolchain.sh
+. "$(dirname -- "$0")/lib/toolchain.sh"
+cd "$IOS_DIR"
+to=Dialed.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+# Only what is committed: SwiftPM leaves files of its own beside these.
+[ -n "$(git ls-files -- 'Packages/*Package.resolved')" ] || {
+  echo "FAIL pins: no Package.resolved is committed under ios/Packages" >&2
+  exit 1
+}
+mkdir -p "$to"
+git ls-files -z -- 'Packages/*Package.resolved' | xargs -0 jq --slurp '
+  def twice: group_by(.identity) | map(select(length > 1)[0].identity);
+  .[0] + {pins: (map(.pins) | add | unique
+    | if twice == [] then . else error("FAIL pins: two versions of " + (twice | join(", "))) end)}
+  ' >"$to/new"
+mv "$to/new" "$to/Package.resolved"

@@ -20,8 +20,8 @@ stays as it is. It reads:
 
 - **Fonts:** every `.ttf` in `ios/App/Resources/Fonts/`, with the notice from
   the `*-OFL.txt` beside it.
-- **Packages:** every pin in `ios/Packages/Dependencies/Package.resolved`,
-  transitive ones included. No file means no packages. A pin's text
+- **Packages:** every pin in `ios/Packages/Dependencies/Package.resolved` and,
+  since #1959, in `DialedCrashReporting`'s, transitive ones included. No file means no packages. A pin's text
   is `ios/Packages/Dependencies/Licences/<identity>.txt`, and its NOTICE, if it
   has one, `<identity>-NOTICE.txt`: a Linux build has no SwiftPM checkout to
   read them from. `ios/Tools` only builds the app, so it is not read.

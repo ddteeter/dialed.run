@@ -1,8 +1,8 @@
 /**
  * What the iOS app bundles, for `/open-source` (#2141, design 414): its
  * fonts, from the licence beside each, and its Swift packages, from the
- * pins of the one package that declares them and the licence text
- * committed for each. The page adds it once the app is out
+ * pins of the packages that declare them and the licence text committed
+ * beside those. The page adds it once the app is out
  * (`IS_IOS_APP_OUT`, `account/terms/open-source.ts`).
  *
  * It is a file of its own, made from `ios/` and the web's font names
@@ -28,7 +28,14 @@ import { readIfPresent } from "../read-if-present";
 
 const FONTS = path.join("ios", "App", "Resources", "Fonts");
 const DEPENDENCIES = path.join("ios", "Packages", "Dependencies");
-const LICENCES = path.join(DEPENDENCIES, "Licences");
+/**
+ * The packages that may declare one from elsewhere
+ * (`ios-package-graph.node.test.ts`). Each has a `Licences` folder.
+ */
+const DECLARING = [
+  DEPENDENCIES,
+  path.join("ios", "Packages", "DialedCrashReporting"),
+];
 
 export interface IosPart {
   readonly type: readonly ListedPiece[];
@@ -71,18 +78,21 @@ function hasLine(file: string, pattern: RegExp, comment: string): boolean {
     .some((line) => pattern.test(line.split(comment, 1)[0] ?? ""));
 }
 
-function bundledPins(root: string): Bundled[] {
+function bundledPins(root: string): readonly Bundled[] {
   const project = path.join("ios", "project.yml");
   if (hasLine(path.join(root, project), /\b(?:url|github):/u, "#")) {
     throw new Error(
       `${project} declares a package from elsewhere. Declare it in ${DEPENDENCIES}, where its pin and its licence are read.`,
     );
   }
-  const resolved = readIfPresent(
-    path.join(root, DEPENDENCIES, "Package.resolved"),
-  );
+  return DECLARING.flatMap((folder) => pinsOf(root, folder));
+}
+
+function pinsOf(root: string, folder: string): readonly Bundled[] {
+  const licences = path.join(folder, "Licences");
+  const resolved = readIfPresent(path.join(root, folder, "Package.resolved"));
   if (resolved === undefined) {
-    const manifest = path.join(DEPENDENCIES, "Package.swift");
+    const manifest = path.join(folder, "Package.swift");
     if (hasLine(path.join(root, manifest), /\.package\(/u, "//")) {
       throw new Error(`${manifest} declares packages with no Package.resolved`);
     }
@@ -92,7 +102,7 @@ function bundledPins(root: string): Bundled[] {
   const missing: string[] = [];
   const bundled: Bundled[] = [];
   for (const { identity, location, state } of pins) {
-    const text = readIfPresent(path.join(root, LICENCES, `${identity}.txt`));
+    const text = readIfPresent(path.join(root, licences, `${identity}.txt`));
     if (text === undefined || text.trim() === "") {
       missing.push(`${identity} ${state.version}`);
       continue;
@@ -104,13 +114,13 @@ function bundledPins(root: string): Bundled[] {
       text,
       homepage: location.replace(/\.git$/u, ""),
       notice: readIfPresent(
-        path.join(root, LICENCES, `${identity}-NOTICE.txt`),
+        path.join(root, licences, `${identity}-NOTICE.txt`),
       ),
     });
   }
   if (missing.length > 0) {
     throw new Error(
-      `the iOS app bundles these with no licence text: ${missing.join(", ")}. Copy each one's licence, at that version, to ${LICENCES}/<identity>.txt, and its NOTICE file, if it has one, to <identity>-NOTICE.txt.`,
+      `the iOS app bundles these with no licence text: ${missing.join(", ")}. Copy each one's licence, at that version, to ${licences}/<identity>.txt, and its NOTICE file, if it has one, to <identity>-NOTICE.txt.`,
     );
   }
   return bundled;

@@ -19,7 +19,7 @@ struct LiveRuns {
   /// that has ended.
   init(
     server: DialedClient, notifications: SystemNotifications, folder: URL,
-    clock: any DialedPlatform.Clock, looks: LookCount
+    clock: any DialedPlatform.Clock, telemetry: any Telemetry, looks: LookCount
   ) {
     let owner = RunOwnerFile(folder.appending(path: "runs.owner"))
     let access = RunnerHealth(
@@ -30,7 +30,7 @@ struct LiveRuns {
       store: IntakeFile(folder.appending(path: "runs.intake"), owner: owner),
       prompts: notifications,
       known: RecentRuns { try await server.recentRuns() } sleep: { try await Task.sleep(for: $0) },
-      clock: clock
+      clock: clock, telemetry: telemetry
     ) { await looks.add() }
     let store = PhoneRunStore(
       intake: intake, outbox: server, server: server, clock: clock,

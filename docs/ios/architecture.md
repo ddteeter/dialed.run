@@ -38,7 +38,7 @@ ios/
   imports no UIKit, SwiftUI, HealthKit, Vision or UserNotifications. It is
   tested with `swift test` on macOS and held to the mutation bar (D-258).
 - An **iOS-only** package (`DialedDesignSystem`, `FeatureUI/*`,
-  `DialedAdapters`, `DialedDebugHooks`) is tested through xcodebuild and is
+  `DialedAdapters`, `DialedCrashReporting`, `DialedDebugHooks`) is tested through xcodebuild and is
   exempt from the bar under `workplan/04-swift-gates.md`'s rule.
 
 An iOS-only manifest names iOS and not macOS. The Swift pack reads that and
@@ -51,7 +51,10 @@ The two kinds are separate packages, never targets of one, because
 
 Two more are not code the app runs. `Dependencies` declares every
 third-party package once, so its `Package.resolved` is the pin (D-259).
-The API client's runtime is there; its generator is in `ios/Tools/`. `_template-logic` and `_template-ios` are where a
+The API client's runtime is there; its generator is in `ios/Tools/`. Sentry
+is the one exception: `DialedCrashReporting` declares it, because every
+package that sees its pin unpacks 3.4 GB of frameworks nothing uses (design
+419). `_template-logic` and `_template-ios` are where a
 new package starts: copy the folder and rename it.
 
 ### Direction

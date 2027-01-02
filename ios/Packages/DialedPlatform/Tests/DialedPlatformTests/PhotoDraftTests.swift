@@ -16,9 +16,10 @@ private struct Lab: PhotoDecoder, FaceDetector, BlurRenderer {
   /// How many bytes of picture each quality comes to.
   var weigh: @Sendable (Double) -> Int = { _ in 10 }
   var drawn = Drawn()
+  var telemetry: any Telemetry = NoTelemetry()
 
   var tools: PhotoTools {
-    PhotoTools(decoder: self, detector: self, renderer: self)
+    PhotoTools(decoder: self, detector: self, renderer: self, telemetry: telemetry)
   }
 
   func pixels(of file: Data, longEdge: Int) throws -> CGImage {
@@ -57,7 +58,7 @@ private final class Drawn: Sendable {
 }
 
 /// A black picture, as a portable graymap: a line of text, then a byte a pixel.
-private func blank(_ width: Int, _ height: Int) throws -> CGImage {
+func blank(_ width: Int, _ height: Int) throws -> CGImage {
   let file = Data("P5 \(width) \(height) 255\n".utf8) + Data(count: width * height)
   let source = try #require(CGImageSourceCreateWithData(file as CFData, nil))
   return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))

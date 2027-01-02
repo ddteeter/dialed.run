@@ -14,6 +14,7 @@ import { type as webFonts } from "../../src/modules/account/open-source-list.jso
 
 const FONTS = "ios/App/Resources/Fonts";
 const DEPENDENCIES = "ios/Packages/Dependencies";
+const CRASHES = "ios/Packages/DialedCrashReporting";
 
 const APACHE = "Apache License\nVersion 2.0, January 2004\n\nThe terms.";
 const MIT =
@@ -36,8 +37,12 @@ function write(file: string, text: string): void {
 A `Package.resolved` pinning each of these at 1.2.3.
 */
 function pin(...identities: string[]): void {
+  pinIn(DEPENDENCIES, identities);
+}
+
+function pinIn(folder: string, identities: readonly string[]): void {
   write(
-    `${DEPENDENCIES}/Package.resolved`,
+    `${folder}/Package.resolved`,
     JSON.stringify({
       originHash: "0",
       version: 3,
@@ -51,8 +56,8 @@ function pin(...identities: string[]): void {
   );
 }
 
-function licence(identity: string, text: string): void {
-  write(`${DEPENDENCIES}/Licences/${identity}.txt`, text);
+function licence(identity: string, text: string, folder = DEPENDENCIES): void {
+  write(`${folder}/Licences/${identity}.txt`, text);
 }
 
 beforeEach(() => {
@@ -103,6 +108,22 @@ describe("a Swift package", () => {
         project: "https://github.com/apple/swift-http-types",
         notice: "The project's notice",
       },
+    ]);
+  });
+
+  it("is listed from the crash reports' package too, by the licence beside it", () => {
+    pin("swift-http-types");
+    licence("swift-http-types", APACHE);
+    pinIn(CRASHES, ["maker"]);
+    licence("maker", MIT);
+    expect(() => iosPart(app.root, webFonts)).toThrow(
+      /no licence text: maker 1\.2\.3\. .*DialedCrashReporting\/Licences/u,
+    );
+    licence("maker", MIT, CRASHES);
+    const { packages } = iosPart(app.root, webFonts);
+    expect(packages.map(({ name }) => name)).toEqual([
+      "maker",
+      "swift-http-types",
     ]);
   });
 

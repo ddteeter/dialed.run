@@ -1,6 +1,7 @@
 import DialedAdapters
 import DialedAPI
 import DialedClosetStore
+import DialedCrashReporting
 import DialedDebugHooks
 import DialedDesignCore
 import DialedDomain
@@ -16,6 +17,8 @@ import Log
 /// reads nothing (docs/ios/workplan/05-testing.md, section 4).
 struct CompositionRoot {
   let debug: DebugSettings
+  /// Where crashes and errors go. Nowhere, in a build with no address.
+  let telemetry: any Telemetry
   let clock = SystemClock()
   /// The website, whose pages the app opens.
   let website: URL
@@ -48,8 +51,15 @@ struct CompositionRoot {
   let gateMemory: URL
 
   init(
-    environment: [String: String], websiteData: any WebsiteData = SystemWebsiteData()
+    environment: [String: String], websiteData: any WebsiteData = SystemWebsiteData(),
+    info: [String: Any] = Bundle.main.infoDictionary ?? [:]
   ) {
+    // First, so a crash in what follows is reported.
+    if let dsn = CrashRules.dsn(in: info) {
+      telemetry = SentryTelemetry(dsn: dsn)
+    } else {
+      telemetry = NoTelemetry()
+    }
     debug = DialedDebugHooks.configure(environment)
     // A lane's own Worker is both.
     website = debug.apiBaseURL ?? Self.production
@@ -72,7 +82,7 @@ struct CompositionRoot {
     let live = stub == nil
       ? LiveRuns(
         server: client, notifications: SystemNotifications(inbox: inbox), folder: kept, clock: clock,
-        looks: looks
+        telemetry: telemetry, looks: looks
       ) : nil
     runEdges = debug.runs() ?? live?.edges
     watch = live?.watch

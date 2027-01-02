@@ -12,6 +12,8 @@ set -u
 . "$(dirname -- "$0")/lib/toolchain.sh"
 # shellcheck source=lib/run.sh
 . "$IOS_DIR/scripts/lib/run.sh"
+# shellcheck source=lib/packages.sh
+. "$IOS_DIR/scripts/lib/packages.sh"
 # shellcheck source=lib/plist.sh
 . "$IOS_DIR/scripts/lib/plist.sh"
 
@@ -42,9 +44,11 @@ else
   set -- build-for-testing -destination "id=$SIM_UDID" \
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 fi
+packages_seed
 if xcodebuild "$@" -project "$PROJECT" -scheme Dialed -derivedDataPath "$DERIVED" \
   -disableAutomaticPackageResolution -resultBundlePath "$RUN_DIR/build.xcresult" \
   >"$RUN_DIR/xcodebuild.log" 2>&1; then
+  packages_keep
   if [ -z "$release" ]; then
     # Before `built` is marked, or the next run would not build again.
     missing=$(debug_keys missing "$DERIVED/Build/Products/Debug-iphonesimulator/Dialed.app") ||

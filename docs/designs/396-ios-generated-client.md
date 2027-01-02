@@ -83,7 +83,9 @@ Choices the plan leaves open, or that differ from it:
 - **XcodeGen copies `Dependencies/Package.resolved` into the project it
   writes** (`postGenCommand` in `ios/project.yml`; owner, 2026-12-23). A build
   may not choose versions itself, and Xcode reads them from that copy, so a
-  fresh checkout, CI's included, did not build without it.
+  fresh checkout, CI's included, did not build without it. Since #1959,
+  `ios/scripts/project-pins` writes it from every committed `Package.resolved`
+  under `ios/Packages/` (design 419).
 - **`Dependencies/Licences/` holds each shipped package's licence** and NOTICE,
   byte for byte, for the open-source list (#2141).
 

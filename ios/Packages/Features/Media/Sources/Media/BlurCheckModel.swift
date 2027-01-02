@@ -174,7 +174,7 @@ public final class BlurCheckModel {
   private func open() async {
     let asked = turn
     do {
-      guard let original = try await load() else { throw PhotoFailure.unreadable }
+      guard let original = try await tools.privately({ try await load() }) else { throw PhotoFailure.unreadable }
       let opened = try await PhotoDraft.open(original, isBlurOn: isBlurOn, with: tools)
       guard asked == turn else { return }
       draft = opened

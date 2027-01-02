@@ -165,6 +165,15 @@ struct CompositionRootTests {
     await model.askAgain()
     #expect(model.screen == .update)
   }
+
+  @Test func `builds with no address report nothing`() {
+    let root = CompositionRoot(environment: [:], info: ["SentryDSN": "https://"])
+    #expect(root.telemetry is NoTelemetry)
+  }
+
+  @Test func `the test build has no address`() {
+    #expect(CompositionRoot(environment: [:]).telemetry is NoTelemetry)
+  }
 }
 
 @MainActor
