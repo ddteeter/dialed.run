@@ -217,13 +217,26 @@ require("node:http")
 
 /**
  * The seed server's `/health` and its port, the Worker's + 100
- * (`e2e/support/seed-server.ts`).
+ * (`e2e/support/seed-server.ts`). It records what it is asked to make, and
+ * refuses an account or a seed when the test asks for that.
  */
 const SEED_SERVER = `
 require("node:http")
   .createServer((request, response) => {
-    response.statusCode = request.url === "/health" ? 200 : 404;
-    response.end();
+    if (request.method !== "POST") {
+      response.statusCode = request.url === "/health" ? 200 : 404;
+      response.end();
+      return;
+    }
+    const { appendFileSync, existsSync } = require("node:fs");
+    const made = request.url === "/accounts" ? "accounts" : "seeding";
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", () => {
+      appendFileSync(process.env.MACHINE + "/calls", "seed " + request.url + " " + body + "\\n");
+      response.statusCode = existsSync(process.env.MACHINE + "/no-" + made) ? 500 : 200;
+      response.end(made === "accounts" ? '{"password":"hush","userId":"runner-1"}' : '{"ids":{}}');
+    });
   })
   .listen(Number(process.argv[2]) + 100, "127.0.0.1");
 `;

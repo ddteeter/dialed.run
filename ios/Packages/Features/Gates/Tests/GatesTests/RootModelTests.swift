@@ -1,7 +1,7 @@
 import DialedDomain
 import DialedPlatform
 import DialedTestSupport
-import Gates
+@testable import Gates
 import Testing
 
 @MainActor
@@ -225,5 +225,23 @@ final class RootModelTests: GatePhone {
     #expect(Unfinished.terms.title.text == "Our terms changed")
     #expect(Unfinished.terms.action.text == "Read the terms")
     #expect(Unfinished.leaving.why.text.contains("set to be deleted"))
+  }
+
+  @Test func `the loop outlives the window that started it`() async throws {
+    let asked = Counter()
+    service.beforeOldest { asked.add() }
+    let root = root()
+    let window = Task { root.startLoop() }
+    await window.value
+    window.cancel()
+    // The next window finds it running.
+    root.startLoop()
+    #expect(await reaches(.logIn, root))
+    await settle()
+    #expect(asked.count == 1)
+    try await signIn()
+    #expect(await reaches(.home, root))
+    try await sessions.signOut()
+    #expect(await reaches(.logIn, root))
   }
 }

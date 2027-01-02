@@ -297,3 +297,36 @@ final class ClosetModelTests {
     #expect(model.adding?.id == .addByLink)
   }
 }
+
+/// What shows while a read is on its way, and what asks for one.
+extension ClosetModelTests {
+  @Test func `with no copy, Try again shows that a read is on its way`() async throws {
+    await store.fail(with: APIFailure.unreachable)
+    let model = try model()
+    await model.load()
+    #expect(model.content == .nothing && !model.isLoading)
+    var seen: [ClosetModel.Content] = []
+    var cause: [CopyKey?] = []
+    await store.during { [weak model] in
+      await MainActor.run {
+        seen.append(model?.content ?? .empty)
+        cause.append(model?.notice?.cause)
+      }
+    }
+    await model.load()
+    #expect(seen == [.loading])
+    #expect(cause == [.failure(.connectionDropped)], "the reason stays, with its button")
+    #expect(model.content == .nothing)
+  }
+
+  @Test func `a photo that lands once Add a piece is closed is read`() async throws {
+    let model = try model()
+    await model.load()
+    model.add()
+    await model.photoLanded()
+    #expect(await store.reads == 1, "closing it reads the closet")
+    model.adding = nil
+    await model.photoLanded()
+    #expect(await store.reads == 2)
+  }
+}

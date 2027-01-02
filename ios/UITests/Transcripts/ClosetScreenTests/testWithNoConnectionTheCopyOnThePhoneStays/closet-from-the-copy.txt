@@ -4,6 +4,7 @@ text, Your connection dropped., From :when, :when
 text, Your connection dropped.
 text, From :when, :when
 button, Try again
+text, Try again
 button, Sort, value: Group
 button
 text, Sort:

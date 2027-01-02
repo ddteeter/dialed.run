@@ -47,6 +47,10 @@ public final class EntryModel {
     self.askGate = askGate
   }
 
+  public var isLoading: Bool {
+    turns.isReading
+  }
+
   public func load() async {
     await turns.read(read)
   }

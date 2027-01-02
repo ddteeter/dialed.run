@@ -84,7 +84,9 @@ final class EntryModelTests {
     #expect(model.openPhoto == nil)
     model.open(photo: 1)
     #expect(model.openPhoto?.id == 1)
+    source.during { await #expect(model.isLoading) }
     await model.load()
+    #expect(!model.isLoading)
     #expect(model.shown?.title.shown == "@dana_k")
     #expect(model.notice == nil)
     #expect(source.asked == ["K1"])

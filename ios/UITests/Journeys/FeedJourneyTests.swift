@@ -28,15 +28,25 @@ final class FeedJourneyTests: XCTestCase {
     XCTAssertTrue(earlier.waitForExistence(timeout: .change), "the run shared first")
     keepScreenshot(of: app, "the feed, further down")
 
+    // One more runner shares a run now, which only a second read can show.
+    _ = try await seed.seed("followed-run", for: account)
     app.move("a flick down") { app.swipeDown(velocity: .fast) }
-    app.move("a pull down") { app.swipeDown() }
-    XCTAssertTrue(latest.waitForExistence(timeout: .server), "the run, read again")
-    // The run is still there from the first read, so its being there says
-    // nothing of the second. One that fails says so a moment later.
-    XCTAssertFalse(page.button("Try again").waitForExistence(timeout: .hold), "a read that failed")
+    // A swipe is too short: the feed springs back and reads nothing.
+    app.move("a pull down") {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).press(
+        forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
+        withVelocity: .default, thenHoldForDuration: 0.3
+      )
+    }
+    XCTAssertTrue(
+      becomesTrue(within: .server) { latest.exists && !latest.label.hasPrefix("\(name),") },
+      "a run shared since the first read, at the top"
+    )
+    let newest = latest.label.prefix { $0 != "," }
+    keepScreenshot(of: app, "the feed, pulled down")
 
     latest.tapAtRest()
-    XCTAssertTrue(page.heading("\(name)’s run").waitForExistence(timeout: .server), "the run's page")
+    XCTAssertTrue(page.heading("\(newest)’s run").waitForExistence(timeout: .server), "the run's page")
     XCTAssertTrue(page.text(containing: "Trail tee").waitForExistence(timeout: .change), "what they wore")
     keepScreenshot(of: app, "one run, from the server")
   }

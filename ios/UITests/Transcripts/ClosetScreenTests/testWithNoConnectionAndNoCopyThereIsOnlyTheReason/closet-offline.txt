@@ -2,6 +2,7 @@ group, id: screen.closet
 text, Closet
 text, Your connection dropped.
 button, Try again
+text, Try again
 button, Log a run
 text, Log a run
 tab bar, Tab Bar

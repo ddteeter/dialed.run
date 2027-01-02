@@ -131,6 +131,10 @@ stops them. Their logs are `ios/.derived/worker/log` and `seed/log`; one that
 would not start leaves `worker-failed.log` or `seed-failed.log`, and the run
 ends `RESULT journeys failed at=lane-env`, exit 3.
 
+`journeys` warms a Worker that has just started with one seed, so that no test
+spends its two minutes on the first compile. One that fails ends the run
+`RESULT journeys failed at=warm-up`, exit 3.
+
 A journey makes its own account through `SeedClient` in
 `ios/UITests/Support/`, which reads `SEED_URL`, then launches the app with
 `API_BASE_URL` and `DIALED_TEST_SESSION`. The scenarios it can ask for are in

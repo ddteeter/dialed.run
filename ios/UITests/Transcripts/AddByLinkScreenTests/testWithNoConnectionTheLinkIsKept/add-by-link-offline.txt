@@ -5,6 +5,7 @@ text field, Paste a product link, value: janji.com/rover, placeholder: https://
 text, Nothing saved
 text, Your connection dropped.
 button, Try again
+text, Try again
 button, Continue
 text, Continue
 button, Add by hand, opens the web

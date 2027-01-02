@@ -21,4 +21,12 @@ struct FormsTests {
     let line = Forms(joining: [Forms(shown: "8 mi", said: "8 miles"), Forms("Dialed")])
     #expect(line == Forms(shown: "8 mi · Dialed", said: "8 miles, Dialed"))
   }
+
+  @Test func `a line is drawn in its parts, each with the dot that follows it`() {
+    let line = Forms(joining: [Forms("Dialed 8 of 9"), Forms("30–41°"), Forms("9 runs")])
+    #expect(line.drawnParts == [
+      "Dialed 8 of 9\u{A0}·\u{A0}", "30–41°\u{A0}·\u{A0}", "9 runs"
+    ])
+    #expect(Forms("9 runs").drawnParts == ["9 runs"])
+  }
 }

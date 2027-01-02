@@ -20,7 +20,9 @@ public struct EntryView: View {
   public var body: some View {
     Screen(.entry, .pushed(CopyKey.entry(.title).text)) {
       if let notice = model.notice {
-        StaleNotice(notice, age: nil, failures: model.failures, retry: load)
+        StaleNotice(
+          notice, age: nil, failures: model.failures, isLoading: model.isLoading, retry: load
+        )
       }
       if let page = model.shown {
         RunBody(page: page, photos: photos(of: page), model: model)

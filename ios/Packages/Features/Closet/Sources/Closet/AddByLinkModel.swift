@@ -28,14 +28,18 @@ public enum PasteField: String, FormFieldName {
 public struct AddedPhoto {
   let along: (String) async throws -> Bool
   let alone: (String) async -> Bool
+  let landed: () async -> Void
 
   /// `along` sends it as a part of the add, and throws where the session is
-  /// over. `alone` sends it later, for a piece that is saved.
+  /// over. `alone` sends it later, for a piece that is saved. `landed` runs
+  /// once it has gone up, which may be after the screen closed.
   public init(
-    along: @escaping (String) async throws -> Bool, alone: @escaping (String) async -> Bool
+    along: @escaping (String) async throws -> Bool, alone: @escaping (String) async -> Bool,
+    landed: @escaping () async -> Void
   ) {
     self.along = along
     self.alone = alone
+    self.landed = landed
   }
 }
 
@@ -67,12 +71,15 @@ public final class AddByLinkModel {
   public private(set) var added: String?
   /// The piece was added, by its id, and its photo did not go up.
   public private(set) var owed: String?
-  public private(set) var miss: Miss?
+  /// What is said as this closes, where no form is there to say it.
+  public private(set) var lastWords: String?
   /// The page of the website that is open over this screen.
   public var page: WebPage?
   public let units: Units
 
   private var fill = LinkFill(GarmentDraft())
+  /// Why the page the form opened with filled nothing.
+  private var missed: Miss?
   /// The piece in the closet, by its id, whatever comes of its photo.
   private var saved: String?
   /// The runner discarded it, perhaps while it was on its way.
@@ -126,6 +133,12 @@ public final class AddByLinkModel {
   /// Whether the page is still being read, for the link the form opened with.
   public var isReading: Bool {
     read?.state == .pending && !fill.isRelinked
+  }
+
+  /// Why the page filled nothing, for as long as its link is the one in the
+  /// form.
+  public var miss: Miss? {
+    fill.isRelinked ? nil : missed
   }
 
   /// Whether the piece, or its photo, is on its way.
@@ -198,7 +211,7 @@ public final class AddByLinkModel {
       }
       read = latest
       if latest.state == .missed {
-        miss = .unread
+        missed = .unread
         clearMissIfFilled()
       }
     }
@@ -220,6 +233,7 @@ public final class AddByLinkModel {
       if isAllSent {
         form.succeed(saying: CopyKey.addPiece(.added).text)
         added = saved
+        await photo.landed()
       } else {
         form.setAside()
         owed = saved
@@ -262,9 +276,13 @@ public final class AddByLinkModel {
   /// pressed, or another photo was chosen. Before then there is no piece to
   /// send one to.
   public func sendOwed() async {
-    if let owed, await photo.alone(owed) {
+    guard let owed, await photo.alone(owed) else { return }
+    // Unless Done was pressed meanwhile, which goes on without it.
+    if added == nil {
+      lastWords = CopyKey.addPiece(.added).text
       added = owed
     }
+    await photo.landed()
   }
 
   /// Done was pressed: the piece stays without its photo.
@@ -276,7 +294,7 @@ public final class AddByLinkModel {
     var draft = GarmentDraft()
     draft.link = link
     fill = LinkFill(draft)
-    self.miss = miss
+    missed = miss
     paste.setAside()
     isFormOpen = true
   }
@@ -284,13 +302,13 @@ public final class AddByLinkModel {
   /// A page that said something was not missed.
   private func clearMissIfFilled() {
     if fill.hasFilled {
-      miss = nil
+      missed = nil
     }
   }
 
   private func giveUp() {
     read = nil
-    miss = .unread
+    missed = .unread
     clearMissIfFilled()
   }
 
@@ -307,7 +325,7 @@ public final class AddByLinkModel {
     }
     switch problem.code {
     case .rateLimited:
-      open(link, missing: .noReads(until: end(of: problem.retryAfter)))
+      open(link, missing: .noReads(until: end(of: problem.retryAfter, from: clock.now(), in: zone)))
     case .linkDenied:
       refuseLink(GarmentField.denied)
     case .invalidRequest:
@@ -354,19 +372,18 @@ public final class AddByLinkModel {
       failure == .unreachable ? .failure(.connectionDropped) : .addPiece(.ourEndFailed)
     return words.text
   }
+}
 
-  /// "8:00 PM", or "8:00 PM tomorrow". The wait is a day at most.
-  private func end(of wait: Duration?) -> String {
-    let now = clock.now()
-    let end = now.addingTimeInterval(TimeInterval(wait?.components.seconds ?? 0))
-    let (today, day) = (day(now), day(end))
-    return today.prose == day.prose
-      ? day.clock : CopyKey.addPiece(.tomorrow).text.replacing("{at}", with: day.clock)
-  }
+/// "8:00 PM", or "8:00 PM tomorrow". The wait is a day at most.
+private func end(of wait: Duration?, from now: Date, in zone: TimeZone) -> String {
+  let end = now.addingTimeInterval(TimeInterval(wait?.components.seconds ?? 0))
+  let (today, day) = (day(now, in: zone), day(end, in: zone))
+  return today.prose == day.prose
+    ? day.clock : CopyKey.addPiece(.tomorrow).text.replacing("{at}", with: day.clock)
+}
 
-  private func day(_ time: Date) -> RunDay {
-    RunDay(startedAt: time, observedZone: nil, runnerZone: zone.identifier)
-  }
+private func day(_ time: Date, in zone: TimeZone) -> RunDay {
+  RunDay(startedAt: time, observedZone: nil, runnerZone: zone.identifier)
 }
 
 public extension AddByLinkModel {

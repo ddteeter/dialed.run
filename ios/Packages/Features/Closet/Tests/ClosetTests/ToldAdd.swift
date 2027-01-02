@@ -50,7 +50,7 @@ final class ToldAdd: AddPieceService {
 @MainActor
 extension AddedPhoto {
   /// There is none, or it goes up at once.
-  static let taken = AddedPhoto(along: { _ in true }, alone: { _ in true })
+  static let taken = AddedPhoto(along: { _ in true }, alone: { _ in true }, landed: {})
 }
 
 func refusedAdd(

@@ -80,7 +80,10 @@ private struct WebsiteWait: View {
         IconButton(.close, label: .action(.close)) { dismiss() }
           .frame(maxWidth: .infinity, alignment: .trailing)
         if door.state == .late {
-          StaleNotice(.web(.notReady), age: nil, failures: door.lateWaits, retry: door.tryAgain)
+          StaleNotice(
+            .web(.notReady), age: nil, failures: door.lateWaits, isLoading: false,
+            retry: door.tryAgain
+          )
         } else {
           SlowLabel(Forms(CopyKey.web(.gettingReady).text), isLoading: true)
             .lettered(TypeStep.body, .ink)

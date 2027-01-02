@@ -37,7 +37,7 @@ public final class PieceModel {
   /// The page of the website that is open over this screen.
   public var page: PieceWebPage?
 
-  private var isLoading = false
+  public private(set) var isLoading = false
   /// Whether something may have changed since the read on its way left.
   private var isOutdated = false
   /// Whether the runner has been on the website from here, where a piece can be

@@ -58,6 +58,36 @@ final class PhotoSpecimenTests: XCTestCase {
   }
 
   @MainActor
+  func testARemovedPhotoGivesItsPlaceToTheNext() {
+    let page = launchSpecimen("photos", .light)
+    open(page)
+    page.app.move("a swipe left") { page.window.swipeLeft() }
+    XCTAssertTrue(page.text("Photo 2 of 3").waitForExistence(timeout: .change))
+    page.button("Remove").tapAtRest()
+    XCTAssertTrue(page.text("Photo 2 of 2").waitForExistence(timeout: .change), "its place")
+    XCTAssertTrue(page.shownPhoto("Photo 2 of 2").waitForExistence(timeout: .change), "the next photo")
+    keepScreenshot(of: page.app, "the photo after one that was removed")
+    page.button("Remove").tapAtRest()
+    XCTAssertTrue(page.shownPhoto("Photo 1 of 1").waitForExistence(timeout: .change), "the new last")
+    page.button("Remove").tapAtRest()
+    XCTAssertTrue(page.button("Close").waitForNonExistence(timeout: .change), "none left")
+  }
+
+  @MainActor
+  func testRemovingAZoomedPhotoEndsTheZoom() {
+    let page = launchSpecimen("photos", .light)
+    open(page)
+    let photo = page.shownPhoto("Photo 1 of 3")
+    XCTAssertTrue(photo.waitForExistence(timeout: .change), "the photo, loaded")
+    photo.pinch(to: 3, lasting: 1)
+    page.button("Remove").tapAtRest()
+    XCTAssertTrue(page.text("Photo 1 of 2").waitForExistence(timeout: .change), "its place")
+    // A zoomed photo takes the swipe for itself.
+    page.app.move("a swipe left") { page.window.swipeLeft() }
+    XCTAssertTrue(page.text("Photo 2 of 2").waitForExistence(timeout: .change), "the next one")
+  }
+
+  @MainActor
   private func open(_ page: SpecimenPage) {
     let first = page.button("Photo 1 of 3")
     XCTAssertTrue(first.waitForExistence(timeout: .change))

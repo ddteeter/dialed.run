@@ -30,9 +30,12 @@ public struct Skeleton: View {
 /// it moves, and is said the same way throughout.
 ///
 /// One that `hangs` has its brackets in the margins, so that it still starts
-/// where the lines over and under it do. It draws the words as it is given them,
-/// so one in capitals is given `step`.
+/// where the lines over and under it do. At an accessibility text size a bracket
+/// is wider than the margin and would cross the screen's edge, so there it stands
+/// beside the words (#2594). It draws the words as it is given them, so one in
+/// capitals is given `step`.
 public struct SlowLabel: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var isSlow = false
   private let label: Forms
   private let isLoading: Bool
@@ -60,7 +63,7 @@ public struct SlowLabel: View {
   }
 
   @ViewBuilder private var bracketed: some View {
-    if hangs {
+    if hangs, !typeSize.isAccessibilitySize {
       words
         .overlay(alignment: .topLeading) {
           bracket("[").fixedSize().alignmentGuide(.leading) { $0[.trailing] }
@@ -69,9 +72,12 @@ public struct SlowLabel: View {
           bracket("]").fixedSize().alignmentGuide(.trailing) { $0[.leading] }
         }
     } else {
-      HStack(alignment: .firstTextBaseline, spacing: 0) {
-        bracket("[")
-        words
+      // Each on its own end of the words, which may take several lines.
+      HStack(alignment: .lastTextBaseline, spacing: 0) {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+          bracket("[")
+          words
+        }
         bracket("]")
       }
     }
@@ -81,10 +87,15 @@ public struct SlowLabel: View {
     Text(verbatim: step.drawn(label.shown))
   }
 
+  /// Until it is slow this only keeps its place: at no opacity, Apple's audit
+  /// still finds a bracket now and then (#2547).
+  @ViewBuilder
   private func bracket(_ side: String) -> some View {
-    Text(verbatim: side)
-      .breathes(isSlow)
-      .opacity(isSlow ? 1 : 0)
+    if isSlow {
+      Text(verbatim: side).breathes()
+    } else {
+      Text(verbatim: side).hidden()
+    }
   }
 }
 

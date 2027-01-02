@@ -100,8 +100,10 @@ struct DialedApp: App {
           root.pieceModel(piece, in: units, root: model)
         } photoEdit: { piece, page in
           PiecePhotoEditor(root.editingPhoto(of: piece, root: model), on: page)
-        } adding: { adding, photo in
-          AddPieceScreen(root.addingPiece(adding, root: model), photo: photo)
+        } adding: { adding, help in
+          AddPieceScreen(
+            root.addingPiece(adding, root: model, photoLanded: help.photoLanded), photo: help.photo
+          )
         }
       case .call:
         CallScreen(model: root.callModel(root: model), pagesClosed: home.pagesClosed)

@@ -73,6 +73,15 @@
         ListSection(Forms("Empty"), [Piece]()) { Text($0.id) } whenEmpty: {
           Text(verbatim: "Nobody. That's normal.").typeStep(.body)
         }
+        // At a large text its first part wraps, and leaves room beside it.
+        KitLines([
+          KitLine(
+            id: "1", "Tights",
+            line: Forms(
+              shown: "NOT ENOUGH [twice] · [2–8°]", said: "Not enough twice, 2 to 8 degrees"
+            )
+          )
+        ])
       }
     }
 

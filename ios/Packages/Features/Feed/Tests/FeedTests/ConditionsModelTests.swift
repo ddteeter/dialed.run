@@ -113,7 +113,10 @@ final class ConditionsModelTests {
     #expect(model.content == .noCity)
     source.place(.success(portland))
     // Only coming back does not take away the button for it.
-    source.during { await #expect(model.content == (isAsked ? .finding : .noCity)) }
+    source.during {
+      await #expect(model.content == (isAsked ? .finding : .noCity))
+      await #expect(model.isLoading)
+    }
     if isAsked {
       await model.refresh()
     } else {
@@ -121,6 +124,7 @@ final class ConditionsModelTests {
     }
     #expect(model.place == Forms("Weather for Portland, OR, United States"))
     #expect(source.places == 2)
+    #expect(!model.isLoading)
   }
 
   @Test func `a place's name comes only with its answer`() async {

@@ -81,8 +81,9 @@
     func closet() async throws -> [ClosetPiece] {
       let read = reads.add()
       switch scenario {
-      case .closetComesBack where read == 1: throw APIFailure.unreachable
-      case .closetLoading: try await Task.sleep(for: .seconds(600))
+      case .closetComesBack where read == 1, .closetOfflineThenSlow where read == 1:
+        throw APIFailure.unreachable
+      case .closetLoading, .closetOfflineThenSlow: try await Task.sleep(for: .seconds(600))
       case .closetOffTheShelf, .closetOffline: throw APIFailure.unreachable
       default: break
       }

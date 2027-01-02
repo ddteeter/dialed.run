@@ -11,7 +11,7 @@ public import Observation
 @Observable
 public final class ClosetModel {
   public enum Content: Equatable, Sendable {
-    /// Nothing is known yet.
+    /// Nothing is known, and a read is on its way or about to be.
     case loading
     /// Nothing could be read, and there is no copy.
     case nothing
@@ -90,7 +90,7 @@ public final class ClosetModel {
   }
 
   public var content: Content {
-    guard let copy else { return notice == nil ? .loading : .nothing }
+    guard let copy else { return notice == nil || isLoading ? .loading : .nothing }
     // A closet of retired pieces alone is not an empty one.
     if copy.pieces.isEmpty {
       return .empty
@@ -134,6 +134,14 @@ public final class ClosetModel {
   public func refresh() async {
     isOutdated = isLoading
     await load()
+  }
+
+  /// The photo of a piece that was added here has gone up. Closing Add a piece
+  /// reads the closet, so only one that lands later is still missing.
+  public func photoLanded() async {
+    if adding == nil {
+      await refresh()
+    }
   }
 
   private func read() async {

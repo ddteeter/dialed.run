@@ -297,4 +297,16 @@ extension AddByLinkModelTests {
     await model.submit()
     #expect(model.form.failure == "Our end failed. Nothing changed.")
   }
+
+  @Test func `a missed page says nothing of another link`() async {
+    service.tell { $0.start = .success(LinkRead(id: "R1", state: .missed)) }
+    let model = make()
+    model.pasted = "janji.com/rover"
+    await model.submitLink()
+    #expect(model.miss == .unread)
+    model[.name, \.name] = "Rover"
+    #expect(model.miss == .unread)
+    model[.link, \.link] = "https://janji.com/other"
+    #expect(model.miss == nil)
+  }
 }

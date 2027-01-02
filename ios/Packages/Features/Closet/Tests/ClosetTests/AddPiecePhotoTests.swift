@@ -36,6 +36,7 @@ final class AddPiecePhotoTests {
   private var takesPhoto = true
   /// What is looked at while the photo is on its way.
   private var during: () -> Void = {}
+  private var landed = 0
 
   private func send(to piece: String) -> Bool {
     sentTo.append(piece)
@@ -51,7 +52,8 @@ final class AddPiecePhotoTests {
       drafts: Drafts { false }, askGate: {},
       photo: AddedPhoto(
         along: { [weak self] in self?.send(to: $0) == true },
-        alone: { [weak self] in self?.send(to: $0) == true }
+        alone: { [weak self] in self?.send(to: $0) == true },
+        landed: { [weak self] in self?.landed += 1 }
       )
     )
     await model.submitLink()
@@ -116,5 +118,43 @@ final class AddPiecePhotoTests {
     model.leavePhoto()
     #expect(model.added == "P9" && model.closeQuestion == nil)
     #expect(sentTo == ["P9"])
+  }
+
+  @Test func `one that Try again sends is said, as one sent at once is`() async {
+    let sentence = "Added to your closet."
+    let first = await opened()
+    await first.submit()
+    #expect(first.form.landing?.status == .succeeded(sentence))
+    #expect(first.lastWords == nil, "the form says it")
+    takesPhoto = false
+    let second = await opened()
+    await second.submit()
+    await second.sendOwed()
+    #expect(second.lastWords == nil)
+    takesPhoto = true
+    await second.sendOwed()
+    #expect(second.added == "P9" && second.lastWords == sentence)
+  }
+
+  @Test func `nothing is said of a photo left behind, also when it lands`() async {
+    takesPhoto = false
+    let model = await opened()
+    await model.submit()
+    takesPhoto = true
+    during = { [weak model] in model?.leavePhoto() }
+    await model.sendOwed()
+    #expect(model.added == "P9" && model.lastWords == nil)
+  }
+
+  @Test func `the closet hears of each photo that has gone up`() async {
+    takesPhoto = false
+    let model = await opened()
+    await model.submit()
+    #expect(landed == 0)
+    takesPhoto = true
+    await model.sendOwed()
+    #expect(landed == 1)
+    await opened().submit()
+    #expect(landed == 2)
   }
 }

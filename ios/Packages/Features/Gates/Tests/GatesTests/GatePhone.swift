@@ -4,7 +4,7 @@ import DialedPlatform
 import DialedRunStore
 import DialedTestSupport
 import Foundation
-import Gates
+@testable import Gates
 import Synchronization
 import Testing
 

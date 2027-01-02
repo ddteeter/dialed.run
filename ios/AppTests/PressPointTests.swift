@@ -52,7 +52,9 @@ struct PressPointTests {
     let closet = root.closetModel(root: model)
     await closet.load()
     closet.add()
-    let adding = try root.addingPiece(#require(closet.adding), root: model)
+    let adding = try root.addingPiece(
+      #require(closet.adding), root: model, photoLanded: closet.photoLanded
+    )
     adding.form.pasted = "janji.com/rover"
     let scene = try #require(
       UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

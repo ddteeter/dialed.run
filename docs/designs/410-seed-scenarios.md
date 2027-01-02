@@ -17,6 +17,7 @@ One file per feature in `e2e/support/seed-scenarios/`:
 | `run-waiting`                  | a run with no kit; `conditions: false`, `earlierKit: true`                |
 | `kit-without-verdict`          | a run and its kit, not judged                                             |
 | `following-feed`               | two followed runners' shared runs, one with a photo                       |
+| `followed-run`                 | one more followed runner's shared run, with no photo                      |
 | `photo-feed`                   | four followed runners' runs: a bright, a dark and a busy photo, then none |
 | `your-conditions`              | five runners who shared a run in this weather, four dialed                |
 | `call-learning`, `call-ready`  | one verdict under what the Call needs, and one over                       |

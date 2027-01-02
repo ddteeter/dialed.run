@@ -3,8 +3,9 @@
 # Runs the journeys, one at a time, because a lane's Worker writes one local
 # database (design 392). It starts the Worker and the seed server first, so
 # one that will not start fails before a build or a simulator, and tells the
-# tests where the seed server is, as SEED_URL (design 411). It builds when the last build is older than the sources, and waits
-# for a simulator slot. Exit 0, 1 when a test fails, 2 when the app does not
+# tests where the seed server is, as SEED_URL (design 411). A Worker that has
+# just started is warmed with one seed. It builds when the last build is older
+# than the sources, and waits for a simulator slot. Exit 0, 1 when a test fails, 2 when the app does not
 # build, 3 on an environment failure. The options are in lib/plan.sh.
 set -u
 # shellcheck source=lib/toolchain.sh
@@ -14,6 +15,27 @@ set -u
 # shellcheck source=lib/servers.sh
 . "$IOS_DIR/scripts/lib/servers.sh"
 
+# ask <path> <json>: what the seed server answers, or a failure. It says
+# nothing of its own, because an account's answer has its password in it.
+ask() {
+  curl -sf -m "${WARM_WAIT_S:-180}" -H 'content-type: application/json' -d "$2" "$SEED_URL/$1" 2>/dev/null
+}
+
+# The Worker compiles each module the first time one is asked for, which took
+# half of the first test's two minutes. One seed asks for most of them here
+# instead. The mark goes when the Worker does (lane-env).
+warm() {
+  [ ! -e "$WORKER_DIR/warm" ] || return 0
+  user=$(ask accounts '{"journey":"warm-up"}' | sed -n 's/.*"userId": *"\([^"]*\)".*/\1/p')
+  if [ -z "$user" ] || ! ask seed/following-feed "{\"userId\":\"$user\"}" >/dev/null; then
+    echo "FAIL seed: the seed that warms the Worker did not work; log: $IOS_DIR/.derived/seed/log"
+    echo "RESULT journeys failed at=warm-up"
+    exit 3
+  fi
+  : >"$WORKER_DIR/warm"
+}
+
 servers_start journeys
+warm
 export TEST_RUNNER_SEED_URL="$SEED_URL" TEST_RUNNER_API_BASE_URL="$API_BASE_URL"
 run_plan journeys Journeys DialedUITests "$@"

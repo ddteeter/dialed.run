@@ -14,7 +14,9 @@ struct ConditionsView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Space.step5) {
       if let notice = model.notice {
-        StaleNotice(notice, age: nil, failures: model.failures, retry: refresh)
+        StaleNotice(
+          notice, age: nil, failures: model.failures, isLoading: model.isLoading, retry: refresh
+        )
       }
       if let place = model.place {
         MonoText(place, .extraSmall, in: .muted)

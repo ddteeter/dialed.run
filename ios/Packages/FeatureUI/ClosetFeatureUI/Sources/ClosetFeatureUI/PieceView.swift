@@ -24,7 +24,9 @@ public struct PieceView<PhotoEdit: View>: View {
   public var body: some View {
     Screen(.pieceDetail, .pushed(CopyKey.piece(.title).text)) {
       if let cause = model.cause {
-        StaleNotice(cause, age: nil, failures: model.failures, retry: load)
+        StaleNotice(
+          cause, age: nil, failures: model.failures, isLoading: model.isLoading, retry: load
+        )
       }
       switch model.content {
       case .gone:

@@ -75,7 +75,10 @@ public struct FeedView: View {
         ReadyRow(words, action: model.logWaitingRun)
       }
       if model.tab == .following, let notice = model.noticePlace.shown {
-        StaleNotice(notice.cause, age: nil, failures: notice.failures, retry: reload)
+        StaleNotice(
+          notice.cause, age: nil, failures: notice.failures, isLoading: model.isLoading,
+          retry: reload
+        )
       }
     }
     .onGeometryChange(for: Bool.self) { top in

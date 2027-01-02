@@ -16,7 +16,7 @@
     @Environment(\.colorScheme) private var scheme
     @State private var opened: Opened?
 
-    private let photos = [
+    @State private var photos = [
       PhotoItem(id: "wide") { StubPicture.file(width: 400, height: 200) },
       PhotoItem(id: "missing") { throw NoPhoto() },
       PhotoItem(id: "tall") { StubPicture.file(width: 200, height: 400) }
@@ -36,7 +36,9 @@
       .ground(.page)
       .accessibilityIdentifier(scheme == .dark ? "photos.dark" : "photos.light")
       .fullScreenCover(item: $opened) { opened in
-        PhotoViewer(photos, from: opened.id) { self.opened = nil }
+        PhotoViewer(photos, from: opened.id) { self.opened = nil } foot: { id in
+          Button("Remove") { photos.removeAll { $0.id == id } }
+        }
       }
     }
   }

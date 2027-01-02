@@ -21,7 +21,9 @@
       case .callNoneCounted: .count(.learning(remaining: 15, hasVerdicts: true))
       case .callBorrowed: .call(.borrowed(ask))
       case .callNoForecast: .call(.noForecast(ask))
-      case .callLoading: try await wait()
+      // The condition is only for the second of the two.
+      case .callLoading,
+           .callThenLoading where ask != CallAsk(): try await wait()
       case .callOffline: throw APIFailure.unreachable
       case .callThenOffline where ask != CallAsk(): throw APIFailure.unreachable
       default: .call(.confident(ask))

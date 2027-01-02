@@ -22,7 +22,7 @@ public struct CallScreen: View {
     Screen(.call) {
       Words(.call(.title), .title)
       if let notice = model.notice {
-        StaleNotice(notice, age: nil, failures: model.failures) {
+        StaleNotice(notice, age: nil, failures: model.failures, isLoading: model.isLoading) {
           Task { await model.reload() }
         }
       }

@@ -17,10 +17,21 @@ public struct Forms: Equatable, Sendable {
   /// Several on one line: a dot is drawn between them, and a comma said.
   public init(joining parts: [Forms]) {
     self.init(
-      shown: parts.map(\.shown).joined(separator: " · "),
+      shown: parts.map(\.shown).joined(separator: Self.mark),
       said: parts.map(\.said).joined(separator: ", ")
     )
   }
+
+  /// A line as the parts it may be broken between. Each but the last ends in
+  /// its dot, whose spaces are ones no line breaks at.
+  public var drawnParts: [String] {
+    let parts = shown.split(separator: Self.mark)
+    let hardMark = Self.mark.replacing(" ", with: "\u{A0}")
+    return parts.dropLast().map { $0 + hardMark } + parts.suffix(1).map(String.init)
+  }
+
+  /// What is drawn between the parts of a line.
+  private static let mark = " · "
 
   /// A kind of piece or a starter's name, whose marks a voice would read out:
   /// "L/S crew" is said "long-sleeve crew", and `5" shorts` "5-inch shorts".

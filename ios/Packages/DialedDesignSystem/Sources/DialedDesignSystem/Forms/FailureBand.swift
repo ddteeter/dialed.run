@@ -31,17 +31,20 @@ public struct FailureBand<Actions: View>: View {
 /// Sends the same values again.
 public struct RetryButton: View {
   private let cause: String
+  private let isLoading: Bool
   private let action: () -> Void
 
-  /// `cause` is what it retries, said after its name.
-  public init(_ cause: String, action: @escaping () -> Void) {
+  /// `cause` is what it retries, said after its name. While its screen
+  /// `isLoading`, brackets breathe round its words.
+  public init(_ cause: String, isLoading: Bool = false, action: @escaping () -> Void) {
     self.cause = cause
+    self.isLoading = isLoading
     self.action = action
   }
 
   public var body: some View {
     Button(action: action) {
-      Text(verbatim: CopyKey.form(.tryAgain).text)
+      SlowLabel(Forms(CopyKey.form(.tryAgain).text), isLoading: isLoading, hangs: true)
         .lettered(TypeStep.body, .ground, .bold)
         .padding(.horizontal, Space.step4)
         .padding(.vertical, Space.step2)

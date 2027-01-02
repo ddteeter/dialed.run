@@ -57,8 +57,26 @@ final class PrimitiveSpecimenTests: XCTestCase {
     label.tapAtRest()
     // Past the 300 ms after which it shows.
     expectToStay(label, "the label")
-    XCTAssertEqual(label.frame, resting)
+    // A frame is measured in fractions, and two looks can differ by a hair.
+    let held = label.frame.insetBy(dx: -0.01, dy: -0.01)
+    XCTAssertTrue(held.contains(resting), "\(label.frame), not \(resting)")
+    XCTAssertEqual(label.frame.width, resting.width, accuracy: 0.01)
+    XCTAssertEqual(label.frame.height, resting.height, accuracy: 0.01)
     keepScreenshot(of: page.app, "slow label")
+  }
+
+  /// The part after one that wraps starts a line of its own. It stood beside the
+  /// first line of the one before: "NOT ENOUGH[2–8°]".
+  @MainActor
+  func testAKitLineNeverPutsAPartBesideOneThatWraps() throws {
+    let app = launchSpecimen("primitives", .light, size: "UICTContentSizeCategoryAccessibilityXL").app
+    let page = AppPage(app: app)
+    let line = page.text(containing: "Not enough twice, 2 to 8 degrees")
+    page.bringToTheMiddle(line)
+    let frame = line.frameAtRest()
+    keepScreenshot(of: app, "a kit line that wraps, large text")
+    let lines = try XCTUnwrap(DrawnLines(app.screenshot().image, in: frame))
+    XCTAssertEqual(lines.areCut.count, 4, "the name, two lines, then the temperatures")
   }
 
   @MainActor

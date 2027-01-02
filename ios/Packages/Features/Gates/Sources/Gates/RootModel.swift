@@ -77,6 +77,7 @@ public final class RootModel {
   /// Counts the changes of who is signed in, so that the runs are never told
   /// about the runner before.
   private var era = 0
+  private var loop: Task<Void, Never>?
   /// Whom the runs were last told they belong to. Nobody, since that changed
   /// or a telling failed.
   private var toldRunner: String?
@@ -105,9 +106,17 @@ public final class RootModel {
     drafts.isCovering ? .home : screen
   }
 
+  /// The app has a window. Its loop is held here and not by the window: iOS may
+  /// take that away and make another, and the changes can be listened to once.
+  public func startLoop() {
+    if loop == nil {
+      loop = Task { await run() }
+    }
+  }
+
   /// Runs for as long as the app does. A change of who is signed in is acted on
   /// at once, also while the server has not answered what was asked before it.
-  public func run() async {
+  func run() async {
     await withDiscardingTaskGroup { group in
       if let question = await begin() {
         group.addTask { await self.ask(question) }
@@ -295,7 +304,7 @@ public final class RootModel {
     async let told: Void = tellRuns(era)
     async let versionAsked: Void = askVersion()
     do {
-      let unfinished = try await unfinished()
+      let unfinished = try await service.unfinished()
       if ask > settled {
         settled = ask
         memory.keep(unfinished)
@@ -356,13 +365,16 @@ public final class RootModel {
     guard !oldest.isTooOld else { return }
     screen = unfinished.map(Screen.finishFirst) ?? .home
   }
+}
 
-  private func unfinished() async throws -> Unfinished? {
-    switch try await service.accountGate() {
+private extension GateService {
+  /// What the runner has to finish first, if anything.
+  func unfinished() async throws -> Unfinished? {
+    switch try await accountGate() {
     case .leaving: .leaving
     case .needsTerms: .terms
     case .needsHandle, .renamed: .username
-    case .open: try await service.needsOnboarding() ? .setUp : nil
+    case .open: try await needsOnboarding() ? .setUp : nil
     }
   }
 }

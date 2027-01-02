@@ -1152,6 +1152,38 @@ describe("the commands that test against the real Worker", () => {
     expect(run.out).not.toContain("SLOT");
   }, 60_000);
 
+  it("journeys warms a Worker that has just started, and only then", () => {
+    const machine = machineWithServers();
+    machine.write("bundle/tests.json", PASSING);
+    const asked = [
+      'seed /accounts {"journey":"warm-up"}',
+      'seed /seed/following-feed {"userId":"runner-1"}',
+    ];
+    expect(command(machine, "journeys").status).toBe(0);
+    expect(callsOf(machine, "seed")).toStrictEqual(asked);
+    expect(command(machine, "journeys").status).toBe(0);
+    expect(callsOf(machine, "seed")).toStrictEqual(asked);
+    command(machine, "lane-env", ["stop"]);
+    expect(command(machine, "journeys").status).toBe(0);
+    expect(callsOf(machine, "seed")).toStrictEqual([...asked, ...asked]);
+  }, 60_000);
+
+  it.each(["accounts", "seeding"])(
+    "journeys stops before a build when the warm-up's %s fails",
+    (made) => {
+      const machine = machineWithServers();
+      machine.flag(`no-${made}`, true);
+      const run = command(machine, "journeys");
+      expect(run.status).toBe(3);
+      expect(linesOf(run)).toContain("RESULT journeys failed at=warm-up");
+      expect(run.out).toContain("FAIL seed: the seed that warms the Worker");
+      expect(run.out).not.toContain("hush");
+      expect(callsOf(machine, "xcodebuild")).toStrictEqual([]);
+      expect(run.out).not.toContain("SLOT");
+    },
+    60_000,
+  );
+
   it("test-api runs DialedAPI's tests with both servers up", () => {
     const machine = machineWithServers();
     machine.write(

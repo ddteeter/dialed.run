@@ -183,9 +183,13 @@ final class PieceModelTests {
 
   @Test func `one read runs at a time`() async {
     let model = model()
-    source.during { await model.load() }
+    source.during {
+      await #expect(model.isLoading)
+      await model.load()
+    }
     await model.load()
     #expect(source.asked.count == 1)
+    #expect(!model.isLoading)
   }
 
   @Test func `one deleted while a read is on its way is read again`() async {

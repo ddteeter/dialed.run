@@ -94,7 +94,7 @@ final class AddByLinkSessionTests {
         }
         return true
       },
-      alone: { _ in false }
+      alone: { _ in false }, landed: {}
     )
     lapsed = { $0.loggedInAgain() }
     let model = make()
@@ -105,7 +105,7 @@ final class AddByLinkSessionTests {
   }
 
   @Test func `signing out at the photo keeps what is said of the piece`() async {
-    photo = AddedPhoto(along: { _ in throw refusedAdd("AUTH_REQUIRED") }, alone: { _ in false })
+    photo = AddedPhoto(along: { _ in throw refusedAdd("AUTH_REQUIRED") }, alone: { _ in false }, landed: {})
     lapsed = { $0.abandon() }
     let model = make()
     await model.submit()
@@ -120,7 +120,7 @@ final class AddByLinkSessionTests {
         sentTo.append(piece)
         return true
       },
-      alone: { _ in false }
+      alone: { _ in false }, landed: {}
     )
     let model = make()
     let drafts = drafts
@@ -138,7 +138,7 @@ final class AddByLinkSessionTests {
         sentTo.append(piece)
         return true
       },
-      alone: { _ in false }
+      alone: { _ in false }, landed: {}
     )
     let model = make()
     service.tell { $0.during = { await model.discard() } }

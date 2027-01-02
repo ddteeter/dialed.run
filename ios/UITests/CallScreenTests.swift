@@ -33,6 +33,10 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("Wear this"), "the verb")
     XCTAssertLessThanOrEqual(page.button("Race").frame.maxX, page.app.frame.maxX)
     keepScreenshot(of: page.app, "call, largest text")
+    let piece = page.text(containing: "Rover Half-zip")
+    XCTAssertTrue(piece.label.hasSuffix("Dialed 8 of 9, 32 to 41 degrees"), "one stop: \(piece.label)")
+    page.bringToTheMiddle(piece)
+    keepScreenshot(of: page.app, "call, a kit line, largest text")
   }
 
   @MainActor
@@ -115,6 +119,24 @@ final class CallScreenTests: XCTestCase {
     XCTAssertTrue(page.button("Easy").isSelected)
     XCTAssertTrue(page.heading("Wear this").exists, "the Call it had")
     keepScreenshot(of: page.app, "call, a pick that failed")
+  }
+
+  /// The margin is narrower than a bracket there, and cut it (#2594).
+  @MainActor
+  func testAtTheLargestTextTheLoadingBracketsStayOnTheScreen() {
+    let page = openCall("callThenLoading", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    expect(page.heading("Wear this"), "the verb")
+    page.button("Race").tapAtRest()
+    for side in ["[", "]"] {
+      expect(page.text(containing: side), "a \(side)")
+      for bracket in page.texts(side) {
+        XCTAssertTrue(page.app.frame.contains(bracket.frame), "\(side) is whole: \(bracket.frame)")
+      }
+    }
+    let (opening, closing) = (page.text(containing: "["), page.text(containing: "]"))
+    XCTAssertGreaterThan(closing.frame.minY, opening.frame.maxY, "it closes on the last line")
+    page.bringToTheMiddle(opening)
+    keepScreenshot(of: page.app, "call, asking again, largest text")
   }
 
   @MainActor

@@ -31,7 +31,7 @@ public struct RootView<LogIn: View, LogInAgain: View, FinishFirst: View, Home: V
     draw(model.base)
       .environment(\.drafts, model.drafts)
       .environment(\.draftCover) { AnyView(draw(model.over)) }
-      .task { await model.run() }
+      .onAppear { model.startLoop() }
       .onChange(of: phase) { before, _ in
         // The start asks for itself.
         if before == .background {

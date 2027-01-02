@@ -72,7 +72,7 @@ struct CompositionRootTests {
     await closet.load()
     closet.add()
     let opened = try #require(closet.adding)
-    let adding = root.addingPiece(opened, root: model)
+    let adding = root.addingPiece(opened, root: model, photoLanded: closet.photoLanded)
     #expect(adding.form.units == opened.units)
     #expect(!adding.form.hasWork)
   }

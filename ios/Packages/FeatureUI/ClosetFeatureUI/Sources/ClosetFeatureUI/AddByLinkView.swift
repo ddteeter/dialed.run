@@ -7,6 +7,7 @@ import DialedDomain
 /// Add a piece by its link (iOS-2 item 4): full screen, with Close.
 public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.announcer) private var announcer
   @State private var model: AddByLinkModel
   @State private var isAsking = false
   private let photo: @MainActor (AlreadyThere.Row) -> PhotoItem?
@@ -48,6 +49,9 @@ public struct AddByLinkView<PhotoField: View, OwedPhoto: View>: View {
     .webPage($model.page) {}
     .onChange(of: model.added) {
       if model.added != nil {
+        if let words = model.lastWords {
+          announcer.say(words)
+        }
         dismiss()
       }
     }
@@ -185,13 +189,17 @@ private struct LinkFields: View {
       },
       none: nil, notes: model.notes(.category)
     )
-    ChoiceChips(
-      .type, in: scope,
-      model.draft.category.types.compactMap { type in
-        CopyKey.garmentType(type).map { Choice(type, Forms(garment: $0.text)) }
-      },
-      picked: model.binding(.type, \.type), notes: model.notes(.type)
-    )
+    // Only where there is a choice: a category with one type asks nothing
+    // (D-75).
+    if model.draft.category.types.count > 1 {
+      ChoiceChips(
+        .type, in: scope,
+        model.draft.category.types.compactMap { type in
+          CopyKey.garmentType(type).map { Choice(type, Forms(garment: $0.text)) }
+        },
+        picked: model.binding(.type, \.type), notes: model.notes(.type)
+      )
+    }
   }
 }
 

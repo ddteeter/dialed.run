@@ -1,7 +1,7 @@
 import DialedDomain
 import DialedPlatform
 import Foundation
-import Gates
+@testable import Gates
 import Testing
 
 /// A question the server has not answered holds up nothing else.

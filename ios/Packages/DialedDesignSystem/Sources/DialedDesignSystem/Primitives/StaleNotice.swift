@@ -10,14 +10,18 @@ public struct StaleNotice: View {
   private let cause: CopyKey
   private let age: String?
   private let failures: Int
+  private let isLoading: Bool
   private let retry: () -> Void
 
   /// `failures` counts the reads that failed, so that a second one like the
-  /// first is said too.
-  public init(_ cause: CopyKey, age: String?, failures: Int, retry: @escaping () -> Void) {
+  /// first is said too. `isLoading` says that another read is on its way.
+  public init(
+    _ cause: CopyKey, age: String?, failures: Int, isLoading: Bool, retry: @escaping () -> Void
+  ) {
     self.cause = cause
     self.age = age
     self.failures = failures
+    self.isLoading = isLoading
     self.retry = retry
   }
 
@@ -30,7 +34,7 @@ public struct StaleNotice: View {
         }
       }
       .accessibilityElement(children: .combine)
-      RetryButton(cause.text, action: retry)
+      RetryButton(cause.text, isLoading: isLoading, action: retry)
     }
     .padding(Space.step4)
     .frame(maxWidth: .infinity, alignment: .leading)

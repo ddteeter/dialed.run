@@ -232,16 +232,19 @@ public struct WrappingRows: Layout {
     }
   }
 
-  /// No item is wider than the row, so a long one wraps its own words.
+  /// No item is wider than the row, so a long one wraps its own words. It then
+  /// measures as its longest line, so what it takes of the row is its width on
+  /// one line: the next item would stand beside its first line.
   private func rows(of subviews: Subviews, in width: CGFloat) -> [Row] {
     let items = subviews.map { view in
       let size = view.dimensions(in: ProposedViewSize(width: width, height: nil))
       return Item(
         view: view, size: CGSize(width: size.width, height: size.height),
-        baseline: size[VerticalAlignment.firstTextBaseline]
+        baseline: size[VerticalAlignment.firstTextBaseline],
+        taken: max(size.width, view.sizeThatFits(.unspecified).width)
       )
     }
-    return Wrap.rows(of: items.map { Double($0.size.width) }, in: width, gap: gap)
+    return Wrap.rows(of: items.map { Double($0.taken) }, in: width, gap: gap)
       .map { Row(items: Array(items[$0])) }
   }
 
@@ -249,6 +252,7 @@ public struct WrappingRows: Layout {
     let view: LayoutSubview
     let size: CGSize
     let baseline: CGFloat
+    let taken: CGFloat
   }
 
   private struct Row {

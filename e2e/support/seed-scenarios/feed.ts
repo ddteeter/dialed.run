@@ -113,6 +113,15 @@ const followingFeed = atHomeScenario(async (runner, world) => {
 });
 
 /**
+One more runner to follow, with one shared run and no photo.
+*/
+const followedRun = atHomeScenario(async (runner, world) => {
+  const followed = await newRunnerToFollow(world, "Trail tee", earlierToday());
+  await follow(runner, followed.userId);
+  return { runnerId: followed.userId, entryId: followed.entryId };
+});
+
+/**
  * The runner follows four others. The first three in the feed have a photo
  * each, one bright, one dark and one busy, and the last one has none, so
  * the feed scrolls every photo past what floats over it.
@@ -175,6 +184,7 @@ const yourConditions: Scenario = async (world, body) => {
 
 export const feedScenarios = [
   ["following-feed", followingFeed],
+  ["followed-run", followedRun],
   ["photo-feed", photoFeed],
   ["your-conditions", yourConditions],
 ] as const satisfies readonly (readonly [string, Scenario])[];

@@ -181,6 +181,22 @@ test("following-feed: two runners' shared runs, one with its photo", async ({
   await expectPhotoDrawn(page);
 });
 
+test("followed-run: one more run, above those the feed had", async ({
+  page,
+  baseURL,
+  seeds,
+}) => {
+  const account = await seeds.newAccount();
+  await seeds.seed("following-feed", account);
+  const id = await seeds.seed("followed-run", account);
+  await signIn(page, baseURL, account);
+  await page.goto("/feed");
+  await expect(page.locator('a[href*="/feed/entry/"]').first()).toHaveAttribute(
+    "href",
+    new RegExp(`/feed/entry/${id("entryId")}`, "u"),
+  );
+});
+
 test("photo-feed: a bright, a dark and a busy photo, each of which draws", async ({
   page,
   baseURL,

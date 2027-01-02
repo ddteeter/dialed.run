@@ -34,12 +34,30 @@ public struct KitLines: View {
                 .lettered(TypeStep.heading, .ink)
                 .multilineTextAlignment(.leading)
             }
-            MonoText(line.line, .extraSmall, in: .quiet)
+            PartedLine(line: line.line)
           }
           .accessibilityElement(children: .combine)
         }
       }
     }
+  }
+}
+
+/// A measured line, which breaks only between its parts (Round 62, 364.1). A
+/// part wider than the row breaks between its own words.
+private struct PartedLine: View {
+  let line: Forms
+
+  var body: some View {
+    WrappingRows(gap: 0) {
+      ForEach(Array(line.drawnParts.enumerated()), id: \.offset) { _, part in
+        MonoText(Forms(part), .extraSmall, in: .quiet)
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(line.said)
+    // One made here is no text until it is told so.
+    .accessibilityAddTraits(.isStaticText)
   }
 }
 

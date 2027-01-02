@@ -47,7 +47,7 @@ final class AddByLinkScreenTests: XCTestCase {
   func testAFieldThatWaitsFitsItsWordsAtEverySize() throws {
     let page = paste(in: "linkReading")
     let field = page.field("Model / name")
-    try bring(field, to: 140, on: page)
+    try page.bring(field, to: 140)
     try page.app.audit(for: [.dynamicType, .textClipped])
   }
 
@@ -57,7 +57,7 @@ final class AddByLinkScreenTests: XCTestCase {
   func testAtTheLargestTextAFieldThatWaitsShowsAllItsWords() throws {
     let page = paste(in: "linkReading", size: "UICTContentSizeCategoryAccessibilityXXXL")
     let field = page.field("Model / name")
-    try bring(field, to: 240, on: page)
+    try page.bring(field, to: 240)
     XCTAssertEqual(field.value as? String, "Waiting for the page")
     let sameWords = page.texts("Waiting for the page")
     XCTAssertFalse(sameWords.contains { $0.frame.intersects(field.frame) }, "a second text that says it")
@@ -84,6 +84,29 @@ final class AddByLinkScreenTests: XCTestCase {
     checkScreen(page.app, .addByLink, state: "add-by-link-missed")
     page.button("Add to closet").tapAtRest()
     expect(page.text(containing: "Give it a name."), "the field to fix")
+  }
+
+  /// What it says is of the page it could not read, and no other.
+  @MainActor
+  func testAnotherLinkTakesTheMissedNoticeAway() {
+    let page = paste(in: "linkMissed")
+    let reason = page.text(containing: missed)
+    expect(reason, "why it is empty")
+    page.field("Product link, optional").tapAtRest()
+    page.app.typeText("x")
+    XCTAssertTrue(reason.waitForNonExistence(timeout: .change), "the notice, gone")
+  }
+
+  /// There is nothing to choose where a category has one type (D-75).
+  @MainActor
+  func testACategoryWithOneTypeAsksForNone() {
+    let page = paste(in: "linkMissed")
+    let type = page.heading("Type")
+    expect(type, "the type of a top")
+    page.button("Category").tapAtRest()
+    page.button("Gloves").tapAtRest()
+    XCTAssertTrue(type.waitForNonExistence(timeout: .change), "the type of gloves")
+    keepScreenshot(of: page.app, "add by link, gloves")
   }
 
   /// The field cuts a long address to one line (owner, 2026-12-28), and gives
@@ -232,31 +255,6 @@ final class AddByLinkScreenTests: XCTestCase {
     keepScreenshot(of: page.app, "add by link, largest text")
   }
 
-  /// Drags the page until `element` starts near `height`. Slowly: at any more
-  /// than that the page glides on, past where it was dragged to.
-  @MainActor
-  private func bring(
-    _ element: XCUIElement, to height: Double, on page: AppPage, line: UInt = #line
-  ) throws {
-    let away = {
-      _ = try page.app.settled()
-      return element.frame.minY - height
-    }
-    for _ in 0 ..< 8 {
-      let way = try min(max(away(), -400), 400)
-      if abs(way) <= 40 {
-        return
-      }
-      let start = page.app.coordinate(withNormalizedOffset: .zero)
-        .withOffset(CGVector(dx: 8, dy: page.app.frame.midY + way / 2))
-      start.press(
-        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -way)),
-        withVelocity: .slow, thenHoldForDuration: 0.3
-      )
-    }
-    XCTAssertLessThanOrEqual(try abs(away()), 40, "how far it is from where it was dragged to", line: line)
-  }
-
   @MainActor
   private func open(
     in scenario: String, _ theme: XCUIDevice.Appearance? = nil,
@@ -281,5 +279,30 @@ final class AddByLinkScreenTests: XCTestCase {
       expect(page.button("Add to closet"), "the form")
     }
     return page
+  }
+}
+
+@MainActor
+private extension AppPage {
+  /// Drags the page until `element` starts near `height`. Slowly: at any more
+  /// than that the page glides on, past where it was dragged to.
+  func bring(_ element: XCUIElement, to height: Double, line: UInt = #line) throws {
+    let away = {
+      _ = try app.settled()
+      return element.frame.minY - height
+    }
+    for _ in 0 ..< 8 {
+      let way = try min(max(away(), -400), 400)
+      if abs(way) <= 40 {
+        return
+      }
+      let start = app.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: 8, dy: app.frame.midY + way / 2))
+      start.press(
+        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -way)),
+        withVelocity: .slow, thenHoldForDuration: 0.3
+      )
+    }
+    XCTAssertLessThanOrEqual(try abs(away()), 40, "how far it is from where it was dragged to", line: line)
   }
 }

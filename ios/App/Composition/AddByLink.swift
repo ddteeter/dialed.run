@@ -18,7 +18,9 @@ struct AddingPiece {
 }
 
 extension CompositionRoot {
-  func addingPiece(_ adding: ClosetModel.Adding, root: RootModel) -> AddingPiece {
+  func addingPiece(
+    _ adding: ClosetModel.Adding, root: RootModel, photoLanded: @escaping @MainActor () async -> Void
+  ) -> AddingPiece {
     let photos = photoQueue(limit: 1, root: root)
     let form = AddByLinkModel(
       key: newKey(), units: adding.units, pieces: adding.pieces, service: services, clock: clock,
@@ -26,7 +28,7 @@ extension CompositionRoot {
       drafts: root.drafts, askGate: { await root.askAgain() },
       photo: AddedPhoto(
         along: { try await photos.sendAlong(to: .piece(id: $0)) },
-        alone: { await photos.send(to: .piece(id: $0)) }
+        alone: { await photos.send(to: .piece(id: $0)) }, landed: photoLanded
       )
     )
     return AddingPiece(form: form, photos: photos, step: photoStep { photo in

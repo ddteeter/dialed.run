@@ -55,6 +55,10 @@ public final class ConditionsModel {
     shown?.content ?? (notice == nil ? .finding : .nothing)
   }
 
+  public var isLoading: Bool {
+    turns.isReading
+  }
+
   /// "Weather for Portland, OR, United States", over that place's answer.
   public var place: Forms? {
     shown?.place

@@ -174,6 +174,18 @@ final class ClosetScreenTests: XCTestCase {
     checkScreen(page.app, .closet, state: "closet-offline")
   }
 
+  /// The wait is only drawn, so the picture is what shows it.
+  @MainActor
+  func testTryAgainOnAnEmptyClosetShowsThatItIsWorking() {
+    let page = launchStubbed("closetOfflineThenSlow", on: "closet")
+    let retry = page.button("Try again")
+    expect(retry, "Try again")
+    retry.tapAtRest()
+    XCTAssertTrue(page.isSomethingDrawn(under: retry), "the tiles' places")
+    XCTAssertTrue(page.text(containing: "Your connection dropped.").exists, "the reason, meanwhile")
+    keepScreenshot(of: page.app, "closet, trying again")
+  }
+
   @MainActor
   func testWithNoConnectionTheCopyOnThePhoneStays() {
     let page = launchStubbed("closetOffTheShelf", on: "closet")
