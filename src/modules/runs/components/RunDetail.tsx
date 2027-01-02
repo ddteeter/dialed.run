@@ -3,7 +3,7 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import type { Units } from "../../../lib/contracts";
-import { dayLabel } from "../../../lib/dates";
+import { dayLabelWithYear } from "../../../lib/dates";
 import { runClockLabel } from "../run-clock";
 import { distanceForms, paceForms } from "../../../lib/contracts/measures";
 import { ACTION_PRIMARY, dotted, Mono, Spoken } from "../../../ui";
@@ -32,8 +32,11 @@ const SOURCE_WORDS: Readonly<
  * dot drawn and a comma said, as VerdictForm's header says its own
  * (#1639 A10), with the source said in words.
  */
-function whenLine(run: RunSummary): { shown: string; said: string } {
-  const day = dayLabel(run.startedAt, run.clockZone);
+function whenLine(
+  run: RunSummary,
+  now: number,
+): { shown: string; said: string } {
+  const day = dayLabelWithYear(run.startedAt, run.clockZone, now);
   const time = runClockLabel(run.startedAt, run.clockZone);
   const source = SOURCE_WORDS[run.source];
   return {
@@ -49,14 +52,16 @@ function whenLine(run: RunSummary): { shown: string; said: string } {
  */
 export function RunTitle({
   run,
+  now,
 }: Readonly<{
   run: Pick<RunSummary, "startedAt" | "clockZone">;
+  now: number;
 }>): JSX.Element {
   // Both halves whole, so no reader joins "Run" and ", Sat" with a space.
   return (
     <Spoken
       shown="Run"
-      said={`Run, ${dayLabel(run.startedAt, run.clockZone)}`}
+      said={`Run, ${dayLabelWithYear(run.startedAt, run.clockZone, now)}`}
     />
   );
 }
@@ -64,6 +69,10 @@ export function RunTitle({
 export interface RunDetailProps {
   run: RunSummary;
   units: Units;
+  /**
+  The loader's clock: a run of another year shows its year.
+  */
+  now: number;
   actions: ConditionsActions;
 }
 
@@ -77,6 +86,7 @@ export interface RunDetailProps {
 export function RunDetail({
   run,
   units,
+  now,
   actions,
 }: Readonly<RunDetailProps>): JSX.Element {
   const router = useRouter();
@@ -90,7 +100,7 @@ export function RunDetail({
         className="flex flex-col gap-2 border-b border-hairline pb-4"
       >
         <Mono step="xs" className="text-muted">
-          <Spoken {...whenLine(run)} />
+          <Spoken {...whenLine(run, now)} />
         </Mono>
         <p className="m-0 flex items-baseline gap-3">
           <span className="font-display text-display uppercase">

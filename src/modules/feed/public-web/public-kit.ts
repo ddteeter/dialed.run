@@ -18,7 +18,8 @@
  * units of their own, so the runner's are used (`unitsFor`), and the day
  * is where the run was: its observation's zone (R-96, as every run date
  * the app shows), else the runner's own place's zone, else UTC. A day,
- * never a time (D-151).
+ * never a time (D-151), with its year when that is not this year's on the
+ * same clock (Round 74 #442).
  */
 import { and, eq } from "drizzle-orm";
 
@@ -40,8 +41,9 @@ import {
 } from "../../../lib/contracts/measures";
 import { precipWord, precipClassOf } from "../../../lib/contracts/temperature";
 import { entryCacheTag } from "../../../lib/cache-tags";
-import { runDayOf } from "../../../lib/dates";
+import { dayLabel, dayLabelWithYear, runZoneOf } from "../../../lib/dates";
 import { ulidSchema } from "../../../lib/ids";
+import { nowSeconds } from "../../../lib/now";
 import { firstRowWhere } from "../../../lib/sql/keyed-read";
 import {
   type EntryCardData,
@@ -78,11 +80,18 @@ type Run = typeof runs.$inferSelect;
 export interface PublicKitRead {
   readonly kit: PublicKit;
   readonly runnerId: string;
+  /**
+   * The day as the share card draws it, never with its year: Round 74 #442
+   * names the page, not the card, and a card's version is what it shows, so
+   * a year would give every old card a new URL each January.
+   */
+  readonly cardDay: string;
 }
 
 export async function publicKitRead(
   entryId: string,
   report: typeof captureException = captureException,
+  now = nowSeconds(),
 ): Promise<PublicKitRead | undefined> {
   // A path that is not an id is a kit that never existed, without a read.
   const id = ulidSchema.safeParse(entryId);
@@ -119,10 +128,12 @@ export async function publicKitRead(
   ]);
   const conditions = observed.get(run.id);
   const verdict = verdictOf(entry.verdict);
+  const zone = runZoneOf(conditions?.timeZone, runner.timeZone);
+  const cardDay = dayLabel(run.startedAt, zone);
   const kit = {
     entryId: entry.id,
     handle: runner.username,
-    day: runDayOf(run.startedAt, conditions?.timeZone, runner.timeZone),
+    day: dayLabelWithYear(run.startedAt, zone, now),
     ...conditionsOf(conditions, entry.verdict, units),
     ...(verdict !== undefined && { verdict }),
     ...statsOf(run, units),
@@ -130,8 +141,9 @@ export async function publicKitRead(
     pieces,
   };
   return {
-    kit: { ...kit, cardVersion: await versionOf(entryCardOf(kit)) },
+    kit: { ...kit, cardVersion: await versionOf(entryCardOf(kit, cardDay)) },
     runnerId: entry.userId,
+    cardDay,
   };
 }
 
@@ -243,6 +255,7 @@ async function piecesOf(
  */
 export function entryCardOf(
   kit: Omit<PublicKit, "cardVersion">,
+  day: string,
 ): EntryCardData {
   const stats = [
     `${kit.distance.value} ${kit.distance.unit}`,
@@ -252,7 +265,7 @@ export function entryCardOf(
   ];
   return {
     handle: kit.handle,
-    day: kit.day,
+    day,
     ...(kit.conditions !== undefined && {
       conditions: {
         feelsLike: kit.conditions.feelsLike,
@@ -336,7 +349,7 @@ export async function publicKitCardResponse(
   return kitCardResponse(request, entryId, {
     ...(read !== undefined && {
       found: {
-        card: entryCardOf(read.kit),
+        card: entryCardOf(read.kit, read.cardDay),
         version: read.kit.cardVersion,
       },
     }),

@@ -1,12 +1,13 @@
 import { measuredLine } from "../../lib/contracts/measures";
 import { counted } from "../../lib/counted";
 import type { Units } from "../../lib/contracts/profile";
-import { dayLabel, isTimeZone } from "../../lib/dates";
+import { dayLabel, dayLabelWithYear, isTimeZone } from "../../lib/dates";
 
 /**
  * When a post's run happened, as E1's author line says it: `2h ago`,
- * `Yesterday · 5:40 PM`, `Mon · 7:15 PM`, or the date past a week. Uppercase
- * is CSS's, so the text stays in normal case for a screen reader.
+ * `Yesterday · 5:40 PM`, `Mon · 7:15 PM`, or the date past a week, with its
+ * year when it is another year's (Round 74 #442). Uppercase is CSS's, so the
+ * text stays in normal case for a screen reader.
  *
  * **Yesterday** is by the calendar, not by 24 hours: a run at 11pm seen at 7am
  * is yesterday's, and "8h ago" would hide that.
@@ -65,6 +66,7 @@ function dayPart(
   epochSeconds: number,
   daysBack: number,
   timeZone: string,
+  now: number,
 ): string {
   if (daysBack === 1) return "Yesterday";
   if (daysBack < WEEK_DAYS) {
@@ -73,7 +75,7 @@ function dayPart(
       weekday: "short",
     }).format(new Date(epochSeconds * 1000));
   }
-  return dayLabel(epochSeconds, timeZone);
+  return dayLabelWithYear(epochSeconds, timeZone, now);
 }
 
 /**
@@ -130,21 +132,22 @@ export function postedLabel(
   const daysBack =
     dayNumber(nowEpochSeconds, zone) - dayNumber(epochSeconds, zone);
   if (daysBack === 0) return agoLabel(nowEpochSeconds - epochSeconds);
-  const day = dayPart(epochSeconds, daysBack, zone);
+  const day = dayPart(epochSeconds, daysBack, zone, nowEpochSeconds);
   const time = clockIn(epochSeconds, zone);
   return { shown: `${day}${BOUND_SEPARATOR}${time}`, said: `${day}, ${time}` };
 }
 
 /**
  * When a run was, absolutely, for D's run strip: `Tue Sep 22 · 6:30 AM`, its
- * dot said as a comma.
+ * dot said as a comma. A run of another year has its year after the day.
  */
 export function runWhenLabel(
   epochSeconds: number,
+  now: number,
   timeZone?: string,
 ): { shown: string; said: string } {
   const zone = zoneOf(timeZone);
-  const day = dayLabel(epochSeconds, zone);
+  const day = dayLabelWithYear(epochSeconds, zone, now);
   const time = clockIn(epochSeconds, zone);
   return { shown: `${day} · ${time}`, said: `${day}, ${time}` };
 }

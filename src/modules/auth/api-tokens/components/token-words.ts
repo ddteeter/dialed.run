@@ -2,7 +2,7 @@
 What API tokens says about a token, with its dates on the runner's clock.
 */
 import { API_TOKEN_SCOPE_WORDS } from "../../../../lib/contracts/api-tokens";
-import { isoCalendarDay, monthDayLabel } from "../../../../lib/dates";
+import { monthDayLabelWithYear } from "../../../../lib/dates";
 import type { ApiTokenView } from "../view";
 
 /**
@@ -14,11 +14,7 @@ export function tokenDay(
   zone: string | undefined,
   now: number,
 ): string {
-  const year = isoCalendarDay(at, zone).slice(0, 4);
-  const day = monthDayLabel(at, zone);
-  return year === isoCalendarDay(now, zone).slice(0, 4)
-    ? day
-    : `${day}, ${year}`;
+  return monthDayLabelWithYear(at, zone, now);
 }
 
 export function hasExpired(token: ApiTokenView, now: number): boolean {

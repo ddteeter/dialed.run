@@ -29,6 +29,10 @@ import {
 
 const MILES: Units = { temp: "f", distance: "mi" };
 
+// The fixture's run is Sat Aug 29, 2026.
+const IN_2026 = Date.UTC(2026, 11, 31) / 1000;
+const IN_2027 = Date.UTC(2027, 0, 2) / 1000;
+
 async function openSheet(
   user: ReturnType<typeof userEvent.setup>,
 ): Promise<HTMLElement> {
@@ -41,12 +45,18 @@ function detail(
   {
     actions = {},
     units = MILES,
-  }: { actions?: Partial<ConditionsActions>; units?: Units } = {},
+    now = IN_2026,
+  }: {
+    actions?: Partial<ConditionsActions>;
+    units?: Units;
+    now?: number;
+  } = {},
 ) {
   return (
     <RunDetail
       run={run}
       units={units}
+      now={now}
       actions={{
         setConditions: actions.setConditions ?? (() => Promise.resolve(true)),
         retryWeather: actions.retryWeather ?? (() => Promise.resolve(true)),
@@ -191,6 +201,7 @@ describe("R: a run before its kit", () => {
       <h1 className="uppercase">
         <RunTitle
           run={runSummary({ conditions: undefined, clockZone: undefined })}
+          now={IN_2026}
         />
       </h1>,
     );
@@ -214,11 +225,31 @@ describe("R: a run before its kit", () => {
             startedAt: Math.floor(Date.UTC(2026, 7, 30, 3) / 1000),
             clockZone: "America/Los_Angeles",
           })}
+          now={IN_2026}
         />
       </h1>,
     );
 
     expect(screen.getByRole("heading")).toHaveAccessibleName("Run, Sat Aug 29");
+  });
+
+  it("has its year in the strip and the heading once it is another year's (Round 74 #442)", async () => {
+    const run = runSummary();
+    await renderWithRouter(
+      <>
+        <h1>
+          <RunTitle run={run} now={IN_2027} />
+        </h1>
+        {detail(run, { now: IN_2027 })}
+      </>,
+    );
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      "Run, Sat Aug 29, 2026",
+    );
+    const when = region("run-strip").querySelector("span");
+    expect(drawnText(when)).toBe("Sat Aug 29, 2026 · 6:04 AM · File");
+    expect(saidText(when)).toBe("Sat Aug 29, 2026, 6:04 AM, from a file");
   });
 
   it("says the kit is what it is waiting for, and asks for it in the log verb", async () => {

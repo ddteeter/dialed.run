@@ -85,6 +85,7 @@ function populated(uploadPhoto = vi.fn()): ReactElement {
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={detail}
       retire={vi.fn()}
       unretire={vi.fn()}
@@ -100,6 +101,7 @@ function withVisibility(visibility: typeof item.visibility): ReactElement {
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={{ ...detail, item: { ...item, visibility } }}
       retire={vi.fn()}
       unretire={vi.fn()}
@@ -142,6 +144,7 @@ function linked(
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={{
         ...detail,
         item: { ...item, ...changes.item },
@@ -370,6 +373,7 @@ function words(
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={{
         ...detail,
         item: { ...item, ...own },
@@ -550,6 +554,7 @@ function withCorrection(
   const element = (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={{
         ...detail,
         item: {

@@ -109,6 +109,7 @@ function garment({
   return (
     <GarmentDetail
       units={{ temp: "c", distance: "km" }}
+      now={1_789_257_000}
       detail={detail(overrides)}
       retire={nothing}
       unretire={nothing}
@@ -271,6 +272,20 @@ describe("GarmentDetail: identity", () => {
     const kicker = part("identity").querySelector("p");
     expect(drawnText(kicker)).toBe("Top · [Generic] · [Retired]");
     expect(saidText(kicker)).toBe("Top, Generic, Retired");
+  });
+
+  it("has the year in the retired tag once it is another year's (Round 74 #442)", async () => {
+    await renderWithRouter(
+      garment({
+        overrides: {
+          item: wardrobeItem({ retired: true, retiredAt: 1_789_257_000 }),
+        },
+        props: { now: Date.UTC(2027, 0, 2) / 1000 },
+      }),
+    );
+    const kicker = part("identity").querySelector("p");
+    expect(drawnText(kicker)).toBe("Top · [Retired Sep 12, 2026]");
+    expect(saidText(kicker)).toBe("Top, Retired Sep 12, 2026");
   });
 
   it("dates the retired tag, month first, in the runner's home zone, never the device's (#1618)", async () => {

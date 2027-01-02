@@ -243,6 +243,7 @@ async function detailFor(isUnderReview: boolean) {
       noticeBand={NoticeBand}
       deletePhoto={() => Promise.resolve()}
       units={MILES}
+      now={1_755_000_000}
       entry={entry(isUnderReview)}
       viewerId="01USER"
       shouldPromptVerdict={false}

@@ -42,12 +42,13 @@ const CORRECTION = {
 };
 
 function GarmentDetailPage() {
-  const { detail, units, bell } = Route.useLoaderData();
+  const { detail, units, bell, now } = Route.useLoaderData();
   return (
     <BelledLayout {...bell}>
       <GarmentDetail
         detail={detail}
         units={units}
+        now={now}
         // Feed's (the band is the run's weather), asked for by round 26's
         // delete sheet when it opens — never with the page (task 128).
         bandCount={garmentBandCountQuery}

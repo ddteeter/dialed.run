@@ -124,7 +124,7 @@ import {
   matchedConditions,
   sameConditionsSaid,
 } from "../../src/modules/feed/consensus/conditions-words";
-import { postedLabel } from "../../src/modules/feed/posted";
+import { type Posted, postedLabel } from "../../src/modules/feed/posted";
 import { photoVectors } from "./photo-vectors";
 import { verdictHue, verdictTextHue } from "../../src/ui/verdict-hue";
 import {
@@ -934,6 +934,17 @@ const RANGES = [
 ];
 
 /**
+ * A posted line as the app says it: with no year. The website shows one for
+ * a run of another year, and the owner put the website first (#2605).
+ * Taking this away is the first step of the app's half: its tests then ask
+ * for the year.
+ */
+function withoutYear({ shown, said }: Posted): Posted {
+  const year = /, \d{4}\b/u;
+  return { shown: shown.replace(year, ""), said: said.replace(year, "") };
+}
+
+/**
  * A post's posted line and its weather.
  */
 function feed(): Readonly<Record<string, readonly Vector[]>> {
@@ -944,7 +955,9 @@ function feed(): Readonly<Record<string, readonly Vector[]>> {
           epochSeconds: nowEpochSeconds - age,
           nowEpochSeconds,
           timeZone,
-          ...postedLabel(nowEpochSeconds - age, nowEpochSeconds, timeZone),
+          ...withoutYear(
+            postedLabel(nowEpochSeconds - age, nowEpochSeconds, timeZone),
+          ),
         })),
       ),
     ),

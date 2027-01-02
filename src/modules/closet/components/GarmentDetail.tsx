@@ -270,10 +270,12 @@ function IdentityKicker({
   item,
   isGeneric,
   homeZone,
+  now,
 }: Readonly<{
   item: WardrobeItemRow;
   isGeneric: boolean;
   homeZone: string | undefined;
+  now: number;
 }>): JSX.Element {
   const words = [
     kindLabel(item.category, typeOf(item.category, item.type)),
@@ -302,7 +304,7 @@ function IdentityKicker({
             <Dot />
           </Mono>
           <Bracketed step="xs" className="font-semibold text-ink">
-            {retiredLabel(item.retiredAt, homeZone)}
+            {retiredLabel(item.retiredAt, homeZone, now)}
           </Bracketed>
         </>
       ) : undefined}
@@ -489,6 +491,10 @@ type GarmentDetailProps = Readonly<{
   mileage, as the closet's tile has them.
   */
   units: Units;
+  /**
+  The loader's clock: a date retired in another year shows its year.
+  */
+  now: number;
   retire: (input: { data: { itemId: string } }) => Promise<unknown>;
   unretire: (input: { data: { itemId: string } }) => Promise<unknown>;
   remove: (input: { data: { itemId: string } }) => Promise<unknown>;
@@ -913,6 +919,7 @@ export function GarmentDetail({
   photoChecking,
   bandCount = noBandCount,
   units,
+  now,
   correction,
 }: GarmentDetailProps) {
   const { item, isGeneric } = detail;
@@ -952,6 +959,7 @@ export function GarmentDetail({
           item={item}
           isGeneric={isGeneric}
           homeZone={detail.homeZone}
+          now={now}
         />
         <h1 id={labelId} className="m-0 font-display text-title">
           {label}

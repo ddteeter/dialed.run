@@ -60,6 +60,10 @@ const FLAG_MARK: Readonly<Record<"too_much" | "not_enough", string>> = {
  * Report is a quiet foot link, never in the header, whose slot is for back.
  */
 export interface EntryDetailProps {
+  /**
+  The loader's clock: a run of another year shows its year.
+  */
+  now: number;
   entry: Entry;
   /**
   Who is looking — the heading is "Your run" for the author, the author's
@@ -114,6 +118,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
     recordPrompted,
     setUseful,
     units,
+    now,
     reportAffordance,
     noticeBand: NoticeBand,
     deletePhoto,
@@ -199,7 +204,7 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         onNoneLeft={heading.restore}
       />
 
-      <RunStrip entry={entry} units={units} showBadge={!isAsking} />
+      <RunStrip entry={entry} units={units} now={now} showBadge={!isAsking} />
 
       {isAsking ? (
         <Link
@@ -308,8 +313,14 @@ function tagsOf(stored: readonly string[]): EntryTag[] {
 function RunStrip({
   entry,
   units,
+  now,
   showBadge,
-}: Readonly<{ entry: Entry; units: Units; showBadge: boolean }>) {
+}: Readonly<{
+  entry: Entry;
+  units: Units;
+  now: number;
+  showBadge: boolean;
+}>) {
   const conditions = stripConditions(entry.conditions, entry.indoor, units);
   const pace = paceForms(entry.durationS, entry.distanceM, units.distance);
   return (
@@ -321,6 +332,7 @@ function RunStrip({
         <Spoken
           {...runWhenLabel(
             entry.startedAt,
+            now,
             runZoneOf(entry.conditions?.timeZone, entry.runnerZone),
           )}
         />

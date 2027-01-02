@@ -70,7 +70,7 @@ export interface PublicKit {
   */
   readonly handle: string;
   /**
-  The run's day where it was run, never a time: "Sat Oct 18".
+  The run's day where it was run, never a time: "Sat Oct 18", or "Sat Oct 18, 2025".
   */
   readonly day: string;
   /**

@@ -49,6 +49,11 @@ function core() {
 Sat Oct 18 2025, 03:30 UTC — Fri Oct 17 in Chicago, Sat Oct 18 in Tokyo.
 */
 const STARTED = Date.UTC(2025, 9, 18, 3, 30) / 1000;
+/**
+A minute each side of New Year's midnight in Chicago.
+*/
+const LAST_OF_THE_YEAR = Date.UTC(2026, 0, 1, 5, 59) / 1000;
+const FIRST_OF_THE_NEXT = Date.UTC(2026, 0, 1, 6, 1) / 1000;
 const LAT = 44.98;
 const LNG = -93.27;
 
@@ -188,11 +193,20 @@ async function digestOf(response: Response): Promise<string> {
 }
 
 /**
-The kit alone, for a test that reads one field of it.
+The kit alone as read on its run's day, for a test of one field of it.
 */
 async function kitOf(entryId: string) {
-  const read = await publicKitRead(entryId);
+  const read = await publicKitRead(entryId, vi.fn(), STARTED);
   return read?.kit;
+}
+
+/**
+The card's words for a kit that is public.
+*/
+async function cardOf(entryId: string) {
+  const read = await publicKitRead(entryId);
+  if (read === undefined) throw new Error("expected a public kit");
+  return entryCardOf(read.kit, read.cardDay);
 }
 
 async function resetAll(): Promise<void> {
@@ -218,7 +232,7 @@ describe("publicKitRead: a public kit", () => {
   it("shows exactly the fields D-151 lists, in the runner's units, on the run's day", async () => {
     const { runner, handle, entryId, garments } = await fullyPopulated();
 
-    const read = await publicKitRead(entryId);
+    const read = await publicKitRead(entryId, vi.fn(), STARTED);
 
     expect(read?.runnerId).toBe(runner);
     expect(read?.kit.cardVersion).toMatch(/^[0-9a-f]{16}$/u);
@@ -424,9 +438,22 @@ describe("publicKitRead: a public kit", () => {
       unit: "mi",
       said: { unit: "miles" },
     });
-    expect(kit === undefined ? undefined : entryCardOf(kit).stats).toBe(
-      "0.0 mi · 30:00",
-    );
+    const card = await cardOf(entryId);
+    expect(card.stats).toBe("0.0 mi · 30:00");
+  });
+
+  it("has its year once the run's own calendar is in another, and its card stays as it was (Round 74 #442)", async () => {
+    const { entryId } = await fullyPopulated();
+
+    // Each side of midnight on New Year's Eve where the run was: UTC is in
+    // the new year at both.
+    const before = await publicKitRead(entryId, vi.fn(), LAST_OF_THE_YEAR);
+    const after = await publicKitRead(entryId, vi.fn(), FIRST_OF_THE_NEXT);
+
+    expect(before?.kit.day).toBe("Fri Oct 17");
+    expect(after?.kit.day).toBe("Fri Oct 17, 2025");
+    expect(after?.cardDay).toBe("Fri Oct 17");
+    expect(after?.kit.cardVersion).toBe(before?.kit.cardVersion);
   });
 
   it("credits a reading only when it is Visual Crossing's", async () => {
@@ -651,12 +678,10 @@ describe("publicKitHeaders (design 163, D-154)", () => {
 
 describe("the card (round 41 #86e)", () => {
   it("shows the handle, day, conditions, verdict, stats, models and credit — never the caption", async () => {
-    const { entryId } = await fullyPopulated();
-    const kit = await kitOf(entryId);
-    if (kit === undefined) throw new Error("expected a public kit");
+    const { handle, entryId } = await fullyPopulated();
 
-    expect(entryCardOf(kit)).toStrictEqual({
-      handle: kit.handle,
+    expect(await cardOf(entryId)).toStrictEqual({
+      handle,
       day: "Fri Oct 17",
       conditions: { feelsLike: "38°", sky: "damp" },
       verdict: -1,
@@ -673,10 +698,8 @@ describe("the card (round 41 #86e)", () => {
 
   it("drops the stats a run does not have, and owes no credit without conditions", async () => {
     const entryId = await bareKit(undefined);
-    const kit = await kitOf(entryId);
-    if (kit === undefined) throw new Error("expected a public kit");
 
-    const card = entryCardOf(kit);
+    const card = await cardOf(entryId);
     expect(card.stats).toBe("3.1 mi · 30:00 · 9:39 /mi");
     expect(card).not.toHaveProperty("conditions");
     expect(card).not.toHaveProperty("verdict");

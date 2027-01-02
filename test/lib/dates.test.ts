@@ -4,7 +4,9 @@ import {
   calendarDay,
   clockLabel,
   dayLabel,
+  dayLabelWithYear,
   monthDayLabel,
+  monthDayLabelWithYear,
   dayTimeLabel,
   isTimeZone,
   isoCalendarDay,
@@ -60,6 +62,50 @@ describe("monthDayLabel", () => {
   it("drops the weekday, in the runner's zone when given one", () => {
     expect(monthDayLabel(LATE_ON_THE_21ST, "UTC")).toBe("Sep 21");
     expect(monthDayLabel(LATE_ON_THE_21ST, "Asia/Tokyo")).toBe("Sep 22");
+  });
+});
+
+describe("dayLabelWithYear and monthDayLabelWithYear (Round 74 #442)", () => {
+  // 03:00 UTC on Jan 1, 2027: the new year in UTC, still 2026 in Chicago.
+  const NEW_YEAR_UTC = Math.floor(Date.UTC(2027, 0, 1, 3) / 1000);
+
+  it("leaves the year out of a day in this one", () => {
+    expect(dayLabelWithYear(LATE_ON_THE_21ST, "UTC", EARLY_ON_THE_22ND)).toBe(
+      "Mon Sep 21",
+    );
+    expect(
+      monthDayLabelWithYear(LATE_ON_THE_21ST, "UTC", EARLY_ON_THE_22ND),
+    ).toBe("Sep 21");
+  });
+
+  it("adds it from Jan 1, not after twelve months, by the zone's calendar", () => {
+    expect(dayLabelWithYear(LATE_ON_THE_21ST, "UTC", NEW_YEAR_UTC)).toBe(
+      "Mon Sep 21, 2026",
+    );
+    expect(monthDayLabelWithYear(LATE_ON_THE_21ST, "UTC", NEW_YEAR_UTC)).toBe(
+      "Sep 21, 2026",
+    );
+    expect(
+      dayLabelWithYear(LATE_ON_THE_21ST, "America/Chicago", NEW_YEAR_UTC),
+    ).toBe("Mon Sep 21");
+    expect(
+      monthDayLabelWithYear(LATE_ON_THE_21ST, "America/Chicago", NEW_YEAR_UTC),
+    ).toBe("Sep 21");
+  });
+
+  it("reads the day's own year in the zone as well", () => {
+    // The same instant is Dec 31 in Chicago and Jan 1 in UTC.
+    const inJune = Math.floor(Date.UTC(2027, 5, 1) / 1000);
+    expect(monthDayLabelWithYear(NEW_YEAR_UTC, "America/Chicago", inJune)).toBe(
+      "Dec 31, 2026",
+    );
+    expect(monthDayLabelWithYear(NEW_YEAR_UTC, "UTC", inJune)).toBe("Jan 1");
+  });
+
+  it("adds it to a day in a year to come", () => {
+    expect(dayLabelWithYear(NEW_YEAR_UTC, "UTC", LATE_ON_THE_21ST)).toBe(
+      "Fri Jan 1, 2027",
+    );
   });
 });
 

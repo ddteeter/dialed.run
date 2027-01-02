@@ -31,6 +31,7 @@ import { BelledLayout } from "../../modules/notifications/components/BelledLayou
 import { bellStateFn } from "../../modules/notifications/functions";
 import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { runZoneOf } from "../../lib/dates";
+import { nowSeconds } from "../../lib/now";
 
 export const Route = createFileRoute("/feed/entry/$entryId")({
   head: noindexHead,
@@ -56,14 +57,23 @@ export const Route = createFileRoute("/feed/entry/$entryId")({
         shouldPromptForVerdictQuery({ data: { entryId: params.entryId } }),
       ),
     ]);
-    return { entry, viewerId, units, bell, removals, shouldPromptVerdict };
+    return {
+      entry,
+      viewerId,
+      units,
+      bell,
+      removals,
+      shouldPromptVerdict,
+      // Read once here, so the server and the browser agree on the year.
+      now: nowSeconds(),
+    };
   },
   component: EntryDetailPage,
 });
 
 function EntryDetailPage() {
   const { entryId } = Route.useParams();
-  const { entry, shouldPromptVerdict, units, viewerId, bell, removals } =
+  const { entry, shouldPromptVerdict, units, viewerId, bell, removals, now } =
     Route.useLoaderData();
   const navigate = useNavigate();
   const leaveChanged = useLeaveChanged();
@@ -76,6 +86,7 @@ function EntryDetailPage() {
         entry={entry}
         viewerId={viewerId}
         units={units}
+        now={now}
         shouldPromptVerdict={shouldPromptVerdict}
         piecesSaved={saved}
         recordPrompted={recordVerdictPromptedAction}

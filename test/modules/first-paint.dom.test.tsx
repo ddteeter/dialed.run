@@ -65,6 +65,7 @@ describe("the status region on first paint", () => {
         noticeBand={NoticeBand}
         deletePhoto={() => Promise.resolve()}
         units={MILES}
+        now={NOW}
         viewerId="01STRANGER"
         shouldPromptVerdict={false}
         recordPrompted={done}

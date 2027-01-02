@@ -213,6 +213,12 @@ test("what differs between runs is normalized, and structure is not", () => {
   expect(normalize("@trail_7 2h ago · 6:04 AM, SAT AUG 29")).toBe(
     "@trail_# :when · #:#, :day :month #",
   );
+  // The same run in January, when its year shows; a date with no weekday
+  // keeps its year.
+  expect(normalize("SAT AUG 29, 2026 · 6:04 AM; Sat Aug 29, 6.2 miles")).toBe(
+    ":day :month # · #:#; :day :month #, #.# miles",
+  );
+  expect(normalize("Retired Sep 12, 2025")).toBe("Retired :month #, #");
   expect(normalize("Yesterday · 6:04 AM; 15m ago")).toBe(":when · #:#; :when");
   // Said in words as well as drawn (#1633 A53), one or many.
   expect(

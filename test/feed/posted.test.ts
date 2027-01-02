@@ -4,6 +4,7 @@ import {
   entryReportLabel,
   plainSpaces,
   postedLabel,
+  runWhenLabel,
 } from "../../src/modules/feed/posted";
 import { stripConditions } from "../../src/modules/feed/conditions/strip";
 import { pointConditions } from "./conditions-fixture";
@@ -111,6 +112,45 @@ describe("postedLabel", () => {
     expect(postedLabel(NOON - DAY, NOON)).toStrictEqual({
       shown: dayAt("Yesterday", "12:00 PM"),
       said: "Yesterday, 12:00 PM",
+    });
+  });
+});
+
+describe("a run of another year (Round 74 #442)", () => {
+  const AUG_29 = Date.UTC(2026, 7, 29, 6, 30) / 1000;
+
+  it("has its year after the day in the feed, drawn and said", () => {
+    const newYears = Date.UTC(2027, 0, 1) / 1000;
+    expect(postedLabel(AUG_29, newYears - 1)).toStrictEqual({
+      shown: dayAt("Sat Aug 29", "6:30 AM"),
+      said: "Sat Aug 29, 6:30 AM",
+    });
+    expect(postedLabel(AUG_29, newYears)).toStrictEqual({
+      shown: dayAt("Sat Aug 29, 2026", "6:30 AM"),
+      said: "Sat Aug 29, 2026, 6:30 AM",
+    });
+  });
+
+  it("keeps Yesterday and the weekday inside a week, whichever year they fall in", () => {
+    const jan2 = Date.UTC(2027, 0, 2, 12) / 1000;
+    expect(drawn(jan2 - 2 * DAY, jan2)).toBe(dayAt("Thu", "12:00 PM"));
+    const jan1 = jan2 - DAY;
+    expect(drawn(jan1 - DAY, jan1)).toBe(dayAt("Yesterday", "12:00 PM"));
+    expect(drawn(jan2 - 7 * DAY, jan2)).toBe(
+      dayAt("Sat Dec 26, 2026", "12:00 PM"),
+    );
+  });
+
+  it("has it on the run's own page too, by the run's calendar", () => {
+    // 05:00 UTC on Jan 1 is still Dec 31 in Chicago.
+    const eve = Date.UTC(2027, 0, 1, 5) / 1000;
+    expect(runWhenLabel(AUG_29, eve, "America/Chicago")).toStrictEqual({
+      shown: "Sat Aug 29 · 1:30 AM",
+      said: "Sat Aug 29, 1:30 AM",
+    });
+    expect(runWhenLabel(AUG_29, eve)).toStrictEqual({
+      shown: "Sat Aug 29, 2026 · 6:30 AM",
+      said: "Sat Aug 29, 2026, 6:30 AM",
     });
   });
 });

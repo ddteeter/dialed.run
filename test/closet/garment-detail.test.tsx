@@ -48,6 +48,7 @@ async function renderedMarkup(
     component: () => (
       <GarmentDetail
         units={{ temp: "c", distance: "km" }}
+        now={1_789_257_000}
         detail={detail}
         retire={vi.fn()}
         unretire={vi.fn()}

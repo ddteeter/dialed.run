@@ -82,6 +82,9 @@ export function normalize(phrase: string): string {
       .replaceAll(/[0-9A-HJKMNP-TV-Z]{4}…[0-9A-HJKMNP-TV-Z]{4}/gu, ":id")
       .replaceAll(DAY_NAME, ":day")
       .replaceAll(MONTH_NAME, ":month")
+      // A run of another year shows its year (Round 74 #442), so the same
+      // journey's old run has one in January and none in December.
+      .replaceAll(/(:day :month \d{1,2}), \d{4}\b/gu, "$1")
       // A heading's level and a list item's place are structure, not data.
       .replaceAll(/(?<!level |position |set size |\d)\d+/gu, "#")
       .replaceAll(/#:# ?[AP]M/gu, "#:#")

@@ -38,6 +38,9 @@ type Item = Entry["items"][number];
  */
 const OWNER = "01USER";
 
+// The day after the fixture's run.
+const IN_2025 = Date.UTC(2025, 7, 13) / 1000;
+
 function entry(overrides: Partial<Entry> = {}): Entry {
   return {
     id: "01ENTRY",
@@ -115,6 +118,7 @@ function detail({
     setUseful?: SetUsefulFn;
     report?: boolean;
     piecesSaved?: boolean;
+    now?: number;
   };
 } = {}) {
   return (
@@ -122,6 +126,7 @@ function detail({
       noticeBand={NoticeBand}
       deletePhoto={() => Promise.resolve()}
       units={MILES}
+      now={options.now ?? IN_2025}
       entry={entry(overrides)}
       viewerId={"viewerId" in options ? options.viewerId : "01STRANGER"}
       shouldPromptVerdict={options.shouldPrompt ?? false}
@@ -299,6 +304,16 @@ describe("EntryDetail: the run strip", () => {
     expect(screen.getByText("8 minutes 40 seconds per mile")).toHaveClass(
       "sr-only",
     );
+  });
+
+  it("has the year of a run of another year, drawn and said (Round 74 #442)", async () => {
+    await renderFeedScreen(
+      detail({ options: { now: Date.UTC(2026, 0, 1) / 1000 } }),
+    );
+
+    const strip = part("run-strip");
+    expect(drawnText(strip)).toBe("Tue Aug 12, 2025 · 6:30 AM5.0mi8:40 /mi");
+    expect(saidText(strip)).toMatch(/^Tue Aug 12, 2025, 6:30 AM5\.0 miles/u);
   });
 
   it("reads a run with no zone of its own in its runner's (#925)", async () => {
@@ -576,6 +591,7 @@ function AfterDelete({
         return Promise.resolve();
       }}
       units={MILES}
+      now={IN_2025}
       entry={entry({ photoKeys })}
       viewerId={OWNER}
       shouldPromptVerdict={false}
