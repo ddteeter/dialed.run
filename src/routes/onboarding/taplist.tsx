@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../lib/browser/use-leave-changed";
 import { requireSession } from "../../modules/auth/functions";
 import { addFromTapListFn } from "../../modules/closet/functions";
 import { TapListForm } from "../../modules/onboarding/components/TapListForm";
@@ -19,12 +20,12 @@ export const Route = createFileRoute("/onboarding/taplist")({
 
 function TapListPage() {
   const { starter } = Route.useLoaderData();
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   // Both Next and Skip land on P2.5, which is itself skippable — the flow
   // is a chain of offers, not a funnel with a gate in it.
   // Saved hands back the navigation, so Save keeps working until P2.5 is
   // up (#1254); Skip is a press with nothing to wait on.
-  const next = () => navigate({ to: "/onboarding/name" });
+  const next = () => leaveChanged({ to: "/onboarding/name" });
   const done = () => {
     void next();
   };

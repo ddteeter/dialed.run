@@ -46,6 +46,12 @@ Navigation uses TanStack's typed `Link`/`navigate`. A raw string URL in
 `href`, `action`, `fetch` or `window.location` is a lint error. Server functions are imported and
 called, never addressed by URL.
 
+A page left after a save leaves with `useLeaveChanged`
+(`src/lib/browser/use-leave-changed.ts`): the router draws a visited page's
+kept copy first, so a plain `useNavigate` shows the next page as it was
+before the save. `test/architecture/leave-after-save.node.test.ts` lists the
+files that navigate by hand, each with why (#2566).
+
 ## How a route reaches a module
 
 Through four entries only (design 255, `routes-enter-through-doors`):

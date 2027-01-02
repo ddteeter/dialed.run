@@ -1,9 +1,6 @@
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 
+import { useLeaveChanged } from "../../../lib/browser/use-leave-changed";
 import { HandleForm } from "../../../modules/account/handles/components/HandleForm";
 import { claimUsernameFn } from "../../../modules/account/functions";
 import { requireSession } from "../../../modules/auth/functions";
@@ -48,7 +45,7 @@ export const Route = createFileRoute("/onboarding/settings/$section")({
 
 function SectionPage() {
   const { section, current, isVerified, bell } = Route.useLoaderData();
-  const navigate = useNavigate();
+  const leaveChanged = useLeaveChanged();
   const router = useRouter();
 
   return (
@@ -68,7 +65,7 @@ function SectionPage() {
           lookUpCity: lookUpCityFn,
           saveCalibration: saveCalibrationFn,
           // Back to Settings, never on into onboarding (#1134).
-          onSaved: () => navigate({ to: "/onboarding/settings" }),
+          onSaved: () => leaveChanged({ to: "/onboarding/settings" }),
         }}
         pickUsername={(onClaimed) => (
           // Settings › Username's form and words, in Privacy's sheet

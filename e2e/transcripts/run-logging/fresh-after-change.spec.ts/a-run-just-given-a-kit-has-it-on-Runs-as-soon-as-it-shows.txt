@@ -1,0 +1,56 @@
+document
+banner
+link, dialed.run
+dialed.run
+end of link, dialed.run
+navigation, Main
+list
+listitem, level 1, position 1, set size 4
+link, Feed
+end of listitem, level 1, position 1, set size 4
+listitem, level 1, position 2, set size 4
+link, Closet
+end of listitem, level 1, position 2, set size 4
+listitem, level 1, position 3, set size 4
+link, Call
+end of listitem, level 1, position 3, set size 4
+listitem, level 1, position 4, set size 4
+link, You, current item
+end of listitem, level 1, position 4, set size 4
+end of list
+end of navigation, Main
+link, Find a runner
+link, Notifications, # run needs a verdict
+Notifications, # run needs a verdict
+end of link, Notifications, # run needs a verdict
+button, Log a run
+Log a run
+end of button, Log a run
+end of banner
+main
+heading, Runs, level 1
+link, Strava reminders, Off
+Strava reminders, Off
+end of link, Strava reminders, Off
+region, :month #
+heading, :month #, # run, level 2
+:month #, # run
+end of heading, :month #, # run, level 2
+list
+listitem, level 1, position 1, set size 1
+link, :day :month #, #.# miles
+:day :month #, #.# miles
+end of link, :day :month #, #.# miles
+No weather for this time
+No verdict
+Kit logged
+end of listitem, level 1, position 1, set size 1
+end of list
+end of region, :month #
+That’s every run
+,
+since
+:month #
+end of main
+status
+end of document
